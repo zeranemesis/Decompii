@@ -118,7 +118,10 @@ Tout est dans `%LOCALAPPDATA%\Decompii`, ou dans le dossier donné par la variab
 d'ami : ne la partage pas, et garde-en une copie si tu changes de PC. `decomps` garde les noms de fonctions dont dolnative a
 besoin pour compiler certains jeux GameCube ; Decompii les télécharge au premier lancement.
 
-## Marques
+## Licence et marques
+
+Le code est sous [licence MIT](LICENSE). Elle ne couvre ni la police Rounded M+ (licence OFL, dans `assets/fonts`), ni les logos des
+consoles.
 
 Decompii n'est ni fait ni approuvé par Nintendo. Nintendo 3DS, GameCube et leurs logos sont des marques de Nintendo ; les logos
 viennent de Wikimedia Commons.
