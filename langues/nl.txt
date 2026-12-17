@@ -1,0 +1,514 @@
+De engine kon niet worden ingelicht: {0}
+De engine gaat niet open
+Starten
+crash
+reageerde niet meer
+Android had te weinig geheugen
+Jij
+Wie ben jij?
+Typ je naam: je vrienden en je 3DS-spellen zien die. Kies daarna je lievelingskleur en je postuur.
+Gezicht
+De vorm van je gezicht
+Kies de omtrek die het meest op de jouwe lijkt, daarna je huidskleur.
+Haar
+Je kapsel
+Er zijn er 132, net als op de 3DS: blader door de lijst tot je het jouwe vindt.
+Ogen
+Je ogen
+Kies de vorm en de kleur. Met − en + verplaats je ze en verander je de grootte.
+Brauwen
+Je wenkbrauwen
+Ze veranderen de uitdrukking sterk: kantel ze of zet ze hoger.
+Neus
+Je neus
+Kies de vorm en zet hem op zijn plek.
+Mond
+Je mond
+Een glimlach, een pruillip… kies de vorm en de lipkleur.
+Baard
+Snor en baard
+Heb je er geen? Dan hoef je niets te doen: ga verder.
+Bril
+Bril en moedervlek
+De laatste details. Je kunt later alles aanpassen door rechtsboven op je gezicht te klikken.
+Speler
+Mii niet opgeslagen: {0}
+Mii geïmporteerd: werk hem bij of rond af
+Voorbeeld uit: zet ‘Online afbeeldingen’ aan bij de instellingen
+Voorbeeld niet beschikbaar: geen antwoord van Mii Studio
+D-pad: bewegen  ·  A: kiezen  ·  B: terug  ·  LB / RB: stap
+Muis, of pijlen en Enter  ·  Esc: terug  ·  PgUp / PgDn: stap
+Welkom bij Decompii
+Je Mii van ctrnative is er al! Het is je gezicht in Decompii, bij je vrienden en in je 3DS-spellen.
+Maak eerst je Mii voor je gaat spelen. Het wordt je gezicht in Decompii, bij je vrienden en in je 3DS-spellen.
+Volg de negen stappen: gezicht, haar, ogen… De Mii verandert bij elke keuze.
+Geef hem je naam, hooguit tien letters.
+Dat is alles: ctrnative geeft hem door aan je 3DS-spellen, zonder instellingen.
+Aanpassen
+Mijn Mii maken
+Importeren van mijn 3DS
+Behouden
+Later
+De tekeningen komen van Mii Studio van Nintendo: alleen het uiterlijk wordt verstuurd, nooit je naam. Je bent online: alleen vrienden die je accepteert zien je, en bij Vrienden kun je offline gaan.
+Klaar, {0}!
+Klaar!
+Mijn spellen
+Die van de 3DS-engine staan er al. Het menu ervan voegt er toe vanaf een pc of telefoon.
+Vrienden
+Wissel codes uit om elkaar te zien, te schrijven en uit te nodigen.
+Afsluiten
+De ronde knop rechtsboven sluit Decompii.
+Engines
+Installeer ctrnative voor de 3DS en dolnative voor de GameCube. Eén keer maar.
+Zet je kopieën in de map Jeux, of voeg je eigen map toe.
+Naast de klok
+Als je het venster sluit, blijft Decompii rechtsonder in Windows open. De ronde knop rechtsboven sluit het af.
+De engines installeren
+Naar Decompii
+Eerst rondkijken
+Je Mii
+Je gezicht hier en in je 3DS-spellen
+Stap {0} van {1}  ·  {2}
+Vorige
+Annuleren
+Willekeurig
+Ik ben klaar
+Volgende
+Afronden
+Opslaan
+Mii opgeslagen: ctrnative toont hem bij de volgende start van een spel
+Je naam
+Hooguit tien letters
+Man
+Vrouw
+Nee
+Ja
+Hoi! 👋
+Ik kom eraan!
+Niet nu
+Deze vriend verwijderen en het gesprek wissen?
+Speelt {0}
+Online
+Offline
+{0} verwijderen en het gesprek wissen?
+Verwijderen
+Zwaaien
+Terug
+Schrijf een bericht
+Versturen
+Nog niets. Zeg hallo tegen {0}!
+Als jullie niet tegelijk online zijn, wacht het bericht hier.
+{0}  ·  wacht
+Vertaalt de ARM-code van het spel naar C en compileert die voor deze console.
+Vertaalt de ARM-code van het spel naar C en compileert die voor je pc.
+Vertaalt de PowerPC-code van het spel naar C; beeld door Aurora.
+git is niet gevonden
+git is mislukt
+{0} is niet geïnstalleerd
+{0} niet gevonden in {1}
+Deze ROM is versleuteld: je ontsleutelde kopie is nodig
+Bestand niet gevonden: {0}
+deze versie van dolnative kan dit spel nog niet draaien
+Python 3 is niet gevonden: de hulpmiddelen van de engine draaien erop
+deze schijf is gecomprimeerd, installeer Dolphin zodat dolnative hem kan omzetten
+Code vertalen
+Compileren
+Shaders voorbereiden
+Functies zoeken
+Configuratie
+Schijf omzetten
+Schijf uitpakken
+Modellen van het spel
+Mods voorbereiden
+Namen van de functies
+Geen versie gepubliceerd voor Windows
+Pakket zonder controlegetal, niet te controleren
+GitHub is onbereikbaar
+Limiet van GitHub-verzoeken bereikt, probeer het over een uur opnieuw
+Deze versie heeft niet de verwachte vorm
+Download onderbroken: {0}
+Pakket groter dan aangekondigd, installatie geweigerd
+Onjuist SHA-256-controlegetal, installatie geweigerd
+Onleesbaar archief: {0}
+git is niet gevonden: het dient om deze engine te downloaden
+git: {0}
+mislukt
+Je bestanden blijven in {0}: {1}
+De engine is in gebruik: sluit de spellen en het menu ervan en probeer het opnieuw
+Anoniem
+{0} was beschadigd: het wordt bewaard in {1}
+Beschadigde identiteitssleutel: {0}
+Onleesbare identiteitssleutel: {0}
+Deze vriendcode is niet geldig
+Dat is je eigen code
+Al in je lijst
+Verzoek verstuurd
+Uitnodiging bezorgd bij {0}
+{0} is onbereikbaar
+Netwerk niet beschikbaar: {0}
+Vriendenlijst niet opgeslagen: {0}
+Berichten niet opgeslagen: {0}
+{0} en jij zijn nu vrienden
+{0} is online
+{0} wil je vriend zijn
+Kom {0} spelen!
+{0} nodigt je uit om {1} te spelen
+Deze muziek is onleesbaar
+Geen geluidsuitvoer: {0}
+Ik zoek de muziek in je spellen…
+{0} nummers in je spellen
+{0} als gecomprimeerde kopie: muziek beschikbaar na de eerste start van het spel
+Zonder muziek die ik kan lezen: {0}
+{0}  ·  nummers: {1}
+Het huis naast een nummer speelt het in de menu's
+Uit de menu's halen
+In de menu's spelen
+Hervatten
+Pauze
+Op volgorde
+Afspelen…
+Geluid zachter
+Geluid harder
+Sorteren: titel
+Sorteren: laatst gespeeld
+Sorteren: speeltijd
+Sorteren: ruimte
+Sorteren: mijn volgorde
+{0} is nu even onleesbaar ({1}). Probeer het zo opnieuw: er is niets verloren.
+ (schijf {0})
+Start
+Spellen
+GameBanana-mods
+Mods
+Jukebox
+Muziek
+Opslag
+Engines en updates
+Instellingen
+Geïnstalleerd met de engine: een nieuwe versie is een nieuwe APK.
+Map van je spellen
+Je achtergrondafbeelding
+Afbeeldingen
+Een Mii van je 3DS, of de CFL_DB.dat ervan
+Instellingen niet opgeslagen: {0}
+Sluit eerst het spel
+Er wordt al iets verwijderd
+{0} wordt bij de volgende start opnieuw gecompileerd
+{0}: verwijderen lukt niet, het spel is misschien open ({1})
+Sluit eerst het lopende spel
+{0} is al bezig
+{0} wordt geïnstalleerd
+Wacht tot de lopende bewerking van dit spel klaar is
+Sluit de schijf van {0} weer aan
+Steam opent het spel
+Sluit eerst {0}
+Logboek kan niet worden gemaakt: {0}
+Stoppen lukt niet: {0}
+Update beschikbaar: {0} {1}
+Decompii {0} is geïnstalleerd: het opent bij de volgende start
+{0} {1} is klaar
+{0}: namen van de functies niet gedownload ({1})
+{0} is gestopt: {1}\nHet logboek open je vanaf de pagina van het spel.
+Decompii afsluiten?
+Decompii maakt eerst af wat het met je bestanden doet en sluit daarna.
+{0} blijft open, maar de speeltijd wordt niet meer geteld.
+De voorbereiding van {0} gaat door zonder gevolgd te worden.
+Je vrienden zien je offline.
+Je vrienden zien je offline. Op de achtergrond blijft Decompii rechtsonder, naast de klok.
+Decompii afsluiten? {0}
+Op de achtergrond
+Verbinden…
+Netwerk niet beschikbaar
+{0} online
+  ·  {0} ongelezen
+Bezig
+  ·  ♪ {0}
+Mijn Mii bewerken
+Decompii afsluiten
+Big Picture  ·  Select om te stoppen
+Big Picture  ·  F11 om te stoppen
+Ordenen  ·  {0}
+Enter
+Esc
+Neerzetten
+Pakken
+Openen
+Ordenen
+Favoriet
+Antwoorden
+Je antwoord
+Accepteren
+Weigeren
+Decompii  ·  ongelezen berichten: {0}
+Hoogte
+Geslacht
+Lievelingskleur
+Lengte
+Postuur
+Gezichtsvorm
+Huidskleur
+Rimpels
+Make-up
+Kapsel
+Haarkleur
+Scheiding omdraaien
+Oogkleur
+Uitrekking
+Kanteling
+Afstand
+Wenkbrauwkleur
+Lipkleur
+Snor
+Baardkleur
+Brilkleur
+Moedervlek
+Grootte van de vlek
+Zijde van de vlek
+Hoogte van de vlek
+Deze consoledatabase bevat geen enkele Mii
+Dit bestand is geen Mii: het moet 92 of 96 bytes zijn, of de CFL_DB.dat van je 3DS
+Deze Mii komt niet van een 3DS
+Onvolledige Mii
+verandert de code van het spel, wordt bij de start opnieuw vertaald
+vervangt bestanden van het spel
+Deze versie van de engine ondersteunt nog geen mods
+Python 3 is niet gevonden
+mods.py is gestopt
+{0}  ·  {1}  ·  {2} likes
+Stuk {0}
+Nummer {0}
+Gecompileerde spellen
+Worden zo nodig opnieuw gemaakt
+Omgezette schijven
+Alleen GameCube, vaak het grootst
+Die je hebt geïnstalleerd
+deze schijf staat geen koppelingen toe; kies een schijf die op deze pc is aangesloten, geen netwerkmap
+deze koppeling kan niet worden verplaatst: {0}
+sluit de schijf van {0} weer aan
+er staan al bestanden in {0}
+een spel of engine gebruikt het: sluit het en probeer het opnieuw
+verplaatst, maar de oude map kon niet worden gewist ({0}): {1}
+Daar zetten de engines ze al neer: gebruik ‘Standaard’
+Te weinig ruimte op {0}: {1} nodig, {2} over
+Wacht tot de mappen verplaatst zijn
+Sluit eerst het spel en wacht tot de installaties klaar zijn
+{0}: verplaatst
+Map niet toegankelijk: {0}
+Optioneel: zonder keuze blijft alles op de gewone plek. Je opgeslagen spellen worden nooit verplaatst.
+Je spelkopieën
+Waar je je spellen neerzet
+Verplaatsen… {0} %
+Standaard
+Wijzigen
+Kopieën
+Gecompileerd
+Minder dan een minuut
+{0}  ·  {1}/{2} prestaties
+{0}  ·  spellen: {1}
+Al mijn spellen
+Nooit gespeeld
+Consoles en snelkoppelingen
+Recent gespeeld
+Favorieten
+Nog geen van je spellen ondersteunt mods
+Kies een spel om de mods op GameBanana te zien
+de geïnstalleerde versie ondersteunt nog geen mods
+eerst de engine installeren
+Omlaag
+Omhoog
+Zoek een spel
+Geen spel gevonden
+Je 3DS-spellen opnieuw gecompileerd voor deze console, zonder emulator.
+Je 3DS- en GameCube-spellen opnieuw gecompileerd voor je pc, zonder emulator. Zet je kopieën in de map Jeux van Decompii, of voeg je eigen map toe.
+Spellen toevoegen
+Mijn spellen bekijken
+De map Jeux openen
+Een spellenmap toevoegen
+Naar Big Picture
+Update {0} {1}
+{0}  ·  gespeeld door {1}
+Geen mod geïnstalleerd
+{0} aan mods
+1 nummer
+{0} nummers
+{0} hervatten
+Ruimte meten…
+Schijf {0}
+{0} vrij van {1}
+Je spellen: {0}
+{0} verwijderen voor {1}? Het spel wordt opnieuw gecompileerd.
+{0} verwijderen? Kopie, opgeslagen spellen en mods blijven; het spel wordt opnieuw gecompileerd.
+kopie
+gecompileerd
+omgezette schijf
+mods
+Bezig…
+Verwijderen
+Vrijmaken
+Zoeken naar een nieuwe versie…
+Bijgewerkt. Nieuwe versies installeren zichzelf.
+Versie {0} is geïnstalleerd, alleen opnieuw starten nog.
+Opnieuw starten
+Nieuws
+Nog niet geïnstalleerd
+Versie {0}
+Meegeleverd met Decompii. Het menu voegt spellen toe vanaf een pc of telefoon en regelt het beeld en de cheats.
+Zoeken naar de nieuwste versie…
+{0} is beschikbaar. Je spellen, opgeslagen spellen en mods blijven bewaard.
+Bijgewerkt.
+{0}: pakket gecontroleerd met het SHA-256-controlegetal.
+{0}: broncode van GitHub, gecompileerd bij het eerste spel.
+ Ontbreekt op deze pc: {0}.
+Downloaden  {0} %
+Installeren…
+Bijwerken
+Installeren
+Menu openen
+Nieuws op GitHub
+Nog geen vrienden hier
+Wissel codes uit en ga daarna allebei online.
+De {0} verzoeken weigeren
+Speelt {0}  ·  {1}
+Wil je vriend zijn
+Wacht op antwoord
+Onlangs: {0}
+{0} is geweigerd. Bedenk je je, voeg dan de code toe
+Bericht
+{0} ongelezen
+Je bijnaam
+Offline: er wordt niets verstuurd
+Online, zonder centrale server
+Offline gaan
+Online gaan
+Mijn vriendcode
+Mijn code kopiëren
+Code gekopieerd: stuur hem privé naar je vriend
+Windows weigert het kopiëren: probeer het opnieuw of typ de code over
+Vriend toevoegen
+Plak de code hier
+Verzoek versturen
+Het verzoek vertrekt zodra je vriend bereikbaar is
+Verzoek klaar: ga online om het te versturen
+Niets sinds Decompii open is.
+Aan
+Uit
+Uiterlijk
+Thema, kleuren, achtergrond, grootte van de hoezen en inhoud van het startscherm
+Aanpassen
+Spellen kiezen
+In Decompii. Een spel met twee schermen houdt zijn indeling.
+Boven
+Onder
+Je spellen groot op één rij. Select, overal.
+Volledig scherm en carrousel, voor de tv en de controller. F11 of Select, overal.
+Kies ze bij Muziek: het huis naast een nummer speelt het hier
+Je nummers: {0}, willekeurig. Voeg er meer toe bij Muziek.
+Menumuziek
+Kiezen
+Online afbeeldingen
+Vraagt GameTDB om hoezen en Mii Studio (Nintendo) om de Mii-tekeningen
+Vraagt GameTDB en Steam om hoezen en schijven, GameBanana om de modpagina, Mii Studio (Nintendo) om de Mii-tekeningen
+Mijn activiteit delen
+Geaccepteerde vrienden zien je huidige spel, je speeltijden en je RetroAchievements.
+Reserverelais
+Handig als je router directe verbindingen blokkeert; ze zien alleen versleutelde gegevens. Zonder relais wordt je IP-adres gepubliceerd.
+Laatste berichten
+De meldingen en fouten van boven in het scherm, volledig
+Teruglezen
+Mijn spellen en de engine
+Spellen toevoegen, beeld, taal en cheats instellen: het menu van ctrnative
+Standaardmap
+Andere spellenmappen
+Je kopieën: ontsleutelde .3ds en .cci, GameCube-schijven .iso, .rvz, .zip…
+Toevoegen
+Mappen op de schijf
+Optioneel: gecompileerde spellen, omgezette schijven, mods of spelkopieën elders bewaren
+{0}  ·  laatst gespeeld op {1}
+%d-%m-%Y
+Nooit gestart vanuit Decompii
+Spel bezig. Sluit het af via het eigen menu.
+Het spel wordt gesloten…
+Het spel sluit niet. Geforceerd stoppen wist alles wat niet is opgeslagen.
+Geforceerd stoppen
+{0} stoppen? Wat je niet in het spel hebt opgeslagen, gaat verloren.
+Spel stoppen
+Spel bezig.
+Stoppen…
+Niet meer wachten
+Voorbereiding stoppen
+Spelen
+{0} draait dit spel zonder emulator. Eén keer installeren is genoeg voor al je {1}-spellen.
+{0} installeren
+Deze ROM is versleuteld: je ontsleutelde kopie is nodig om hem te vertalen.
+Eerste start: de code van het spel wordt in enkele minuten vertaald en gecompileerd voor deze console. Daarna start het meteen.
+Eerste start: de code van het spel wordt in enkele minuten vertaald en gecompileerd voor je pc. Daarna start het meteen.
+De engine is nu {0}: het spel wordt bij deze start opnieuw gecompileerd.
+Uit favorieten halen
+Aan favorieten toevoegen
+De map openen
+Het logboek bekijken
+Geen logboek: start het spel eerst opnieuw
+Logboek niet toegankelijk: {0}
+{0} uitnodigen
+Er wordt al een mod geïnstalleerd
+Terug naar opslag
+Terug naar mijn spellen
+Terug naar het spel
+Zoeken op GameBanana…
+Geen geïnstalleerd. De populairste van GameBanana eerst.
+Geïnstalleerd: {0}. Daarna de populairste van GameBanana.
+Meer bekijken
+Opnieuw proberen
+{0} van je schijf verwijderen? {1}
+Je hebt hem zelf toegevoegd: Decompii kan hem niet opnieuw downloaden.
+Je kunt hem opnieuw installeren vanaf GameBanana.
+Pagina bekijken
+{0} is geïnstalleerd
+{0} is verwijderd
+Uitzetten
+Aanzetten
+{0} staat uit
+{0} staat aan
+Steam is niet gevonden
+Steam gaat niet open: {0}
+Steam heeft het niet geopend
+{0} GB
+{0} MB
+je kopie van het spel is niet gevonden
+Koraal
+Oceaan
+Bos
+Zon
+Violet
+Kers
+Munt
+Leisteen
+Deze afbeelding is niet leesbaar: het moet een PNG, JPEG of WebP zijn
+Achtergrond niet opgeslagen: {0}
+Je achtergrondafbeelding is niet gevonden
+Thema
+Donker
+Licht
+Systeem
+Zoals Windows
+Kleuren
+Achtergrond
+Hoes
+Mijn afbeelding
+Golven
+Hoezen
+Klein
+Middel
+Groot
+Consoles
+Recent
+Sfeer
+Bewegend doosje
+Geluiden
+Alles herstellen
+Decompii openen
+{0} kon niet worden geïnstalleerd: {1}
+pakket ontbreekt
+Grootte
+,
+Interne opslag

@@ -1,0 +1,514 @@
+Le moteur n'a pas pu être prévenu : {0}
+Le moteur ne s'ouvre pas
+Démarrage
+plantage
+il ne répondait plus
+Android a manqué de mémoire
+Toi
+Qui es-tu ?
+Écris ton nom : tes amis et tes jeux 3DS le verront. Choisis ensuite ta couleur préférée et ta silhouette.
+Visage
+La forme de ton visage
+Choisis le contour le plus proche du tien, puis ton teint.
+Cheveux
+Ta coiffure
+Il y en a 132, comme sur 3DS : fais défiler la liste jusqu'à trouver la tienne.
+Yeux
+Tes yeux
+Choisis leur forme et leur couleur. Les boutons − et + les déplacent et changent leur taille.
+Sourcils
+Tes sourcils
+Ils changent beaucoup l'expression : essaie de les incliner ou de les remonter.
+Nez
+Ton nez
+Choisis sa forme, puis place-le.
+Bouche
+Ta bouche
+Un sourire, une moue… choisis sa forme et la couleur des lèvres.
+Barbe
+Moustache et barbe
+Rien à faire si tu n'en as pas : passe à la suite.
+Lunettes
+Lunettes et grain de beauté
+Les derniers détails. Tu pourras tout retoucher plus tard en cliquant sur ton visage, en haut à droite.
+Joueur
+Mii non enregistré : {0}
+Mii importé : retouche-le ou termine
+Aperçu coupé : active « Images en ligne » dans les réglages
+Aperçu indisponible : pas de réponse de Mii Studio
+Croix : se déplacer  ·  A : choisir  ·  B : revenir  ·  LB / RB : étape
+Souris, ou flèches et Entrée  ·  Échap : revenir  ·  PgUp / PgDn : étape
+Bienvenue dans Decompii
+Ton Mii de ctrnative est déjà là ! C'est ton visage dans Decompii, auprès de tes amis et dans tes jeux 3DS.
+Avant de jouer, crée ton Mii. Ce sera ton visage dans Decompii, auprès de tes amis et dans tes jeux 3DS.
+Suis les neuf étapes : visage, cheveux, yeux… Le Mii change à chaque choix.
+Donne-lui ton nom, en dix lettres au plus.
+C'est tout : ctrnative le donne à tes jeux 3DS, sans rien régler.
+Le retoucher
+Créer mon Mii
+Importer de ma 3DS
+Le garder
+Plus tard
+Les dessins viennent de Mii Studio, de Nintendo : seule l'apparence lui est envoyée, jamais ton nom. Tu es en ligne : seuls les amis que tu acceptes te voient, et tu peux passer hors ligne dans Amis.
+C'est prêt, {0} !
+C'est prêt !
+Mes jeux
+Ceux du moteur 3DS sont déjà là. Son menu en ajoute depuis un PC ou un téléphone.
+Amis
+Échangez vos codes pour vous voir, vous écrire et vous inviter.
+Quitter
+Le bouton rond en haut à droite ferme Decompii.
+Moteurs
+Installe ctrnative pour la 3DS et dolnative pour la GameCube. Une seule fois.
+Dépose tes copies dans le dossier Jeux, ou ajoute le tien.
+Près de l'horloge
+Fermer la fenêtre laisse Decompii ouvert en bas à droite de Windows. Le bouton rond en haut à droite le quitte.
+Installer les moteurs
+Entrer dans Decompii
+Visiter d'abord
+Ton Mii
+Ton visage ici et dans tes jeux 3DS
+Étape {0} sur {1}  ·  {2}
+Précédent
+Annuler
+Au hasard
+J'ai fini
+Suivant
+Terminer
+Enregistrer
+Mii enregistré : ctrnative le montrera au prochain lancement d'un jeu
+Ton nom
+Dix lettres au plus
+Homme
+Femme
+Non
+Oui
+Coucou ! 👋
+J'arrive !
+Pas maintenant
+Le retirer et effacer la conversation ?
+Joue à {0}
+En ligne
+Hors ligne
+Retirer {0} et effacer la conversation ?
+Retirer
+Coucou
+Retour
+Écrire un message
+Envoyer
+Rien encore. Dis bonjour à {0} !
+Si vous n'êtes pas en ligne en même temps, le message attend ici.
+{0}  ·  en attente
+Traduit le code ARM du jeu en C, puis le compile pour cette console.
+Traduit le code ARM du jeu en C, puis le compile pour ton PC.
+Traduit le code PowerPC du jeu en C ; rendu par Aurora.
+git est introuvable
+échec de git
+{0} n'est pas installé
+{0} introuvable dans {1}
+Cette ROM est chiffrée : il faut ta copie déchiffrée
+Fichier introuvable : {0}
+cette version de dolnative ne sait pas encore faire tourner ce jeu
+Python 3 est introuvable : il fait tourner les outils du moteur
+ce disque est compressé, installe Dolphin pour que dolnative puisse le convertir
+Traduction du code
+Compilation
+Préparation des shaders
+Recherche des fonctions
+Configuration
+Conversion du disque
+Extraction du disque
+Modèles du jeu
+Préparation des mods
+Noms des fonctions
+Aucune version publiée pour Windows
+Paquet sans empreinte, impossible à vérifier
+GitHub est injoignable
+Limite de requêtes GitHub atteinte, réessaie dans une heure
+Cette version n'a pas la forme attendue
+Téléchargement interrompu : {0}
+Paquet plus gros qu'annoncé, installation refusée
+Empreinte SHA-256 incorrecte, installation refusée
+Archive illisible : {0}
+git est introuvable : il sert à télécharger ce moteur
+git : {0}
+échec
+Tes fichiers restent dans {0} : {1}
+Le moteur est en cours d'utilisation : ferme ses jeux et son menu, puis réessaie
+Anonyme
+{0} était abîmé : il est gardé dans {1}
+Clé d'identité abîmée : {0}
+Clé d'identité illisible : {0}
+Ce code ami n'est pas valide
+C'est ton propre code
+Déjà dans ta liste
+Demande envoyée
+Invitation remise à {0}
+{0} n'est pas joignable
+Réseau indisponible : {0}
+Liste d'amis non enregistrée : {0}
+Messages non enregistrés : {0}
+{0} et toi êtes maintenant amis
+{0} est en ligne
+{0} veut être ton ami
+Viens jouer à {0} !
+{0} t'invite à jouer à {1}
+Cette musique est illisible
+Aucune sortie audio : {0}
+Je cherche les musiques dans tes jeux…
+{0} musiques dans tes jeux
+{0} en copie compressée : musiques disponibles après un premier lancement du jeu
+Sans musique que je sache lire : {0}
+{0}  ·  {1} musique{2}
+La maison à côté d'un morceau le fait tourner dans les menus
+Retirer des menus
+Mettre dans les menus
+Reprendre
+Pause
+Dans l'ordre
+Lecture…
+Baisser le volume
+Monter le volume
+Tri : titre
+Tri : derniers joués
+Tri : temps de jeu
+Tri : place prise
+Tri : mon rangement
+{0} est illisible pour l'instant ({1}). Réessaie dans un moment : rien n'a été perdu.
+ (disque {0})
+Accueil
+Jeux
+Mods GameBanana
+Mods
+Juke-box
+Musique
+Stockage
+Moteurs et mises à jour
+Réglages
+Installé avec le moteur : une nouvelle version est un nouvel APK.
+Dossier de tes jeux
+Ton image de fond
+Images
+Un Mii de ta 3DS, ou son CFL_DB.dat
+Réglages non enregistrés : {0}
+Ferme d'abord le jeu
+Une suppression est déjà en cours
+{0} sera recompilé au prochain lancement
+{0} : suppression impossible, le jeu est peut-être ouvert ({1})
+Ferme d'abord le jeu en cours
+{0} est déjà en cours
+{0} est en cours d'installation
+Attends la fin de l'opération en cours sur ce jeu
+Rebranche le disque de {0}
+Steam ouvre le jeu
+Ferme d'abord {0}
+Journal impossible à créer : {0}
+Arrêt impossible : {0}
+Mise à jour disponible : {0} {1}
+Decompii {0} est installé : il s'ouvrira au prochain démarrage
+{0} {1} est prêt
+{0} : noms des fonctions non téléchargés ({1})
+{0} s'est arrêté : {1}\nSon journal s'ouvre depuis sa fiche.
+Quitter Decompii ?
+Decompii finira d'abord ce qu'il fait sur tes fichiers, puis se fermera.
+{0} reste ouvert, mais son temps de jeu ne sera plus compté.
+La préparation de {0} continuera sans être suivie.
+Tes amis te verront hors ligne.
+Tes amis te verront hors ligne. En arrière-plan, Decompii reste en bas à droite, près de l'horloge.
+Quitter Decompii ? {0}
+En arrière-plan
+Connexion…
+Réseau indisponible
+{0} en ligne
+  ·  {0} à lire
+En cours
+  ·  ♪ {0}
+Modifier mon Mii
+Quitter Decompii
+Big Picture  ·  Select pour quitter
+Big Picture  ·  F11 pour quitter
+Rangement  ·  {0}
+Entrée
+Échap
+Poser
+Prendre
+Ouvrir
+Ranger
+Favori
+Répondre
+Ta réponse
+Accepter
+Refuser
+Decompii  ·  {0} message{1} non lu{1}
+Hauteur
+Silhouette
+Couleur préférée
+Ta taille
+Corpulence
+Forme du visage
+Teint
+Traits
+Maquillage
+Coiffure
+Couleur des cheveux
+Inverser la raie
+Couleur des yeux
+Étirement
+Inclinaison
+Écart
+Couleur des sourcils
+Couleur des lèvres
+Moustache
+Couleur de la barbe
+Couleur des lunettes
+Grain de beauté
+Sa taille
+Son côté
+Sa hauteur
+Cette base de la console ne contient aucun Mii
+Ce fichier n'est pas un Mii : il en faut un de 92 ou 96 octets, ou le CFL_DB.dat de ta 3DS
+Ce Mii ne vient pas d'une 3DS
+Mii incomplet
+change le code du jeu, retraduit au lancement
+remplace des fichiers du jeu
+Cette version du moteur ne gère pas encore les mods
+Python 3 est introuvable
+mods.py s'est arrêté
+{0}  ·  {1}  ·  {2} j'aime
+Morceau {0}
+Musique {0}
+Jeux compilés
+Se refont au besoin
+Disques convertis
+GameCube seulement, souvent le plus gros
+Ceux que tu as installés
+ce disque n'accepte pas d'être relié ; choisis un disque branché à ce PC, pas un dossier du réseau
+ce lien ne peut pas être déplacé : {0}
+rebranche le disque de {0}
+il y a déjà des fichiers dans {0}
+un jeu ou un moteur s'en sert : ferme-le, puis réessaie
+c'est déplacé, mais l'ancien dossier n'a pas pu être effacé ({0}) : {1}
+C'est là que les moteurs les rangent déjà : utilise « Par défaut »
+Pas assez de place sur {0} : il faut {1} et il reste {2}
+Attends la fin du déplacement des dossiers
+Ferme d'abord le jeu et attends la fin des installations
+{0} : c'est déplacé
+Dossier inaccessible : {0}
+Facultatif : sans choix, tout reste à sa place habituelle. Tes sauvegardes ne bougent jamais.
+Tes copies de jeux
+Là où tu déposes tes jeux
+Déplacement… {0} %
+Par défaut
+Changer
+Copies
+Compilés
+Moins d'une minute
+{0}  ·  {1}/{2} succès
+{0}  ·  {1} jeu{2}
+Tous mes jeux
+Jamais joué
+Consoles et raccourcis
+Joués récemment
+Favoris
+Aucun de tes jeux n'accepte encore de mods
+Choisis un jeu pour voir ses mods sur GameBanana
+la version installée ne gère pas encore les mods
+moteur à installer d'abord
+Descendre
+Monter
+Rechercher un jeu
+Aucun jeu ne correspond
+Tes jeux 3DS recompilés pour cette console, sans émulateur.
+Tes jeux 3DS et GameCube recompilés pour ton PC, sans émulateur. Dépose tes copies dans le dossier Jeux de Decompii, ou ajoute le tien.
+Ajouter des jeux
+Voir mes jeux
+Ouvrir le dossier Jeux
+Ajouter un dossier de jeux
+Passer en Big Picture
+Mise à jour {0} {1}
+{0}  ·  {1} y joue{2}
+Aucun mod installé
+{0} de mods
+1 musique
+{0} musiques
+Reprendre {0}
+Mesure de la place…
+Disque {0}
+{0} libres sur {1}
+Tes jeux : {0}
+Supprimer {0} pour {1} ? Le jeu sera recompilé.
+Supprimer {0} ? Copie, sauvegardes et mods restent ; le jeu sera recompilé.
+copie
+compilé
+disque converti
+mods
+En cours…
+Supprimer
+Libérer
+Recherche d'une nouvelle version…
+À jour. Les nouvelles versions s'installent toutes seules.
+La version {0} est installée, il ne manque qu'un redémarrage.
+Redémarrer
+Nouveautés
+Pas encore installé
+Version {0}
+Fourni avec Decompii. Son menu ajoute des jeux depuis un PC ou un téléphone, et règle l'image et les codes.
+Recherche de la dernière version…
+{0} est disponible. Tes jeux, sauvegardes et mods sont conservés.
+À jour.
+{0} : paquet vérifié par son empreinte SHA-256.
+{0} : sources prises sur GitHub, compilées au premier jeu.
+ Il manque sur ce PC : {0}.
+Téléchargement  {0} %
+Installation…
+Mettre à jour
+Installer
+Ouvrir son menu
+Nouveautés sur GitHub
+Pas encore d'amis ici
+Échangez vos codes, puis passez tous les deux en ligne.
+Refuser les {0} demandes
+Joue à {0}  ·  {1}
+Veut être ton ami
+En attente de sa réponse
+Récemment : {0}
+{0} est refusé. Pour changer d'avis, ajoute son code
+Message
+{0} non lu{1}
+Ton pseudo
+Hors ligne : rien ne circule
+En ligne, sans serveur central
+Passer hors ligne
+Passer en ligne
+Mon code ami
+Copier mon code
+Code copié : envoie-le à ton ami en privé
+Windows refuse la copie : réessaie, ou recopie le code à la main
+Ajouter un ami
+Colle son code ici
+Envoyer la demande
+La demande partira dès que ton ami sera joignable
+Demande prête : passe en ligne pour l'envoyer
+Rien depuis l'ouverture de Decompii.
+Activé
+Désactivé
+Apparence
+Thème, couleurs, fond, taille des jaquettes et contenu de l'accueil
+Personnaliser
+Choisir ses jeux
+Dans Decompii. Un jeu à deux écrans garde sa disposition.
+En haut
+En bas
+Tes jeux en grand, sur une rangée. Select, de partout.
+Plein écran et carrousel, pour la télé et la manette. F11 ou Select, de partout.
+Choisis-les dans Musique : la maison à côté d'un morceau le fait tourner ici
+{0} morceau{1} à toi, au hasard. Ajoutes-en dans Musique.
+Musique des menus
+Choisir
+Images en ligne
+Demande à GameTDB les jaquettes, et à Mii Studio (Nintendo) le dessin des Mii
+Demande à GameTDB et Steam jaquettes et disques, à GameBanana la page des mods, à Mii Studio (Nintendo) le dessin des Mii
+Partager mon activité
+Tes amis acceptés voient ton jeu en cours, tes temps de jeu et tes succès RetroAchievements.
+Relais de secours
+Utiles si ta box bloque le direct ; ils ne voient que du chiffré. Sans eux, ton adresse IP est publiée.
+Derniers messages
+Les annonces et les erreurs passées en haut de l'écran, en entier
+Relire
+Mes jeux et le moteur
+Ajouter des jeux, régler l'image, la langue et les codes : le menu de ctrnative
+Dossier par défaut
+Autres dossiers de jeux
+Tes copies : .3ds et .cci déchiffrés, disques GameCube .iso, .rvz, .zip…
+Ajouter
+Dossiers du disque
+Facultatif : mettre ailleurs jeux compilés, disques convertis, mods ou copies de jeux
+{0}  ·  dernière partie le {1}
+%d/%m/%Y
+Jamais lancé depuis Decompii
+Partie en cours. Quitte le jeu depuis son propre menu.
+Le jeu se ferme…
+Le jeu ne se ferme pas. Forcer l'arrêt perd ce qui n'est pas sauvegardé.
+Forcer l'arrêt
+Arrêter {0} ? Ce que tu n'as pas sauvegardé dans le jeu sera perdu.
+Arrêter le jeu
+Partie en cours.
+Arrêt…
+Ne plus attendre
+Arrêter la préparation
+Jouer
+{0} fait tourner ce jeu sans émulateur. Installe-le une fois pour tous tes jeux {1}.
+Installer {0}
+Cette ROM est chiffrée : il faut ta copie déchiffrée pour la traduire.
+Premier lancement : le code du jeu est traduit puis compilé pour cette console, en quelques minutes. Les suivants sont immédiats.
+Premier lancement : le code du jeu est traduit puis compilé pour ton PC, en quelques minutes. Les suivants sont immédiats.
+Le moteur est passé en {0} : le jeu sera recompilé à ce lancement.
+Retirer des favoris
+Ajouter aux favoris
+Ouvrir le dossier
+Voir le journal
+Pas de journal : relance d'abord le jeu
+Journal inaccessible : {0}
+Inviter {0}
+Un mod est déjà en cours d'installation
+Retour au stockage
+Retour à mes jeux
+Retour au jeu
+Recherche sur GameBanana…
+Aucun installé. Les plus téléchargés de GameBanana d'abord.
+{0} installé{1}. Puis les plus téléchargés de GameBanana.
+Voir la suite
+Réessayer
+Supprimer {0} de ton disque ? {1}
+Tu l'as ajouté toi-même : Decompii ne pourra pas le retélécharger.
+Tu pourras le réinstaller depuis GameBanana.
+Voir la page
+{0} est installé
+{0} est supprimé
+Désactiver
+Activer
+{0} est désactivé
+{0} est activé
+Steam est introuvable
+Steam ne s'ouvre pas : {0}
+Steam ne l'a pas ouvert
+{0} Go
+{0} Mo
+ta copie du jeu est introuvable
+Corail
+Océan
+Forêt
+Soleil
+Violette
+Cerise
+Menthe
+Ardoise
+Cette image ne se lit pas : il faut un PNG, un JPEG ou un WebP
+Fond non enregistré : {0}
+Ton image de fond est introuvable
+Thème
+Sombre
+Clair
+Système
+Comme Windows
+Couleurs
+Fond
+Jaquette
+Mon image
+Vagues
+Jaquettes
+Petites
+Moyennes
+Grandes
+Consoles
+Récents
+Ambiance
+Boîtier animé
+Sons
+Tout remettre
+Ouvrir Decompii
+{0} n'a pas pu s'installer : {1}
+paquet absent
+Taille
+,
+Disque interne

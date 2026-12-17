@@ -4,6 +4,7 @@ use crate::{
     arrange::{self, Seen, ranks},
     engines::{ENGINES, Engine, STEAM},
     friends::{EndpointId, Friend, Net, Played, State},
+    langue::t,
     library::{Game, Sort},
     sheet::{Flow, open_folder, progress_bar},
     storage::{Usage, size},
@@ -18,7 +19,7 @@ use std::path::PathBuf;
 const SHORT: f32 = 150.0;
 const CAPTION: f32 = 50.0;
 /// Dans l'ordre de `Usage::parts`.
-const PARTS: [(&str, Color32); 4] = [("Copies", ui::IRIS), ("Compilés", TEAL), ("Disques convertis", AMBER), ("Mods", CORAL)];
+const PARTS: [(&str, Color32); 4] = [(later!("Copies"), ui::IRIS), (later!("Compilés"), TEAL), (later!("Disques convertis"), AMBER), (later!("Mods"), CORAL)];
 const GAP: f32 = 18.0;
 const RADIUS: f32 = 22.0;
 const DARK_INK: Color32 = Color32::from_rgb(38, 26, 44);
@@ -56,7 +57,7 @@ fn rgb([r, g, b]: [u8; 3]) -> Color32 {
 
 pub fn duration(secs: u64) -> String {
     match secs / 60 {
-        0 => "Moins d'une minute".into(),
+        0 => tr!("Moins d'une minute").into(),
         m @ 1..60 => format!("{m} min"),
         m => format!("{} h {:02}", m / 60, m % 60),
     }
@@ -65,7 +66,7 @@ pub fn duration(secs: u64) -> String {
 /// « 2 h 10  ·  12/52 succès »
 pub fn record(secs: u64, done: u32, total: u32) -> String {
     let time = duration(secs);
-    if total > 0 { format!("{time}  ·  {done}/{total} succès") } else { time }
+    if total > 0 { tr!("{0}  ·  {1}/{2} succès", time, done, total) } else { time }
 }
 
 fn consoles(games: &[Game]) -> impl Iterator<Item = Cell> {
@@ -99,7 +100,7 @@ impl App {
             Tab::Games => {
                 let console = self.console;
                 let shown = (0..games.len()).filter(|&i| console.is_none_or(|c| c.id == games[i].engine.id));
-                let mut cells: Vec<Cell> = if console.is_none() { self.tidy(consoles(&games).chain([Cell::AddFolder]).collect(), &games) } else { vec![] };
+                let mut cells: Vec<Cell> = if console.is_none() && !(self.dual && !games.is_empty()) { self.tidy(consoles(&games).chain([Cell::AddFolder]).collect(), &games) } else { vec![] };
                 let mut shown: Vec<usize> = shown.filter(|&i| games[i].matches(&self.search)).collect();
                 let stat = |i: usize| self.cfg.stats.get(&games[i].key).copied().unwrap_or_default();
                 let weight = |i: usize| self.usage.as_ref().and_then(|u| u.get(&games[i].key)).map_or(0, Usage::total);
@@ -116,8 +117,11 @@ impl App {
                 }
                 let plural = if shown.len() > 1 { "x" } else { "" };
                 let first = shown.first().map(|&i| Id::unique(("jeu", &games[i].key)));
-                cells.push(Cell::Tools(format!("{}  ·  {} jeu{plural}", console.map_or("Tous mes jeux", |c| c.console), shown.len()), first));
+                cells.push(Cell::Tools(tr!("{0}  ·  {1} jeu{2}", console.map_or(tr!("Tous mes jeux"), |c| c.console), shown.len(), plural), first));
                 cells.extend(shown.into_iter().map(Cell::Game));
+                if self.dual && !games.is_empty() {
+                    cells.push(Cell::AddFolder);
+                }
                 self.grid(ui, area, console.map_or("jeux", |c| c.id), &games, cells);
             }
             Tab::Mods => {
@@ -193,7 +197,7 @@ impl App {
         let chip = Rect::from_min_size(title.left_bottom() + vec2(0.0, 8.0), vec2(60.0, 26.0));
         p.rect_filled(chip, 11.0, rgb(game.engine.color));
         text(p, chip.center(), Align2::CENTER_CENTER, game.engine.short, 14.0, true, Color32::WHITE, 56.0);
-        let played = self.cfg.stats.get(&game.key).filter(|s| s.last > 0).map_or("Jamais joué".into(), |s| record(s.secs, s.done, s.total));
+        let played = self.cfg.stats.get(&game.key).filter(|s| s.last > 0).map_or(tr!("Jamais joué").into(), |s| record(s.secs, s.done, s.total));
         let line = text(p, chip.right_center() + vec2(14.0, 0.0), Align2::LEFT_CENTER, &played, 18.0, false, pal.text, 400.0);
         if self.cfg.favourites.contains(&game.key) {
             ui::heart(p, line.right_center() + vec2(24.0, 0.0), 9.0, CORAL);
@@ -224,7 +228,7 @@ impl App {
         let others = recent.into_iter().skip(1).filter(|_| style.recent).map(Cell::Game).collect();
         let liked = (0..games.len()).filter(|&i| style.favourites && self.cfg.favourites.contains(&games[i].key)).map(Cell::Liked).collect();
         let [tiles, recents, favourites] = arrange::PARTS;
-        let mut parts = [(tiles, "Consoles et raccourcis", cells), (recents, "Joués récemment", others), (favourites, "Favoris", self.tidy(liked, games))];
+        let mut parts = [(tiles, tr!("Consoles et raccourcis"), cells), (recents, tr!("Joués récemment"), others), (favourites, tr!("Favoris"), self.tidy(liked, games))];
         let rank = ranks(&style.order);
         parts.sort_by_key(|(part, ..)| rank(part));
         // Les tuiles n'ont besoin d'un titre que pour être déplacées.
@@ -245,11 +249,11 @@ impl App {
         let able = |e: &Engine| self.cfg.engines.get(e.id).is_some_and(|i| e.handles_mods(&i.root));
         let mut shown: Vec<usize> = (0..games.len()).filter(|&i| able(games[i].engine)).collect();
         shown.sort_by_key(|&i| self.mods_size(&games[i]) == 0);
-        let title = if shown.is_empty() { "Aucun de tes jeux n'accepte encore de mods" } else { "Choisis un jeu pour voir ses mods sur GameBanana" };
+        let title = if shown.is_empty() { tr!("Aucun de tes jeux n'accepte encore de mods") } else { tr!("Choisis un jeu pour voir ses mods sur GameBanana") };
         let mut cells = vec![Cell::Title(title.into())];
         cells.extend(shown.into_iter().map(Cell::Game));
         for e in ENGINES.iter().filter(|e| !able(e) && games.iter().any(|g| g.engine.id == e.id)) {
-            let why = if self.cfg.engines.contains_key(e.id) { "la version installée ne gère pas encore les mods" } else { "moteur à installer d'abord" };
+            let why = if self.cfg.engines.contains_key(e.id) { tr!("la version installée ne gère pas encore les mods") } else { tr!("moteur à installer d'abord") };
             cells.push(Cell::Title(format!("{}  ·  {} : {why}", e.console, e.id)));
         }
         cells
@@ -271,13 +275,19 @@ impl App {
             let part = |cols: usize| (space.width() - GAP * (cols - 1) as f32) / cols as f32;
             let side = part(Style::default().columns(space.width()));
             // Un boîtier 3DS, plus large qu'un GameCube, a la même hauteur.
-            let tall = part(self.cfg.style.columns(space.width())) / 0.712;
+            let mut tall = part(self.cfg.style.columns(space.width())) / 0.712;
+            // Que des boîtiers 3DS ici : autant que leurs colonnes remplissent la rangée.
+            if cfg!(target_os = "android") {
+                let wide = games.iter().map(|g| self.ratio(g)).fold(1.0, f32::max);
+                let cols = ((space.width() + GAP) / (tall * wide + GAP)).round().max(1.0);
+                tall = part(cols as usize) / wide;
+            }
             let (mut x, mut y, mut height) = (space.left(), space.top(), 0.0);
             let parts: Vec<_> = cells.iter().filter_map(|c| if let Cell::Part(part, _) = c { Some(*part) } else { None }).collect();
             let mut seen = vec![];
             for cell in cells {
                 let (w, h) = match &cell {
-                    Cell::Game(i) | Cell::Liked(i) => (tall * self.ratio(&games[*i]), tall + CAPTION),
+                    Cell::Game(i) | Cell::Liked(i) => (tall * self.ratio(&games[*i]), tall + self.caption()),
                     Cell::Title(_) | Cell::Part(..) => (space.width(), 24.0),
                     Cell::Tools(..) => (space.width(), 42.0),
                     _ => ((side + GAP) * cell.span() as f32 - GAP, SHORT),
@@ -323,7 +333,7 @@ impl App {
                 let slot = Rect::from_min_size(rect.right_center() - vec2(140.0, 15.0), vec2(140.0, 30.0));
                 let first = self.ux.first;
                 let free = self.arranging.as_ref().is_some_and(|mode| mode.held.is_none()) && parts.len() > 1;
-                if free && self.ux.button(ui, slot, Id::unique(("monter", part)), if parts[0] == part { "Descendre" } else { "Monter" }, Kind::Plain) {
+                if free && self.ux.button(ui, slot, Id::unique(("monter", part)), if parts[0] == part { tr!("Descendre") } else { tr!("Monter") }, Kind::Plain) {
                     self.raise(part, parts);
                 }
                 // Le curseur arrive sur une tuile, pas sur ce bouton.
@@ -341,51 +351,70 @@ impl App {
                     self.cfg.sort = self.cfg.sort.next();
                     self.save();
                 }
-                if self.ux.field(ui, field, Id::unique("recherche"), &mut self.search, "Rechercher un jeu", 60) && first.is_some() {
+                if self.ux.field(ui, field, Id::unique("recherche"), &mut self.search, tr!("Rechercher un jeu"), 60) && first.is_some() {
                     self.ux.refocus = first;
                 }
                 if first.is_none() && !self.search.is_empty() {
                     let at = rect.center_bottom() + vec2(0.0, 70.0);
-                    text(ui.painter(), at, Align2::CENTER_CENTER, "Aucun jeu ne correspond", 17.0, true, self.ux.pal.muted, rect.width());
+                    text(ui.painter(), at, Align2::CENTER_CENTER, tr!("Aucun jeu ne correspond"), 17.0, true, self.ux.pal.muted, rect.width());
                 }
             }
             Cell::Console(console, count) => self.console_tile(ui, rect, console, count),
             Cell::Welcome => {
                 let (p, pal) = (ui.painter(), self.ux.pal);
-                let title = text(p, rect.min + vec2(4.0, 0.0), Align2::LEFT_TOP, "Bienvenue dans Decompii", 25.0, true, pal.text, rect.width() - 24.0);
-                let body = "Tes jeux 3DS et GameCube recompilés pour ton PC, sans émulateur. Dépose tes copies dans le dossier Jeux de Decompii, ou ajoute le tien.";
+                let title = text(p, rect.min + vec2(4.0, 0.0), Align2::LEFT_TOP, tr!("Bienvenue dans Decompii"), 25.0, true, pal.text, rect.width() - 24.0);
+                let body = if cfg!(target_os = "android") {
+                    tr!("Tes jeux 3DS recompilés pour cette console, sans émulateur.")
+                } else {
+                    tr!("Tes jeux 3DS et GameCube recompilés pour ton PC, sans émulateur. Dépose tes copies dans le dossier Jeux de Decompii, ou ajoute le tien.")
+                };
                 paragraph(p, title.left_bottom() + vec2(0.0, 6.0), body, 15.0, false, pal.muted, rect.width() - 24.0, 3);
                 let at = Rect::from_min_size(rect.left_bottom() + vec2(4.0, -42.0), vec2(230.0, 40.0));
-                if self.ux.button(ui, at, Id::unique("ouvrir jeux"), "Ouvrir le dossier Jeux", Kind::Primary) {
+                #[cfg(target_os = "android")]
+                if games.is_empty() {
+                    if self.ux.button(ui, at, Id::unique("ouvrir jeux"), tr!("Ajouter des jeux"), Kind::Primary) {
+                        self.open_engine();
+                    }
+                } else if self.ux.button(ui, at, Id::unique("voir jeux"), tr!("Voir mes jeux"), Kind::Primary) {
+                    self.switch(Tab::Games);
+                }
+                #[cfg(not(target_os = "android"))]
+                if self.ux.button(ui, at, Id::unique("ouvrir jeux"), tr!("Ouvrir le dossier Jeux"), Kind::Primary) {
                     self.open_games_dir();
                 }
             }
             Cell::AddFolder => {
-                if self.action_tile(ui, rect, "Ajouter un dossier de jeux", TEAL, "+") {
+                #[cfg(target_os = "android")]
+                if self.action_tile(ui, rect, tr!("Ajouter des jeux"), TEAL, "+") {
+                    self.open_engine();
+                }
+                #[cfg(not(target_os = "android"))]
+                if self.action_tile(ui, rect, tr!("Ajouter un dossier de jeux"), TEAL, "+") {
                     self.pick(Pick::Games);
                 }
             }
             Cell::BigPicture => {
-                if self.action_tile(ui, rect, "Passer en Big Picture", ui::IRIS, "TV") {
+                if self.action_tile(ui, rect, tr!("Passer en Big Picture"), ui::IRIS, "TV") {
                     self.toggle_big();
                 }
             }
             Cell::ToEngines => {
-                if self.action_tile(ui, rect, "Installer les moteurs", CORAL, ">") {
+                if self.action_tile(ui, rect, tr!("Installer les moteurs"), CORAL, ">") {
                     self.switch(Tab::Engines);
                 }
             }
             Cell::Update(engine, tag) => {
-                if self.action_tile(ui, rect, &format!("Mise à jour {} {tag}", engine.id), AMBER, "!") {
+                if self.action_tile(ui, rect, &tr!("Mise à jour {0} {1}", engine.id, tag), AMBER, "!") {
                     self.switch(Tab::Engines);
                 }
             }
         }
     }
 
+    #[cfg(not(target_os = "android"))]
     fn open_games_dir(&mut self) {
         if let Err(e) = open_folder(&self.cfg.games_dir(&self.dir)) {
-            self.toast(format!("Dossier inaccessible : {e}"));
+            self.toast(tr!("Dossier inaccessible : {0}", e));
         }
     }
 
@@ -440,7 +469,7 @@ impl App {
 
     fn console_tile(&mut self, ui: &Ui, rect: Rect, console: &'static Engine, count: usize) {
         let plural = if count > 1 { "x" } else { "" };
-        let (r, clicked, focus) = self.tile(ui, rect, Id::unique(("console", console.id)), &format!("{}  ·  {count} jeu{plural}", console.console));
+        let (r, clicked, focus) = self.tile(ui, rect, Id::unique(("console", console.id)), &tr!("{0}  ·  {1} jeu{2}", console.console, count, plural));
         let (p, color) = (ui.painter(), rgb(console.color));
         gradient(p, r, RADIUS, [color.lerp_to_gamma(Color32::WHITE, 0.22), color.lerp_to_gamma(Color32::BLACK, 0.16)]);
         self.logo(p, Rect::from_min_max(r.min + vec2(26.0, 18.0), r.max - vec2(26.0, 42.0)), console);
@@ -484,7 +513,7 @@ impl App {
     /// Le nom d'un jeu, et des amis qui y jouent : l'anneau et les lecteurs d'écran le disent.
     fn called(&self, game: &Game) -> String {
         let names: Vec<&str> = self.on(game).map(|(_, f)| f.name.as_str()).collect();
-        if names.is_empty() { game.title.clone() } else { format!("{}  ·  {} y joue{}", game.title, names.join(", "), if names.len() > 1 { "nt" } else { "" }) }
+        if names.is_empty() { game.title.clone() } else { tr!("{0}  ·  {1} y joue{2}", game.title, names.join(", "), if names.len() > 1 { "nt" } else { "" }) }
     }
 
     fn on(&self, game: &Game) -> impl Iterator<Item = &(EndpointId, Friend)> {
@@ -502,10 +531,17 @@ impl App {
         }
     }
 
+    /// Avec deux écrans, le titre du jeu choisi est déjà sur l'autre : en bas, rien que les jaquettes.
+    fn caption(&self) -> f32 {
+        if self.dual && matches!(self.tab, Tab::Home | Tab::Games) { 0.0 } else { CAPTION }
+    }
+
     fn game_tile(&mut self, ui: &Ui, rect: Rect, game: &Game, kind: &str) {
-        let (cover, caption) = rect.split_top_bottom_at_y(rect.bottom() - CAPTION);
+        let (cover, caption) = rect.split_top_bottom_at_y(rect.bottom() - self.caption());
         let id = Id::unique((kind, &game.key));
-        let (r, clicked, focus) = self.tile(ui, cover, id, &self.called(game));
+        // Le même jeu peut être sur les deux écrans : celui que la manette ne vise pas prend un autre nom.
+        let name = if self.ux.fenced { id.with("dessous") } else { id };
+        let (r, clicked, focus) = self.tile(ui, cover, name, &self.called(game));
         if clicked {
             self.opened_from = Some(id);
             match self.tab {
@@ -521,21 +557,23 @@ impl App {
         let pal = self.ux.pal;
         let p = ui.painter();
         let wall = self.artwork(p, r, 14.0, game);
-        let ink = if focus { pal.ink(pal.accent) } else { pal.text };
-        let title = text(p, caption.min + vec2(2.0, 9.0), Align2::LEFT_TOP, &game.title, 14.5, true, ink, caption.width() - 4.0);
-        let chip = Rect::from_min_size(title.left_bottom() + vec2(0.0, 3.0), vec2(12.0 + game.engine.short.len() as f32 * 7.2, 17.0));
-        p.rect_filled(chip, 7.0, rgb(game.engine.color));
-        text(p, chip.center(), Align2::CENTER_CENTER, game.engine.short, 10.0, true, Color32::WHITE, chip.width());
-        let played = match (self.tab, self.mods_size(game)) {
-            (Tab::Mods, 0) => "Aucun mod installé".into(),
-            (Tab::Mods, n) => format!("{} de mods", size(n)),
-            (Tab::Music, _) => match self.songs(&game.key).len() {
-                1 => "1 musique".into(),
-                n => format!("{n} musiques"),
-            },
-            _ => self.cfg.stats.get(&game.key).filter(|s| s.last > 0).map_or("Jamais joué".into(), |s| duration(s.secs)),
-        };
-        text(p, chip.right_center() + vec2(7.0, 0.0), Align2::LEFT_CENTER, &played, 12.0, false, pal.muted, caption.right() - chip.right() - 9.0);
+        if caption.height() > 0.0 {
+            let ink = if focus { pal.ink(pal.accent) } else { pal.text };
+            let title = text(p, caption.min + vec2(2.0, 9.0), Align2::LEFT_TOP, &game.title, 14.5, true, ink, caption.width() - 4.0);
+            let chip = Rect::from_min_size(title.left_bottom() + vec2(0.0, 3.0), vec2(12.0 + game.engine.short.len() as f32 * 7.2, 17.0));
+            p.rect_filled(chip, 7.0, rgb(game.engine.color));
+            text(p, chip.center(), Align2::CENTER_CENTER, game.engine.short, 10.0, true, Color32::WHITE, chip.width());
+            let played = match (self.tab, self.mods_size(game)) {
+                (Tab::Mods, 0) => tr!("Aucun mod installé").into(),
+                (Tab::Mods, n) => tr!("{0} de mods", size(n)),
+                (Tab::Music, _) => match self.songs(&game.key).len() {
+                    1 => tr!("1 musique").into(),
+                    n => tr!("{0} musiques", n),
+                },
+                _ => self.cfg.stats.get(&game.key).filter(|s| s.last > 0).map_or(tr!("Jamais joué").into(), |s| duration(s.secs)),
+            };
+            text(p, chip.right_center() + vec2(7.0, 0.0), Align2::LEFT_CENTER, &played, 12.0, false, pal.muted, caption.right() - chip.right() - 9.0);
+        }
         if self.cfg.favourites.contains(&game.key) {
             let c = r.right_top() + vec2(-19.0, 18.0);
             p.circle_filled(c, 13.0, Color32::from_black_alpha(150));
@@ -552,7 +590,7 @@ impl App {
     }
 
     fn resume_tile(&mut self, ui: &Ui, rect: Rect, game: &Game) {
-        let (r, clicked, focus) = self.tile(ui, rect, Id::unique(("jeu", &game.key)), &format!("Reprendre {}", self.called(game)));
+        let (r, clicked, focus) = self.tile(ui, rect, Id::unique(("jeu", &game.key)), &tr!("Reprendre {0}", self.called(game)));
         if clicked {
             self.opened_from = None;
         }
@@ -573,7 +611,7 @@ impl App {
         text(p, title.left_bottom() + vec2(0.0, 4.0), Align2::LEFT_TOP, &duration(played), 13.0, false, Color32::from_white_alpha(220), width);
         let pill = Rect::from_min_size(pos2(x, r.bottom() - 46.0), vec2(116.0, 32.0));
         p.rect_filled(pill, 16.0, Color32::from_white_alpha(235));
-        text(p, pill.center(), Align2::CENTER_CENTER, "Reprendre", 14.0, true, DARK_INK, 110.0);
+        text(p, pill.center(), Align2::CENTER_CENTER, tr!("Reprendre"), 14.0, true, DARK_INK, 110.0);
         self.faces(p, r, game);
         if focus {
             self.next_wall = Some(wall);
@@ -590,7 +628,7 @@ impl App {
         scroll(ui, area, "stockage", |ui, space| {
             let p = ui.painter().clone();
             let Some(usage) = usage else {
-                text(&p, space.center(), Align2::CENTER_CENTER, "Mesure de la place…", 19.0, true, pal.muted, space.width());
+                text(&p, space.center(), Align2::CENTER_CENTER, tr!("Mesure de la place…"), 19.0, true, pal.muted, space.width());
                 return;
             };
             let mut y = space.top();
@@ -598,9 +636,9 @@ impl App {
                 let r = Rect::from_min_size(pos2(space.left(), y), vec2(space.width(), 74.0));
                 y += 84.0;
                 gradient(&p, r, 22.0, pal.plate);
-                text(&p, r.min + vec2(20.0, 14.0), Align2::LEFT_TOP, &format!("Disque {}", d.name), 17.0, true, pal.text, 300.0);
+                text(&p, r.min + vec2(20.0, 14.0), Align2::LEFT_TOP, &if d.name.is_empty() { tr!("Disque interne").into() } else { tr!("Disque {0}", d.name) }, 17.0, true, pal.text, 300.0);
                 let color = if d.free < d.total / 10 { CORAL } else { GREEN };
-                let free = format!("{} libres sur {}", size(d.free), size(d.total));
+                let free = tr!("{0} libres sur {1}", size(d.free), size(d.total));
                 text(&p, r.right_top() + vec2(-20.0, 15.0), Align2::RIGHT_TOP, &free, 15.0, true, color, 500.0);
                 let bar = Rect::from_min_max(r.min + vec2(20.0, 46.0), r.max - vec2(20.0, 14.0));
                 let used = (d.total - d.free) as f32 / d.total as f32;
@@ -610,9 +648,10 @@ impl App {
             let mut sum = [0; 4];
             usage.values().for_each(|u| (0..4).for_each(|i| sum[i] += u.parts()[i]));
             let line = y + 15.0;
-            let all = format!("Tes jeux : {}", size(sum.iter().sum()));
+            let all = tr!("Tes jeux : {0}", size(sum.iter().sum()));
             let mut x = text(&p, pos2(space.left() + 4.0, line), Align2::LEFT_CENTER, &all, 17.0, true, pal.text, 300.0).right() + 28.0;
             for ((name, color), bytes) in PARTS.into_iter().zip(sum) {
+                let name = t(name);
                 p.circle_filled(pos2(x, line), 6.0, color);
                 x = text(&p, pos2(x + 13.0, line), Align2::LEFT_CENTER, &format!("{name}  {}", size(bytes)), 13.0, false, pal.muted, 260.0).right() + 26.0;
             }
@@ -641,12 +680,12 @@ impl App {
             let width = right - 110.0 - x;
             text(p, pos2(x, r.top() + 10.0), Align2::LEFT_TOP, &game.title, 16.0, true, pal.text, width);
             if asking {
-                self.ux.spoken = format!("Supprimer {} pour {} ? Le jeu sera recompilé.", size(u.freeable()), game.title);
+                self.ux.spoken = tr!("Supprimer {0} pour {1} ? Le jeu sera recompilé.", size(u.freeable()), game.title);
             }
             let (detail, ink) = if asking {
-                (format!("Supprimer {} ? Copie, sauvegardes et mods restent ; le jeu sera recompilé.", size(u.freeable())), pal.ink(CORAL))
+                (tr!("Supprimer {0} ? Copie, sauvegardes et mods restent ; le jeu sera recompilé.", size(u.freeable())), pal.ink(CORAL))
             } else {
-                let named = ["copie", "compilé", "disque converti", "mods"].into_iter().zip(u.parts()).filter(|(_, n)| *n > 0);
+                let named = [tr!("copie"), tr!("compilé"), tr!("disque converti"), tr!("mods")].into_iter().zip(u.parts()).filter(|(_, n)| *n > 0);
                 (named.map(|(name, n)| format!("{name} {}", size(n))).collect::<Vec<_>>().join("  ·  "), pal.muted)
             };
             text(p, pos2(x, r.top() + 32.0), Align2::LEFT_TOP, &detail, 13.0, asking, ink, width);
@@ -659,20 +698,20 @@ impl App {
         }
         let id = |what: &str| Id::unique(("place", what, &game.key));
         if self.freeing.as_ref() == Some(&game.key) {
-            text(ui.painter(), slot(1.0).center(), Align2::CENTER_CENTER, "En cours…", 14.0, true, pal.ink(pal.second), 124.0);
+            text(ui.painter(), slot(1.0).center(), Align2::CENTER_CENTER, tr!("En cours…"), 14.0, true, pal.ink(pal.second), 124.0);
         } else if asking {
-            if self.ux.button(ui, slot(2.0), id("libérer"), "Annuler", Kind::Plain) {
+            if self.ux.button(ui, slot(2.0), id("libérer"), tr!("Annuler"), Kind::Plain) {
                 self.confirm = None;
             }
-            if self.ux.button(ui, slot(1.0), id("confirmer"), "Supprimer", Kind::Primary) {
+            if self.ux.button(ui, slot(1.0), id("confirmer"), tr!("Supprimer"), Kind::Primary) {
                 self.confirm = None;
                 self.free(game);
             }
         } else {
-            if self.cfg.engines.contains_key(game.engine.id) && self.ux.button(ui, slot(2.0), id("mods"), "Mods", Kind::Plain) {
+            if !cfg!(target_os = "android") && self.cfg.engines.contains_key(game.engine.id) && self.ux.button(ui, slot(2.0), id("mods"), tr!("Mods"), Kind::Plain) {
                 self.open_mods(game);
             }
-            if u.freeable() > 0 && self.ux.button(ui, slot(1.0), id("libérer"), "Libérer", Kind::Plain) {
+            if u.freeable() > 0 && self.ux.button(ui, slot(1.0), id("libérer"), tr!("Libérer"), Kind::Plain) {
                 self.confirm = Some(game.key.clone());
             }
         }
@@ -684,18 +723,19 @@ impl App {
         gradient(ui.painter(), r, 22.0, pal.plate);
         let button = Rect::from_min_size(pos2(r.right() - 182.0, r.center().y - 21.0), vec2(170.0, 42.0));
         let (note, ready) = match &self.update {
-            updating::State::Looking => ("Recherche d'une nouvelle version…".into(), false),
-            updating::State::Current => ("À jour. Les nouvelles versions s'installent toutes seules.".into(), false),
-            updating::State::Ready(version) => (format!("La version {version} est installée, il ne manque qu'un redémarrage."), true),
+            updating::State::Looking => (tr!("Recherche d'une nouvelle version…").into(), false),
+            updating::State::Current => (tr!("À jour. Les nouvelles versions s'installent toutes seules.").into(), false),
+            updating::State::Ready(version) => (tr!("La version {0} est installée, il ne manque qu'un redémarrage.", version), true),
+            updating::State::Failed(_) if cfg!(target_os = "android") => (tr!("Installé avec le moteur : une nouvelle version est un nouvel APK.").into(), false),
             updating::State::Failed(e) => (e.clone(), false),
         };
         let name = text(ui.painter(), r.left_top() + vec2(24.0, 10.0), Align2::LEFT_TOP, &format!("Decompii {}", updating::VERSION), 17.0, true, if ready { AMBER } else { pal.text }, 260.0);
         text(ui.painter(), name.left_bottom() + vec2(0.0, 1.0), Align2::LEFT_TOP, &note, 13.0, false, pal.muted, button.left() - name.left() - 16.0);
         if ready {
-            if self.ux.button(ui, button, Id::unique("redémarrer"), "Redémarrer", Kind::Primary) {
+            if self.ux.button(ui, button, Id::unique("redémarrer"), tr!("Redémarrer"), Kind::Primary) {
                 self.restart();
             }
-        } else if self.ux.button(ui, button, Id::unique("nouveautés"), "Nouveautés", Kind::Plain) {
+        } else if self.ux.button(ui, button, Id::unique("nouveautés"), tr!("Nouveautés"), Kind::Plain) {
             self.ctx.open_url(OpenUrl::new_tab(format!("https://github.com/{}/releases", updating::REPO)));
         }
     }
@@ -711,47 +751,52 @@ impl App {
         let (x, width) = (badge.right() + 18.0, r.right() - badge.right() - 42.0);
         let name = text(&p, pos2(x, badge.top() + 2.0), Align2::LEFT_TOP, engine.id, 25.0, true, pal.text, width);
         let console = text(&p, name.left_bottom(), Align2::LEFT_TOP, engine.console, 15.0, true, pal.ink(pal.second), width);
-        paragraph(&p, console.left_bottom() + vec2(0.0, 4.0), engine.about, 13.0, false, pal.muted, width, 2);
+        paragraph(&p, console.left_bottom() + vec2(0.0, 4.0), t(engine.about), 13.0, false, pal.muted, width, 2);
 
         let (left, width) = (r.left() + 24.0, r.width() - 48.0);
         let installed = self.cfg.engines.get(engine.id).cloned();
         let release = self.releases.get(engine.id).cloned().flatten();
         let update = self.update_of(engine).is_some();
         let version = match &installed {
-            None => "Pas encore installé".to_string(),
-            Some(i) => format!("Version {}", i.version),
+            None => tr!("Pas encore installé").to_string(),
+            Some(i) => tr!("Version {0}", i.version),
         };
         let mut note = match (&release, &installed) {
-            (None, _) => "Recherche de la dernière version…".into(),
+            _ if cfg!(target_os = "android") => tr!("Fourni avec Decompii. Son menu ajoute des jeux depuis un PC ou un téléphone, et règle l'image et les codes.").into(),
+            (None, _) => tr!("Recherche de la dernière version…").into(),
             (Some(Err(e)), _) => e.clone(),
-            (Some(Ok(rel)), Some(_)) if update => format!("{} est disponible. Tes jeux, sauvegardes et mods sont conservés.", rel.tag),
-            (Some(Ok(_)), Some(_)) => "À jour.".into(),
-            (Some(Ok(rel)), None) if rel.package.is_some() => format!("{} : paquet vérifié par son empreinte SHA-256.", rel.tag),
-            (Some(Ok(rel)), None) => format!("{} : sources prises sur GitHub, compilées au premier jeu.", rel.tag),
+            (Some(Ok(rel)), Some(_)) if update => tr!("{0} est disponible. Tes jeux, sauvegardes et mods sont conservés.", rel.tag),
+            (Some(Ok(_)), Some(_)) => tr!("À jour.").into(),
+            (Some(Ok(rel)), None) if rel.package.is_some() => tr!("{0} : paquet vérifié par son empreinte SHA-256.", rel.tag),
+            (Some(Ok(rel)), None) => tr!("{0} : sources prises sur GitHub, compilées au premier jeu.", rel.tag),
         };
         if let Some(missing) = self.missing.get(engine.id).filter(|m| !m.is_empty()) {
-            note += &format!(" Il manque sur ce PC : {}.", missing.join(", "));
+            note += &tr!(" Il manque sur ce PC : {0}.", missing.join(", "));
         }
         let title = text(&p, pos2(left, badge.bottom() + 24.0), Align2::LEFT_TOP, &version, 19.0, true, if update { AMBER } else { pal.text }, width);
         let at = title.left_bottom() + vec2(0.0, 8.0);
         let mut flow = Flow { at: pos2(left, badge.bottom() + 158.0), left, width };
         let id = |what: &str| Id::unique(("moteur", engine.id, what));
         if let Some(&share) = self.installs.get(engine.id) {
-            let label = if share > 0.0 && share < 1.0 { format!("Téléchargement  {:.0} %", share * 100.0) } else { "Installation…".into() };
+            let label = if share > 0.0 && share < 1.0 { tr!("Téléchargement  {0} %", format!("{:.0}", share * 100.0)) } else { tr!("Installation…").into() };
             progress_bar(&p, at + vec2(0.0, 6.0), width, (share > 0.0 && share < 1.0).then_some(share), &label, &pal);
         } else {
             paragraph(&p, at, &note, 14.0, false, pal.muted, width, 4);
             if let Some(Ok(rel)) = release
                 && (installed.is_none() || update)
             {
-                let verb = if update { "Mettre à jour" } else { "Installer" };
+                let verb = if update { tr!("Mettre à jour") } else { tr!("Installer") };
                 let label = rel.package.as_ref().map_or(verb.into(), |(a, _)| format!("{verb}  ·  {}", size(a.size)));
                 if flow.button(self, ui, id("installer"), &label, Kind::Primary) {
                     self.install(engine, rel);
                 }
             }
         }
-        if flow.button(self, ui, id("page"), "Nouveautés sur GitHub", Kind::Plain) {
+        #[cfg(target_os = "android")]
+        if flow.button(self, ui, id("menu"), tr!("Ouvrir son menu"), Kind::Primary) {
+            self.open_engine();
+        }
+        if flow.button(self, ui, id("page"), tr!("Nouveautés sur GitHub"), Kind::Plain) {
             self.ctx.open_url(OpenUrl::new_tab(format!("https://github.com/{}/releases", engine.repo)));
         }
     }
@@ -780,14 +825,14 @@ impl App {
             if friends.is_empty() {
                 let c = space.center() - vec2(0.0, 50.0);
                 ui::icon(ui.painter(), c, 34.0, ui::Icon::Smile, pal.muted);
-                text(ui.painter(), c + vec2(0.0, 66.0), Align2::CENTER_CENTER, "Pas encore d'amis ici", 20.0, true, pal.text, space.width());
-                let hint = "Échangez vos codes, puis passez tous les deux en ligne.";
+                text(ui.painter(), c + vec2(0.0, 66.0), Align2::CENTER_CENTER, tr!("Pas encore d'amis ici"), 20.0, true, pal.text, space.width());
+                let hint = tr!("Échangez vos codes, puis passez tous les deux en ligne.");
                 text(ui.painter(), c + vec2(0.0, 94.0), Align2::CENTER_CENTER, hint, 14.0, false, pal.muted, space.width());
             }
             let asking: Vec<EndpointId> = friends.iter().filter(|(_, f)| f.state == State::Incoming).map(|(id, _)| *id).collect();
             let top = if asking.len() > 2 { 54.0 } else { 0.0 };
             if top > 0.0 {
-                let label = format!("Refuser les {} demandes", asking.len());
+                let label = tr!("Refuser les {0} demandes", asking.len());
                 if self.ux.button(ui, Rect::from_min_size(space.min, vec2(280.0, 42.0)), Id::unique("tout refuser"), &label, Kind::Plain) {
                     asking.iter().for_each(|id| self.social.refuse(*id));
                 }
@@ -801,37 +846,37 @@ impl App {
                 let shared = friend.status().cloned().unwrap_or_default();
                 let now = shared.playing.as_ref().map(|title| {
                     let known = shared.games.iter().find(|g| g.title == *title);
-                    known.map_or(format!("Joue à {title}"), |g| format!("Joue à {title}  ·  {}", record(g.secs, g.done, g.total)))
+                    known.map_or(tr!("Joue à {0}", title), |g| tr!("Joue à {0}  ·  {1}", title, record(g.secs, g.done, g.total)))
                 });
                 let (status, dot) = match (friend.state, now) {
-                    (State::Incoming, _) => ("Veut être ton ami".to_string(), CORAL),
-                    (State::Outgoing | State::Refused, _) => ("En attente de sa réponse".into(), AMBER),
+                    (State::Incoming, _) => (tr!("Veut être ton ami").to_string(), CORAL),
+                    (State::Outgoing | State::Refused, _) => (tr!("En attente de sa réponse").into(), AMBER),
                     (State::Friend, Some(now)) => (now, TEAL),
-                    (State::Friend, None) if friend.online() => ("En ligne".into(), GREEN),
-                    (State::Friend, None) => ("Hors ligne".into(), pal.muted),
+                    (State::Friend, None) if friend.online() => (tr!("En ligne").into(), GREEN),
+                    (State::Friend, None) => (tr!("Hors ligne").into(), pal.muted),
                 };
                 p.circle_filled(r.left_center() + vec2(86.0, 1.0), 5.0, dot);
                 let room = r.width() - 98.0 - 140.0;
                 text(p, r.left_center() + vec2(98.0, 1.0), Align2::LEFT_CENTER, &status, 13.0, false, pal.text, if friend.state == State::Incoming { room - 122.0 } else { room });
                 let recent: Vec<String> = shared.games.iter().filter(|g| Some(&g.title) != shared.playing.as_ref()).take(2).map(|g: &Played| format!("{} ({})", g.title, record(g.secs, g.done, g.total))).collect();
                 if !recent.is_empty() {
-                    text(p, r.left_center() + vec2(80.0, 24.0), Align2::LEFT_CENTER, &format!("Récemment : {}", recent.join(", ")), 12.5, false, pal.muted, room + 18.0);
+                    text(p, r.left_center() + vec2(80.0, 24.0), Align2::LEFT_CENTER, &tr!("Récemment : {0}", recent.join(", ")), 12.5, false, pal.muted, room + 18.0);
                 }
                 let slot = |n: f32| Rect::from_min_size(pos2(r.right() - 6.0 - n * 122.0, r.center().y - 20.0), vec2(112.0, 40.0));
                 if friend.state == State::Incoming {
-                    if self.ux.button(ui, slot(2.0), Id::unique(("accepter", id)), "Accepter", Kind::Primary) {
+                    if self.ux.button(ui, slot(2.0), Id::unique(("accepter", id)), tr!("Accepter"), Kind::Primary) {
                         self.social.accept(*id);
                     }
-                    if self.ux.button(ui, slot(1.0), Id::unique(("retirer", id)), "Refuser", Kind::Plain) {
+                    if self.ux.button(ui, slot(1.0), Id::unique(("retirer", id)), tr!("Refuser"), Kind::Plain) {
                         self.social.refuse(*id);
-                        self.toast(format!("{} est refusé. Pour changer d'avis, ajoute son code", friend.name));
+                        self.toast(tr!("{0} est refusé. Pour changer d'avis, ajoute son code", friend.name));
                     }
                 } else if friend.state == State::Outgoing {
-                    if self.ux.button(ui, slot(1.0), Id::unique(("retirer", id)), "Annuler", Kind::Plain) {
+                    if self.ux.button(ui, slot(1.0), Id::unique(("retirer", id)), tr!("Annuler"), Kind::Plain) {
                         self.social.remove(*id);
                     }
                 } else {
-                    let (label, kind) = unread.get(id).map_or(("Message".into(), Kind::Plain), |n| (format!("{n} non lu{}", if *n > 1 { "s" } else { "" }), Kind::Primary));
+                    let (label, kind) = unread.get(id).map_or((tr!("Message").into(), Kind::Plain), |n| (tr!("{0} non lu{1}", n, if *n > 1 { "s" } else { "" }), Kind::Primary));
                     if self.ux.button(ui, slot(1.0), Id::unique(("discuter", id)), &label, kind) {
                         self.open_chat(*id);
                     }
@@ -849,54 +894,57 @@ impl App {
         self.portrait(&ui.painter().clone(), face, 38.0, self.social.id().as_bytes(), look.as_deref(), false);
         let name_rect = Rect::from_min_max(face + vec2(52.0, -38.0), pos2(area.right(), face.y - 1.0));
         let edit = Rect::from_min_max(face + vec2(52.0, 6.0), pos2(area.right(), face.y + 38.0));
-        if self.ux.button(ui, edit, Id::unique("modifier mii"), if look.is_some() { "Modifier mon Mii" } else { "Créer mon Mii" }, Kind::Plain) {
+        if self.ux.button(ui, edit, Id::unique("modifier mii"), if look.is_some() { tr!("Modifier mon Mii") } else { tr!("Créer mon Mii") }, Kind::Plain) {
             self.open_atelier(false);
         }
-        if self.ux.field(ui, name_rect, Id::unique("pseudo"), &mut self.cfg.name, "Ton pseudo", crate::mii::MAX_NAME) {
+        if self.ux.field(ui, name_rect, Id::unique("pseudo"), &mut self.cfg.name, tr!("Ton pseudo"), crate::mii::MAX_NAME) {
             self.save();
             self.rename_mii();
             self.tell_friends();
         }
 
         let (status, color) = match self.social.net() {
-            Net::Off => ("Hors ligne : rien ne circule".to_string(), pal.muted),
-            Net::Starting => ("Connexion…".into(), AMBER),
-            Net::On => ("En ligne, sans serveur central".into(), GREEN),
+            Net::Off => (tr!("Hors ligne : rien ne circule").to_string(), pal.muted),
+            Net::Starting => (tr!("Connexion…").into(), AMBER),
+            Net::On => (tr!("En ligne, sans serveur central").into(), GREEN),
             Net::Failed(e) => (e, CORAL),
         };
         let line = row(88.0, 20.0).left_center();
         ui.painter().circle_filled(line + vec2(8.0, 0.0), 6.0, color);
         text(ui.painter(), line + vec2(24.0, 0.0), Align2::LEFT_CENTER, &status, 14.0, true, pal.text, area.width() - 24.0);
-        let (label, kind) = if self.cfg.online { ("Passer hors ligne", Kind::Plain) } else { ("Passer en ligne", Kind::Primary) };
+        let (label, kind) = if self.cfg.online { (tr!("Passer hors ligne"), Kind::Plain) } else { (tr!("Passer en ligne"), Kind::Primary) };
         if self.ux.button(ui, row(120.0, 42.0), Id::unique("en ligne"), label, kind) {
             self.cfg.online = !self.cfg.online;
             self.save();
             self.go_online();
         }
 
-        text(ui.painter(), row(188.0, 20.0).min, Align2::LEFT_TOP, "Mon code ami", 15.0, true, pal.text, area.width());
+        text(ui.painter(), row(188.0, 20.0).min, Align2::LEFT_TOP, tr!("Mon code ami"), 15.0, true, pal.text, area.width());
         let code = self.social.code();
         paragraph(ui.painter(), row(212.0, 40.0).min, &code, 13.0, false, pal.muted, area.width(), 2);
-        if self.ux.button(ui, row(256.0, 42.0), Id::unique("copier"), "Copier mon code", Kind::Plain) {
+        if self.ux.button(ui, row(256.0, 42.0), Id::unique("copier"), tr!("Copier mon code"), Kind::Plain) {
             // egui ne dit pas si la copie a échoué.
             #[cfg(windows)]
             let copied = arboard::Clipboard::new().and_then(|mut c| c.set_text(code)).is_ok();
             #[cfg(not(windows))]
             let copied = {
+                #[cfg(target_os = "android")]
+                crate::android::call("copier", &[&code]);
+                #[cfg(not(target_os = "android"))]
                 self.ctx.copy_text(code);
                 true
             };
-            self.toast(if copied { "Code copié : envoie-le à ton ami en privé" } else { "Windows refuse la copie : réessaie, ou recopie le code à la main" });
+            self.toast(if copied { tr!("Code copié : envoie-le à ton ami en privé") } else { tr!("Windows refuse la copie : réessaie, ou recopie le code à la main") });
         }
 
-        text(ui.painter(), row(324.0, 20.0).min, Align2::LEFT_TOP, "Ajouter un ami", 15.0, true, pal.text, area.width());
-        self.ux.field(ui, row(350.0, 44.0), Id::unique("code ami"), &mut self.friend_code, "Colle son code ici", 120);
-        if self.ux.button(ui, row(406.0, 42.0), Id::unique("ajouter"), "Envoyer la demande", Kind::Primary) {
+        text(ui.painter(), row(324.0, 20.0).min, Align2::LEFT_TOP, tr!("Ajouter un ami"), 15.0, true, pal.text, area.width());
+        self.ux.field(ui, row(350.0, 44.0), Id::unique("code ami"), &mut self.friend_code, tr!("Colle son code ici"), 120);
+        if self.ux.button(ui, row(406.0, 42.0), Id::unique("ajouter"), tr!("Envoyer la demande"), Kind::Primary) {
             match self.social.add(&self.friend_code) {
                 Ok(()) => {
                     self.friend_code.clear();
-                    let online = "La demande partira dès que ton ami sera joignable";
-                    self.toast(if self.cfg.online { online } else { "Demande prête : passe en ligne pour l'envoyer" });
+                    let online = tr!("La demande partira dès que ton ami sera joignable");
+                    self.toast(if self.cfg.online { online } else { tr!("Demande prête : passe en ligne pour l'envoyer") });
                 }
                 Err(e) => self.toast(e),
             }
@@ -907,7 +955,7 @@ impl App {
         let pal = self.ux.pal;
         let mut y = space.top();
         if self.news.is_empty() {
-            y = text(ui.painter(), space.min, Align2::LEFT_TOP, "Rien depuis l'ouverture de Decompii.", 15.0, false, pal.muted, space.width()).bottom();
+            y = text(ui.painter(), space.min, Align2::LEFT_TOP, tr!("Rien depuis l'ouverture de Decompii."), 15.0, false, pal.muted, space.width()).bottom();
         }
         for (i, (words, at)) in self.news.clone().iter().enumerate().rev() {
             let ink = FontId::proportional(15.0);
@@ -942,66 +990,99 @@ impl App {
             y += 76.0;
             gradient(ui.painter(), r, 20.0, pal.plate);
             text(ui.painter(), r.left_center() + vec2(22.0, -11.0), Align2::LEFT_CENTER, title, 16.0, true, pal.text, 500.0);
-            text(ui.painter(), r.left_center() + vec2(22.0, 12.0), Align2::LEFT_CENTER, detail, 13.0, false, pal.muted, 780.0);
+            text(ui.painter(), r.left_center() + vec2(22.0, 12.0), Align2::LEFT_CENTER, detail, 13.0, false, pal.muted, (space.width() - 180.0).min(780.0));
             // Place du bouton, à droite.
             Rect::from_min_max(pos2(r.right() - 144.0, r.center().y - 20.0), pos2(r.right() - 14.0, r.center().y + 20.0))
         };
-        let on_off = |on| if on { ("Activé", Kind::Primary) } else { ("Désactivé", Kind::Plain) };
+        let on_off = |on| if on { (tr!("Activé"), Kind::Primary) } else { (tr!("Désactivé"), Kind::Plain) };
 
-        let slot = row(ui, "Apparence", "Thème, couleurs, fond, taille des jaquettes et contenu de l'accueil");
-        if self.ux.button(ui, slot, Id::unique("apparence"), "Personnaliser", Kind::Primary) {
+        let slot = row(ui, tr!("Apparence"), tr!("Thème, couleurs, fond, taille des jaquettes et contenu de l'accueil"));
+        if self.ux.button(ui, slot, Id::unique("apparence"), tr!("Personnaliser"), Kind::Primary) {
             self.switch(Tab::Settings);
             self.styling = true;
         }
-        let slot = row(ui, "Big Picture", "Plein écran et carrousel, pour la télé et la manette. F11 ou Select, de partout.");
+        #[cfg(target_os = "android")]
+        if self.dual {
+            let slot = row(ui, tr!("Choisir ses jeux"), tr!("Dans Decompii. Un jeu à deux écrans garde sa disposition."));
+            for (i, (name, up)) in [(tr!("En haut"), true), (tr!("En bas"), false)].into_iter().enumerate() {
+                let slot = slot.translate(vec2(i as f32 * 142.0 - 142.0, 0.0));
+                if self.ux.button(ui, slot, Id::unique(("écran", i)), name, if self.flipped == up { Kind::Primary } else { Kind::Plain }) && self.flipped != up {
+                    self.flipped = up;
+                    crate::android::call("ecrans", &[if up { "oui" } else { "" }]);
+                }
+            }
+        }
+        let slot = row(ui, "Big Picture", if cfg!(target_os = "android") { tr!("Tes jeux en grand, sur une rangée. Select, de partout.") } else { tr!("Plein écran et carrousel, pour la télé et la manette. F11 ou Select, de partout.") });
         let (label, kind) = on_off(self.cfg.big_picture);
         if self.ux.button(ui, slot, Id::unique("big picture"), label, kind) {
             self.toggle_big();
         }
-        let slot = row(ui, "Images en ligne", "Demande à GameTDB et Steam jaquettes et disques, à GameBanana la page des mods, à Mii Studio (Nintendo) le dessin des Mii");
+        let count = self.cfg.menu_songs.len();
+        let detail = match count {
+            0 => tr!("Choisis-les dans Musique : la maison à côté d'un morceau le fait tourner ici").into(),
+            n => tr!("{0} morceau{1} à toi, au hasard. Ajoutes-en dans Musique.", n, if n > 1 { "x" } else { "" }),
+        };
+        let slot = row(ui, tr!("Musique des menus"), &detail);
+        let (label, kind) = if count == 0 { (tr!("Choisir"), Kind::Primary) } else { on_off(self.cfg.style.music) };
+        if self.ux.button(ui, slot, Id::unique("musique des menus"), label, kind) {
+            if count == 0 {
+                self.switch(Tab::Music);
+            } else {
+                self.cfg.style.music ^= true;
+                self.save();
+            }
+        }
+        let slot = row(ui, tr!("Images en ligne"), if cfg!(target_os = "android") { tr!("Demande à GameTDB les jaquettes, et à Mii Studio (Nintendo) le dessin des Mii") } else { tr!("Demande à GameTDB et Steam jaquettes et disques, à GameBanana la page des mods, à Mii Studio (Nintendo) le dessin des Mii") });
         let (label, kind) = on_off(self.cfg.fetch_covers);
         if self.ux.button(ui, slot, Id::unique("jaquettes"), label, kind) {
             self.cfg.fetch_covers = !self.cfg.fetch_covers;
             self.covers.retain(|_, c| c.is_some());
             self.save();
         }
-        let slot = row(ui, "Partager mon activité", "Tes amis acceptés voient ton jeu en cours, tes temps de jeu et tes succès RetroAchievements.");
+        let slot = row(ui, tr!("Partager mon activité"), tr!("Tes amis acceptés voient ton jeu en cours, tes temps de jeu et tes succès RetroAchievements."));
         let (label, kind) = on_off(self.cfg.share);
         if self.ux.button(ui, slot, Id::unique("partage"), label, kind) {
             self.cfg.share = !self.cfg.share;
             self.save();
             self.tell_friends();
         }
-        let slot = row(ui, "Relais de secours", "Utiles si ta box bloque le direct ; ils ne voient que du chiffré. Sans eux, ton adresse IP est publiée.");
+        let slot = row(ui, tr!("Relais de secours"), tr!("Utiles si ta box bloque le direct ; ils ne voient que du chiffré. Sans eux, ton adresse IP est publiée."));
         let (label, kind) = on_off(self.cfg.relays);
         if self.ux.button(ui, slot, Id::unique("relais"), label, kind) {
             self.cfg.relays = !self.cfg.relays;
             self.save();
             self.go_online();
         }
-        let slot = row(ui, "Derniers messages", "Les annonces et les erreurs passées en haut de l'écran, en entier");
-        if self.ux.button(ui, slot, Id::unique("derniers messages"), "Relire", Kind::Plain) {
+        let slot = row(ui, tr!("Derniers messages"), tr!("Les annonces et les erreurs passées en haut de l'écran, en entier"));
+        if self.ux.button(ui, slot, Id::unique("derniers messages"), tr!("Relire"), Kind::Plain) {
             self.switch(Tab::Settings);
             self.reading = true;
         }
-        let slot = row(ui, "Dossier par défaut", &self.cfg.games_dir(&self.dir).to_string_lossy());
-        if self.ux.button(ui, slot, Id::unique("ouvrir jeux"), "Ouvrir", Kind::Plain) {
-            self.open_games_dir();
+        #[cfg(target_os = "android")]
+        if self.ux.button(ui, row(ui, tr!("Mes jeux et le moteur"), tr!("Ajouter des jeux, régler l'image, la langue et les codes : le menu de ctrnative")), Id::unique("menu moteur"), tr!("Ouvrir"), Kind::Primary) {
+            self.open_engine();
         }
-        let slot = row(ui, "Autres dossiers de jeux", "Tes copies : .3ds et .cci déchiffrés, disques GameCube .iso, .rvz, .zip…");
-        if self.ux.button(ui, slot, Id::unique("ajout dossier"), "Ajouter", Kind::Primary) {
-            self.pick(Pick::Games);
-        }
-        let slot = row(ui, "Dossiers du disque", "Facultatif : mettre ailleurs jeux compilés, disques convertis, mods ou copies de jeux");
-        if self.ux.button(ui, slot, Id::unique("dossiers"), "Choisir", Kind::Plain) {
-            self.open_places();
-        }
-        for dir in self.cfg.game_dirs.clone() {
-            let slot = row(ui, &dir.file_name().unwrap_or(dir.as_os_str()).to_string_lossy(), &dir.to_string_lossy());
-            if self.ux.button(ui, slot, Id::unique(("retirer dossier", &dir)), "Retirer", Kind::Plain) {
-                self.cfg.game_dirs.retain(|d| *d != dir);
-                self.save();
-                self.rescan();
+        #[cfg(not(target_os = "android"))]
+        {
+            let slot = row(ui, tr!("Dossier par défaut"), &self.cfg.games_dir(&self.dir).to_string_lossy());
+            if self.ux.button(ui, slot, Id::unique("ouvrir jeux"), tr!("Ouvrir"), Kind::Plain) {
+                self.open_games_dir();
+            }
+            let slot = row(ui, tr!("Autres dossiers de jeux"), tr!("Tes copies : .3ds et .cci déchiffrés, disques GameCube .iso, .rvz, .zip…"));
+            if self.ux.button(ui, slot, Id::unique("ajout dossier"), tr!("Ajouter"), Kind::Primary) {
+                self.pick(Pick::Games);
+            }
+            let slot = row(ui, tr!("Dossiers du disque"), tr!("Facultatif : mettre ailleurs jeux compilés, disques convertis, mods ou copies de jeux"));
+            if self.ux.button(ui, slot, Id::unique("dossiers"), tr!("Choisir"), Kind::Plain) {
+                self.open_places();
+            }
+            for dir in self.cfg.game_dirs.clone() {
+                let slot = row(ui, &dir.file_name().unwrap_or(dir.as_os_str()).to_string_lossy(), &dir.to_string_lossy());
+                if self.ux.button(ui, slot, Id::unique(("retirer dossier", &dir)), tr!("Retirer"), Kind::Plain) {
+                    self.cfg.game_dirs.retain(|d| *d != dir);
+                    self.save();
+                    self.rescan();
+                }
             }
         }
         ui.allocate_space(vec2(1.0, y - space.top() + 16.0));

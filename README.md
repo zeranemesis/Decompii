@@ -51,6 +51,12 @@ Les jeux 3DS et GameCube s'ouvrent en plein écran. Pour revenir à une fenêtre
 GameCube. La fiche d'un jeu en cours permet de l'arrêter : sa fenêtre est d'abord priée de se fermer, et l'arrêt forcé n'est
 proposé que s'il ne répond pas. **Voir le journal** ouvre ce que le moteur a écrit à la dernière partie, utile après un plantage.
 
+## Langues
+
+Decompii suit la langue du PC ou du téléphone : français, anglais, allemand, espagnol, italien, néerlandais, portugais, russe,
+japonais, coréen, chinois simplifié et traditionnel ; l'anglais sinon. Les titres des jeux 3DS suivent aussi, quand la cartouche
+les a. Une traduction à corriger : `langues/<code>.txt`, une ligne par texte, dans l'ordre de `langues/fr.txt`.
+
 ## Personnaliser
 
 **Réglages → Personnaliser** : thème sombre, clair ou celui de Windows, huit couples de couleurs, fond (jaquette floutée,
@@ -101,7 +107,8 @@ lui-même, avec les mêmes réponses rapides. Rien ne s'affiche pendant une part
 ## Amis, sans serveur central
 
 Ton code ami est une clé publique, créée sur ton PC. Les échanges vont directement d'un PC à l'autre, chiffrés
-([iroh](https://www.iroh.computer)). Tu es **hors ligne par défaut**.
+([iroh](https://www.iroh.computer)). Tu es **en ligne dès l'installation** ;
+**Amis → Passer hors ligne** coupe tout.
 
 - En ligne, ton adresse est publiée sous ta clé dans l'annuaire distribué de BitTorrent (Mainline DHT) pour que tes amis
   te trouvent. Un réseau d'entreprise peut signaler ce trafic.
@@ -111,6 +118,21 @@ Ton code ami est une clé publique, créée sur ton PC. Les échanges vont direc
 - Une demande refusée ne revient pas. Pour changer d'avis, ajoute toi-même le code de cette personne.
 - Seuls les amis que tu as acceptés voient ton activité ; **Réglages → Partager mon activité** la coupe.
 
+## Sur Android (AYN Thor)
+
+Installe `Decompii-android-arm64.apk`, sur la page des versions : il contient aussi ctrnative, et aucun jeu. Il remplace l'application
+ctrnative et garde ses jeux. Pour le fabriquer toi-même depuis un APK du moteur :
+
+```
+python android/apk.py moteur.apk AndroidManifest.xml decompii.apk
+```
+
+- Deux écrans : les jeux sur l'un ; sur l'autre la bannière animée du jeu avec son air, les fiches, les menus et les messages.
+  **Réglages → Choisir ses jeux** les intervertit. Les jeux à deux écrans gardent toujours leur disposition d'origine.
+- **Musique** : la maison à côté d'un morceau le fait tourner dans les menus. Il laisse la place à l'air du jeu choisi.
+- Pas de GameCube (dolnative n'a pas de version Android), ni de mods.
+- Une mise à jour de ctrnative seul, proposée par son menu, retire Decompii : réinstalle ensuite l'APK de Decompii. Tes jeux restent.
+
 ## Limites connues
 
 - **Mods GameCube** : la version publiée de dolnative n'a pas encore `tools/mods.py`. L'onglet s'ouvrira dès qu'une version l'aura.
@@ -118,9 +140,10 @@ Ton code ami est une clé publique, créée sur ton PC. Les échanges vont direc
   démarrage du jeu, donc un succès débloqué apparaît au lancement suivant.
 - **Juke-box** : les morceaux d'au moins 25 secondes. Ceux que la console joue note à note sont rejoués sans écho ni filtres,
   et n'ont pas toujours de nom sur le disque (« Morceau 12 »). Une copie compressée n'est lisible qu'après un premier lancement.
+- **Amis dans deux langues** : un même jeu peut avoir deux titres ; son Mii n'apparaît alors pas sur ta jaquette.
 - **Mii dans les jeux 3DS** : les visages sont dessinés avec les données de la console, que ctrnative remplace par des formes
   simples tant que tu n'as pas fourni les tiennes.
-- Testé sous Windows 11 seulement.
+- Testé sous Windows 11, et sur AYN Thor (Android 13).
 
 ## Fichiers
 

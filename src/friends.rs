@@ -219,7 +219,7 @@ fn lock<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
 /// Les noms et titres viennent d'autres machines : ni caractères de contrôle, ni inversion de texte.
 pub fn clean(text: &str, max: usize) -> String {
     let out = plain(text, max);
-    if out.is_empty() { "Anonyme".into() } else { out }
+    if out.is_empty() { tr!("Anonyme").into() } else { out }
 }
 
 fn plain(text: &str, max: usize) -> String {
@@ -234,7 +234,7 @@ fn load<T: Default + serde::de::DeserializeOwned>(path: &Path, notify: &dyn Fn(S
     Ok(serde_json::from_slice(&bytes).unwrap_or_else(|_| {
         let aside = path.with_extension("abime");
         let _ = fs::rename(path, &aside);
-        notify(format!("{} était abîmé : il est gardé dans {}", path.file_name().unwrap_or_default().display(), aside.display()), None);
+        notify(tr!("{0} était abîmé : il est gardé dans {1}", path.file_name().unwrap_or_default().display(), aside.display()), None);
         T::default()
     }))
 }
@@ -243,7 +243,7 @@ fn load_key(path: &Path) -> Result<SecretKey, String> {
     match fs::read(path) {
         Ok(bytes) => {
             // Jamais remplacée en silence : perdre la clé, c'est perdre tous ses amis.
-            let bytes: [u8; 32] = bytes.try_into().map_err(|_| format!("Clé d'identité abîmée : {}", path.display()))?;
+            let bytes: [u8; 32] = bytes.try_into().map_err(|_| tr!("Clé d'identité abîmée : {0}", path.display()))?;
             Ok(SecretKey::from_bytes(&bytes))
         }
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
@@ -253,7 +253,7 @@ fn load_key(path: &Path) -> Result<SecretKey, String> {
             fs::set_permissions(path, std::os::unix::fs::PermissionsExt::from_mode(0o600)).map_err(|e| e.to_string())?;
             Ok(key)
         }
-        Err(e) => Err(format!("Clé d'identité illisible : {e}")),
+        Err(e) => Err(tr!("Clé d'identité illisible : {0}", e)),
     }
 }
 
@@ -320,16 +320,16 @@ impl Social {
 
     pub fn add(&self, code: &str) -> Result<(), String> {
         let code: String = code.split_whitespace().collect();
-        let id = EndpointId::from_z32(&code).map_err(|_| "Ce code ami n'est pas valide")?;
+        let id = EndpointId::from_z32(&code).map_err(|_| tr!("Ce code ami n'est pas valide"))?;
         if id == self.id() {
-            return Err("C'est ton propre code".into());
+            return Err(tr!("C'est ton propre code").into());
         }
         let mut friends = lock(&self.shared.friends);
         match friends.get_mut(&id) {
             Some(f) if f.state == State::Incoming => f.state = State::Friend,
             Some(f) if f.state == State::Refused => f.state = State::Outgoing,
-            Some(_) => return Err("Déjà dans ta liste".into()),
-            None => drop(friends.insert(id, Friend::new("Demande envoyée".into(), State::Outgoing))),
+            Some(_) => return Err(tr!("Déjà dans ta liste").into()),
+            None => drop(friends.insert(id, Friend::new(tr!("Demande envoyée").into(), State::Outgoing))),
         }
         self.shared.save(&friends);
         self.shared.wake.notify_one();
@@ -413,7 +413,7 @@ impl Social {
                 Some(c) => ask(&c, &Msg::Invite { game }).await.is_some(),
                 None => false,
             };
-            (sh.notify)(if sent { format!("Invitation remise à {name}") } else { format!("{name} n'est pas joignable") }, None);
+            (sh.notify)(if sent { tr!("Invitation remise à {0}", name) } else { tr!("{0} n'est pas joignable", name) }, None);
         });
     }
 }
@@ -429,7 +429,7 @@ async fn bind(key: SecretKey, relays: bool) -> Result<Endpoint, String> {
         .address_lookup(iroh_mdns_address_lookup::MdnsAddressLookup::builder())
         .bind()
         .await
-        .map_err(|e| format!("Réseau indisponible : {e}"))
+        .map_err(|e| tr!("Réseau indisponible : {0}", e))
 }
 
 async fn run(sh: Arc<Shared>, ep: Endpoint, mut stop: oneshot::Receiver<()>) {
@@ -530,14 +530,14 @@ impl Shared {
     fn save(&self, friends: &Friends) {
         let saved = serde_json::to_vec_pretty(friends).map_err(Into::into).and_then(|b| write_atomic(&self.path, &b));
         if let Err(e) = saved {
-            (self.notify)(format!("Liste d'amis non enregistrée : {e}"), None);
+            (self.notify)(tr!("Liste d'amis non enregistrée : {0}", e), None);
         }
     }
 
     fn save_chats(&self, chats: &Chats) {
         let saved = serde_json::to_vec(chats).map_err(Into::into).and_then(|b| write_atomic(&self.path.with_file_name("messages.json"), &b));
         if let Err(e) = saved {
-            (self.notify)(format!("Messages non enregistrés : {e}"), None);
+            (self.notify)(tr!("Messages non enregistrés : {0}", e), None);
         }
     }
 
@@ -608,9 +608,9 @@ impl Shared {
         }
         drop(friends);
         if accepted {
-            (self.notify)(format!("{name} et toi êtes maintenant amis"), None);
+            (self.notify)(tr!("{0} et toi êtes maintenant amis", name), None);
         } else if !was_online {
-            (self.notify)(format!("{name} est en ligne"), None);
+            (self.notify)(tr!("{0} est en ligne", name), None);
         }
         true
     }
@@ -638,7 +638,7 @@ impl Shared {
                     friends.insert(id, Friend::new(name.clone(), State::Incoming));
                     self.save(&friends);
                     drop(friends);
-                    (self.notify)(format!("{name} veut être ton ami"), Some((id, Why::Request)));
+                    (self.notify)(tr!("{0} veut être ton ami", name), Some((id, Why::Request)));
                 }
                 Some(Msg::Received)
             }
@@ -646,8 +646,8 @@ impl Shared {
             Msg::Invite { game } => {
                 let (name, game) = (self.heard(id)?, clean(&game, 60));
                 // Dans la conversation aussi : la fenêtre est peut-être fermée.
-                self.receive(id, -chrono::Utc::now().timestamp_micros(), format!("Viens jouer à {game} !"));
-                (self.notify)(format!("{name} t'invite à jouer à {game}"), Some((id, Why::Invite)));
+                self.receive(id, -chrono::Utc::now().timestamp_micros(), tr!("Viens jouer à {0} !", game));
+                (self.notify)(tr!("{0} t'invite à jouer à {1}", name, game), Some((id, Why::Invite)));
                 Some(Msg::Received)
             }
             Msg::Chat { number, text } => {

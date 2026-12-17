@@ -1,5 +1,5 @@
 //! Notification Windows à laquelle on répond sans ouvrir Decompii.
-use crate::{Event, chat::{COMING, LATER, WAVE}, friends::{Caller, EndpointId, Why}};
+use crate::{Event, chat::{COMING, LATER, WAVE}, friends::{Caller, EndpointId, Why}, langue::t};
 use std::{cell::RefCell, collections::VecDeque, path::Path, sync::Arc};
 use windows::{
     Data::Xml::Dom::XmlDocument,
@@ -26,11 +26,11 @@ fn xml(text: &str, why: Why, face: Option<&Path>) -> String {
     let (title, words) = text.split_once(" : ").filter(|_| why == Why::Message).unwrap_or(("Decompii", text));
     let button = |label: &str, does: &str, more: &str| format!(r#"<action content="{}" arguments="{}"{more}/>"#, escape(label), escape(does));
     let say = |words: &str| button(words, &format!("dit:{words}"), "");
-    let field = format!(r#"<input id="mot" type="text" placeHolderContent="Répondre"/>{}"#, button("Envoyer", "dire", r#" hint-inputId="mot""#));
+    let field = format!(r#"<input id="mot" type="text" placeHolderContent="{}"/>{}"#, escape(tr!("Répondre")), button(tr!("Envoyer"), "dire", r#" hint-inputId="mot""#));
     let actions = match why {
-        Why::Message => field + &say(WAVE),
-        Why::Invite => field + &say(COMING) + &say(LATER),
-        Why::Request => button("Accepter", "oui", "") + &button("Refuser", "non", ""),
+        Why::Message => field + &say(t(WAVE)),
+        Why::Invite => field + &say(t(COMING)) + &say(t(LATER)),
+        Why::Request => button(tr!("Accepter"), "oui", "") + &button(tr!("Refuser"), "non", ""),
     };
     let face = face.and_then(|f| reqwest::Url::from_file_path(f).ok()).map_or(String::new(), |f| format!(r#"<image placement="appLogoOverride" hint-crop="circle" src="{}"/>"#, escape(f.as_str())));
     // Muette : Decompii joue déjà son propre son.

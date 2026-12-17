@@ -25,55 +25,55 @@ const fn f(label: &'static str, at: usize, bit: u32, bits: u32, max: u32) -> Fie
 }
 
 const fn y(at: usize, bit: u32, max: u32) -> Field {
-    Field { label: "Hauteur", at, bit, bits: 5, max, step: 1, up: true }
+    Field { label: later!("Hauteur"), at, bit, bits: 5, max, step: 1, up: true }
 }
 
-pub const SEX: Field = f("Silhouette", 0x18, 0, 1, 1);
-pub const FAVOURITE: Field = f("Couleur préférée", 0x18, 10, 4, 11);
-pub const HEIGHT: Field = Field { step: 16, ..f("Taille", 0x2E, 0, 7, 127) };
-pub const BUILD: Field = Field { step: 16, ..f("Corpulence", 0x2F, 0, 7, 127) };
-pub const FACE: Field = f("Forme du visage", 0x30, 1, 4, 11);
-pub const SKIN: Field = f("Teint", 0x30, 5, 3, 5);
-pub const WRINKLES: Field = f("Traits", 0x31, 0, 4, 11);
-pub const MAKEUP: Field = f("Maquillage", 0x31, 4, 4, 11);
-pub const HAIR: Field = f("Coiffure", 0x32, 0, 8, 131);
-pub const HAIR_COLOR: Field = f("Couleur des cheveux", 0x33, 0, 3, 7);
-pub const HAIR_FLIP: Field = f("Inverser la raie", 0x33, 3, 1, 1);
-pub const EYES: Field = f("Yeux", 0x34, 0, 6, 59);
-pub const EYE_COLOR: Field = f("Couleur des yeux", 0x34, 6, 3, 5);
-pub const EYE_SIZE: Field = f("Taille", 0x34, 9, 4, 7);
-pub const EYE_STRETCH: Field = f("Étirement", 0x34, 13, 3, 6);
-pub const EYE_TURN: Field = f("Inclinaison", 0x34, 16, 5, 7);
-pub const EYE_GAP: Field = f("Écart", 0x34, 21, 4, 12);
+pub const SEX: Field = f(later!("Silhouette"), 0x18, 0, 1, 1);
+pub const FAVOURITE: Field = f(later!("Couleur préférée"), 0x18, 10, 4, 11);
+pub const HEIGHT: Field = Field { step: 16, ..f(later!("Ta taille"), 0x2E, 0, 7, 127) };
+pub const BUILD: Field = Field { step: 16, ..f(later!("Corpulence"), 0x2F, 0, 7, 127) };
+pub const FACE: Field = f(later!("Forme du visage"), 0x30, 1, 4, 11);
+pub const SKIN: Field = f(later!("Teint"), 0x30, 5, 3, 5);
+pub const WRINKLES: Field = f(later!("Traits"), 0x31, 0, 4, 11);
+pub const MAKEUP: Field = f(later!("Maquillage"), 0x31, 4, 4, 11);
+pub const HAIR: Field = f(later!("Coiffure"), 0x32, 0, 8, 131);
+pub const HAIR_COLOR: Field = f(later!("Couleur des cheveux"), 0x33, 0, 3, 7);
+pub const HAIR_FLIP: Field = f(later!("Inverser la raie"), 0x33, 3, 1, 1);
+pub const EYES: Field = f(later!("Yeux"), 0x34, 0, 6, 59);
+pub const EYE_COLOR: Field = f(later!("Couleur des yeux"), 0x34, 6, 3, 5);
+pub const EYE_SIZE: Field = f(later!("Taille"), 0x34, 9, 4, 7);
+pub const EYE_STRETCH: Field = f(later!("Étirement"), 0x34, 13, 3, 6);
+pub const EYE_TURN: Field = f(later!("Inclinaison"), 0x34, 16, 5, 7);
+pub const EYE_GAP: Field = f(later!("Écart"), 0x34, 21, 4, 12);
 pub const EYE_Y: Field = y(0x34, 25, 18);
-pub const BROWS: Field = f("Sourcils", 0x38, 0, 5, 23);
-pub const BROW_COLOR: Field = f("Couleur des sourcils", 0x38, 5, 3, 7);
-pub const BROW_SIZE: Field = f("Taille", 0x38, 8, 4, 8);
-pub const BROW_STRETCH: Field = f("Étirement", 0x38, 12, 3, 6);
-pub const BROW_TURN: Field = f("Inclinaison", 0x38, 16, 4, 11);
-pub const BROW_GAP: Field = f("Écart", 0x38, 21, 4, 12);
+pub const BROWS: Field = f(later!("Sourcils"), 0x38, 0, 5, 23);
+pub const BROW_COLOR: Field = f(later!("Couleur des sourcils"), 0x38, 5, 3, 7);
+pub const BROW_SIZE: Field = f(later!("Taille"), 0x38, 8, 4, 8);
+pub const BROW_STRETCH: Field = f(later!("Étirement"), 0x38, 12, 3, 6);
+pub const BROW_TURN: Field = f(later!("Inclinaison"), 0x38, 16, 4, 11);
+pub const BROW_GAP: Field = f(later!("Écart"), 0x38, 21, 4, 12);
 pub const BROW_Y: Field = y(0x38, 25, 18);
-pub const NOSE: Field = f("Nez", 0x3C, 0, 5, 17);
-pub const NOSE_SIZE: Field = f("Taille", 0x3C, 5, 4, 8);
+pub const NOSE: Field = f(later!("Nez"), 0x3C, 0, 5, 17);
+pub const NOSE_SIZE: Field = f(later!("Taille"), 0x3C, 5, 4, 8);
 pub const NOSE_Y: Field = y(0x3C, 9, 18);
-pub const MOUTH: Field = f("Bouche", 0x3E, 0, 6, 35);
-pub const MOUTH_COLOR: Field = f("Couleur des lèvres", 0x3E, 6, 3, 4);
-pub const MOUTH_SIZE: Field = f("Taille", 0x3E, 9, 4, 8);
-pub const MOUTH_STRETCH: Field = f("Étirement", 0x3E, 13, 3, 6);
+pub const MOUTH: Field = f(later!("Bouche"), 0x3E, 0, 6, 35);
+pub const MOUTH_COLOR: Field = f(later!("Couleur des lèvres"), 0x3E, 6, 3, 4);
+pub const MOUTH_SIZE: Field = f(later!("Taille"), 0x3E, 9, 4, 8);
+pub const MOUTH_STRETCH: Field = f(later!("Étirement"), 0x3E, 13, 3, 6);
 pub const MOUTH_Y: Field = y(0x40, 0, 18);
-pub const MOUSTACHE: Field = f("Moustache", 0x40, 5, 3, 5);
-pub const BEARD: Field = f("Barbe", 0x42, 0, 3, 5);
-pub const BEARD_COLOR: Field = f("Couleur de la barbe", 0x42, 3, 3, 7);
-pub const MOUSTACHE_SIZE: Field = f("Taille", 0x42, 6, 4, 8);
+pub const MOUSTACHE: Field = f(later!("Moustache"), 0x40, 5, 3, 5);
+pub const BEARD: Field = f(later!("Barbe"), 0x42, 0, 3, 5);
+pub const BEARD_COLOR: Field = f(later!("Couleur de la barbe"), 0x42, 3, 3, 7);
+pub const MOUSTACHE_SIZE: Field = f(later!("Taille"), 0x42, 6, 4, 8);
 pub const MOUSTACHE_Y: Field = y(0x42, 10, 16);
-pub const GLASSES: Field = f("Lunettes", 0x44, 0, 4, 8);
-pub const GLASSES_COLOR: Field = f("Couleur des lunettes", 0x44, 4, 3, 5);
-pub const GLASSES_SIZE: Field = f("Taille", 0x44, 7, 4, 7);
+pub const GLASSES: Field = f(later!("Lunettes"), 0x44, 0, 4, 8);
+pub const GLASSES_COLOR: Field = f(later!("Couleur des lunettes"), 0x44, 4, 3, 5);
+pub const GLASSES_SIZE: Field = f(later!("Taille"), 0x44, 7, 4, 7);
 pub const GLASSES_Y: Field = y(0x44, 11, 20);
-pub const MOLE: Field = f("Grain de beauté", 0x46, 0, 1, 1);
-pub const MOLE_SIZE: Field = f("Sa taille", 0x46, 1, 4, 8);
-pub const MOLE_X: Field = f("Son côté", 0x46, 5, 5, 16);
-pub const MOLE_Y: Field = Field { label: "Sa hauteur", ..y(0x46, 10, 30) };
+pub const MOLE: Field = f(later!("Grain de beauté"), 0x46, 0, 1, 1);
+pub const MOLE_SIZE: Field = f(later!("Sa taille"), 0x46, 1, 4, 8);
+pub const MOLE_X: Field = f(later!("Son côté"), 0x46, 5, 5, 16);
+pub const MOLE_Y: Field = Field { label: later!("Sa hauteur"), ..y(0x46, 10, 30) };
 
 /// L'ordre de Mii Studio, et non celui de la console.
 const LOOK: [Field; 46] = [
@@ -100,16 +100,16 @@ impl Mii {
     pub fn import(data: &[u8]) -> Result<Mii, String> {
         let found = if data.starts_with(b"CFOG") {
             let places = data.get(8..).unwrap_or_default().chunks_exact(SIZE).take(100);
-            places.into_iter().find(|m| m[0] == 3 && m[0x1A..0x2E].iter().any(|b| *b != 0)).ok_or("Cette base de la console ne contient aucun Mii")?
+            places.into_iter().find(|m| m[0] == 3 && m[0x1A..0x2E].iter().any(|b| *b != 0)).ok_or(tr!("Cette base de la console ne contient aucun Mii"))?
         } else if data.len() == SIZE || data.len() == 0x60 {
             &data[..SIZE]
         } else {
-            return Err("Ce fichier n'est pas un Mii : il en faut un de 92 ou 96 octets, ou le CFL_DB.dat de ta 3DS".into());
+            return Err(tr!("Ce fichier n'est pas un Mii : il en faut un de 92 ou 96 octets, ou le CFL_DB.dat de ta 3DS").into());
         };
         if found[0] != 3 {
-            return Err("Ce Mii ne vient pas d'une 3DS".into());
+            return Err(tr!("Ce Mii ne vient pas d'une 3DS").into());
         }
-        Ok(Mii(found.try_into().map_err(|_| "Mii incomplet")?))
+        Ok(Mii(found.try_into().map_err(|_| tr!("Mii incomplet"))?))
     }
 
     fn word(&self, at: usize) -> u32 {

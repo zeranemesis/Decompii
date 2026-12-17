@@ -82,8 +82,8 @@ fn id(game: &Game) -> &str {
 }
 
 pub fn start(game: &Game) -> Result<(), String> {
-    let exe = root().ok_or("Steam est introuvable")?.join("steam.exe");
-    crate::engines::quiet(exe).arg(format!("steam://rungameid/{}", id(game))).spawn().map(drop).map_err(|e| format!("Steam ne s'ouvre pas : {e}"))
+    let exe = root().ok_or(tr!("Steam est introuvable"))?.join("steam.exe");
+    crate::engines::quiet(exe).arg(format!("steam://rungameid/{}", id(game))).spawn().map(drop).map_err(|e| tr!("Steam ne s'ouvre pas : {0}", e))
 }
 
 /// Suit un jeu jusqu'à sa fin. `None` : le joueur n'attend plus, ou Decompii est passé à autre chose.
@@ -95,7 +95,7 @@ fn watch(running: impl Fn() -> bool, wanted: &Weak<()>, tell: impl Fn(Progress),
     let asked = Instant::now();
     while !running() {
         if asked.elapsed() > patience {
-            return Some(Event::Exited { played: Duration::ZERO, error: Some("Steam ne l'a pas ouvert".into()) });
+            return Some(Event::Exited { played: Duration::ZERO, error: Some(tr!("Steam ne l'a pas ouvert").into()) });
         }
         std::thread::sleep(tick);
         wanted.upgrade()?;

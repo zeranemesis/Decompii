@@ -1,9 +1,9 @@
 //! La place que prennent les jeux : copies, compilation, disques convertis et mods ; et ce qu'on peut libérer.
 use crate::library::Game;
 use std::{
-    collections::{BTreeSet, HashMap},
+    collections::HashMap,
     fs, io,
-    path::{Component, Path, PathBuf},
+    path::{Path, PathBuf},
 };
 
 #[derive(Clone, Copy, Default)]
@@ -40,8 +40,8 @@ pub struct Disk {
 /// « 1,4 Go »
 pub fn size(bytes: u64) -> String {
     match bytes as f64 {
-        b if b >= 1e9 => format!("{:.1} Go", b / 1e9).replace('.', ","),
-        b => format!("{:.0} Mo", (b / 1e6).ceil()),
+        b if b >= 1e9 => tr!("{0} Go", format!("{:.1}", b / 1e9)).replace('.', tr!(",")),
+        b => tr!("{0} Mo", format!("{:.0}", (b / 1e6).ceil())),
     }
 }
 
@@ -98,7 +98,7 @@ pub fn free(game: &Game) -> io::Result<()> {
 
 fn free_in(game: &Game, home: &Path) -> io::Result<()> {
     if !game.rom.is_file() {
-        return Err(io::Error::other("ta copie du jeu est introuvable"));
+        return Err(io::Error::other(tr!("ta copie du jeu est introuvable")));
     }
     // D'abord les restes d'une suppression coupée : ils bloqueraient le renommage.
     let (left, whole): (Vec<_>, Vec<_>) = builds(game, home).into_iter().partition(|d| d.extension().is_some_and(|e| e == "supprime"));
@@ -112,13 +112,21 @@ fn free_in(game: &Game, home: &Path) -> io::Result<()> {
     discs(game, home).iter().try_for_each(fs::remove_file)
 }
 
+/// Sur Android, la mémoire où sont les jeux ; elle n'a pas de nom.
+#[cfg(target_os = "android")]
+pub fn disks<'a>(mut dirs: impl Iterator<Item = &'a Path>) -> Vec<Disk> {
+    let found = dirs.next().and_then(crate::android::space);
+    found.map(|(free, total)| Disk { name: String::new(), free, total }).into_iter().collect()
+}
+
 /// Les disques qui portent ces dossiers, sans doublon.
+#[cfg(not(target_os = "android"))]
 pub fn disks<'a>(dirs: impl Iterator<Item = &'a Path>) -> Vec<Disk> {
     let root = |d: &Path| match d.components().next() {
-        Some(Component::Prefix(p)) => Some(p.as_os_str().to_string_lossy().to_uppercase()),
+        Some(std::path::Component::Prefix(p)) => Some(p.as_os_str().to_string_lossy().to_uppercase()),
         _ => None,
     };
-    let roots: BTreeSet<String> = dirs.filter_map(root).collect();
+    let roots: std::collections::BTreeSet<String> = dirs.filter_map(root).collect();
     roots.into_iter().filter_map(|name| space(&name).map(|(free, total)| Disk { name, free, total })).collect()
 }
 
@@ -131,8 +139,8 @@ fn space(root: &str) -> Option<(u64, u64)> {
     (ok != 0 && total > 0).then_some((free, total))
 }
 
-// shortcut: pas de jauge hors Windows ; l'ajouter quand les moteurs y tourneront.
-#[cfg(not(windows))]
+// shortcut: pas de jauge sous Linux ni macOS ; l'ajouter quand les moteurs y tourneront.
+#[cfg(not(any(windows, target_os = "android")))]
 fn space(_: &str) -> Option<(u64, u64)> {
     None
 }

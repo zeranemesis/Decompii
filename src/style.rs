@@ -11,14 +11,14 @@ use std::path::{Path, PathBuf};
 
 /// Nom, couleur des boutons, couleur d'appoint. Le curseur va de l'une à l'autre.
 const DUOS: [(&str, Color32, Color32); 8] = [
-    ("Corail", ui::CORAL, ui::TEAL),
-    ("Océan", Color32::from_rgb(96, 172, 246), Color32::from_rgb(84, 222, 220)),
-    ("Forêt", Color32::from_rgb(112, 200, 120), Color32::from_rgb(214, 214, 92)),
-    ("Soleil", Color32::from_rgb(248, 176, 72), Color32::from_rgb(250, 142, 120)),
-    ("Violette", Color32::from_rgb(176, 146, 250), Color32::from_rgb(244, 144, 208)),
-    ("Cerise", Color32::from_rgb(248, 116, 112), Color32::from_rgb(250, 186, 96)),
-    ("Menthe", Color32::from_rgb(92, 214, 182), Color32::from_rgb(130, 182, 250)),
-    ("Ardoise", Color32::from_rgb(176, 184, 204), Color32::from_rgb(150, 188, 228)),
+    (later!("Corail"), ui::CORAL, ui::TEAL),
+    (later!("Océan"), Color32::from_rgb(96, 172, 246), Color32::from_rgb(84, 222, 220)),
+    (later!("Forêt"), Color32::from_rgb(112, 200, 120), Color32::from_rgb(214, 214, 92)),
+    (later!("Soleil"), Color32::from_rgb(248, 176, 72), Color32::from_rgb(250, 142, 120)),
+    (later!("Violette"), Color32::from_rgb(176, 146, 250), Color32::from_rgb(244, 144, 208)),
+    (later!("Cerise"), Color32::from_rgb(248, 116, 112), Color32::from_rgb(250, 186, 96)),
+    (later!("Menthe"), Color32::from_rgb(92, 214, 182), Color32::from_rgb(130, 182, 250)),
+    (later!("Ardoise"), Color32::from_rgb(176, 184, 204), Color32::from_rgb(150, 188, 228)),
 ];
 
 #[derive(Serialize, Deserialize, Clone, Copy, PartialEq, Debug)]
@@ -48,11 +48,13 @@ pub struct Style {
     /// Le boîtier s'ouvre au lancement d'un jeu.
     pub case: bool,
     pub sounds: bool,
+    /// Les musiques choisies tournent dans les menus.
+    pub music: bool,
 }
 
 impl Default for Style {
     fn default() -> Style {
-        Style { follow: false, colors: 0, back: Back::Cover, waves: true, covers: 6, consoles: true, big_picture: true, recent: true, favourites: true, order: vec![], case: true, sounds: true }
+        Style { follow: false, colors: 0, back: Back::Cover, waves: true, covers: 6, consoles: true, big_picture: true, recent: true, favourites: true, order: vec![], case: true, sounds: true, music: true }
     }
 }
 
@@ -84,12 +86,12 @@ fn open(path: &Path) -> Option<DynamicImage> {
 
 /// Copie l'image choisie dans le dossier de Decompii : l'original peut ensuite bouger ou disparaître.
 fn import(path: &Path, dir: &Path) -> Result<ColorImage, String> {
-    let img = open(path).ok_or("Cette image ne se lit pas : il faut un PNG, un JPEG ou un WebP")?;
+    let img = open(path).ok_or(tr!("Cette image ne se lit pas : il faut un PNG, un JPEG ou un WebP"))?;
     let img = if img.width().max(img.height()) > 2560 { img.resize(2560, 2560, FilterType::Triangle) } else { img };
     let rgb = DynamicImage::ImageRgb8(img.to_rgb8());
     let mut out = vec![];
     rgb.write_with_encoder(JpegEncoder::new_with_quality(&mut out, 90)).map_err(|e| e.to_string())?;
-    write_atomic(&file(dir), &out).map_err(|e| format!("Fond non enregistré : {e}"))?;
+    write_atomic(&file(dir), &out).map_err(|e| tr!("Fond non enregistré : {0}", e))?;
     Ok(pixels(&rgb))
 }
 
@@ -120,7 +122,7 @@ impl App {
     pub fn load_backdrop(&self) {
         let path = file(&self.dir);
         if self.cfg.style.back == Back::Picture {
-            let work = move || Event::Backdrop(open(&path).map(|i| pixels(&i)).ok_or("Ton image de fond est introuvable".into()));
+            let work = move || Event::Backdrop(open(&path).map(|i| pixels(&i)).ok_or(tr!("Ton image de fond est introuvable").into()));
             self.background(async move { tokio::task::spawn_blocking(work).await.ok() });
         }
     }
@@ -157,14 +159,15 @@ impl App {
             y += 70.0;
             gradient(ui.painter(), r, 20.0, pal.plate);
             text(ui.painter(), r.left_center() + vec2(22.0, 0.0), Align2::LEFT_CENTER, title, 16.0, true, pal.text, 150.0);
-            pos2(r.left() + 180.0, r.center().y)
+            pos2(r.left() + 124.0, r.center().y)
         };
-        let slot = |start: eframe::egui::Pos2, i: usize| Rect::from_min_size(start + vec2(i as f32 * 156.0, -19.0), vec2(146.0, 38.0));
+        let step = ((space.width() - 130.0) / 5.0).min(156.0);
+        let slot = |start: eframe::egui::Pos2, i: usize| Rect::from_min_size(start + vec2(i as f32 * step, -19.0), vec2(step - 10.0, 38.0));
         let kind = |on| if on { Kind::Primary } else { Kind::Plain };
 
-        let at = row(ui, "Thème");
+        let at = row(ui, tr!("Thème"));
         let follow = self.cfg.style.follow;
-        for (i, (name, on)) in [("Sombre", !follow && self.cfg.dark), ("Clair", !follow && !self.cfg.dark), ("Comme Windows", follow)].into_iter().enumerate() {
+        for (i, (name, on)) in [(tr!("Sombre"), !follow && self.cfg.dark), (tr!("Clair"), !follow && !self.cfg.dark), (if cfg!(target_os = "android") { tr!("Système") } else { tr!("Comme Windows") }, follow)].into_iter().enumerate() {
             if self.ux.button(ui, slot(at, i), Id::unique(("thème", i)), name, kind(on)) {
                 self.cfg.style.follow = i == 2;
                 if i < 2 {
@@ -173,8 +176,9 @@ impl App {
             }
         }
 
-        let at = row(ui, "Couleurs");
+        let at = row(ui, tr!("Couleurs"));
         for (i, (name, accent, second)) in DUOS.into_iter().enumerate() {
+            let name = crate::langue::t(name);
             let c = at + vec2(22.0 + i as f32 * 52.0, 0.0);
             let cell = Rect::from_center_size(c, vec2(44.0, 44.0));
             let resp = self.ux.hit(ui, cell, Id::unique(("couleurs", i)), name);
@@ -193,43 +197,43 @@ impl App {
             }
         }
 
-        let at = row(ui, "Fond");
-        for (i, (name, back)) in [("Jaquette", Back::Cover), ("Couleurs", Back::Colors), ("Mon image", Back::Picture)].into_iter().enumerate() {
+        let at = row(ui, tr!("Fond"));
+        for (i, (name, back)) in [(tr!("Jaquette"), Back::Cover), (tr!("Couleurs"), Back::Colors), (tr!("Mon image"), Back::Picture)].into_iter().enumerate() {
             if self.ux.button(ui, slot(at, i), Id::unique(("fond", i)), name, kind(self.cfg.style.back == back)) {
                 // L'image ne remplace le fond qu'une fois choisie et lue.
                 if back == Back::Picture { self.pick(Pick::Backdrop) } else { self.cfg.style.back = back }
             }
         }
-        if self.ux.button(ui, slot(at, 4), Id::unique("vagues"), "Vagues", kind(self.cfg.style.waves)) {
+        if self.ux.button(ui, slot(at, 4), Id::unique("vagues"), tr!("Vagues"), kind(self.cfg.style.waves)) {
             self.cfg.style.waves ^= true;
         }
 
-        let at = row(ui, "Jaquettes");
-        for (i, (name, covers)) in [("Petites", 8), ("Moyennes", 6), ("Grandes", 5)].into_iter().enumerate() {
+        let at = row(ui, tr!("Jaquettes"));
+        for (i, (name, covers)) in [(tr!("Petites"), 8), (tr!("Moyennes"), 6), (tr!("Grandes"), 5)].into_iter().enumerate() {
             if self.ux.button(ui, slot(at, i), Id::unique(("taille", i)), name, kind(self.cfg.style.covers == covers)) {
                 self.cfg.style.covers = covers;
             }
         }
 
-        let at = row(ui, "Accueil");
+        let at = row(ui, tr!("Accueil"));
         let style = &mut self.cfg.style;
-        let parts = [("Consoles", &mut style.consoles), ("Big Picture", &mut style.big_picture), ("Récents", &mut style.recent), ("Favoris", &mut style.favourites)];
+        let parts = [(tr!("Consoles"), &mut style.consoles), ("Big Picture", &mut style.big_picture), (tr!("Récents"), &mut style.recent), (tr!("Favoris"), &mut style.favourites)];
         for (i, (name, on)) in parts.into_iter().enumerate() {
             *on ^= self.ux.button(ui, slot(at, i), Id::unique(("accueil", i)), name, kind(*on));
         }
-        if self.ux.button(ui, slot(at, 4), Id::unique("ranger"), "Ranger", Kind::Plain) {
+        if self.ux.button(ui, slot(at, 4), Id::unique("ranger"), tr!("Ranger"), Kind::Plain) {
             self.switch(if self.cfg.big_picture { Tab::Games } else { Tab::Home });
             self.toggle_arranging();
         }
 
-        let at = row(ui, "Ambiance");
-        if self.ux.button(ui, slot(at, 0), Id::unique("boîtier animé"), "Boîtier animé", kind(self.cfg.style.case)) {
+        let at = row(ui, tr!("Ambiance"));
+        if self.ux.button(ui, slot(at, 0), Id::unique("boîtier animé"), tr!("Boîtier animé"), kind(self.cfg.style.case)) {
             self.cfg.style.case ^= true;
         }
-        if self.ux.button(ui, slot(at, 1), Id::unique("sons"), "Sons", kind(self.cfg.style.sounds)) {
+        if self.ux.button(ui, slot(at, 1), Id::unique("sons"), tr!("Sons"), kind(self.cfg.style.sounds)) {
             self.cfg.style.sounds ^= true;
         }
-        if self.ux.button(ui, slot(at, 4), Id::unique("style d'origine"), "Tout remettre", Kind::Plain) {
+        if self.ux.button(ui, slot(at, 4), Id::unique("style d'origine"), tr!("Tout remettre"), Kind::Plain) {
             (self.cfg.dark, self.cfg.style) = (true, Style::default());
         }
         ui.allocate_space(vec2(1.0, y - space.top()));

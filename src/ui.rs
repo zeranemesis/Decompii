@@ -1,6 +1,6 @@
 //! Langage visuel : verre sur jaquette floutée, plaques de plastique, curseur aux deux couleurs choisies par le joueur.
 use eframe::egui::{
-    Align2, Color32, Context, CornerRadius, FontFamily, FontId, Id, Mesh, Painter, Pos2, Rect, Response, Sense, Shadow, Shape, Stroke, StrokeKind, TextEdit,
+    Align2, Color32, Context, CornerRadius, FontFamily, FontId, Id, Mesh, Painter, Pos2, Rect, Response, Sense, Shadow, Shape, Stroke, StrokeKind,
     TextureId, Ui, Vec2, WidgetInfo, accesskit::Role, epaint::RectShape, pos2, text::{LayoutJob, TextWrapping}, vec2,
 };
 use std::f32::consts::{PI, TAU};
@@ -92,6 +92,8 @@ pub struct Ux {
     pub spoken: String,
     /// Le curseur est dans une annonce : une fiche ouverte en dessous ne doit pas le reprendre.
     pub aside: bool,
+    /// Ce qu'on dessine se touche, mais la manette est occupée sur l'autre écran.
+    pub fenced: bool,
     was_editing: bool,
     /// La souris mène : la vue ne doit pas courir après le curseur.
     pub moved: bool,
@@ -100,7 +102,7 @@ pub struct Ux {
 
 impl Ux {
     pub fn new(pal: Pal) -> Ux {
-        Ux { pal, label: String::new(), first: None, last: None, refocus: None, editing: false, escaped: false, pressed: false, spoken: String::new(), aside: false, was_editing: false, moved: false, ring: None }
+        Ux { pal, label: String::new(), first: None, last: None, refocus: None, editing: false, escaped: false, pressed: false, spoken: String::new(), aside: false, fenced: false, was_editing: false, moved: false, ring: None }
     }
 
     pub fn begin(&mut self, ctx: &Context) {
@@ -128,6 +130,11 @@ impl Ux {
     }
 
     pub fn hit(&mut self, ui: &Ui, rect: Rect, id: Id, label: &str) -> Response {
+        if self.fenced {
+            let resp = ui.interact(rect, id, Sense::CLICK);
+            self.pressed |= resp.clicked();
+            return resp;
+        }
         let resp = ui.interact(rect, id, Sense::click());
         resp.widget_info(|| WidgetInfo::labeled(Role::Button, true, label));
         self.first.get_or_insert(id);
@@ -205,7 +212,31 @@ impl Ux {
         let radius = 14.0;
         ui.painter().rect_filled(rect, radius, self.pal.plate[1]);
         ui.painter().rect_stroke(rect, radius, Stroke::new(1.0, self.pal.edge), StrokeKind::Inside);
-        let edit = TextEdit::singleline(value)
+        // Sur Android, la saisie est celle du système, avec son clavier, ses accents et ses émojis.
+        #[cfg(target_os = "android")]
+        {
+            let resp = self.hit(ui, rect, id, hint);
+            let (shown, ink) = if value.is_empty() { (hint, self.pal.muted) } else { (&**value, self.pal.text) };
+            text(ui.painter(), rect.left_center() + vec2(14.0, 0.0), Align2::LEFT_CENTER, shown, 15.0, false, ink, rect.width() - 28.0);
+            if resp.has_focus() {
+                self.ring(ui, rect, radius);
+            }
+            if resp.clicked() {
+                crate::android::dress(&self.pal);
+                crate::android::ask(id, hint, value, limit);
+            }
+            crate::android::typed(id).map(|new| *value = new).is_some()
+        }
+        #[cfg(not(target_os = "android"))]
+        self.edit(ui, rect, radius, id, value, hint, limit)
+    }
+
+    #[cfg(not(target_os = "android"))]
+    #[allow(clippy::too_many_arguments)]
+    fn edit(&mut self, ui: &mut Ui, rect: Rect, radius: f32, id: Id, value: &mut String, hint: &str, limit: usize) -> bool {
+        // egui impose cette couleur au texte d'aide, quoi qu'on lui donne.
+        ui.visuals_mut().weak_text_color = Some(self.pal.muted);
+        let edit = eframe::egui::TextEdit::singleline(value)
             .id(id)
             .hint_text(hint)
             .char_limit(limit)
@@ -282,15 +313,46 @@ pub fn gradient(p: &Painter, rect: Rect, radius: f32, [top, bottom]: [Color32; 2
 }
 
 pub fn text(p: &Painter, pos: Pos2, anchor: Align2, s: &str, size: f32, bold: bool, color: Color32, max: f32) -> Rect {
-    let mut job = LayoutJob::simple_singleline(s.into(), font(size, bold), color);
-    job.wrap = TextWrapping::truncate_at_width(max);
-    let galley = p.layout_job(job);
+    let shape = |size: f32| {
+        let mut job = LayoutJob::simple_singleline(s.into(), font(size, bold), color);
+        job.wrap = TextWrapping::truncate_at_width(max);
+        p.layout_job(job)
+    };
+    // Une traduction peut être plus longue que le français : plus petite avant d'être coupée.
+    let mut galley = shape(size);
+    for less in [0.9, 0.8] {
+        if galley.elided {
+            galley = shape(size * less);
+        }
+    }
     let rect = anchor.anchor_size(pos, galley.size());
     p.galley(rect.min, galley, color);
     rect
 }
 
+/// La largeur d'un texte en lettres latines : les signes d'Asie en valent presque deux.
+pub fn breadth(s: &str) -> f32 {
+    s.chars().map(|c| if c >= '\u{1100}' && !('\u{2000}'..'\u{2E80}').contains(&c) { 1.8 } else { 1.0 }).sum()
+}
+
 /// Texte sur plusieurs lignes ; `rows` borne la hauteur.
+/// Une fenêtre au centre de l'écran ; `top` : l'autre écran, s'il y en a un. Vrai si on a touché à côté.
+pub fn popup(ctx: &Context, name: &str, size: Vec2, veil: u8, top: Option<Rect>, show: impl FnOnce(&mut Ui, Rect)) -> bool {
+    let (id, veil) = (Id::unique(name), Color32::from_black_alpha(veil));
+    let Some(top) = top else {
+        let modal = eframe::egui::Modal::new(id).backdrop_color(veil).frame(eframe::egui::Frame::NONE);
+        return modal.show(ctx, |ui| { let (rect, _) = ui.allocate_exact_size(size, Sense::hover()); show(ui, rect) }).backdrop_response.clicked();
+    };
+    let rect = Rect::from_center_size(top.center(), size);
+    eframe::egui::Area::new(id).order(eframe::egui::Order::Foreground).fixed_pos(rect.min).constrain(false).fade_in(false).show(ctx, |ui| {
+        ui.set_clip_rect(top);
+        ui.painter().rect_filled(top, 0.0, veil);
+        ui.allocate_exact_size(size, Sense::hover());
+        show(ui, rect);
+    });
+    false
+}
+
 pub fn paragraph(p: &Painter, pos: Pos2, s: &str, size: f32, bold: bool, color: Color32, width: f32, rows: usize) -> Rect {
     let mut job = LayoutJob::simple(s.into(), font(size, bold), color, width);
     job.wrap.max_rows = rows;

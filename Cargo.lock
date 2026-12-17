@@ -1202,8 +1202,9 @@ dependencies = [
 
 [[package]]
 name = "decompii"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
+ "android-activity",
  "arboard",
  "chrono",
  "eframe",
@@ -1212,6 +1213,8 @@ dependencies = [
  "iroh",
  "iroh-mainline-address-lookup",
  "iroh-mdns-address-lookup",
+ "jni 0.21.1",
+ "libc",
  "reqwest",
  "rfd",
  "rodio",

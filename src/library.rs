@@ -55,11 +55,11 @@ pub enum Sort {
 impl Sort {
     pub fn label(self) -> &'static str {
         match self {
-            Sort::Title => "Tri : titre",
-            Sort::Recent => "Tri : derniers joués",
-            Sort::Time => "Tri : temps de jeu",
-            Sort::Size => "Tri : place prise",
-            Sort::Mine => "Tri : mon rangement",
+            Sort::Title => tr!("Tri : titre"),
+            Sort::Recent => tr!("Tri : derniers joués"),
+            Sort::Time => tr!("Tri : temps de jeu"),
+            Sort::Size => tr!("Tri : place prise"),
+            Sort::Mine => tr!("Tri : mon rangement"),
         }
     }
 
@@ -92,6 +92,9 @@ pub struct Config {
     pub sort: Sort,
     /// Volume du juke-box, en pour cent.
     pub volume: u8,
+    /// Les musiques qui tournent dans les menus.
+    /// shortcut: un morceau est retenu par son rang dans le jeu ; retenir son nom si l'ordre des listes change un jour.
+    pub menu_songs: Vec<(String, usize)>,
     /// Dossier par défaut choisi par le joueur, sinon celui de `games_dir`.
     pub games_home: Option<PathBuf>,
     pub game_dirs: Vec<PathBuf>,
@@ -105,11 +108,11 @@ pub struct Config {
 impl Default for Config {
     fn default() -> Self {
         Config {
-            name: "Joueur".into(),
+            name: tr!("Joueur").into(),
             dark: true,
             style: Style::default(),
-            // Rien ne part vers les amis tant que le joueur n'a pas choisi de passer en ligne.
-            online: false,
+            // En ligne dès l'installation ; seuls les amis acceptés voient quelque chose, et « Passer hors ligne » coupe tout.
+            online: true,
             relays: true,
             share: true,
             fetch_covers: true,
@@ -117,6 +120,7 @@ impl Default for Config {
             big_picture: false,
             sort: Sort::Title,
             volume: 100,
+            menu_songs: vec![],
             games_home: None,
             game_dirs: vec![],
             engines: BTreeMap::new(),
@@ -132,6 +136,9 @@ fn var(name: &str) -> Option<PathBuf> {
 }
 
 pub fn data_dir() -> PathBuf {
+    #[cfg(target_os = "android")]
+    return crate::android::data_dir();
+    #[cfg(not(target_os = "android"))]
     var("DECOMPII_DATA")
         .or_else(|| var("LOCALAPPDATA").map(|p| p.join("Decompii")))
         .or_else(|| var("HOME").map(|p| p.join(".local/share/decompii")))
@@ -156,7 +163,7 @@ pub fn read_saved(path: &Path) -> Result<Option<Vec<u8>>, String> {
         match fs::read(path) {
             Ok(bytes) => return Ok(Some(bytes)),
             Err(e) if e.kind() == io::ErrorKind::NotFound => return Ok(None),
-            Err(e) if wait == 0 => return Err(format!("{} est illisible pour l'instant ({e}). Réessaie dans un moment : rien n'a été perdu.", path.display())),
+            Err(e) if wait == 0 => return Err(tr!("{0} est illisible pour l'instant ({1}). Réessaie dans un moment : rien n'a été perdu.", path.display(), e)),
             Err(_) => std::thread::sleep(std::time::Duration::from_millis(wait)),
         }
     }
@@ -180,7 +187,9 @@ impl Config {
 
     /// Le dossier de jeux par défaut : toujours lu, à côté des moteurs sauf si le joueur l'a mis ailleurs.
     pub fn games_dir(&self, data: &Path) -> PathBuf {
-        self.games_home.clone().unwrap_or_else(|| data.join("jeux"))
+        // Sur Android, les jeux sont là où le moteur les prépare.
+        let usual = if cfg!(target_os = "android") { ENGINES[0].home() } else { data.join("jeux") };
+        self.games_home.clone().unwrap_or(usual)
     }
 
     pub fn save(&self, dir: &Path) -> io::Result<()> {
@@ -277,12 +286,12 @@ fn read_3ds(engine: &'static Engine, rom: &Path, f: &mut (impl Read + Seek)) -> 
     let table: [u8; 0xA0] = read_at(f, exefs)?;
     let icon = table.chunks_exact(16).find(|e| &e[..8] == b"icon\0\0\0\0").map(|e| exefs + 0x200 + le32(e, 8));
     let smdh = icon.and_then(|at| read_at::<0x2008>(f, at)).filter(|s| &s[..4] == b"SMDH");
-    // Langue 1 : anglais ; 2 : français. Titre court (0x80 octets) puis titre long (0x100).
+    // Le titre dans la langue de l'appareil, sinon en anglais. Titre court (0x80 octets) puis titre long (0x100).
     let name = |lang: usize, at: usize, len: usize| smdh.as_ref().map(|s| utf16(&s[8 + lang * 0x200 + at..][..len])).filter(|t| !t.is_empty());
     let stem = clean_title(&rom.file_stem()?.to_string_lossy());
     Some(Game {
         key: format!("3ds:{code}"),
-        title: name(2, 0, 0x80).or_else(|| name(1, 0, 0x80)).map_or(stem.clone(), |t| soften(&t)),
+        title: name(crate::langue::title_rank(), 0, 0x80).or_else(|| name(1, 0, 0x80)).map_or(stem.clone(), |t| soften(&t)),
         english: name(1, 0x80, 0x100).or_else(|| name(1, 0, 0x80)).unwrap_or(stem),
         cover: product.rsplit('-').next().filter(|c| c.len() == 4).unwrap_or_default().into(),
         engine,
@@ -305,7 +314,7 @@ fn read_gc(engine: &'static Engine, rom: &Path, inner: &str, f: &mut impl Read) 
     let code: String = disc[..6].iter().map(|&b| b as char).collect();
     let name: String = disc[0x20..0x80].iter().take_while(|&&b| b != 0).map(|&b| b as char).collect();
     let number = disc[6];
-    let second = if number > 0 { format!(" (disque {})", number + 1) } else { String::new() };
+    let second = if number > 0 { tr!(" (disque {0})", number + 1) } else { String::new() };
     Some(Game {
         key: format!("gc:{code}:{number}"),
         title: title_from_name(Path::new(inner)).or_else(|| title_from_name(rom)).unwrap_or_else(|| soften(name.trim())) + &second,
@@ -365,7 +374,9 @@ fn walk(dir: &Path, depth: u8, out: &mut Vec<Game>) {
 /// Les jeux des dossiers choisis, triés par titre ; un jeu présent deux fois n'apparaît qu'une fois.
 pub fn scan(dirs: &[PathBuf]) -> Vec<Game> {
     let mut games = vec![];
-    dirs.iter().for_each(|d| walk(d, 3, &mut games));
+    // Le moteur d'Android a un dossier par jeu, au milieu de bien d'autres fichiers.
+    let depth = if cfg!(target_os = "android") { 1 } else { 3 };
+    dirs.iter().for_each(|d| walk(d, depth, &mut games));
     games.extend(crate::steam::games());
     let mut seen = HashSet::new();
     games.retain(|g| seen.insert(g.key.clone()));

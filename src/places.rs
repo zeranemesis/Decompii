@@ -6,6 +6,7 @@ use crate::{
     storage,
     ui::{Kind, gradient, text},
 };
+use crate::langue::t;
 use eframe::egui::{Align2, Id, Rect, Ui, pos2, vec2};
 use std::{
     fs, io,
@@ -14,9 +15,9 @@ use std::{
 
 /// Nom, explication, et dossier de chaque moteur.
 const PLACES: [(&str, &str, &str); 3] = [
-    ("Jeux compilés", "Se refont au besoin", "games"),
-    ("Disques convertis", "GameCube seulement, souvent le plus gros", "discs"),
-    ("Mods", "Ceux que tu as installés", "mods"),
+    (later!("Jeux compilés"), later!("Se refont au besoin"), "games"),
+    (later!("Disques convertis"), later!("GameCube seulement, souvent le plus gros"), "discs"),
+    (later!("Mods"), later!("Ceux que tu as installés"), "mods"),
 ];
 
 type Tell<'a> = &'a mut dyn FnMut(u64);
@@ -29,7 +30,7 @@ fn link(at: &Path, to: &Path) -> io::Result<()> {
         let mut cmd = crate::engines::quiet("cmd");
         std::os::windows::process::CommandExt::raw_arg(&mut cmd, r#"/d /c mklink /J "%DECOMPII_LIEN%" "%DECOMPII_CIBLE%""#);
         let out = cmd.env("DECOMPII_LIEN", at).env("DECOMPII_CIBLE", to).output()?;
-        if out.status.success() { Ok(()) } else { Err(io::Error::other("ce disque n'accepte pas d'être relié ; choisis un disque branché à ce PC, pas un dossier du réseau")) }
+        if out.status.success() { Ok(()) } else { Err(io::Error::other(tr!("ce disque n'accepte pas d'être relié ; choisis un disque branché à ce PC, pas un dossier du réseau"))) }
     }
     #[cfg(not(windows))]
     std::os::unix::fs::symlink(to, at)
@@ -46,7 +47,7 @@ fn copy(from: &Path, to: &Path, tell: Tell) -> io::Result<()> {
         } else if kind.is_file() {
             tell(fs::copy(entry.path(), target)?);
         } else {
-            return Err(io::Error::other(format!("ce lien ne peut pas être déplacé : {}", entry.path().display())));
+            return Err(io::Error::other(tr!("ce lien ne peut pas être déplacé : {0}", entry.path().display())));
         }
     }
     Ok(())
@@ -69,12 +70,12 @@ fn relocate(place: &Path, dest: Option<&Path>, far: bool, tell: Tell) -> io::Res
     }
     let from = linked.clone().unwrap_or_else(|| place.into());
     if linked.is_some() && !from.is_dir() {
-        return Err(io::Error::other(format!("rebranche le disque de {}", from.display())));
+        return Err(io::Error::other(tr!("rebranche le disque de {0}", from.display())));
     }
     let (spare, old, fresh) = (beside(place, "lien"), beside(place, "ancien"), beside(place, "neuf"));
     let to = dest.unwrap_or(&fresh);
     if to.exists() && !empty(to) {
-        return Err(io::Error::other(format!("il y a déjà des fichiers dans {}", to.display())));
+        return Err(io::Error::other(tr!("il y a déjà des fichiers dans {0}", to.display())));
     }
     if let Some(home) = place.parent() {
         fs::create_dir_all(home)?;
@@ -88,7 +89,7 @@ fn relocate(place: &Path, dest: Option<&Path>, far: bool, tell: Tell) -> io::Res
         let _ = fs::remove_dir(&spare);
         e
     };
-    let used = |_| io::Error::other("un jeu ou un moteur s'en sert : ferme-le, puis réessaie");
+    let used = |_| io::Error::other(tr!("un jeu ou un moteur s'en sert : ferme-le, puis réessaie"));
     let moved = if !from.exists() {
         false
     } else if far {
@@ -127,7 +128,7 @@ fn relocate(place: &Path, dest: Option<&Path>, far: bool, tell: Tell) -> io::Res
     if !moved {
         let left = if linked.is_some() { &from } else { &old };
         if left.exists() {
-            fs::remove_dir_all(left).map_err(|e| io::Error::other(format!("c'est déplacé, mais l'ancien dossier n'a pas pu être effacé ({e}) : {}", left.display())))?;
+            fs::remove_dir_all(left).map_err(|e| io::Error::other(tr!("c'est déplacé, mais l'ancien dossier n'a pas pu être effacé ({0}) : {1}", e, left.display())))?;
         }
     }
     if let Some(engine) = linked.as_deref().and_then(Path::parent) {
@@ -170,14 +171,14 @@ fn relocate_all(folder: &str, chosen: Option<&Path>, tell: impl Fn(f32)) -> Resu
     let real = |e: &Engine| fs::read_link(home(e)).unwrap_or_else(|_| home(e));
     let dest = |e: &Engine| chosen.map(|c| c.join(e.id).join(folder));
     if chosen.is_some_and(|c| ENGINES.iter().any(|e| fs::canonicalize(c).ok().is_some_and(|c| fs::canonicalize(e.home()).is_ok_and(|h| c.join(e.id) == h || c.starts_with(&h))))) {
-        return Err("C'est là que les moteurs les rangent déjà : utilise « Par défaut »".into());
+        return Err(tr!("C'est là que les moteurs les rangent déjà : utilise « Par défaut »").into());
     }
     let far = |e: &Engine| disk(&real(e)) != disk(&dest(e).unwrap_or_else(|| home(e)));
     let total: u64 = ENGINES.iter().filter(|e| far(e)).map(|e| storage::weigh(&real(e))).sum();
     let engines = || ENGINES.iter().filter(|e| folder != "discs" || e.id == "dolnative");
     let goal = chosen.map_or_else(|| ENGINES[0].home(), Path::to_path_buf);
     if let Some(room) = storage::disks([goal.as_path()].into_iter()).first().filter(|d| total > 0 && d.free < total + (1 << 30)) {
-        return Err(format!("Pas assez de place sur {} : il faut {} et il reste {}", room.name, storage::size(total), storage::size(room.free)));
+        return Err(tr!("Pas assez de place sur {0} : il faut {1} et il reste {2}", room.name, storage::size(total), storage::size(room.free)));
     }
     let (mut done, mut told) = (0, 0.0);
     let mut count = |n: u64| {
@@ -195,7 +196,7 @@ impl App {
     /// Un déplacement en cours bloque ce qui touche aux mêmes fichiers.
     pub fn moving_files(&mut self) -> bool {
         if self.moving.is_some() {
-            self.toast("Attends la fin du déplacement des dossiers");
+            self.toast(tr!("Attends la fin du déplacement des dossiers"));
         }
         self.moving.is_some()
     }
@@ -210,8 +211,9 @@ impl App {
 
     fn move_place(&mut self, i: usize, chosen: Option<PathBuf>) {
         let (name, _, folder) = PLACES[i];
+        let name = t(name);
         if self.running.is_some() || self.freeing.is_some() || self.modding.is_some() || !self.installs.is_empty() {
-            return self.toast("Ferme d'abord le jeu et attends la fin des installations");
+            return self.toast(tr!("Ferme d'abord le jeu et attends la fin des installations"));
         }
         if self.moving_files() {
             return;
@@ -221,7 +223,7 @@ impl App {
         self.background(async move {
             let work = move || relocate_all(folder, chosen.as_deref(), |share| tell(Event::Moving(i, share)));
             let done = tokio::task::spawn_blocking(work).await.unwrap_or_else(|e| Err(e.to_string()));
-            Some(Event::Moved(done.map(|()| format!("{name} : c'est déplacé"))))
+            Some(Event::Moved(done.map(|()| tr!("{0} : c'est déplacé", name))))
         });
     }
 
@@ -231,7 +233,7 @@ impl App {
         self.cfg.games_home = chosen;
         let new = self.cfg.games_dir(&self.dir);
         if let Err(e) = fs::create_dir_all(&new) {
-            self.toast(format!("Dossier inaccessible : {e}"));
+            self.toast(tr!("Dossier inaccessible : {0}", e));
         }
         self.cfg.game_dirs.retain(|d| *d != new);
         if old != new && !empty(&old) && old.is_dir() && !self.cfg.game_dirs.contains(&old) {
@@ -251,12 +253,13 @@ impl App {
 
     pub fn places_screen(&mut self, ui: &mut Ui, space: Rect) {
         let pal = self.ux.pal;
-        let note = "Facultatif : sans choix, tout reste à sa place habituelle. Tes sauvegardes ne bougent jamais.";
+        let note = tr!("Facultatif : sans choix, tout reste à sa place habituelle. Tes sauvegardes ne bougent jamais.");
         text(ui.painter(), space.min + vec2(4.0, 2.0), Align2::LEFT_TOP, note, 14.0, false, pal.muted, space.width());
         let mut y = space.top() + 34.0;
         let mut back = None;
-        let rows = [("Tes copies de jeux", "Là où tu déposes tes jeux", "")].into_iter().chain(PLACES);
+        let rows = [(later!("Tes copies de jeux"), later!("Là où tu déposes tes jeux"), "")].into_iter().chain(PLACES);
         for (i, (name, detail, folder)) in rows.enumerate() {
+            let (name, detail) = (t(name), t(detail));
             let r = Rect::from_min_size(pos2(space.left(), y), vec2(space.width(), 76.0));
             y += 86.0;
             gradient(ui.painter(), r, 20.0, pal.plate);
@@ -264,16 +267,16 @@ impl App {
             let title = text(ui.painter(), r.left_center() + vec2(22.0, -12.0), Align2::LEFT_CENTER, name, 16.0, true, pal.text, 300.0);
             text(ui.painter(), title.right_center() + vec2(12.0, 1.0), Align2::LEFT_CENTER, detail, 13.0, false, pal.muted, 360.0);
             let place = match (&self.moving, &chosen) {
-                (Some((at, share)), _) if at + 1 == i => format!("Déplacement… {:.0} %", share * 100.0),
+                (Some((at, share)), _) if at + 1 == i => tr!("Déplacement… {0} %", format!("{:.0}", share * 100.0)),
                 (_, Some(dir)) => dir.display().to_string(),
-                _ => "Par défaut".into(),
+                _ => tr!("Par défaut").into(),
             };
             text(ui.painter(), r.left_center() + vec2(22.0, 13.0), Align2::LEFT_CENTER, &place, 14.0, false, pal.ink(pal.second), r.width() - 350.0);
             let slot = |n: f32| Rect::from_min_size(pos2(r.right() - 14.0 - 146.0 * n, r.center().y - 19.0), vec2(136.0, 38.0));
-            if chosen.is_some() && self.ux.button(ui, slot(2.0), Id::unique(("place par défaut", i)), "Par défaut", Kind::Plain) {
+            if chosen.is_some() && self.ux.button(ui, slot(2.0), Id::unique(("place par défaut", i)), tr!("Par défaut"), Kind::Plain) {
                 back = Some(i);
             }
-            if self.ux.button(ui, slot(1.0), Id::unique(("place", i)), "Changer", Kind::Primary) {
+            if self.ux.button(ui, slot(1.0), Id::unique(("place", i)), tr!("Changer"), Kind::Primary) {
                 self.pick(Pick::Place(i, name));
             }
         }

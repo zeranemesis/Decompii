@@ -1,0 +1,514 @@
+Die Engine konnte nicht benachrichtigt werden: {0}
+Die Engine öffnet sich nicht
+Start
+Absturz
+keine Reaktion mehr
+Android hatte zu wenig Speicher
+Du
+Wer bist du?
+Gib deinen Namen ein: Deine Freunde und deine 3DS-Spiele sehen ihn. Wähle dann deine Lieblingsfarbe und deine Statur.
+Gesicht
+Deine Gesichtsform
+Wähle die Form, die deiner am nächsten kommt, dann deinen Hautton.
+Haare
+Deine Frisur
+Es gibt 132, wie auf dem 3DS: Blättere durch die Liste, bis du deine findest.
+Augen
+Deine Augen
+Wähle Form und Farbe. Mit − und + verschiebst du sie und änderst ihre Größe.
+Brauen
+Deine Augenbrauen
+Sie verändern den Ausdruck stark: Neige sie oder schiebe sie höher.
+Nase
+Deine Nase
+Wähle ihre Form und platziere sie.
+Mund
+Dein Mund
+Ein Lächeln, ein Schmollmund … Wähle die Form und die Lippenfarbe.
+Bart
+Schnurrbart und Bart
+Nichts zu tun, wenn du keinen hast: einfach weiter.
+Brille
+Brille und Muttermal
+Die letzten Details. Du kannst später alles ändern: Klicke oben rechts auf dein Gesicht.
+Spieler
+Mii nicht gespeichert: {0}
+Mii importiert: Passe es an oder schließe ab
+Vorschau aus: Schalte „Online-Bilder“ in den Einstellungen ein
+Vorschau nicht verfügbar: keine Antwort von Mii Studio
+Steuerkreuz: bewegen  ·  A: wählen  ·  B: zurück  ·  LB / RB: Schritt
+Maus oder Pfeile und Eingabe  ·  Esc: zurück  ·  Bild ↑ / ↓: Schritt
+Willkommen bei Decompii
+Dein Mii aus ctrnative ist schon da! Es ist dein Gesicht in Decompii, bei deinen Freunden und in deinen 3DS-Spielen.
+Erstelle vor dem Spielen dein Mii. Es wird dein Gesicht in Decompii, bei deinen Freunden und in deinen 3DS-Spielen.
+Folge den neun Schritten: Gesicht, Haare, Augen … Das Mii ändert sich bei jeder Wahl.
+Gib ihm deinen Namen, höchstens zehn Zeichen.
+Das war's: ctrnative gibt es an deine 3DS-Spiele weiter, ganz ohne Einstellungen.
+Bearbeiten
+Mein Mii erstellen
+Von meinem 3DS importieren
+Behalten
+Später
+Die Bilder kommen von Nintendos Mii Studio: Nur das Aussehen wird gesendet, nie dein Name. Du bist online: Nur angenommene Freunde sehen dich, und unter Freunde kannst du offline gehen.
+Alles bereit, {0}!
+Alles bereit!
+Meine Spiele
+Die der 3DS-Engine sind schon da. Ihr Menü fügt weitere von einem PC oder Handy hinzu.
+Freunde
+Tauscht eure Codes aus, um euch zu sehen, zu schreiben und einzuladen.
+Beenden
+Der runde Knopf oben rechts schließt Decompii.
+Engines
+Installiere ctrnative für den 3DS und dolnative für den GameCube. Nur einmal.
+Lege deine Kopien in den Ordner Jeux oder füge deinen eigenen hinzu.
+Neben der Uhr
+Wenn du das Fenster schließt, bleibt Decompii unten rechts in Windows offen. Der runde Knopf oben rechts beendet es.
+Engines installieren
+Decompii betreten
+Erst umsehen
+Dein Mii
+Dein Gesicht hier und in deinen 3DS-Spielen
+Schritt {0} von {1}  ·  {2}
+Zurück
+Abbrechen
+Zufall
+Fertig
+Weiter
+Abschließen
+Speichern
+Mii gespeichert: ctrnative zeigt es beim nächsten Spielstart
+Dein Name
+Höchstens zehn Zeichen
+Männlich
+Weiblich
+Nein
+Ja
+Huhu! 👋
+Ich komme!
+Nicht jetzt
+Freund entfernen und die Unterhaltung löschen?
+Spielt {0}
+Online
+Offline
+{0} entfernen und die Unterhaltung löschen?
+Entfernen
+Grüßen
+Zurück
+Nachricht schreiben
+Senden
+Noch nichts. Sag Hallo zu {0}!
+Wenn ihr nicht gleichzeitig online seid, wartet die Nachricht hier.
+{0}  ·  wartet
+Übersetzt den ARM-Code des Spiels in C und kompiliert ihn für diese Konsole.
+Übersetzt den ARM-Code des Spiels in C und kompiliert ihn für deinen PC.
+Übersetzt den PowerPC-Code des Spiels in C; Darstellung durch Aurora.
+git wurde nicht gefunden
+git ist fehlgeschlagen
+{0} ist nicht installiert
+{0} nicht gefunden in {1}
+Diese ROM ist verschlüsselt: Deine entschlüsselte Kopie wird benötigt
+Datei nicht gefunden: {0}
+diese Version von dolnative kann dieses Spiel noch nicht ausführen
+Python 3 wurde nicht gefunden: Die Werkzeuge der Engine brauchen es
+diese Disc ist komprimiert, installiere Dolphin, damit dolnative sie umwandeln kann
+Code wird übersetzt
+Kompilierung
+Shader werden vorbereitet
+Funktionen werden gesucht
+Konfiguration
+Disc wird umgewandelt
+Disc wird entpackt
+Modelle des Spiels
+Mods werden vorbereitet
+Namen der Funktionen
+Keine Version für Windows veröffentlicht
+Paket ohne Prüfsumme, Prüfung unmöglich
+GitHub ist nicht erreichbar
+GitHub-Anfragelimit erreicht, versuche es in einer Stunde erneut
+Diese Version hat nicht die erwartete Form
+Download unterbrochen: {0}
+Paket größer als angekündigt, Installation verweigert
+Falsche SHA-256-Prüfsumme, Installation verweigert
+Archiv nicht lesbar: {0}
+git wurde nicht gefunden: Damit wird diese Engine heruntergeladen
+git: {0}
+Fehler
+Deine Dateien bleiben in {0}: {1}
+Die Engine wird gerade benutzt: Schließe ihre Spiele und ihr Menü und versuche es erneut
+Anonym
+{0} war beschädigt: Es wird in {1} aufbewahrt
+Identitätsschlüssel beschädigt: {0}
+Identitätsschlüssel nicht lesbar: {0}
+Dieser Freundescode ist ungültig
+Das ist dein eigener Code
+Schon in deiner Liste
+Anfrage gesendet
+Einladung an {0} zugestellt
+{0} ist nicht erreichbar
+Netzwerk nicht verfügbar: {0}
+Freundesliste nicht gespeichert: {0}
+Nachrichten nicht gespeichert: {0}
+Du und {0} seid jetzt befreundet
+{0} ist online
+{0} möchte mit dir befreundet sein
+Spiel mit mir {0}!
+{0} lädt dich ein, {1} zu spielen
+Dieses Lied ist nicht lesbar
+Keine Audioausgabe: {0}
+Ich suche die Musik in deinen Spielen …
+{0} Lieder in deinen Spielen
+{0} als komprimierte Kopie: Musik nach dem ersten Start des Spiels verfügbar
+Ohne lesbare Musik: {0}
+{0}  ·  Lieder: {1}
+Das Haus neben einem Lied spielt es in den Menüs
+Aus Menüs entfernen
+In Menüs spielen
+Fortsetzen
+Pause
+Der Reihe nach
+Wiedergabe …
+Leiser
+Lauter
+Sortieren: Titel
+Sortieren: zuletzt gespielt
+Sortieren: Spielzeit
+Sortieren: Speicherplatz
+Sortieren: meine Ordnung
+{0} ist im Moment nicht lesbar ({1}). Versuche es gleich noch einmal: Nichts ging verloren.
+ (Disc {0})
+Start
+Spiele
+GameBanana-Mods
+Mods
+Jukebox
+Musik
+Speicher
+Engines und Updates
+Einstellungen
+Mit der Engine installiert: Eine neue Version ist eine neue APK.
+Ordner deiner Spiele
+Dein Hintergrundbild
+Bilder
+Ein Mii von deinem 3DS oder dessen CFL_DB.dat
+Einstellungen nicht gespeichert: {0}
+Schließe zuerst das Spiel
+Es wird bereits etwas gelöscht
+{0} wird beim nächsten Start neu kompiliert
+{0}: Löschen unmöglich, das Spiel ist vielleicht offen ({1})
+Schließe zuerst das laufende Spiel
+{0} läuft bereits
+{0} wird gerade installiert
+Warte, bis der laufende Vorgang für dieses Spiel fertig ist
+Schließe das Laufwerk von {0} wieder an
+Steam öffnet das Spiel
+Schließe zuerst {0}
+Protokoll kann nicht erstellt werden: {0}
+Beenden unmöglich: {0}
+Update verfügbar: {0} {1}
+Decompii {0} ist installiert: Es öffnet sich beim nächsten Start
+{0} {1} ist bereit
+{0}: Namen der Funktionen nicht heruntergeladen ({1})
+{0} wurde beendet: {1}\nDas Protokoll öffnest du auf der Seite des Spiels.
+Decompii beenden?
+Decompii beendet zuerst seine Arbeit an deinen Dateien und schließt sich dann.
+{0} bleibt offen, aber die Spielzeit wird nicht mehr gezählt.
+Die Vorbereitung von {0} läuft unbeobachtet weiter.
+Deine Freunde sehen dich offline.
+Deine Freunde sehen dich offline. Im Hintergrund bleibt Decompii unten rechts neben der Uhr.
+Decompii beenden? {0}
+Im Hintergrund
+Verbindung …
+Netzwerk nicht verfügbar
+{0} online
+  ·  {0} ungelesen
+Läuft
+  ·  ♪ {0}
+Mein Mii bearbeiten
+Decompii beenden
+Big Picture  ·  Select zum Verlassen
+Big Picture  ·  F11 zum Verlassen
+Anordnen  ·  {0}
+Eingabe
+Esc
+Ablegen
+Nehmen
+Öffnen
+Anordnen
+Favorit
+Antworten
+Deine Antwort
+Annehmen
+Ablehnen
+Decompii  ·  ungelesene Nachrichten: {0}
+Höhe
+Geschlecht
+Lieblingsfarbe
+Körpergröße
+Statur
+Gesichtsform
+Hautton
+Falten
+Make-up
+Frisur
+Haarfarbe
+Scheitel umkehren
+Augenfarbe
+Streckung
+Neigung
+Abstand
+Brauenfarbe
+Lippenfarbe
+Schnurrbart
+Bartfarbe
+Brillenfarbe
+Muttermal
+Größe des Mals
+Seite des Mals
+Höhe des Mals
+Diese Konsolendatenbank enthält kein Mii
+Diese Datei ist kein Mii: Nötig sind 92 oder 96 Byte oder die CFL_DB.dat deines 3DS
+Dieses Mii stammt nicht von einem 3DS
+Unvollständiges Mii
+ändert den Code des Spiels, wird beim Start neu übersetzt
+ersetzt Dateien des Spiels
+Diese Version der Engine unterstützt noch keine Mods
+Python 3 wurde nicht gefunden
+mods.py wurde beendet
+{0}  ·  {1}  ·  {2} Likes
+Stück {0}
+Lied {0}
+Kompilierte Spiele
+Werden bei Bedarf neu erstellt
+Umgewandelte Discs
+Nur GameCube, oft am größten
+Die du installiert hast
+dieses Laufwerk lässt keine Verknüpfung zu; wähle ein an diesem PC angeschlossenes Laufwerk, keinen Netzwerkordner
+diese Verknüpfung kann nicht verschoben werden: {0}
+schließe das Laufwerk von {0} wieder an
+in {0} liegen bereits Dateien
+ein Spiel oder eine Engine benutzt es: Schließe es und versuche es erneut
+verschoben, aber der alte Ordner konnte nicht gelöscht werden ({0}): {1}
+Dort legen die Engines sie schon ab: Nutze „Standard“
+Zu wenig Platz auf {0}: {1} nötig, {2} frei
+Warte, bis die Ordner verschoben sind
+Schließe zuerst das Spiel und warte auf das Ende der Installationen
+{0}: verschoben
+Ordner nicht zugänglich: {0}
+Optional: Ohne Auswahl bleibt alles am gewohnten Ort. Deine Spielstände werden nie verschoben.
+Deine Spielkopien
+Wo du deine Spiele ablegst
+Verschieben … {0} %
+Standard
+Ändern
+Kopien
+Kompiliert
+Weniger als eine Minute
+{0}  ·  {1}/{2} Erfolge
+{0}  ·  Spiele: {1}
+Alle meine Spiele
+Nie gespielt
+Konsolen und Verknüpfungen
+Zuletzt gespielt
+Favoriten
+Noch keines deiner Spiele unterstützt Mods
+Wähle ein Spiel, um seine Mods auf GameBanana zu sehen
+die installierte Version unterstützt noch keine Mods
+zuerst die Engine installieren
+Nach unten
+Nach oben
+Spiel suchen
+Kein passendes Spiel
+Deine 3DS-Spiele, neu kompiliert für diese Konsole, ohne Emulator.
+Deine 3DS- und GameCube-Spiele, neu kompiliert für deinen PC, ohne Emulator. Lege deine Kopien in den Ordner Jeux von Decompii oder füge deinen eigenen hinzu.
+Spiele hinzufügen
+Meine Spiele ansehen
+Ordner Jeux öffnen
+Spieleordner hinzufügen
+Zu Big Picture wechseln
+Update {0} {1}
+{0}  ·  gespielt von {1}
+Kein Mod installiert
+{0} Mods
+1 Lied
+{0} Lieder
+{0} fortsetzen
+Speicherplatz wird gemessen …
+Laufwerk {0}
+{0} frei von {1}
+Deine Spiele: {0}
+{0} für {1} löschen? Das Spiel wird neu kompiliert.
+{0} löschen? Kopie, Spielstände und Mods bleiben; das Spiel wird neu kompiliert.
+Kopie
+kompiliert
+umgewandelte Disc
+Mods
+Läuft …
+Löschen
+Freigeben
+Suche nach einer neuen Version …
+Aktuell. Neue Versionen installieren sich von selbst.
+Version {0} ist installiert, es fehlt nur ein Neustart.
+Neu starten
+Neuigkeiten
+Noch nicht installiert
+Version {0}
+Wird mit Decompii geliefert. Das Menü fügt Spiele von PC oder Handy hinzu und regelt Bild und Cheats.
+Suche nach der neuesten Version …
+{0} ist verfügbar. Deine Spiele, Spielstände und Mods bleiben erhalten.
+Aktuell.
+{0}: Paket durch SHA-256-Prüfsumme bestätigt.
+{0}: Quellen von GitHub, kompiliert beim ersten Spiel.
+ Auf diesem PC fehlt: {0}.
+Download  {0} %
+Installation …
+Aktualisieren
+Installieren
+Menü öffnen
+Neuigkeiten auf GitHub
+Noch keine Freunde hier
+Tauscht eure Codes aus und geht dann beide online.
+Alle {0} Anfragen ablehnen
+Spielt {0}  ·  {1}
+Möchte mit dir befreundet sein
+Wartet auf Antwort
+Kürzlich: {0}
+{0} wurde abgelehnt. Falls du es dir anders überlegst, füge den Code hinzu
+Nachricht
+{0} ungelesen
+Dein Spitzname
+Offline: Nichts wird gesendet
+Online, ohne zentralen Server
+Offline gehen
+Online gehen
+Mein Freundescode
+Meinen Code kopieren
+Code kopiert: Sende ihn deinem Freund privat
+Windows verweigert das Kopieren: Versuche es erneut oder schreibe den Code ab
+Freund hinzufügen
+Code hier einfügen
+Anfrage senden
+Die Anfrage wird gesendet, sobald dein Freund erreichbar ist
+Anfrage bereit: Geh online, um sie zu senden
+Nichts, seit Decompii geöffnet wurde.
+Ein
+Aus
+Aussehen
+Design, Farben, Hintergrund, Größe der Cover und Inhalt der Startseite
+Anpassen
+Spielauswahl
+In Decompii. Ein Spiel mit zwei Bildschirmen behält seine Anordnung.
+Oben
+Unten
+Deine Spiele groß in einer Reihe. Select, von überall.
+Vollbild und Karussell für TV und Controller. F11 oder Select, von überall.
+Wähle sie unter Musik: Das Haus neben einem Lied spielt es hier
+Deine Lieder: {0}, zufällig. Mehr davon unter Musik.
+Menümusik
+Auswählen
+Online-Bilder
+Fragt GameTDB nach Covern und Mii Studio (Nintendo) nach den Mii-Bildern
+Fragt GameTDB und Steam nach Covern und Discs, GameBanana nach der Mod-Seite, Mii Studio (Nintendo) nach den Mii-Bildern
+Meine Aktivität teilen
+Angenommene Freunde sehen dein laufendes Spiel, deine Spielzeiten und deine RetroAchievements.
+Ersatz-Relais
+Nützlich, wenn dein Router direkte Verbindungen blockiert; sie sehen nur Verschlüsseltes. Ohne sie wird deine IP-Adresse veröffentlicht.
+Letzte Meldungen
+Die Hinweise und Fehler vom oberen Bildschirmrand, vollständig
+Nachlesen
+Meine Spiele und die Engine
+Spiele hinzufügen, Bild, Sprache und Cheats einstellen: das Menü von ctrnative
+Standardordner
+Andere Spieleordner
+Deine Kopien: entschlüsselte .3ds und .cci, GameCube-Discs .iso, .rvz, .zip …
+Hinzufügen
+Ordner auf dem Laufwerk
+Optional: kompilierte Spiele, umgewandelte Discs, Mods oder Spielkopien woanders ablegen
+{0}  ·  zuletzt gespielt am {1}
+%d.%m.%Y
+Nie über Decompii gestartet
+Spiel läuft. Beende es über sein eigenes Menü.
+Das Spiel wird geschlossen …
+Das Spiel schließt sich nicht. Erzwungenes Beenden verliert alles Ungespeicherte.
+Beenden erzwingen
+{0} beenden? Was du im Spiel nicht gespeichert hast, geht verloren.
+Spiel beenden
+Spiel läuft.
+Wird beendet …
+Nicht mehr warten
+Vorbereitung abbrechen
+Spielen
+{0} führt dieses Spiel ohne Emulator aus. Einmal installieren genügt für alle deine {1}-Spiele.
+{0} installieren
+Diese ROM ist verschlüsselt: Zum Übersetzen wird deine entschlüsselte Kopie benötigt.
+Erster Start: Der Code des Spiels wird in wenigen Minuten für diese Konsole übersetzt und kompiliert. Danach startet es sofort.
+Erster Start: Der Code des Spiels wird in wenigen Minuten für deinen PC übersetzt und kompiliert. Danach startet es sofort.
+Die Engine ist jetzt {0}: Das Spiel wird bei diesem Start neu kompiliert.
+Aus Favoriten entfernen
+Zu Favoriten hinzufügen
+Ordner öffnen
+Protokoll ansehen
+Kein Protokoll: Starte zuerst das Spiel neu
+Protokoll nicht zugänglich: {0}
+{0} einladen
+Es wird bereits ein Mod installiert
+Zurück zum Speicher
+Zurück zu meinen Spielen
+Zurück zum Spiel
+Suche auf GameBanana …
+Keiner installiert. Die beliebtesten von GameBanana zuerst.
+Installiert: {0}. Danach die beliebtesten von GameBanana.
+Mehr anzeigen
+Erneut versuchen
+{0} von deinem Laufwerk löschen? {1}
+Du hast ihn selbst hinzugefügt: Decompii kann ihn nicht erneut herunterladen.
+Du kannst ihn von GameBanana erneut installieren.
+Seite ansehen
+{0} ist installiert
+{0} ist gelöscht
+Ausschalten
+Einschalten
+{0} ist aus
+{0} ist an
+Steam wurde nicht gefunden
+Steam öffnet sich nicht: {0}
+Steam hat es nicht geöffnet
+{0} GB
+{0} MB
+deine Kopie des Spiels wurde nicht gefunden
+Koralle
+Ozean
+Wald
+Sonne
+Violett
+Kirsche
+Minze
+Schiefer
+Dieses Bild ist nicht lesbar: Nötig ist PNG, JPEG oder WebP
+Hintergrund nicht gespeichert: {0}
+Dein Hintergrundbild wurde nicht gefunden
+Design
+Dunkel
+Hell
+System
+Wie Windows
+Farben
+Hintergrund
+Cover
+Mein Bild
+Wellen
+Cover
+Klein
+Mittel
+Groß
+Konsolen
+Zuletzt
+Stimmung
+Animierte Hülle
+Töne
+Alles zurücksetzen
+Decompii öffnen
+{0} konnte nicht installiert werden: {1}
+Paket fehlt
+Größe
+,
+Interner Speicher

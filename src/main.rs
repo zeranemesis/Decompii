@@ -1,7 +1,17 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
+// Là, ni notifications de Windows, ni Python, ni fenêtres de choix : ce qui ne sert qu'à eux dort.
+#![cfg_attr(target_os = "android", allow(dead_code, unused_imports, unused_mut))]
 
+// Le premier : ses macros servent à tous les autres.
+#[macro_use]
+mod langue;
+#[cfg(target_os = "android")]
+mod android;
 mod arrange;
 mod atelier;
+#[cfg(any(target_os = "android", test))]
+#[cfg_attr(test, allow(dead_code))] // dessinée sur Android seulement
+mod banner;
 mod chat;
 mod covers;
 mod engines;
@@ -21,6 +31,8 @@ mod places;
 mod screens;
 mod sheet;
 mod sounds;
+#[cfg(target_os = "android")]
+mod stage;
 mod steam;
 mod storage;
 mod style;
@@ -35,6 +47,7 @@ use covers::Art;
 use eframe::egui::{self, Align2, Color32, Context, FontData, FontDefinitions, FontFamily, Id, Key, Rect, TextureHandle, TextureOptions, Ui, pos2, vec2};
 use friends::{EndpointId, Net, Played, Social, State, Status};
 use engines::{ENGINES, Engine, Progress, Release, STEAM};
+use langue::t;
 use jukebox::{Albums, Jukebox, Place};
 use library::{Config, Game};
 use sheet::ModsPage;
@@ -69,16 +82,22 @@ enum Tab {
 
 const BANANA: Color32 = Color32::from_rgb(250, 210, 66);
 
-const TABS: [(Tab, Icon, &str, Color32); 8] = [
-    (Tab::Home, Icon::Home, "Accueil", IRIS),
-    (Tab::Games, Icon::Pad, "Mes jeux", Color32::from_rgb(92, 178, 236)),
-    (Tab::Mods, Icon::Banana, "Mods GameBanana", BANANA),
-    (Tab::Music, Icon::Note, "Juke-box", Color32::from_rgb(214, 128, 232)),
-    (Tab::Storage, Icon::Disk, "Stockage", ui::GREEN),
-    (Tab::Engines, Icon::Box, "Moteurs et mises à jour", ui::AMBER),
-    (Tab::Friends, Icon::Smile, "Amis", TEAL),
-    (Tab::Settings, Icon::Sliders, "Réglages", CORAL),
+/// Onglet, icône, nom, et nom court écrit sous l'icône.
+const TABS: [(Tab, Icon, &str, &str, Color32); 8] = [
+    (Tab::Home, Icon::Home, later!("Accueil"), later!("Accueil"), IRIS),
+    (Tab::Games, Icon::Pad, later!("Mes jeux"), later!("Jeux"), Color32::from_rgb(92, 178, 236)),
+    (Tab::Mods, Icon::Banana, later!("Mods GameBanana"), later!("Mods"), BANANA),
+    (Tab::Music, Icon::Note, later!("Juke-box"), later!("Musique"), Color32::from_rgb(214, 128, 232)),
+    (Tab::Storage, Icon::Disk, later!("Stockage"), later!("Stockage"), ui::GREEN),
+    (Tab::Engines, Icon::Box, later!("Moteurs et mises à jour"), later!("Moteurs"), ui::AMBER),
+    (Tab::Friends, Icon::Smile, later!("Amis"), later!("Amis"), TEAL),
+    (Tab::Settings, Icon::Sliders, later!("Réglages"), later!("Réglages"), CORAL),
 ];
+
+/// Le moteur d'Android ne prend pas de mods.
+fn tabs() -> Vec<(Tab, Icon, &'static str, &'static str, Color32)> {
+    TABS.into_iter().filter(|t| !cfg!(target_os = "android") || t.0 != Tab::Mods).map(|(tab, icon, long, short, color)| (tab, icon, t(long), t(short), color)).collect()
+}
 
 /// Ce que le joueur choisit dans une fenêtre de Windows.
 #[derive(Clone, Copy)]
@@ -96,6 +115,9 @@ enum Event {
     Forget(String),
     Missing(&'static str, Vec<&'static str>),
     Open,
+    /// La langue du téléphone a changé.
+    #[cfg(target_os = "android")]
+    Language,
     /// Clic sur la notification Windows d'un ami ; `None` : le dernier annoncé.
     Answer(Option<EndpointId>),
     /// Réponse écrite ou choisie dans une notification.
@@ -118,6 +140,8 @@ enum Event {
     /// Noms des fonctions du jeu, pris avant sa première compilation.
     Named { key: String, done: Result<(), String> },
     Exited { played: Duration, error: Option<String> },
+    /// Les musiques des jeux qui en donnent aux menus.
+    MenuSongs(jukebox::Albums),
     ModsFound { key: String, page: u32, found: Result<(Vec<mods::Mod>, bool), String> },
     ModsMine { key: String, mine: Vec<mods::Mod> },
     ModDone { key: String, id: String, done: Result<String, String>, mine: Vec<mods::Mod> },
@@ -179,6 +203,7 @@ struct App {
     /// Jamais détruit : il attendrait la fin du jeu suivi, fenêtre figée. Tout s'arrête avec le programme.
     rt: ManuallyDrop<tokio::runtime::Runtime>,
     /// Modèle des fenêtres de choix, rattachées à la nôtre.
+    #[cfg(not(target_os = "android"))]
     dialogs: rfd::AsyncFileDialog,
     http: reqwest::Client,
     slots: Arc<tokio::sync::Semaphore>,
@@ -265,14 +290,40 @@ struct App {
     told: u32,
     /// La question « quitter ? » est posée, et la réponse est oui.
     leaving: bool,
+    /// Un second écran montre la bannière du jeu et les informations de la barre du haut.
+    dual: bool,
+    /// La place de cet écran dans l'interface : fenêtres et menus s'y ouvrent.
+    upper: Option<Rect>,
+    /// L'accueil ou les jeux, gardés sur l'écran principal pendant qu'un menu est ouvert sur l'autre.
+    #[cfg_attr(not(target_os = "android"), allow(dead_code))]
+    base: Tab,
+    /// Le joueur choisit ses jeux sur l'écran du haut.
+    #[cfg_attr(not(target_os = "android"), allow(dead_code))]
+    flipped: bool,
+    /// Ce qu'il affiche déjà.
+    #[cfg(target_os = "android")]
+    shown: [String; 3],
     /// Dernière fois que quelque chose a bougé à l'écran.
     stirred: Instant,
+    /// Heure de la dernière image et total des pauses : l'horloge des animations s'arrête avec elles.
+    seen: f64,
+    paused: f64,
+    /// L'écran du haut a déjà montré un jeu.
+    #[cfg(target_os = "android")]
+    star: Option<String>,
     quit: bool,
 }
 
 impl App {
-    fn new(ctx: &Context, dialogs: rfd::AsyncFileDialog, dir: PathBuf) -> Result<App, String> {
-        let cfg = Config::load(&dir)?;
+    fn new(ctx: &Context, #[cfg(not(target_os = "android"))] dialogs: rfd::AsyncFileDialog, dir: PathBuf) -> Result<App, String> {
+        #[allow(unused_mut)]
+        let mut cfg = Config::load(&dir)?;
+        #[cfg(target_os = "android")]
+        {
+            // Le moteur est dans le même APK : toujours là, toujours à sa version.
+            let version = android::call("version", &[]).unwrap_or_default();
+            cfg.engines.insert(ENGINES[0].id.into(), engines::Installed { version, digest: String::new(), root: ENGINES[0].home() });
+        }
         places::mend();
         let _ = std::fs::create_dir_all(cfg.games_dir(&dir)); // en cas d'échec, « Ouvrir » le dira
         let (tx, rx) = channel();
@@ -284,7 +335,10 @@ impl App {
             }
         };
         let social = Social::new(&dir, &cfg.name, notify)?;
-        let http = reqwest::Client::builder()
+        let http = reqwest::Client::builder();
+        #[cfg(target_os = "android")]
+        let http = http.tls_certs_only(android::authorities());
+        let http = http
             .user_agent("decompii")
             .connect_timeout(Duration::from_secs(15))
             .read_timeout(Duration::from_secs(30))
@@ -294,6 +348,7 @@ impl App {
         let plain = Wall { blur: None, accent: IRIS };
         let mut app = App {
             rt: ManuallyDrop::new(tokio::runtime::Runtime::new().map_err(|e| e.to_string())?),
+            #[cfg(not(target_os = "android"))]
             dialogs,
             slots: Arc::new(tokio::sync::Semaphore::new(6)),
             ctx: ctx.clone(),
@@ -351,9 +406,19 @@ impl App {
             hidden: false,
             told: 0,
             leaving: false,
-            update: updating::State::Looking,
+            dual: false,
+            upper: None,
+            base: Tab::Games,
+            flipped: false,
+            #[cfg(target_os = "android")]
+            shown: Default::default(),
+            update: if cfg!(target_os = "android") { updating::State::Failed(String::new()) } else { updating::State::Looking },
             restart: false,
             stirred: Instant::now(),
+            seen: 0.0,
+            paused: 0.0,
+            #[cfg(target_os = "android")]
+            star: None,
             quit: false,
             dir,
             cfg,
@@ -372,6 +437,19 @@ impl App {
             app.open_atelier(true);
         }
         app.tell_friends();
+        #[cfg(target_os = "android")]
+        {
+            android::ready(ctx, app.remote());
+            // Avec un second écran, celui-ci sert d'abord à choisir un jeu.
+            app.dual = android::call("partager", &[]).is_some_and(|v| !v.is_empty());
+            app.flipped = android::call("inverse", &[]).is_some_and(|v| !v.is_empty());
+            if app.dual {
+                app.tab = Tab::Games;
+            }
+            if let Some(party) = android::party() {
+                app.track(party);
+            }
+        }
         Ok(app)
     }
 
@@ -393,6 +471,7 @@ impl App {
         if let Some((id, _)) = from {
             self.settle(id);
         }
+        self.stirred = Instant::now();
         self.news.push((text.clone(), chrono::Local::now()));
         let extra = self.news.len().saturating_sub(50);
         self.news.drain(..extra);
@@ -433,14 +512,20 @@ impl App {
         self.social.friends().iter().any(|(i, f)| *i == id && f.state == friends::State::Friend)
     }
 
+    #[cfg(target_os = "android")]
+    fn pick(&self, what: Pick) {
+        android::pick(what);
+    }
+
     /// Ouvre la fenêtre de choix de Windows sans arrêter l'affichage ni la musique.
+    #[cfg(not(target_os = "android"))]
     fn pick(&self, what: Pick) {
         let dialog = self.dialogs.clone();
         let found: std::pin::Pin<Box<dyn Future<Output = Option<rfd::FileHandle>> + Send>> = match what {
-            Pick::Games => Box::pin(dialog.set_title("Dossier de tes jeux").pick_folder()),
+            Pick::Games => Box::pin(dialog.set_title(tr!("Dossier de tes jeux")).pick_folder()),
             Pick::Place(_, name) => Box::pin(dialog.set_title(name).pick_folder()),
-            Pick::Backdrop => Box::pin(dialog.set_title("Ton image de fond").add_filter("Images", &["png", "jpg", "jpeg", "webp"]).pick_file()),
-            Pick::Mii => Box::pin(dialog.set_title("Un Mii de ta 3DS, ou son CFL_DB.dat").pick_file()),
+            Pick::Backdrop => Box::pin(dialog.set_title(tr!("Ton image de fond")).add_filter(tr!("Images"), &["png", "jpg", "jpeg", "webp"]).pick_file()),
+            Pick::Mii => Box::pin(dialog.set_title(tr!("Un Mii de ta 3DS, ou son CFL_DB.dat")).pick_file()),
         };
         self.background(async move { found.await.map(|f| Event::Picked(what, f.into())) });
     }
@@ -474,7 +559,7 @@ impl App {
 
     fn save(&mut self) {
         if let Err(e) = self.cfg.save(&self.dir) {
-            self.toast(format!("Réglages non enregistrés : {e}"));
+            self.toast(tr!("Réglages non enregistrés : {0}", e));
         }
     }
 
@@ -508,21 +593,21 @@ impl App {
 
     fn free(&mut self, game: &Game) {
         if self.running.as_ref().is_some_and(|r| r.key == game.key) {
-            return self.toast("Ferme d'abord le jeu");
+            return self.toast(tr!("Ferme d'abord le jeu"));
         }
         if self.moving_files() {
             return;
         }
         if self.freeing.is_some() {
-            return self.toast("Une suppression est déjà en cours");
+            return self.toast(tr!("Une suppression est déjà en cours"));
         }
         self.freeing = Some(game.key.clone());
         let game = game.clone();
         self.background(async move {
             let key = game.key.clone();
             let work = move || match storage::free(&game) {
-                Ok(()) => Ok(format!("{} sera recompilé au prochain lancement", game.title)),
-                Err(e) => Err(format!("{} : suppression impossible, le jeu est peut-être ouvert ({e})", game.title)),
+                Ok(()) => Ok(tr!("{0} sera recompilé au prochain lancement", game.title)),
+                Err(e) => Err(tr!("{0} : suppression impossible, le jeu est peut-être ouvert ({1})", game.title, e)),
             };
             Some(Event::Freed { key, done: tokio::task::spawn_blocking(work).await.ok()? })
         });
@@ -593,6 +678,9 @@ impl App {
     }
 
     fn want_release(&mut self, engine: &'static Engine) {
+        if cfg!(target_os = "android") {
+            return; // livré dans le même APK, outils compris
+        }
         self.background(async move { tokio::task::spawn_blocking(move || Event::Missing(engine.id, engine.missing_tools())).await.ok() });
         if matches!(self.releases.get(engine.id), None | Some(Some(Err(_)))) {
             self.releases.insert(engine.id, None);
@@ -623,7 +711,7 @@ impl App {
 
     fn restart(&mut self) {
         if self.running.is_some() {
-            return self.toast("Ferme d'abord le jeu en cours");
+            return self.toast(tr!("Ferme d'abord le jeu en cours"));
         }
         self.restart = true;
         self.leave();
@@ -637,7 +725,7 @@ impl App {
 
     fn install(&mut self, engine: &'static Engine, release: Release) {
         if self.running.as_ref().is_some_and(|r| r.engine == engine.id) {
-            return self.toast("Ferme d'abord le jeu en cours");
+            return self.toast(tr!("Ferme d'abord le jeu en cours"));
         }
         if self.installs.insert(engine.id, 0.0).is_some() {
             return;
@@ -654,29 +742,35 @@ impl App {
 
     fn launch(&mut self, game: &Game) {
         if let Some(r) = &self.running {
-            return self.toast(format!("{} est déjà en cours", r.title));
+            return self.toast(tr!("{0} est déjà en cours", r.title));
+        }
+        if cfg!(target_os = "android") && self.opening.is_some() {
+            return; // il va s'ouvrir
         }
         if self.installs.contains_key(game.engine.id) {
-            return self.toast(format!("{} est en cours d'installation", game.engine.id));
+            return self.toast(tr!("{0} est en cours d'installation", game.engine.id));
         }
         if self.moving_files() {
             return;
         }
         if self.freeing.as_ref() == Some(&game.key) || self.modding.as_ref() == Some(&game.key) {
-            return self.toast("Attends la fin de l'opération en cours sur ce jeu");
+            return self.toast(tr!("Attends la fin de l'opération en cours sur ce jeu"));
         }
         if let Some(dir) = places::lost(game.engine) {
-            return self.toast(format!("Rebranche le disque de {}", dir.display()));
+            return self.toast(tr!("Rebranche le disque de {0}", dir.display()));
         }
         self.pause_music();
         if game.engine.is_steam() {
             return self.start_steam(game);
         }
         self.open_case(game);
-        let names = engines::names_of(game, &self.dir).filter(|(_, dir)| !dir.is_dir() && !game.engine.is_built(&game.code));
+        if cfg!(target_os = "android") && self.opening.is_some() {
+            return; // voir draw_opening
+        }
+        let names = engines::names_of(game, &self.dir).filter(|(_, dir)| !dir.is_dir() && !game.engine.is_built(game));
         let Some((repo, dir)) = names else { return self.start_game(game) };
         // Sans numéro de processus : rien à tuer, l'arrêt oublie seulement ce lancement.
-        let progress = Progress { label: "Noms des fonctions".into(), ..Progress::default() };
+        let progress = Progress { label: tr!("Noms des fonctions").into(), ..Progress::default() };
         self.running = Some(Running { key: game.key.clone(), title: game.title.clone(), engine: game.engine.id, pid: 0, progress, stopped: None, since: Instant::now(), _wanted: Arc::default() });
         let key = game.key.clone();
         self.background(async move { Some(Event::Named { key, done: tokio::task::spawn_blocking(move || engines::fetch_names(repo, &dir)).await.ok()? }) });
@@ -692,7 +786,7 @@ impl App {
         if let Err(e) = steam::start(game) {
             return self.toast(e);
         }
-        let (progress, wanted) = (Progress { label: "Steam ouvre le jeu".into(), ..Progress::default() }, Arc::new(()));
+        let (progress, wanted) = (Progress { label: tr!("Steam ouvre le jeu").into(), ..Progress::default() }, Arc::new(()));
         let held = Arc::downgrade(&wanted);
         self.running = Some(Running { key: game.key.clone(), title: game.title.clone(), engine: game.engine.id, pid: 0, progress, stopped: None, since: Instant::now(), _wanted: wanted });
         self.cfg.stats.entry(game.key.clone()).or_default().last = chrono::Utc::now().timestamp();
@@ -702,20 +796,53 @@ impl App {
         self.background(async move { tokio::task::spawn_blocking(move || steam::follow(&game, &held, |p| send(Event::Progress(p)))).await.ok()? });
     }
 
+    #[cfg(target_os = "android")]
+    pub fn start_game(&mut self, game: &Game) {
+        match android::play(game) {
+            Ok(party) => self.track(party),
+            Err(e) => return self.toast(e),
+        }
+        self.cfg.stats.entry(game.key.clone()).or_default().last = chrono::Utc::now().timestamp();
+        self.save();
+        self.tell_friends();
+    }
+
+    #[cfg(target_os = "android")]
+    fn track(&mut self, party: android::Party) {
+        let progress = Progress { label: tr!("Démarrage").into(), ..Progress::default() };
+        // Numéro 1 : il y a une partie à arrêter ; son vrai processus change quand le moteur passe du menu au jeu.
+        self.running = Some(Running { key: party.key.clone(), title: party.title.clone(), engine: ENGINES[0].id, pid: 1, progress, stopped: None, since: Instant::now(), _wanted: Arc::default() });
+        let (kept, send) = (self.log_of(&party.key), self.remote());
+        self.background(async move { tokio::task::spawn_blocking(move || android::follow(&party, &kept, |p| send(Event::Progress(p)))).await.ok() });
+    }
+
+    /// Le menu du moteur : ajouter des jeux, régler l'image, cocher des codes.
+    #[cfg(target_os = "android")]
+    pub fn open_engine(&mut self) {
+        if let Some(r) = &self.running {
+            return self.toast(tr!("Ferme d'abord {0}", r.title));
+        }
+        self.pause_music();
+        if android::call("ouvrir", &[]).is_none() {
+            self.toast(tr!("Le moteur ne s'ouvre pas"));
+        }
+    }
+
+    #[cfg(not(target_os = "android"))]
     fn start_game(&mut self, game: &Game) {
         let log = self.log_of(&game.key);
         let logs = self.dir.join("journaux");
         // La sortie va dans un fichier et non un tube : fermer Decompii ne coupe pas la partie.
         let started = engines::launch_command(&self.cfg, game, &self.dir).and_then(|mut cmd| {
-            let out = std::fs::create_dir_all(&logs).and_then(|()| File::create(&log)).map_err(|e| format!("Journal impossible à créer : {e}"))?;
+            let out = std::fs::create_dir_all(&logs).and_then(|()| File::create(&log)).map_err(|e| tr!("Journal impossible à créer : {0}", e))?;
             let err = out.try_clone().map_err(|e| e.to_string())?;
-            cmd.stdin(Stdio::null()).stdout(out).stderr(err).spawn().map_err(|_| "Python 3 est introuvable : il fait tourner les outils du moteur".to_string())
+            cmd.stdin(Stdio::null()).stdout(out).stderr(err).spawn().map_err(|_| tr!("Python 3 est introuvable : il fait tourner les outils du moteur").to_string())
         });
         let child = match started {
             Ok(child) => child,
             Err(e) => return self.toast(e),
         };
-        let progress = Progress { label: "Démarrage".into(), ..Progress::default() };
+        let progress = Progress { label: tr!("Démarrage").into(), ..Progress::default() };
         self.running = Some(Running { key: game.key.clone(), title: game.title.clone(), engine: game.engine.id, pid: child.id(), progress: progress.clone(), stopped: None, since: Instant::now(), _wanted: Arc::default() });
         self.cfg.stats.entry(game.key.clone()).or_default().last = chrono::Utc::now().timestamp();
         self.save();
@@ -739,11 +866,19 @@ impl App {
             return;
         }
         r.stopped = Some(Instant::now());
-        let pid = r.pid.to_string();
+        #[cfg(target_os = "android")]
+        android::call(if force { "forcer" } else { "arreter" }, &[]);
+        #[cfg(not(target_os = "android"))]
+        self.kill(force);
+    }
+
+    #[cfg(not(target_os = "android"))]
+    fn kill(&mut self, force: bool) {
+        let Some(pid) = self.running.as_ref().map(|r| r.pid.to_string()) else { return };
         let mut cmd = if cfg!(windows) { engines::quiet("taskkill") } else { engines::quiet("kill") };
         let done = if cfg!(windows) { cmd.args(["/T", "/PID", &pid]).args(force.then_some("/F")) } else { cmd.arg(&pid) }.stdout(Stdio::null()).stderr(Stdio::null()).spawn();
         if let Err(e) = done {
-            self.toast(format!("Arrêt impossible : {e}"));
+            self.toast(tr!("Arrêt impossible : {0}", e));
         }
     }
 
@@ -797,6 +932,11 @@ impl App {
                     self.call(text, from);
                 }
                 Event::Open => self.reveal(),
+                #[cfg(target_os = "android")]
+                Event::Language => {
+                    fonts(&self.ctx);
+                    self.rescan();
+                }
                 Event::Reply(id, words) => self.reply(id, &words),
                 Event::Judge(id, yes) => self.judge(id, yes),
                 Event::Unshown(text, id) => {
@@ -834,12 +974,12 @@ impl App {
                     self.releases.insert(id, Some(result));
                     let engine = ENGINES.iter().find(|e| e.id == id);
                     if let Some(rel) = engine.and_then(|e| self.update_of(e)) {
-                        self.toast(format!("Mise à jour disponible : {id} {}", rel.tag));
+                        self.toast(tr!("Mise à jour disponible : {0} {1}", id, rel.tag));
                     }
                 }
                 Event::Updated(state) => {
                     if let updating::State::Ready(version) = &state {
-                        self.toast(format!("Decompii {version} est installé : il s'ouvrira au prochain démarrage"));
+                        self.toast(tr!("Decompii {0} est installé : il s'ouvrira au prochain démarrage", version));
                     }
                     self.update = state;
                 }
@@ -848,7 +988,7 @@ impl App {
                     self.installs.remove(id);
                     match result {
                         Ok(installed) => {
-                            self.toast(format!("{id} {} est prêt", installed.version));
+                            self.toast(tr!("{0} {1} est prêt", id, installed.version));
                             self.cfg.engines.insert(id.into(), installed);
                             self.save();
                         }
@@ -878,7 +1018,7 @@ impl App {
                     let games = self.games.clone();
                     match (done, games.iter().find(|g| g.key == r.key)) {
                         (Ok(()), Some(game)) => self.start_game(game),
-                        (Err(e), _) => self.toast(format!("{} : noms des fonctions non téléchargés ({e})", r.title)),
+                        (Err(e), _) => self.toast(tr!("{0} : noms des fonctions non téléchargés ({1})", r.title, e)),
                         _ => {}
                     }
                 }
@@ -887,14 +1027,15 @@ impl App {
                     self.note_build(&r);
                     self.cfg.stats.entry(r.key).or_default().secs += played.as_secs();
                     if let Some(e) = error.filter(|_| r.stopped.is_none()) {
-                        self.toast(if r.engine == STEAM.id { format!("{} : {e}", r.title) } else { format!("{} s'est arrêté : {e}\nSon journal s'ouvre depuis sa fiche.", r.title) });
+                        self.toast(if r.engine == STEAM.id { format!("{} : {e}", r.title) } else { tr!("{0} s'est arrêté : {1}\nSon journal s'ouvre depuis sa fiche.", r.title, e) });
                     }
                     if let Some(game) = self.games.iter().find(|g| Some(&g.key) == self.sheet.as_ref()) {
-                        self.built = game.engine.is_built(&game.code); // une préparation arrêtée n'a rien fini
+                        self.built = game.engine.is_built(game); // une préparation arrêtée n'a rien fini
                     }
                     self.save();
                     self.tell_friends();
                 }
+                Event::MenuSongs(albums) => self.menu_songs_found(albums),
                 Event::ModsFound { key, page, found } => self.mods_found(&key, page, found),
                 Event::About { id, text, image } => {
                     self.about.insert(id.clone(), text);
@@ -947,9 +1088,17 @@ impl App {
         if tab == Tab::Engines {
             ENGINES.iter().for_each(|e| self.want_release(e));
         }
-        self.ux.refocus = None;
+        // Le jeu dont la bannière est restée en haut retrouve le curseur.
+        self.ux.refocus = self.star_tile().filter(|_| self.dual && tab == Tab::Games);
         // Sans focus, le premier élément du nouvel écran le reçoit.
         self.ctx.memory_mut(|m| m.focused().map(|id| m.surrender_focus(id)));
+    }
+
+    fn star_tile(&self) -> Option<Id> {
+        #[cfg(target_os = "android")]
+        return self.star.as_ref().filter(|key| self.games.iter().any(|g| g.key == **key)).map(|key| Id::unique(("jeu", key)));
+        #[cfg(not(target_os = "android"))]
+        None
     }
 
     fn back(&mut self) {
@@ -985,6 +1134,8 @@ impl App {
             self.save();
             self.running = Some(r);
         }
+        #[cfg(target_os = "android")]
+        android::call("quitter", &[]);
         self.ctx.send_viewport_cmd(egui::ViewportCommand::Close);
     }
 
@@ -1009,32 +1160,32 @@ impl App {
             return;
         }
         (self.ux.first, self.ux.last) = (None, None);
-        let response = egui::Modal::new(Id::unique("quitter ?")).backdrop_color(Color32::from_black_alpha(150)).frame(egui::Frame::NONE).show(ctx, |ui| {
-            let (rect, _) = ui.allocate_exact_size(vec2(600.0, 236.0), egui::Sense::hover());
+        let beside = ui::popup(ctx, "quitter ?", vec2(600.0, 236.0), 150, self.upper, |ui, rect| {
             let (pal, p) = (self.ux.pal, ui.painter().clone());
             self.ux.shadow(&p, rect, 30.0, 24);
             ui::gradient(&p, rect, 30.0, [pal.plate[1], pal.bg[0]]);
-            let title = ui::text(&p, rect.min + vec2(32.0, 28.0), Align2::LEFT_TOP, "Quitter Decompii ?", 26.0, true, pal.text, 536.0);
+            let title = ui::text(&p, rect.min + vec2(32.0, 28.0), Align2::LEFT_TOP, tr!("Quitter Decompii ?"), 26.0, true, pal.text, 536.0);
             let words = match &self.running {
-                _ if self.busy() => "Decompii finira d'abord ce qu'il fait sur tes fichiers, puis se fermera.".into(),
-                Some(r) if r.progress.playing => format!("{} reste ouvert, mais son temps de jeu ne sera plus compté.", r.title),
-                Some(r) => format!("La préparation de {} continuera sans être suivie.", r.title),
-                None => "Tes amis te verront hors ligne. En arrière-plan, Decompii reste en bas à droite, près de l'horloge.".into(),
+                _ if self.busy() => tr!("Decompii finira d'abord ce qu'il fait sur tes fichiers, puis se fermera.").into(),
+                Some(r) if r.progress.playing => tr!("{0} reste ouvert, mais son temps de jeu ne sera plus compté.", r.title),
+                Some(r) => tr!("La préparation de {0} continuera sans être suivie.", r.title),
+                None if cfg!(target_os = "android") => tr!("Tes amis te verront hors ligne.").into(),
+                None => tr!("Tes amis te verront hors ligne. En arrière-plan, Decompii reste en bas à droite, près de l'horloge.").into(),
             };
-            self.ux.spoken = format!("Quitter Decompii ? {words}");
+            self.ux.spoken = tr!("Quitter Decompii ? {0}", words);
             ui::paragraph(&p, title.left_bottom() + vec2(0.0, 10.0), &words, 15.0, false, pal.muted, 536.0, 2);
             let slot = |i: f32| Rect::from_min_size(pos2(rect.left() + 32.0 + i * 184.0, rect.bottom() - 74.0), vec2(168.0, 46.0));
-            if self.ux.button(ui, slot(0.0), Id::unique("rester"), "Annuler", ui::Kind::Plain) {
+            if self.ux.button(ui, slot(0.0), Id::unique("rester"), tr!("Annuler"), ui::Kind::Plain) {
                 self.leaving = false;
             }
-            if self.tray.is_some() && self.ux.button(ui, slot(1.0), Id::unique("arrière-plan"), "En arrière-plan", ui::Kind::Plain) {
+            if self.tray.is_some() && self.ux.button(ui, slot(1.0), Id::unique("arrière-plan"), tr!("En arrière-plan"), ui::Kind::Plain) {
                 self.hide();
             }
-            if self.ux.button(ui, slot(2.0), Id::unique("quitter"), "Quitter", ui::Kind::Primary) {
+            if self.ux.button(ui, slot(2.0), Id::unique("quitter"), tr!("Quitter"), ui::Kind::Primary) {
                 self.leave();
             }
         });
-        if response.backdrop_response.clicked() {
+        if beside {
             self.leaving = false;
         } else if self.leaving && !self.ux.aside && self.ux.last.is_none() && self.ux.refocus.is_none() {
             self.ux.refocus = self.ux.first;
@@ -1087,10 +1238,17 @@ impl App {
         } else if tidy && self.can_arrange() {
             self.toggle_arranging();
         } else if prev != next {
-            let at = TABS.iter().position(|t| t.0 == self.tab).unwrap_or(0);
-            let step = if next { 1 } else { TABS.len() - 1 };
-            self.switch(TABS[(at + step) % TABS.len()].0);
+            let tabs = tabs();
+            let at = tabs.iter().position(|t| t.0 == self.tab).unwrap_or(0);
+            let step = if next { 1 } else { tabs.len() - 1 };
+            self.switch(tabs[(at + step) % tabs.len()].0);
         }
+    }
+
+    /// Chaque menu a son fond, à la couleur de son icône : la couleur, et son dégradé.
+    fn menu_tones(&self) -> (Color32, [Color32; 2]) {
+        let (pal, color) = (self.ux.pal, TABS.iter().find(|t| t.0 == self.tab).map_or(self.ux.pal.accent, |t| t.4));
+        (color, [pal.bg[0].lerp_to_gamma(color, 0.38), pal.bg[1].lerp_to_gamma(color, 0.12)])
     }
 
     fn background_wall(&mut self, ui: &Ui, screen: Rect) {
@@ -1114,6 +1272,12 @@ impl App {
             (Back::Colors, _) => {
                 ui::gradient(p, screen, 0.0, [pal.bg[0].lerp_to_gamma(pal.accent, 0.3), pal.bg[1].lerp_to_gamma(pal.second, 0.22)]);
                 veil = 0.0;
+            }
+            // À deux écrans, les jeux restent affichés sous ce fond : le menu a le sien sur l'autre.
+            (Back::Cover, _) if !self.dual && !matches!(self.tab, Tab::Home | Tab::Games) => {
+                let (color, tones) = self.menu_tones();
+                ui::gradient(p, screen, 0.0, tones);
+                (veil, tint) = (0.0, color);
             }
             (Back::Picture, Some(image)) => ui::picture(p, screen, 0.0, image.id(), style::fill(image.resolution_vec2(), screen.size()), Color32::WHITE),
             _ => {
@@ -1155,6 +1319,38 @@ impl App {
         (resp.clicked(), resp.hovered())
     }
 
+    fn net_status(&self, online: usize) -> String {
+        match self.social.net() {
+            Net::Off => tr!("Hors ligne").to_string(),
+            Net::Starting => tr!("Connexion…").into(),
+            Net::Failed(_) => tr!("Réseau indisponible").into(),
+            Net::On => tr!("{0} en ligne", online),
+        }
+    }
+
+    /// Les informations de la barre du haut, sur l'autre écran : la grille prend leur place.
+    #[cfg(target_os = "android")]
+    fn marquee(&mut self) {
+        let friends = self.social.friends();
+        let requests = friends.iter().filter(|(_, f)| f.state == State::Incoming).count() as u32;
+        let news = requests + self.social.unread().values().sum::<u32>();
+        let mut status = self.net_status(friends.iter().filter(|(_, f)| f.online()).count());
+        if news > 0 {
+            status += &tr!("  ·  {0} à lire", news);
+        }
+        if let Some(r) = &self.running {
+            status += &format!("  ·  {} : {}", if r.progress.playing { tr!("En cours") } else { &r.progress.label }, r.title);
+        } else if let Some(song) = self.now_playing().filter(|_| self.tab != Tab::Music && !(self.jukebox.menu && self.jukebox.on_game)) {
+            status += &tr!("  ·  ♪ {0}", song);
+        }
+        let open = self.sheet.as_ref().and_then(|key| self.games.iter().find(|g| g.key == *key));
+        let now = [status, open.map_or_else(|| self.title(), |g| g.title.clone()), format!("{}   {}", self.cfg.name, chrono::Local::now().format("%H:%M   %d/%m"))];
+        if now != self.shown {
+            android::call("bandeau", &now.each_ref().map(String::as_str));
+            self.shown = now;
+        }
+    }
+
     fn top_bar(&mut self, ui: &Ui, screen: Rect) {
         let pal = self.ux.pal;
         let p = &ui.painter().clone();
@@ -1164,12 +1360,7 @@ impl App {
         let friends = self.social.friends();
         let online: Vec<_> = friends.iter().filter(|(_, f)| f.online()).collect();
         let shown = online.len().min(4);
-        let status = match self.social.net() {
-            Net::Off => "Hors ligne".to_string(),
-            Net::Starting => "Connexion…".into(),
-            Net::Failed(_) => "Réseau indisponible".into(),
-            Net::On => format!("{} en ligne", online.len()),
-        };
+        let status = self.net_status(online.len());
         let left = Rect::from_min_max(pos2(screen.left() - 30.0, mid - 22.0), pos2(screen.left() + 170.0 + shown as f32 * 22.0, mid + 22.0));
         self.ux.glass(p, left, 22.0);
         for (i, (id, f)) in online.iter().take(shown).enumerate() {
@@ -1188,9 +1379,9 @@ impl App {
         let (round, off) = (Rect::from_center_size(face, vec2(48.0, 48.0)), Rect::from_center_size(pos2(screen.right() - 252.0, mid), vec2(44.0, 44.0)));
         let look = self.mii.as_ref().map(mii::Mii::look);
         self.portrait(p, face, 24.0, self.social.id().as_bytes(), look.as_deref(), false);
-        let edit = self.corner(ui, round, "mon mii", "Modifier mon Mii").0;
+        let edit = self.corner(ui, round, "mon mii", tr!("Modifier mon Mii")).0;
         self.ux.glass(p, off, 22.0);
-        let (quit, lit) = self.corner(ui, off, "bouton quitter", "Quitter Decompii");
+        let (quit, lit) = self.corner(ui, off, "bouton quitter", tr!("Quitter Decompii"));
         ui::icon(p, off.center(), 9.5, Icon::Power, if lit { pal.ink(pal.accent) } else { pal.text });
         self.leaving |= quit;
         if edit {
@@ -1204,22 +1395,26 @@ impl App {
         }
     }
 
-    fn title_pill(&self, ui: &Ui, screen: Rect) {
+    fn title(&self) -> String {
         let label = match self.ux.label.as_str() {
-            _ if self.on_rail() && self.pad.used => "Big Picture  ·  Select pour quitter",
-            _ if self.on_rail() => "Big Picture  ·  F11 pour quitter",
+            _ if self.on_rail() && self.pad.used => tr!("Big Picture  ·  Select pour quitter"),
+            _ if self.on_rail() => tr!("Big Picture  ·  F11 pour quitter"),
             "" => "Decompii",
             label => label,
         };
-        let label = if self.arranging.is_some() { &format!("Rangement  ·  {label}") } else { label };
-        let pill = Rect::from_center_size(pos2(screen.center().x, screen.top() + 42.0), vec2(430.0, 44.0));
+        if self.arranging.is_some() { tr!("Rangement  ·  {0}", label) } else { label.into() }
+    }
+
+    fn title_pill(&self, ui: &Ui, screen: Rect) {
+        let pill = Rect::from_center_size(pos2(screen.center().x, screen.top() + 42.0), vec2((screen.width() - 590.0).min(430.0), 44.0));
         self.ux.glass(ui.painter(), pill, 22.0);
-        ui::text(ui.painter(), pill.center(), Align2::CENTER_CENTER, label, 17.0, true, self.ux.pal.text, 396.0);
+        ui::text(ui.painter(), pill.center(), Align2::CENTER_CENTER, &self.title(), 17.0, true, self.ux.pal.text, pill.width() - 34.0);
     }
 
     fn dock(&mut self, ui: &Ui, screen: Rect) {
         let pal = self.ux.pal;
-        let bar = Rect::from_center_size(pos2(screen.center().x, screen.bottom() - 48.0), vec2(516.0, 64.0));
+        let (tabs, wide) = (tabs(), if self.dual { 112.0 } else { 80.0 });
+        let bar = Rect::from_center_size(pos2(screen.center().x, screen.bottom() - 49.0), vec2(tabs.len() as f32 * wide + 32.0, if self.dual { 84.0 } else { 76.0 }));
         self.ux.glass(ui.painter(), bar, 28.0);
         let names = if self.pad.used { ["LB", "RB"] } else { ["PgUp", "PgDn"] };
         for (x, name) in [(bar.left() + 8.0, names[0]), (bar.right() - 8.0, names[1])] {
@@ -1227,15 +1422,29 @@ impl App {
             ui.painter().rect_filled(chip, 7.0, pal.text);
             ui::text(ui.painter(), chip.center(), Align2::CENTER_CENTER, name, 11.0, true, pal.bg[0], 42.0);
         }
-        for (i, (tab, icon, name, color)) in TABS.into_iter().enumerate() {
-            let cell = Rect::from_center_size(pos2(bar.left() + 58.5 + i as f32 * 57.0, bar.center().y), vec2(52.0, 46.0));
+        for (i, (tab, icon, name, short, color)) in tabs.into_iter().enumerate() {
+            let cell = Rect::from_center_size(pos2(bar.left() + 16.0 + (i as f32 + 0.5) * wide, bar.center().y), vec2(wide - if self.dual { 12.0 } else { 4.0 }, 64.0));
             let resp = self.ux.hit(ui, cell, Id::unique(("dock", name)), name);
             let active = tab == self.tab;
             let ink = pal.ink(color);
+            if self.dual {
+                // Petit écran : pas de nom, il est en haut, mais une grande icône sur sa couleur.
+                ui.painter().rect_filled(cell, 20.0, if active { color } else { color.gamma_multiply(0.2) });
+                ui::icon(ui.painter(), cell.center(), 22.0, icon, if active { ui::INK } else { ink });
+                if resp.has_focus() {
+                    self.ux.ring(ui, cell, 20.0);
+                }
+                if resp.clicked() {
+                    self.switch(tab);
+                }
+                continue;
+            }
             if active {
                 ui.painter().rect_filled(cell, 16.0, color.gamma_multiply(0.22));
             }
-            ui::icon(ui.painter(), cell.center(), 13.5, icon, if active { ink } else { pal.muted });
+            let ink = if active { ink } else { pal.text };
+            ui::icon(ui.painter(), cell.center() - vec2(0.0, 9.0), 16.0, icon, ink);
+            ui::text(ui.painter(), pos2(cell.center().x, cell.bottom() - 6.0), Align2::CENTER_BOTTOM, short, 13.0, true, ink, cell.width());
             if resp.has_focus() {
                 self.ux.ring(ui, cell, 16.0);
             }
@@ -1243,25 +1452,30 @@ impl App {
                 self.switch(tab);
             }
         }
-        let [enter, esc, like, tidy] = if self.pad.used { ["A", "B", "X", "Y"] } else { ["Entrée", "Échap", "F", "R"] };
+        if self.dual {
+            return; // le reste est écrit en haut : voir marquee
+        }
+        let [enter, esc, like, tidy] = if self.pad.used { ["A", "B", "X", "Y"] } else { [tr!("Entrée"), tr!("Échap"), "F", "R"] };
         let held = self.arranging.as_ref().map(|mode| mode.held.is_some());
         let mut hints = match held {
-            Some(true) => vec![(enter, "Poser"), (esc, "Annuler")],
-            Some(false) => vec![(enter, "Prendre"), (esc, "Terminer")],
-            None if self.can_arrange() && self.tab == Tab::Home => vec![(enter, "Ouvrir"), (tidy, "Ranger"), (like, "Favori")],
-            None if self.can_arrange() => vec![(enter, "Ouvrir"), (esc, "Retour"), (tidy, "Ranger")],
-            None => vec![(enter, "Ouvrir"), (esc, "Retour"), (like, "Favori")],
+            Some(true) => vec![(enter, tr!("Poser")), (esc, tr!("Annuler"))],
+            Some(false) => vec![(enter, tr!("Prendre")), (esc, tr!("Terminer"))],
+            None if self.can_arrange() && self.tab == Tab::Home => vec![(enter, tr!("Ouvrir")), (tidy, tr!("Ranger")), (like, tr!("Favori"))],
+            None if self.can_arrange() => vec![(enter, tr!("Ouvrir")), (esc, tr!("Retour")), (tidy, tr!("Ranger"))],
+            None => vec![(enter, tr!("Ouvrir")), (esc, tr!("Retour")), (like, tr!("Favori"))],
         };
         if self.toasts.iter().any(|n| n.from.is_some()) {
-            hints.insert(0, (if self.pad.used { "Start" } else { "T" }, "Répondre"));
+            hints.insert(0, (if self.pad.used { "Start" } else { "T" }, tr!("Répondre")));
         }
         // Fenêtre presque carrée : il n'y a pas la place de tout écrire à côté de la barre.
         let room = screen.right() - bar.right() - 50.0;
-        let shown = if room < 300.0 { 2 } else { 3 };
-        let hints: String = hints.iter().take(shown).map(|(k, v)| format!("{k}  {v}      ")).collect();
-        ui::text(ui.painter(), pos2(screen.right() - 24.0, screen.bottom() - 40.0), Align2::RIGHT_CENTER, hints.trim_end(), 13.0, true, pal.text, room);
+        let hints: Vec<String> = hints.iter().map(|(k, v)| format!("{k}  {v}")).collect();
+        let lines = if room < 200.0 { hints[..2].to_vec() } else { vec![hints[..if room < 280.0 { 2 } else { 3 }].join("      ")] };
+        for (line, y) in lines.iter().rev().zip([0.0, 22.0]) {
+            ui::text(ui.painter(), pos2(screen.right() - 24.0, screen.bottom() - 40.0 - y), Align2::RIGHT_CENTER, line, 14.0, true, pal.text, room);
+        }
         if let Some(r) = &self.running {
-            let doing = if r.progress.playing { "En cours" } else { &r.progress.label };
+            let doing = if r.progress.playing { tr!("En cours") } else { &r.progress.label };
             let text = format!("{doing} : {}", r.title);
             ui::text(ui.painter(), pos2(screen.left() + 24.0, screen.bottom() - 40.0), Align2::LEFT_CENTER, &text, 13.0, true, pal.ink(pal.second), room.min(290.0));
         } else {
@@ -1271,6 +1485,85 @@ impl App {
 
     /// À la fréquence de l'écran tant que quelque chose bouge, 30 images par seconde quand personne ne touche à rien
     /// (il ne reste que le fond, très lent), et une seule quand un jeu nous recouvre, pour lui laisser la machine.
+    /// Sur batterie, le fond s'arrête quand personne ne touche à rien depuis un moment.
+    fn calm(&self) -> bool {
+        cfg!(target_os = "android") && self.stirred.elapsed() > Duration::from_secs(15)
+    }
+
+    /// L'écran du haut : la bannière du jeu sous le curseur, et au départ celle du dernier joué.
+    #[cfg(target_os = "android")]
+    fn spotlight(&mut self, ctx: &Context) {
+        let focused = ctx.memory(|m| m.focused());
+        let under = |g: &&Game| Some(&g.key) == self.sheet.as_ref() || ["jeu", "favori"].iter().any(|kind| focused == Some(Id::unique((*kind, &g.key))));
+        let last = || self.games.iter().filter(|_| self.star.is_none()).min_by_key(|g| std::cmp::Reverse(self.cfg.stats.get(&g.key).map_or(0, |s| s.last)));
+        let found = self.games.iter().find(under);
+        self.jukebox.on_game = found.is_some() && (self.sheet.is_some() || matches!(self.tab, Tab::Home | Tab::Games));
+        let Some(game) = found.or_else(last) else { return };
+        let here = self.jukebox.on_game || self.star.is_none();
+        let speaker = (here && self.cfg.style.sounds && (self.jukebox.menu || self.now_playing().is_none())).then_some(&self.speaker);
+        android::present(&game.rom, speaker);
+        if self.star.is_none() && self.tab == Tab::Games {
+            self.ux.refocus = Some(Id::unique(("jeu", &game.key)));
+        }
+        if self.star.as_ref() != Some(&game.key) {
+            self.star = Some(game.key.clone());
+        }
+    }
+
+    /// Les jeux et la barre sur un écran ; fenêtres, menus et annonces sur l'autre, par-dessus la bannière.
+    #[cfg(target_os = "android")]
+    fn two_screens(&mut self, ui: &mut Ui, screen: Rect) {
+        let ctx = ui.ctx().clone();
+        let top = android::upper(&ctx);
+        self.upper = Some(top);
+        let main = |tab| matches!(tab, Tab::Home | Tab::Games);
+        if main(self.tab) {
+            self.base = self.tab;
+        }
+        let menu = self.atelier.is_some() || !main(self.tab);
+        self.ux.fenced = menu || self.sheet.is_some() || self.leaving;
+        let real = std::mem::replace(&mut self.tab, self.base);
+        self.screen(ui, Rect::from_min_max(screen.min + vec2(24.0, 18.0), screen.max - vec2(24.0, 100.0)));
+        // Un jeu touché en bas ferme le menu du haut : sa fiche prend la place.
+        if self.tab == self.base && self.sheet.is_none() {
+            self.tab = real;
+        }
+        self.dock(ui, screen);
+        self.ux.fenced = false;
+
+        let mut above = ui.new_child(egui::UiBuilder::new().max_rect(top));
+        above.set_clip_rect(top);
+        let covered = menu && self.sheet.is_none();
+        android::cover(covered);
+        if covered {
+            self.ux.first = None;
+            // La bannière reste au jeu choisi.
+            let (color, tones) = self.menu_tones();
+            ui::gradient(above.painter(), top, 0.0, tones);
+            if self.cfg.style.waves {
+                ui::waves(above.painter(), top, ctx.input(|i| i.time as f32), color);
+            }
+            if self.atelier.is_some() {
+                self.atelier_screen(&mut above, top.with_min_y(top.top() + 30.0));
+            } else if !main(self.tab) {
+                let wide = (top.width() - 48.0).min(1180.0);
+                let area = Rect::from_center_size(pos2(top.center().x, (top.top() + 62.0 + top.bottom() - 24.0) / 2.0), vec2(wide, top.height() - 86.0));
+                self.screen(&mut above, area);
+            }
+        }
+        self.show_sheet(&ctx);
+        self.ask_to_leave(&ctx);
+        self.draw_opening(top);
+        self.draw_toasts(top);
+        self.announce(&ctx);
+        self.ux.end(&ctx);
+        self.echo();
+        self.marquee();
+        self.spotlight(&ctx);
+        android::project(ui, top);
+        self.pace(&ctx);
+    }
+
     fn pace(&mut self, ctx: &Context) {
         let (focused, input) = ctx.input(|i| (i.focused, !i.events.is_empty()));
         if input || self.fade < 1.0 || self.opening.is_some() {
@@ -1282,6 +1575,7 @@ impl App {
         };
         match () {
             _ if !focused && self.running.as_ref().is_some_and(|r| r.progress.playing) && behind() => ctx.request_repaint_after(Duration::from_secs(1)),
+            _ if self.calm() => ctx.request_repaint_after(Duration::from_secs(1)),
             _ if self.stirred.elapsed() > Duration::from_secs(2) => ctx.request_repaint_after(Duration::from_millis(33)),
             _ => ctx.request_repaint(),
         }
@@ -1308,11 +1602,11 @@ impl App {
         let ctx = self.ctx.clone();
         let toasts = std::mem::take(&mut self.toasts);
         let friends = if toasts.iter().any(|n| n.from.is_some()) { self.social.friends() } else { vec![] };
-        let mut top = screen.top() + 76.0;
+        let mut top = screen.top() + if self.dual { 62.0 } else { 76.0 };
         for (i, Notice { text, at, from }) in toasts.iter().rev().enumerate() {
             // Peinte dans la couche de ses boutons, sinon elle les couvrirait.
             let place = from.map_or(Id::unique("messages"), |(id, _)| Id::unique(("annonce", &id)));
-            let p = ctx.layer_painter(egui::LayerId::new(egui::Order::Tooltip, place));
+            let p = egui::Painter::new(ctx.clone(), egui::LayerId::new(egui::Order::Tooltip, place), screen);
             // La place du visage.
             let inset = if from.is_some() { 82.0 } else { 38.0 };
             let wide = 598.0 - inset;
@@ -1337,11 +1631,12 @@ impl App {
             let slot = |n: usize| Rect::from_min_size(row.min + vec2(n as f32 * 152.0, 0.0), vec2(142.0, row.height()));
             let area = egui::Area::new(place).order(egui::Order::Tooltip).fixed_pos(pill.min).constrain(false).fade_in(false);
             area.show(&ctx, |ui| {
+                ui.set_clip_rect(screen);
                 ui.allocate_rect(pill, egui::Sense::hover());
                 if let Some((_, words)) = self.quick.as_mut().filter(|(to, _)| *to == id) {
-                    let left = self.ux.field(ui, row.with_max_x(row.right() - 130.0), Id::unique("réponse"), words, "Ta réponse", friends::MAX_TEXT);
+                    let left = self.ux.field(ui, row.with_max_x(row.right() - 130.0), Id::unique("réponse"), words, tr!("Ta réponse"), friends::MAX_TEXT);
                     let entered = left && ui.input(|i| i.key_pressed(Key::Enter));
-                    if self.ux.button(ui, row.with_min_x(row.right() - 118.0), name(1), "Envoyer", ui::Kind::Primary) || entered {
+                    if self.ux.button(ui, row.with_min_x(row.right() - 118.0), name(1), tr!("Envoyer"), ui::Kind::Primary) || entered {
                         done = Some((id, Some(Quick::Say(words.clone()))));
                     } else if self.ux.escaped {
                         done = Some((id, None));
@@ -1349,9 +1644,9 @@ impl App {
                     return;
                 }
                 let choices = match why {
-                    friends::Why::Message => vec![("Répondre", Quick::Write), ("Coucou", Quick::Say(chat::WAVE.into()))],
-                    friends::Why::Invite => vec![(chat::COMING, Quick::Say(chat::COMING.into())), (chat::LATER, Quick::Say(chat::LATER.into())), ("Répondre", Quick::Write)],
-                    friends::Why::Request => vec![("Accepter", Quick::Judge(true)), ("Refuser", Quick::Judge(false))],
+                    friends::Why::Message => vec![(tr!("Répondre"), Quick::Write), (tr!("Coucou"), Quick::Say(t(chat::WAVE).into()))],
+                    friends::Why::Invite => vec![(t(chat::COMING), Quick::Say(t(chat::COMING).into())), (t(chat::LATER), Quick::Say(t(chat::LATER).into())), (tr!("Répondre"), Quick::Write)],
+                    friends::Why::Request => vec![(tr!("Accepter"), Quick::Judge(true)), (tr!("Refuser"), Quick::Judge(false))],
                 };
                 for (n, (label, quick)) in choices.into_iter().enumerate() {
                     if self.ux.button(ui, slot(n), name(n), label, if n == 0 { ui::Kind::Primary } else { ui::Kind::Plain }) {
@@ -1404,7 +1699,7 @@ impl eframe::App for App {
             let unread: u32 = self.social.unread().values().sum();
             if self.hidden && unread != self.told {
                 self.told = unread;
-                tray.tell(&if unread > 0 { format!("Decompii  ·  {unread} message{} non lu{0}", if unread > 1 { "s" } else { "" }) } else { "Decompii".into() });
+                tray.tell(&if unread > 0 { tr!("Decompii  ·  {0} message{1} non lu{1}", unread, if unread > 1 { "s" } else { "" }) } else { "Decompii".into() });
             }
         }
         if self.hidden || ctx.input(|i| i.viewport().minimized == Some(true)) {
@@ -1423,15 +1718,24 @@ impl eframe::App for App {
         }
     }
 
-    fn raw_input_hook(&mut self, _: &Context, raw: &mut egui::RawInput) {
-        self.pad.feed(raw);
+    fn raw_input_hook(&mut self, ctx: &Context, raw: &mut egui::RawInput) {
+        if let Some(now) = raw.time {
+            if self.calm() {
+                self.paused += now - self.seen;
+            }
+            self.seen = now;
+            raw.time = Some(now - self.paused);
+        }
+        self.pad.feed(raw, ctx.pixels_per_point());
     }
 
     fn ui(&mut self, ui: &mut Ui, _: &mut eframe::Frame) {
         let ctx = ui.ctx().clone();
         // Toute l'interface est dessinée pour 720 points de haut, comme sur une console.
         let size = ctx.content_rect().size() * ctx.zoom_factor();
-        let zoom = (size.x / 1120.0).min(size.y / 720.0).clamp(0.4, 5.0);
+        // L'écran du bas est petit et presque carré : moins de place en largeur, mais des textes plus gros.
+        let wide = if cfg!(target_os = "android") { 940.0 } else { 1120.0 };
+        let zoom = (size.x / wide).min(size.y / 720.0).clamp(0.4, 5.0);
         if (zoom - ctx.zoom_factor()).abs() > 0.005 {
             ctx.set_zoom_factor(zoom);
         }
@@ -1444,6 +1748,11 @@ impl eframe::App for App {
         self.players = self.social.friends();
         self.players.retain(|(_, f)| f.status().is_some_and(|s| s.playing.is_some()));
         self.background_wall(ui, screen);
+        #[cfg(target_os = "android")]
+        if self.dual {
+            self.two_screens(ui, screen);
+            return;
+        }
         if self.atelier.is_some() {
             self.atelier_screen(ui, screen);
             self.draw_toasts(screen);
@@ -1467,7 +1776,6 @@ impl eframe::App for App {
         self.announce(&ctx);
         self.ux.end(&ctx);
         self.echo();
-
         self.pace(&ctx);
     }
 }
@@ -1485,6 +1793,7 @@ async fn forget(key: String) -> Event {
 }
 
 /// Suit un jeu par son journal jusqu'à sa fin. Le temps de jeu ne compte pas la préparation.
+#[cfg(not(target_os = "android"))]
 fn follow(mut child: Child, log: &Path, mut progress: Progress, tell: impl Fn(Progress)) -> Event {
     let (mut at, mut since) = (0, Instant::now());
     loop {
@@ -1513,6 +1822,32 @@ fn follow(mut child: Child, log: &Path, mut progress: Progress, tell: impl Fn(Pr
     }
 }
 
+/// Les polices de l'appareil pour les écritures que la nôtre n'a pas : fichiers normal et gras, et place dans le fichier.
+fn native_fonts(code: &str) -> Option<([PathBuf; 2], u32)> {
+    let (medium, bold, index) = if cfg!(target_os = "android") {
+        let cjk = "NotoSansCJK-Regular.ttc";
+        match code {
+            "ru" => ("Roboto-Regular.ttf", "Roboto-Regular.ttf", 0),
+            "ja" => (cjk, cjk, 0),
+            "ko" => (cjk, cjk, 1),
+            "zh" => (cjk, cjk, 2),
+            "zh-tw" => (cjk, cjk, 3),
+            _ => return None,
+        }
+    } else {
+        match code {
+            "ru" => ("segoeui.ttf", "segoeuib.ttf", 0),
+            "ja" => ("YuGothM.ttc", "YuGothB.ttc", 0),
+            "ko" => ("malgun.ttf", "malgunbd.ttf", 0),
+            "zh" => ("msyh.ttc", "msyhbd.ttc", 0),
+            "zh-tw" => ("msjh.ttc", "msjhbd.ttc", 0),
+            _ => return None,
+        }
+    };
+    let dir = if cfg!(target_os = "android") { "/system/fonts".into() } else { Path::new(&std::env::var_os("WINDIR")?).join("Fonts") };
+    Some(([dir.join(medium), dir.join(bold)], index))
+}
+
 fn fonts(ctx: &Context) {
     let mut defs = FontDefinitions::default();
     let medium: &[u8] = include_bytes!("../assets/fonts/rounded_medium.ttf");
@@ -1529,12 +1864,19 @@ fn fonts(ctx: &Context) {
         fallback.insert(0, "symboles".into());
     }
     for (family, name) in [(FontFamily::Proportional, "medium"), (FontFamily::Name("bold".into()), "bold")] {
-        defs.families.insert(family, [name.to_string()].into_iter().chain(fallback.clone()).collect());
+        let own = native_fonts(langue::code()).and_then(|(files, index)| {
+            let name = format!("{name} du système");
+            let bytes = std::fs::read(&files[usize::from(name.starts_with("bold"))]).ok()?;
+            defs.font_data.insert(name.clone(), Arc::new(FontData { index, ..FontData::from_owned(bytes) }));
+            Some(name)
+        });
+        defs.families.insert(family, [name.to_string()].into_iter().chain(own).chain(fallback.clone()).collect());
     }
     ctx.set_fonts(defs);
 }
 
 fn main() -> eframe::Result {
+    langue::follow();
     let dir = library::data_dir();
     #[cfg(windows)]
     if let [_, flag, pid] = &std::env::args().collect::<Vec<_>>()[..]
@@ -1547,6 +1889,8 @@ fn main() -> eframe::Result {
     let Some(signal) = tray::only_one(&dir) else { return Ok(()) };
     let icon = egui::IconData { rgba: tray::logo(128), width: 128, height: 128 };
     let options = eframe::NativeOptions {
+        #[cfg(target_os = "android")]
+        android_app: android::app(),
         viewport: egui::ViewportBuilder::default().with_title("Decompii").with_icon(icon).with_inner_size([1280.0, 720.0]).with_min_inner_size([720.0, 440.0]),
         ..Default::default()
     };
@@ -1555,7 +1899,7 @@ fn main() -> eframe::Result {
         options,
         Box::new(move |cc| {
             std::fs::create_dir_all(&dir)?;
-            let app = App::new(&cc.egui_ctx, rfd::AsyncFileDialog::new().set_parent(cc), dir)?;
+            let app = App::new(&cc.egui_ctx, #[cfg(not(target_os = "android"))] rfd::AsyncFileDialog::new().set_parent(cc), dir)?;
             #[cfg(windows)]
             {
                 let wake = app.remote();
@@ -1564,6 +1908,7 @@ fn main() -> eframe::Result {
             Ok(Box::new(app))
         }),
     );
+    #[cfg(not(target_os = "android"))]
     if let Err(e) = &result {
         // Sans console, une erreur de démarrage serait invisible.
         rfd::MessageDialog::new().set_title("Decompii").set_description(e.to_string()).set_level(rfd::MessageLevel::Error).show();

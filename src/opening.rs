@@ -13,6 +13,9 @@ use eframe::egui::{
 use std::{f32::consts::TAU, time::Instant};
 
 const END: f32 = 2.4;
+/// Sur Android, le jeu recouvre tout dès qu'il s'ouvre : il attend que la carte soit enclenchée.
+#[cfg(target_os = "android")]
+const GO: f32 = 2.05;
 
 /// Début et fin de chaque temps fort, en secondes. Les sons suivent les mêmes.
 pub const OPEN: (f32, f32) = (0.3, 1.0);
@@ -198,13 +201,19 @@ impl App {
     }
 
     pub fn draw_opening(&mut self, screen: Rect) {
-        let Some((game, since)) = &self.opening else { return };
+        let Some((_, since)) = &self.opening else { return };
         let t = since.elapsed().as_secs_f32();
         if t > END {
             self.opening = None;
             return;
         }
-        let mut p = self.ctx.layer_painter(LayerId::new(Order::Tooltip, Id::unique("boîtier")));
+        #[cfg(target_os = "android")]
+        if t > GO && self.running.is_none() {
+            let game = self.opening.as_ref().map(|(game, _)| game.clone());
+            game.iter().for_each(|game| self.start_game(game));
+        }
+        let Some((game, _)) = &self.opening else { return };
+        let mut p = Painter::new(self.ctx.clone(), LayerId::new(Order::Tooltip, Id::unique("boîtier")), screen);
         p.set_opacity(step(t, 0.0, 0.22) * (1.0 - step(t, END - 0.35, END)));
         p.rect_filled(screen, 0.0, Color32::from_black_alpha(236));
 
@@ -214,7 +223,7 @@ impl App {
         let color = Color32::from_rgb(r, g, b);
         let (open, lift, fall) = (step(t, OPEN.0, OPEN.1), step(t, LIFT.0, LIFT.1), step(t, FALL.0, FALL.1));
 
-        let height = 400.0 * (0.92 + 0.08 * step(t, 0.0, 0.3));
+        let height = 400.0 * (screen.height() / 720.0).min(1.0) * (0.92 + 0.08 * step(t, 0.0, 0.3));
         let ratio = face.map_or(game.engine.box_ratio, |(_, s)| (s.x / s.y).clamp(0.6, 1.5));
         // Le boîtier glisse à droite pour laisser la place à son volet.
         let shut = Rect::from_center_size(screen.center() + vec2(height * ratio * 0.5 * open, -44.0), vec2(height * ratio, height));
@@ -256,6 +265,9 @@ impl App {
         }
         // Par-dessus : fermé, le volet cache le disque.
         lid(&p, shut.translate(vec2(-spine, 0.0)), open * 0.96, face.map(|f| f.0), color, card);
+        if self.dual {
+            return; // le bandeau porte déjà le titre
+        }
         text(&p, pos2(screen.center().x, screen.top() + 60.0), Align2::CENTER_CENTER, &game.title, 26.0, true, Color32::WHITE, 900.0);
     }
 }

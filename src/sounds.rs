@@ -1,6 +1,8 @@
 //! Les petits sons de l'interface. Tous sont calculés ici : aucun fichier, aucun son repris d'une console.
+#[cfg(target_os = "android")]
+use crate::banner::Sound;
 use crate::opening::{CLICK, FALL, LIFT, OPEN};
-use rodio::{DeviceSinkBuilder, buffer::SamplesBuffer};
+use rodio::{DeviceSinkBuilder, Player, buffer::SamplesBuffer};
 use std::{
     f32::consts::TAU,
     num::NonZero,
@@ -10,7 +12,7 @@ use std::{
 
 const RATE: u32 = 44_100;
 
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq)]
 pub enum Cue {
     Move,
     Press,
@@ -19,6 +21,9 @@ pub enum Cue {
     Message,
     /// Le boîtier s'ouvre, puis la carte s'enclenche (`card`) ou le disque descend et se met à tourner.
     Case { card: bool },
+    /// L'air que la bannière d'un jeu joue ; il remplace le précédent.
+    #[cfg(target_os = "android")]
+    Tune(std::sync::Arc<Sound>),
 }
 
 /// Le haut-parleur vit dans son fil : l'ouvrir prend un instant, et l'interface n'attend pas. Il est rendu après dix
@@ -27,12 +32,24 @@ pub fn speaker() -> Sender<Cue> {
     let (tx, rx) = channel::<Cue>();
     std::thread::spawn(move || {
         let mut out = None;
+        let mut _tune: Option<Player> = None;
         loop {
             let next = if out.is_some() { rx.recv_timeout(Duration::from_secs(10)) } else { rx.recv().map_err(|_| RecvTimeoutError::Disconnected) };
             match next {
                 Ok(cue) => {
                     if out.is_none() {
                         out = DeviceSinkBuilder::open_default_sink().ok().map(|mut o| (o.log_on_drop(false), o).1);
+                    }
+                    #[cfg(target_os = "android")]
+                    if let (Cue::Tune(s), Some(out)) = (&cue, &out) {
+                        let samples: Vec<f32> = (0..s.channels[0].len()).flat_map(|i| s.channels.iter().map(move |c| c[i] as f32 / 32768.0)).collect();
+                        if let (Some(channels), Some(rate)) = (NonZero::new(s.channels.len() as u16), NonZero::new(s.rate)) {
+                            let player = Player::connect_new(out.mixer());
+                            player.set_volume(0.5);
+                            player.append(SamplesBuffer::new(channels, rate, samples));
+                            _tune = Some(player);
+                        }
+                        continue;
                     }
                     if let (Some(out), Some(rate)) = (&out, NonZero::new(RATE)) {
                         out.mixer().add(SamplesBuffer::new(NonZero::<u16>::MIN, rate, render(cue)));
@@ -97,6 +114,8 @@ fn slide(out: &mut Vec<f32>, from: f32, to: f32, bright: f32, gain: f32) {
 fn render(cue: Cue) -> Vec<f32> {
     let mut out = vec![];
     match cue {
+        #[cfg(target_os = "android")]
+        Cue::Tune(_) => {}
         Cue::Move => note(&mut out, 0.0, 1180.0, 0.016, 0.07),
         Cue::Press => [(0.0, 784.0), (0.055, 1175.0)].iter().for_each(|&(t, f)| note(&mut out, t, f, 0.05, 0.13)),
         Cue::Back => [(0.0, 784.0), (0.055, 523.0)].iter().for_each(|&(t, f)| note(&mut out, t, f, 0.045, 0.12)),
@@ -138,7 +157,7 @@ mod tests {
     #[test]
     fn every_sound_is_heard_without_clipping() {
         for cue in [Cue::Move, Cue::Press, Cue::Back, Cue::Tab, Cue::Message, Cue::Case { card: true }, Cue::Case { card: false }] {
-            let sound = render(cue);
+            let sound = render(cue.clone());
             let top = loudest(&sound);
             assert!(sound.iter().all(|v| v.is_finite()) && top > 0.04 && top < 0.9, "{cue:?} : {top}");
             // Ni le début ni la fin ne claquent.

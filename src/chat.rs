@@ -7,10 +7,10 @@ use crate::{
 use chrono::{DateTime, Local};
 use eframe::egui::{Align2, Color32, FontId, Id, Key, Rect, ScrollArea, Ui, UiBuilder, pos2, vec2};
 
-pub const WAVE: &str = "Coucou ! 👋";
+pub const WAVE: &str = later!("Coucou ! 👋");
 /// Les réponses toutes faites à une invitation.
-pub const COMING: &str = "J'arrive !";
-pub const LATER: &str = "Pas maintenant";
+pub const COMING: &str = later!("J'arrive !");
+pub const LATER: &str = later!("Pas maintenant");
 
 fn when(at: i64) -> String {
     let Some(at) = DateTime::from_timestamp(at, 0).map(|d| d.with_timezone(&Local)) else { return String::new() };
@@ -50,30 +50,30 @@ impl App {
         let name = text(p, head.left_top() + vec2(64.0, 3.0), Align2::LEFT_TOP, &friend.name, 19.0, true, pal.text, room);
         let playing = friend.status().and_then(|s| s.playing.as_ref());
         let (status, ink) = match playing {
-            _ if asking => ("Le retirer et effacer la conversation ?".to_string(), pal.ink(CORAL)),
-            Some(title) => (format!("Joue à {title}"), pal.ink(pal.second)),
-            None if friend.online() => ("En ligne".into(), if self.cfg.dark { GREEN } else { pal.muted }),
-            None => ("Hors ligne".into(), pal.muted),
+            _ if asking => (tr!("Le retirer et effacer la conversation ?").to_string(), pal.ink(CORAL)),
+            Some(title) => (tr!("Joue à {0}", title), pal.ink(pal.second)),
+            None if friend.online() => (tr!("En ligne").into(), if self.cfg.dark { GREEN } else { pal.muted }),
+            None => (tr!("Hors ligne").into(), pal.muted),
         };
         text(p, name.left_bottom() + vec2(0.0, 2.0), Align2::LEFT_TOP, &status, 13.0, asking, ink, room);
         if asking {
-            self.ux.spoken = format!("Retirer {} et effacer la conversation ?", friend.name);
-            if self.ux.button(ui, slot(2.0), Id::unique("retirer ami"), "Annuler", Kind::Plain) {
+            self.ux.spoken = tr!("Retirer {0} et effacer la conversation ?", friend.name);
+            if self.ux.button(ui, slot(2.0), Id::unique("retirer ami"), tr!("Annuler"), Kind::Plain) {
                 self.confirm = None;
             }
-            if self.ux.button(ui, slot(1.0), Id::unique("retour amis"), "Retirer", Kind::Primary) {
+            if self.ux.button(ui, slot(1.0), Id::unique("retour amis"), tr!("Retirer"), Kind::Primary) {
                 self.social.remove(id);
                 (self.chat, self.confirm) = (None, None);
                 return;
             }
         } else {
-            if self.ux.button(ui, slot(3.0), Id::unique("coucou"), "Coucou", Kind::Plain) {
-                self.say(id, WAVE);
+            if self.ux.button(ui, slot(3.0), Id::unique("coucou"), tr!("Coucou"), Kind::Plain) {
+                self.say(id, crate::langue::t(WAVE));
             }
-            if self.ux.button(ui, slot(2.0), Id::unique("retirer ami"), "Retirer", Kind::Plain) {
+            if self.ux.button(ui, slot(2.0), Id::unique("retirer ami"), tr!("Retirer"), Kind::Plain) {
                 self.confirm = Some(id.to_string());
             }
-            if self.ux.button(ui, slot(1.0), Id::unique("retour amis"), "Retour", Kind::Plain) {
+            if self.ux.button(ui, slot(1.0), Id::unique("retour amis"), tr!("Retour"), Kind::Plain) {
                 self.back();
                 return;
             }
@@ -84,9 +84,9 @@ impl App {
         self.notes(ui, list, id, friend);
 
         let field = foot.with_max_x(foot.right() - 130.0);
-        let done = self.ux.field(ui, field, Id::unique("message"), &mut self.draft, "Écrire un message", MAX_TEXT);
+        let done = self.ux.field(ui, field, Id::unique("message"), &mut self.draft, tr!("Écrire un message"), MAX_TEXT);
         let entered = done && ui.input(|i| i.key_pressed(Key::Enter));
-        if self.ux.button(ui, foot.with_min_x(foot.right() - 118.0), Id::unique("envoyer"), "Envoyer", Kind::Primary) || entered {
+        if self.ux.button(ui, foot.with_min_x(foot.right() - 118.0), Id::unique("envoyer"), tr!("Envoyer"), Kind::Primary) || entered {
             let draft = std::mem::take(&mut self.draft);
             self.say(id, &draft);
             self.ux.refocus = Some(Id::unique("message"));
@@ -97,9 +97,9 @@ impl App {
         let pal = self.ux.pal;
         let notes = self.social.notes(&id);
         if notes.is_empty() {
-            let hint = format!("Rien encore. Dis bonjour à {} !", friend.name);
+            let hint = tr!("Rien encore. Dis bonjour à {0} !", friend.name);
             text(ui.painter(), list.center() - vec2(0.0, 12.0), Align2::CENTER_CENTER, &hint, 16.0, true, pal.text, list.width());
-            let how = "Si vous n'êtes pas en ligne en même temps, le message attend ici.";
+            let how = tr!("Si vous n'êtes pas en ligne en même temps, le message attend ici.");
             text(ui.painter(), list.center() + vec2(0.0, 14.0), Align2::CENTER_CENTER, how, 13.0, false, pal.muted, list.width());
             return;
         }
@@ -118,7 +118,7 @@ impl App {
                     let p = ui.painter();
                     gradient(p, r, 16.0, if note.mine { [pal.accent.lerp_to_gamma(Color32::WHITE, 0.3), pal.accent.lerp_to_gamma(Color32::WHITE, 0.14)] } else { pal.plate });
                     p.galley(r.min + vec2(14.0, 9.0), words, ink);
-                    let (time, color) = if note.sent { (when(note.at), pal.muted) } else { (format!("{}  ·  en attente", when(note.at)), if self.cfg.dark { AMBER } else { pal.text }) };
+                    let (time, color) = if note.sent { (when(note.at), pal.muted) } else { (tr!("{0}  ·  en attente", when(note.at)), if self.cfg.dark { AMBER } else { pal.text }) };
                     let (at, side) = if note.mine { (r.right_bottom() + vec2(-6.0, 3.0), Align2::RIGHT_TOP) } else { (r.left_bottom() + vec2(6.0, 3.0), Align2::LEFT_TOP) };
                     text(p, at, side, &time, 11.5, false, color, 200.0);
                     if resp.has_focus() {

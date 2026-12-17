@@ -47,7 +47,7 @@ fn read_installed(dir: PathBuf) -> Option<Mod> {
         return None; // un téléchargement coupé, ou autre chose qu'un mod
     }
     let (id, name) = folder.split_once(' ').filter(|(id, _)| id.parse::<u64>().is_ok()).unwrap_or(("", &folder));
-    let effect = if dir.join("code.ips").is_file() { "change le code du jeu, retraduit au lancement" } else { "remplace des fichiers du jeu" };
+    let effect = if dir.join("code.ips").is_file() { tr!("change le code du jeu, retraduit au lancement") } else { tr!("remplace des fichiers du jeu") };
     let author = text("auteur");
     let detail = if author.is_empty() { effect.into() } else { format!("{author}  ·  {effect}") };
     Some(Mod { id: id.into(), name: name.into(), detail, on: Some(!dir.join("desactive").exists()), dir })
@@ -68,15 +68,15 @@ pub fn remove(m: &Mod) -> io::Result<()> {
 }
 
 fn run(script: Option<Command>, args: &[&str]) -> Result<Vec<String>, String> {
-    let mut cmd = script.ok_or("Cette version du moteur ne gère pas encore les mods")?;
-    let out = cmd.args(args).output().map_err(|_| "Python 3 est introuvable")?;
+    let mut cmd = script.ok_or(tr!("Cette version du moteur ne gère pas encore les mods"))?;
+    let out = cmd.args(args).output().map_err(|_| tr!("Python 3 est introuvable"))?;
     let lines: Vec<String> = String::from_utf8_lossy(&out.stdout).lines().map(str::to_string).collect();
     if out.status.success() {
         return Ok(lines);
     }
     // Les outils disent pourquoi sur leur dernière ligne : « [mods] refusé : … » ou « erreur⇥… ».
     let stderr = String::from_utf8_lossy(&out.stderr);
-    let last = lines.iter().map(String::as_str).chain(stderr.lines()).rfind(|l| !l.trim().is_empty()).unwrap_or("mods.py s'est arrêté");
+    let last = lines.iter().map(String::as_str).chain(stderr.lines()).rfind(|l| !l.trim().is_empty()).unwrap_or(tr!("mods.py s'est arrêté"));
     Err(last.trim_start_matches("[mods] ").trim_start_matches("erreur\t").to_string())
 }
 
@@ -98,7 +98,7 @@ fn parse(lines: &[String], page: u32) -> (Vec<Mod>, bool) {
         let f: Vec<&str> = line.split('\t').collect();
         let (name, detail) = match f[..] {
             // ctrnative : mod, id, nom, catégorie, j'aime, auteur ; dolnative : mod, id, état, nom, auteur, catégorie, note.
-            ["mod", _, name, category, likes, author] => (name, format!("{author}  ·  {category}  ·  {likes} j'aime")),
+            ["mod", _, name, category, likes, author] => (name, tr!("{0}  ·  {1}  ·  {2} j'aime", author, category, likes)),
             ["mod", _, "-", name, author, category, note] => (name, format!("{author}  ·  {category}  ·  {note}")),
             ["pages", _, total] => {
                 more = total.parse().is_ok_and(|t: u32| t > page);

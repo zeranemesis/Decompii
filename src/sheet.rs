@@ -6,7 +6,7 @@ use crate::{
     screens::{record, scroll},
     ui::{self, CORAL, GREEN, Kind, gradient, paragraph, text},
 };
-use eframe::egui::{Align2, Color32, Context, Frame, Id, Modal, OpenUrl, Painter, Pos2, Rect, Sense, Ui, pos2, vec2};
+use eframe::egui::{Align2, Color32, Context, Id, OpenUrl, Painter, Pos2, Rect, Ui, pos2, vec2};
 use std::{collections::HashMap, path::Path, process::Command, time::Duration};
 
 pub struct ModsPage {
@@ -37,7 +37,7 @@ pub struct Flow {
 
 impl Flow {
     pub fn button(&mut self, app: &mut App, ui: &Ui, id: Id, label: &str, kind: Kind) -> bool {
-        let w = (label.chars().count() as f32 * 8.6 + 44.0).clamp(100.0, self.width);
+        let w = (ui::breadth(label) * 8.6 + 44.0).clamp(100.0, self.width);
         if self.at.x + w > self.left + self.width {
             self.at = pos2(self.left, self.at.y + 52.0);
         }
@@ -65,7 +65,7 @@ pub fn progress_bar(p: &Painter, at: Pos2, width: f32, share: Option<f32>, label
 impl App {
     pub fn open_sheet(&mut self, game: &Game) {
         (self.sheet, self.confirm) = (Some(game.key.clone()), None);
-        self.built = game.engine.is_built(&game.code);
+        self.built = game.engine.is_built(game);
         self.want_disc(game); // prêt quand le boîtier s'ouvrira
     }
 
@@ -78,11 +78,7 @@ impl App {
         };
         // Le focus doit aller au premier bouton de la fiche, pas rester sur la tuile en dessous.
         (self.ux.first, self.ux.last) = (None, None);
-        let response = Modal::new(Id::unique("fiche")).backdrop_color(Color32::from_black_alpha(130)).frame(Frame::NONE).show(ctx, |ui| {
-            let (rect, _) = ui.allocate_exact_size(vec2(900.0, 452.0), Sense::hover());
-            self.sheet_content(ui, rect, game);
-        });
-        if response.backdrop_response.clicked() {
+        if ui::popup(ctx, "fiche", vec2(900.0, 452.0), 130, self.upper, |ui, rect| self.sheet_content(ui, rect, game)) {
             self.back();
         } else if self.sheet.is_some() && !self.ux.aside && self.ux.last.is_none() && self.ux.refocus.is_none() {
             self.ux.refocus = self.ux.first;
@@ -104,8 +100,8 @@ impl App {
         let line = text(&painter, title.left_bottom() + vec2(0.0, 6.0), Align2::LEFT_TOP, &line, 16.0, true, pal.ink(pal.second), width);
         let stat = self.cfg.stats.get(&game.key).copied().unwrap_or_default();
         let played = match chrono::DateTime::from_timestamp(stat.last, 0).filter(|_| stat.last > 0) {
-            Some(d) => format!("{}  ·  dernière partie le {}", record(stat.secs, stat.done, stat.total), d.with_timezone(&chrono::Local).format("%d/%m/%Y")),
-            None => "Jamais lancé depuis Decompii".into(),
+            Some(d) => tr!("{0}  ·  dernière partie le {1}", record(stat.secs, stat.done, stat.total), d.with_timezone(&chrono::Local).format(tr!("%d/%m/%Y"))),
+            None => tr!("Jamais lancé depuis Decompii").into(),
         };
         let line = text(&painter, line.left_bottom() + vec2(0.0, 8.0), Align2::LEFT_TOP, &played, 14.0, false, pal.muted, width);
         let note_at = line.left_bottom() + vec2(0.0, 14.0);
@@ -119,96 +115,114 @@ impl App {
         let fresh = self.running.as_ref().is_some_and(|r| r.since.elapsed() > Duration::from_secs(1));
         match (&installed, here) {
             // shortcut: Steam ne dit pas quel programme est le jeu, donc rien à arrêter d'ici ; le chercher dans son dossier si cela manque.
-            (_, Some((p, _))) if p.playing && engine.is_steam() => note = "Partie en cours. Quitte le jeu depuis son propre menu.".into(),
+            (_, Some((p, _))) if p.playing && engine.is_steam() => note = tr!("Partie en cours. Quitte le jeu depuis son propre menu.").into(),
             (_, Some((p, asked))) if p.playing => {
                 let doomed = format!("partie:{}", game.key);
                 if let Some(asked) = asked {
-                    note = "Le jeu se ferme…".into();
+                    note = tr!("Le jeu se ferme…").into();
                     ui.ctx().request_repaint_after(Duration::from_secs(1));
                     if asked.elapsed() > Duration::from_secs(5) {
-                        note = "Le jeu ne se ferme pas. Forcer l'arrêt perd ce qui n'est pas sauvegardé.".into();
-                        if button(self, "forcer", "Forcer l'arrêt", Kind::Plain) {
+                        note = tr!("Le jeu ne se ferme pas. Forcer l'arrêt perd ce qui n'est pas sauvegardé.").into();
+                        if button(self, "forcer", tr!("Forcer l'arrêt"), Kind::Plain) {
                             self.stop(true);
                         }
                     }
                 } else if self.confirm.as_ref() == Some(&doomed) {
-                    note = format!("Arrêter {} ? Ce que tu n'as pas sauvegardé dans le jeu sera perdu.", game.title);
+                    note = tr!("Arrêter {0} ? Ce que tu n'as pas sauvegardé dans le jeu sera perdu.", game.title);
                     self.ux.spoken = note.clone();
                     // « Annuler » prend le curseur : un double appui n'arrête rien.
-                    if button(self, "arrêter", "Annuler", Kind::Plain) {
+                    if button(self, "arrêter", tr!("Annuler"), Kind::Plain) {
                         self.confirm = None;
                     }
-                    if button(self, "confirmer", "Arrêter le jeu", Kind::Primary) {
+                    if button(self, "confirmer", tr!("Arrêter le jeu"), Kind::Primary) {
                         self.confirm = None;
                         self.stop(false);
                     }
                 } else {
-                    note = "Partie en cours.".into();
-                    if button(self, "arrêter", "Arrêter le jeu", Kind::Plain) {
+                    note = tr!("Partie en cours.").into();
+                    #[cfg(target_os = "android")]
+                    if button(self, "reprendre", tr!("Reprendre"), Kind::Primary) {
+                        crate::android::call("reprendre", &[]);
+                    }
+                    if button(self, "finir", tr!("Arrêter le jeu"), Kind::Plain) {
                         self.confirm = Some(doomed);
                     }
                 }
             }
             (_, Some((p, stopped))) => {
                 let label = match p.share {
-                    _ if stopped.is_some() => "Arrêt…".to_string(),
+                    _ if stopped.is_some() => tr!("Arrêt…").to_string(),
                     Some(s) => format!("{}  {:.0} %", p.label, s * 100.0),
                     None => format!("{}…", p.label),
                 };
                 progress_bar(&painter, note_at, width, p.share, &label, &pal);
                 // Le bouton vient de remplacer « Jouer » sous le curseur : un double appui ne doit pas tout arrêter.
-                if button(self, "arrêter", if engine.is_steam() { "Ne plus attendre" } else { "Arrêter la préparation" }, Kind::Plain) && fresh {
+                if button(self, "arrêter", if engine.is_steam() { tr!("Ne plus attendre") } else { tr!("Arrêter la préparation") }, Kind::Plain) && fresh {
                     self.stop(true);
                 }
             }
             _ if engine.is_steam() => {
-                if button(self, "jouer", "Jouer", Kind::Primary) {
+                if button(self, "jouer", tr!("Jouer"), Kind::Primary) {
                     self.launch(game);
                 }
             }
             (None, _) => {
-                note = format!("{} fait tourner ce jeu sans émulateur. Installe-le une fois pour tous tes jeux {}.", engine.id, engine.console);
-                if button(self, "moteur", &format!("Installer {}", engine.id), Kind::Primary) {
+                note = tr!("{0} fait tourner ce jeu sans émulateur. Installe-le une fois pour tous tes jeux {1}.", engine.id, engine.console);
+                if button(self, "moteur", &tr!("Installer {0}", engine.id), Kind::Primary) {
                     return self.switch(Tab::Engines);
                 }
             }
-            _ if game.encrypted => note = "Cette ROM est chiffrée : il faut ta copie déchiffrée pour la traduire.".into(),
+            _ if game.encrypted => note = tr!("Cette ROM est chiffrée : il faut ta copie déchiffrée pour la traduire.").into(),
             (Some(i), _) => {
                 if !self.built {
-                    note = "Premier lancement : le code du jeu est traduit puis compilé pour ton PC, en quelques minutes. Les suivants sont immédiats.".into();
+                    note = if cfg!(target_os = "android") {
+                        tr!("Premier lancement : le code du jeu est traduit puis compilé pour cette console, en quelques minutes. Les suivants sont immédiats.").into()
+                    } else {
+                        tr!("Premier lancement : le code du jeu est traduit puis compilé pour ton PC, en quelques minutes. Les suivants sont immédiats.").into()
+                    };
                 } else if engine.id == "dolnative" && self.cfg.built.get(&game.key).is_some_and(|v| *v != i.version) {
-                    note = format!("Le moteur est passé en {} : le jeu sera recompilé à ce lancement.", i.version);
+                    note = tr!("Le moteur est passé en {0} : le jeu sera recompilé à ce lancement.", i.version);
                 }
-                if button(self, "jouer", "Jouer", Kind::Primary) {
+                if button(self, "jouer", tr!("Jouer"), Kind::Primary) {
                     self.launch(game);
                 }
             }
         }
-        if installed.is_some() && button(self, "mods", "Mods", Kind::Plain) {
+        if !cfg!(target_os = "android") && installed.is_some() && button(self, "mods", tr!("Mods"), Kind::Plain) {
             return self.open_mods(game);
         }
         let liked = self.cfg.favourites.contains(&game.key);
-        if button(self, "favori", if liked { "Retirer des favoris" } else { "Ajouter aux favoris" }, Kind::Plain) {
+        if button(self, "favori", if liked { tr!("Retirer des favoris") } else { tr!("Ajouter aux favoris") }, Kind::Plain) {
             self.toggle_favourite(&game.key);
         }
         if let Some(dir) = if engine.is_steam() { Some(&*game.rom) } else { game.rom.parent() }
-            && button(self, "dossier", "Ouvrir le dossier", Kind::Plain)
+            && cfg!(not(target_os = "android"))
+            && button(self, "dossier", tr!("Ouvrir le dossier"), Kind::Plain)
             && let Err(e) = open_folder(dir)
         {
-            self.toast(format!("Dossier inaccessible : {e}"));
+            self.toast(tr!("Dossier inaccessible : {0}", e));
         }
-        if stat.last > 0 && !engine.is_steam() && button(self, "journal", "Voir le journal", Kind::Plain) {
+        if stat.last > 0 && !engine.is_steam() && button(self, "journal", tr!("Voir le journal"), Kind::Plain) {
             let log = self.log_of(&game.key);
             // Sans ce test, l'Explorateur ouvrirait un autre dossier.
             if !log.is_file() {
-                self.toast("Pas de journal : relance d'abord le jeu");
-            } else if let Err(e) = open_folder(&log) {
-                self.toast(format!("Journal inaccessible : {e}"));
+                self.toast(tr!("Pas de journal : relance d'abord le jeu"));
+            } else {
+                #[cfg(target_os = "android")]
+                {
+                    let words = String::from_utf8_lossy(&std::fs::read(&log).unwrap_or_default()).into_owned();
+                    let lines: Vec<&str> = words.lines().collect();
+                    crate::android::call("montrer", &[&game.title, &lines[lines.len().saturating_sub(200)..].join("\n")]);
+                }
+                #[cfg(not(target_os = "android"))]
+                if let Err(e) = open_folder(&log) {
+                    self.toast(tr!("Journal inaccessible : {0}", e));
+                }
             }
         }
         // shortcut: trois amis au plus tiennent sur la fiche ; passer à une liste si cela gêne.
         for (id, friend) in self.social.friends().into_iter().filter(|(_, f)| f.online()).take(3) {
-            if button(self, &id.to_string(), &format!("Inviter {}", friend.name), Kind::Plain) {
+            if button(self, &id.to_string(), &tr!("Inviter {0}", friend.name), Kind::Plain) {
                 self.social.invite(id, game.title.clone(), self.rt.handle());
             }
         }
@@ -277,10 +291,10 @@ impl App {
         }
         let Some(page) = &self.mods else { return };
         if self.modding.is_some() {
-            return self.toast("Un mod est déjà en cours d'installation");
+            return self.toast(tr!("Un mod est déjà en cours d'installation"));
         }
         if self.running.as_ref().is_some_and(|r| r.key == page.game.key) {
-            return self.toast("Ferme d'abord le jeu");
+            return self.toast(tr!("Ferme d'abord le jeu"));
         }
         let (game, id) = (page.game.clone(), id.to_string());
         let script = self.mods_script(&game);
@@ -325,16 +339,16 @@ impl App {
         let rows: Vec<Mod> = page.mine.iter().chain(page.online.iter().filter(|o| page.mine.iter().all(|m| m.id != o.id))).cloned().collect();
         let mine = page.mine.len();
         let back = match self.tab {
-            Tab::Storage => "Retour au stockage",
-            Tab::Mods => "Retour à mes jeux",
-            _ => "Retour au jeu",
+            Tab::Storage => tr!("Retour au stockage"),
+            Tab::Mods => tr!("Retour à mes jeux"),
+            _ => tr!("Retour au jeu"),
         };
         scroll(ui, area, "mods", |ui, space| {
             let head = text(ui.painter(), space.min, Align2::LEFT_TOP, &format!("Mods  ·  {title}"), 22.0, true, pal.text, space.width());
             let state = match (loading, mine) {
-                (true, _) => "Recherche sur GameBanana…".into(),
-                (_, 0) => "Aucun installé. Les plus téléchargés de GameBanana d'abord.".to_string(),
-                (_, n) => format!("{n} installé{}. Puis les plus téléchargés de GameBanana.", if n > 1 { "s" } else { "" }),
+                (true, _) => tr!("Recherche sur GameBanana…").into(),
+                (_, 0) => tr!("Aucun installé. Les plus téléchargés de GameBanana d'abord.").to_string(),
+                (_, n) => tr!("{0} installé{1}. Puis les plus téléchargés de GameBanana.", n, if n > 1 { "s" } else { "" }),
             };
             text(ui.painter(), head.left_bottom() + vec2(0.0, 4.0), Align2::LEFT_TOP, &state, 14.0, false, pal.muted, space.width());
             let mut y = space.top() + 68.0;
@@ -348,10 +362,10 @@ impl App {
                 y = end.bottom() + 16.0;
             }
             let mut flow = Flow { at: pos2(space.left(), y), left: space.left(), width: space.width() };
-            if !loading && more && flow.button(self, ui, Id::unique("suite mods"), "Voir la suite", Kind::Plain) {
+            if !loading && more && flow.button(self, ui, Id::unique("suite mods"), tr!("Voir la suite"), Kind::Plain) {
                 self.more_mods();
             }
-            if !loading && !error.is_empty() && flow.button(self, ui, Id::unique("réessayer mods"), "Réessayer", Kind::Plain) {
+            if !loading && !error.is_empty() && flow.button(self, ui, Id::unique("réessayer mods"), tr!("Réessayer"), Kind::Plain) {
                 self.more_mods();
             }
             if flow.button(self, ui, Id::unique("retour mods"), back, Kind::Plain) {
@@ -394,12 +408,12 @@ impl App {
             let mut at = name.left_bottom() + vec2(0.0, 12.0);
             if let Some(on) = m.on {
                 p.circle_filled(at + vec2(5.0, 0.0), 5.0, if on { GREEN } else { pal.muted });
-                let state = text(p, at + vec2(16.0, 0.0), Align2::LEFT_CENTER, if on { "Activé" } else { "Désactivé" }, 13.0, true, pal.text, 100.0);
+                let state = text(p, at + vec2(16.0, 0.0), Align2::LEFT_CENTER, if on { tr!("Activé") } else { tr!("Désactivé") }, 13.0, true, pal.text, 100.0);
                 at.x = state.right() + 12.0;
             }
             text(p, at, Align2::LEFT_CENTER, &m.detail, 13.0, false, pal.muted, art.right() + 18.0 + room - at.x);
             let refused = self.mods.as_ref().and_then(|page| page.refused.get(&m.id));
-            let question = asking.then(|| format!("Supprimer {} de ton disque ? {}", m.name, if m.id.is_empty() { "Tu l'as ajouté toi-même : Decompii ne pourra pas le retélécharger." } else { "Tu pourras le réinstaller depuis GameBanana." }));
+            let question = asking.then(|| tr!("Supprimer {0} de ton disque ? {1}", m.name, if m.id.is_empty() { tr!("Tu l'as ajouté toi-même : Decompii ne pourra pas le retélécharger.") } else { tr!("Tu pourras le réinstaller depuis GameBanana.") }));
             let loud = question.as_ref().or(refused);
             let about = loud.or(self.about.get(&m.id)).map_or("", String::as_str);
             let ink = if loud.is_some() { pal.ink(CORAL) } else { pal.text };
@@ -410,35 +424,35 @@ impl App {
         let id = |what: &str| Id::unique(("mod", what, &m.id, &m.name));
         let me = m.clone();
         if busy.is_some_and(|b| b == m.id) {
-            text(ui.painter(), slot(1.0).right_center(), Align2::RIGHT_CENTER, "En cours…", 14.0, true, pal.ink(pal.second), 126.0);
+            text(ui.painter(), slot(1.0).right_center(), Align2::RIGHT_CENTER, tr!("En cours…"), 14.0, true, pal.ink(pal.second), 126.0);
             return;
         }
         match m.on {
             None => {
-                if self.ux.button(ui, slot(2.0), id("page"), "Voir la page", Kind::Plain) {
+                if self.ux.button(ui, slot(2.0), id("page"), tr!("Voir la page"), Kind::Plain) {
                     self.ctx.open_url(OpenUrl::new_tab(format!("https://gamebanana.com/mods/{}", m.id)));
                 }
-                if self.ux.button(ui, slot(1.0), id("installer"), "Installer", Kind::Primary) {
-                    self.mod_work(&m.id, move |script, game| mods::install(script, game, &me.id).map(|()| format!("{} est installé", me.name)));
+                if self.ux.button(ui, slot(1.0), id("installer"), tr!("Installer"), Kind::Primary) {
+                    self.mod_work(&m.id, move |script, game| mods::install(script, game, &me.id).map(|()| tr!("{0} est installé", me.name)));
                 }
             }
             Some(_) if asking => {
                 // « Annuler » prend le curseur : un double appui ne supprime rien.
-                if self.ux.button(ui, slot(2.0), id("supprimer"), "Annuler", Kind::Plain) {
+                if self.ux.button(ui, slot(2.0), id("supprimer"), tr!("Annuler"), Kind::Plain) {
                     self.confirm = None;
                 }
-                if self.ux.button(ui, slot(1.0), id("confirmer"), "Supprimer", Kind::Primary) {
+                if self.ux.button(ui, slot(1.0), id("confirmer"), tr!("Supprimer"), Kind::Primary) {
                     self.confirm = None;
-                    self.mod_work(&m.id, move |_, _| mods::remove(&me).map(|()| format!("{} est supprimé", me.name)).map_err(|e| e.to_string()));
+                    self.mod_work(&m.id, move |_, _| mods::remove(&me).map(|()| tr!("{0} est supprimé", me.name)).map_err(|e| e.to_string()));
                 }
             }
             Some(on) => {
-                if self.ux.button(ui, slot(2.0), id("changer"), if on { "Désactiver" } else { "Activer" }, Kind::Plain) {
-                    let done = format!("{} est {}", m.name, if on { "désactivé" } else { "activé" });
+                if self.ux.button(ui, slot(2.0), id("changer"), if on { tr!("Désactiver") } else { tr!("Activer") }, Kind::Plain) {
+                    let done = if on { tr!("{0} est désactivé", m.name) } else { tr!("{0} est activé", m.name) };
                     let me = me.clone();
                     self.mod_work(&m.id, move |script, game| mods::set_on(&me, !on, game, script).map(|()| done));
                 }
-                if self.ux.button(ui, slot(1.0), id("supprimer"), "Supprimer", Kind::Plain) {
+                if self.ux.button(ui, slot(1.0), id("supprimer"), tr!("Supprimer"), Kind::Plain) {
                     self.confirm = Some(doomed);
                 }
             }

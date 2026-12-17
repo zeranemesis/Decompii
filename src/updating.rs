@@ -27,7 +27,7 @@ pub async fn update(http: &reqwest::Client, dir: &Path) -> State {
     match latest(http, REPO, false).await {
         Ok(rel) if newer(&rel.tag, VERSION) => match install(http, &rel, dir).await {
             Ok(()) => State::Ready(rel.tag.trim_start_matches('v').into()),
-            Err(e) => State::Failed(format!("{} n'a pas pu s'installer : {e}", rel.tag)),
+            Err(e) => State::Failed(tr!("{0} n'a pas pu s'installer : {1}", rel.tag, e)),
         },
         Ok(_) => State::Current,
         Err(e) => State::Failed(e),
@@ -35,7 +35,7 @@ pub async fn update(http: &reqwest::Client, dir: &Path) -> State {
 }
 
 async fn install(http: &reqwest::Client, rel: &Release, dir: &Path) -> Result<(), String> {
-    let (asset, sha) = rel.package.as_ref().ok_or("paquet absent")?;
+    let (asset, sha) = rel.package.as_ref().ok_or(tr!("paquet absent"))?;
     let part = dir.join("decompii.part");
     fetch(http, asset, sha, &part, |_| ()).await?;
     let exe = std::env::current_exe().map_err(|e| e.to_string())?;

@@ -1,20 +1,18 @@
 [package]
 name = "decompii"
-version = "0.3.0"
+version = "0.4.0"
 edition = "2024"
 license = "MIT"
 description = "Launcher des recompilations statiques ctrnative et dolnative, avec mods GameBanana et amis pair-à-pair"
 
 [dependencies]
 chrono = { version = "0.4", default-features = false, features = ["clock"] }
-eframe = { version = "0.38.1", default-features = false, features = ["accesskit", "clipboard", "default_fonts", "glow", "links", "wayland", "x11"] }
-gilrs = "0.11.2"
+eframe = { version = "0.38.1", default-features = false, features = ["clipboard", "default_fonts", "glow", "links", "wayland", "x11"] }
 image = { version = "0.25.10", default-features = false, features = ["png", "jpeg", "webp"] }
 iroh = "1.7"
 iroh-mainline-address-lookup = "0.6.1"
 iroh-mdns-address-lookup = "0.6.1"
 reqwest = "0.13"
-rfd = "0.18.0"
 rodio = { version = "0.23.0", default-features = false, features = ["playback"] }
 serde = { version = "1.0.230", features = ["derive"] }
 serde_json = "1.0.157"
@@ -22,12 +20,33 @@ sha2 = "0.11.3"
 tokio = { version = "1.54.2", features = ["rt-multi-thread", "time", "sync", "macros"] }
 zip = { version = "9.9.0", default-features = false, features = ["deflate"] }
 
+# La bibliothèque qu'Android charge ; `python android/apk.py` la compile.
+[features]
+android = []
+
+[[example]]
+name = "decompii-android"
+path = "src/main.rs"
+crate-type = ["cdylib"]
+required-features = ["android"]
+
 [profile.release]
 lto = "thin"
 strip = true
+
+[target.'cfg(not(target_os = "android"))'.dependencies]
+eframe = { version = "0.38.1", default-features = false, features = ["accesskit"] }
+gilrs = "0.11.2"
+rfd = "0.18.0"
+
+[target.'cfg(target_os = "android")'.dependencies]
+android-activity = { version = "0.6", features = ["native-activity"] }
+eframe = { version = "0.38.1", default-features = false, features = ["android-native-activity"] }
+jni = { version = "0.21", default-features = false }
+libc = "0.2"
 
 [target.'cfg(windows)'.dependencies]
 arboard = { version = "3", default-features = false }
 tray-icon = "0.28.0"
 windows = { version = "0.62", features = ["Data_Xml_Dom", "Foundation_Collections", "UI_Notifications"] }
-windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_Graphics_Gdi", "Win32_Security", "Win32_Storage_FileSystem", "Win32_System_Diagnostics_ToolHelp", "Win32_System_Registry", "Win32_System_Threading", "Win32_UI_Shell", "Win32_UI_WindowsAndMessaging"] }
+windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_Globalization", "Win32_Graphics_Gdi", "Win32_Security", "Win32_Storage_FileSystem", "Win32_System_Diagnostics_ToolHelp", "Win32_System_Registry", "Win32_System_Threading", "Win32_UI_Shell", "Win32_UI_WindowsAndMessaging"] }

@@ -8,7 +8,11 @@ use crate::{
 };
 use eframe::egui::{Align2, Id, Rect, Ui, pos2, vec2};
 use rodio::{DeviceSinkBuilder, MixerDeviceSink, Player, buffer::SamplesBuffer};
-use std::collections::HashMap;
+use std::{collections::HashMap, sync::Arc};
+
+/// Le lecteur à faire taire quand Decompii quitte l'écran, et à relancer à son retour.
+#[cfg(target_os = "android")]
+pub static FOLLOW: std::sync::Mutex<Option<Arc<Player>>> = std::sync::Mutex::new(None);
 
 /// Les musiques de chaque jeu ; `None` pour une copie compressée, illisible avant sa conversion.
 pub type Albums = HashMap<String, Option<Vec<Track>>>;
@@ -27,7 +31,19 @@ pub struct Jukebox {
     shuffle: bool,
     /// La sortie audio n'est ouverte qu'au premier morceau. Le lecteur est absent pendant le décodage.
     out: Option<MixerDeviceSink>,
-    player: Option<Player>,
+    player: Option<Arc<Player>>,
+    /// Le morceau en cours vient des musiques de menu, et non d'un choix dans cette page.
+    pub menu: bool,
+    /// Un jeu l'a fait taire : elle reprend après lui.
+    held: bool,
+    /// Les musiques des seuls jeux qui en donnent aux menus, en attendant `albums`.
+    chosen: Albums,
+    asked: bool,
+    level: f32,
+    /// Le curseur est sur un jeu : son air passe avant les musiques de menu.
+    pub on_game: bool,
+    /// Ce qui a mis la musique en pause.
+    quiet: bool,
 }
 
 /// Le morceau suivant dans l'ordre de la bibliothèque, ou n'importe quel autre.
@@ -72,7 +88,7 @@ impl App {
     }
 
     pub fn songs(&self, key: &str) -> &[Track] {
-        self.jukebox.albums.as_ref().and_then(|a| a.get(key)?.as_deref()).unwrap_or_default()
+        self.jukebox.albums.as_ref().unwrap_or(&self.jukebox.chosen).get(key).and_then(|a| a.as_deref()).unwrap_or_default()
     }
 
     fn song(&self, (key, i): &Place) -> Option<&Track> {
@@ -96,38 +112,129 @@ impl App {
         let started = self.start(sound);
         if let Err(e) = started {
             self.jukebox.now = None;
+            // Sinon elle reviendrait sans fin.
+            self.cfg.menu_songs.retain(|p| *p != place);
             self.toast(e);
         }
     }
 
     fn start(&mut self, sound: Option<Sound>) -> Result<(), String> {
         let sound = sound.and_then(|s| Some(SamplesBuffer::new(s.channels.try_into().ok()?, s.rate.try_into().ok()?, s.samples)));
-        let sound = sound.ok_or("Cette musique est illisible")?;
+        let sound = sound.ok_or(tr!("Cette musique est illisible"))?;
         if self.jukebox.out.is_none() {
-            let mut out = DeviceSinkBuilder::open_default_sink().map_err(|e| format!("Aucune sortie audio : {e}"))?;
+            let mut out = DeviceSinkBuilder::open_default_sink().map_err(|e| tr!("Aucune sortie audio : {0}", e))?;
             out.log_on_drop(false);
             self.jukebox.out = Some(out);
         }
         if let Some(out) = &self.jukebox.out {
-            let player = Player::connect_new(out.mixer());
-            player.set_volume(loudness(self.cfg.volume));
+            let player = Arc::new(Player::connect_new(out.mixer()));
+            self.jukebox.level = self.wanted_level();
+            player.set_volume(self.jukebox.level);
             player.append(sound);
             self.jukebox.player = Some(player);
+            self.jukebox.quiet = false;
+            self.follow_player(true);
         }
         Ok(())
     }
 
     /// Enchaîne à la fin d'un morceau, même fenêtre réduite.
     pub fn keep_playing(&mut self) {
-        if self.jukebox.player.as_ref().is_some_and(Player::empty) {
+        if self.jukebox.player.as_ref().is_some_and(|p| p.empty()) {
+            self.next_song();
+        }
+        self.menu_music();
+        let gap = self.wanted_level() - self.jukebox.level;
+        if gap.abs() > 0.001 {
+            // En un quart de seconde : d'un coup, cela s'entendrait comme une coupure.
+            let dt = self.ctx.input(|i| i.stable_dt);
+            self.jukebox.level += gap * (dt * 12.0).min(1.0);
+            if let Some(player) = &self.jukebox.player {
+                player.set_volume(self.jukebox.level);
+            }
+        }
+        // Éteinte, elle attend où elle en est.
+        let hush = self.jukebox.menu && self.jukebox.on_game;
+        if hush != self.jukebox.quiet && let Some(player) = &self.jukebox.player
+            && (!hush || self.jukebox.level < 0.005 && !player.is_paused())
+        {
+            if hush { player.pause() } else { player.play() }
+            self.jukebox.quiet = hush;
+            self.follow_player(!hush);
+        }
+    }
+
+    /// Une musique de menu reste derrière les sons de l'interface, et se tait quand un jeu est choisi.
+    fn wanted_level(&self) -> f32 {
+        let share = match (self.jukebox.menu, self.jukebox.on_game) {
+            (true, true) => 0.0,
+            (true, false) => 0.6,
+            _ => 1.0,
+        };
+        loudness(self.cfg.volume) * share
+    }
+
+    fn follow_player(&self, _on: bool) {
+        #[cfg(target_os = "android")]
+        {
+            *FOLLOW.lock().unwrap_or_else(|e| e.into_inner()) = self.jukebox.player.clone().filter(|_| _on);
+        }
+    }
+
+    fn menu_music(&mut self) {
+        let wanted = self.cfg.style.music && !self.cfg.menu_songs.is_empty();
+        if !wanted {
+            if std::mem::take(&mut self.jukebox.menu) {
+                (self.jukebox.now, self.jukebox.player) = (None, None);
+                self.follow_player(false);
+            }
+            return;
+        }
+        if self.running.is_some() || self.games.is_empty() {
+            return;
+        }
+        if !std::mem::replace(&mut self.jukebox.asked, true) {
+            let games: Vec<Game> = self.games.iter().filter(|g| self.cfg.menu_songs.iter().any(|(key, _)| *key == g.key)).cloned().collect();
+            self.background(async move {
+                let work = move || games.iter().map(|g| (g.key.clone(), music::tracks(g))).collect();
+                Some(Event::MenuSongs(tokio::task::spawn_blocking(work).await.unwrap_or_default()))
+            });
+        }
+        if std::mem::take(&mut self.jukebox.held) && let Some(player) = &self.jukebox.player {
+            player.play();
+        }
+        if self.jukebox.now.is_none() {
+            self.jukebox.menu = true;
             self.next_song();
         }
     }
 
+    pub fn menu_songs_found(&mut self, albums: Albums) {
+        self.jukebox.chosen = albums;
+    }
+
+    /// Ajoute cette musique à celles des menus, ou l'en retire.
+    fn toggle_menu_song(&mut self, place: Place) {
+        let before = self.cfg.menu_songs.len();
+        self.cfg.menu_songs.retain(|p| *p != place);
+        if self.cfg.menu_songs.len() == before {
+            self.cfg.menu_songs.push(place);
+            self.cfg.style.music = true;
+        } else if self.jukebox.menu && self.jukebox.now.as_ref() == Some(&place) {
+            (self.jukebox.now, self.jukebox.player) = (None, None);
+        }
+        self.save();
+    }
+
     fn next_song(&mut self) {
-        let all: Vec<Place> = self.games.iter().flat_map(|g| (0..self.songs(&g.key).len()).map(|i| (g.key.clone(), i))).collect();
+        let menu = self.jukebox.menu;
+        let all: Vec<Place> = if menu {
+            self.cfg.menu_songs.iter().filter(|p| self.song(p).is_some()).cloned().collect()
+        } else {
+            self.games.iter().flat_map(|g| (0..self.songs(&g.key).len()).map(|i| (g.key.clone(), i))).collect()
+        };
         // L'horloge Windows avance par pas de 100 ns.
-        let dice = self.jukebox.shuffle.then(|| chrono::Utc::now().timestamp_subsec_nanos() as usize / 100);
+        let dice = (menu || self.jukebox.shuffle).then(|| chrono::Utc::now().timestamp_subsec_nanos() as usize / 100);
         let next = after(&all, self.jukebox.now.as_ref(), dice);
         self.jukebox.past.extend(self.jukebox.now.clone());
         if let Some(next) = next {
@@ -137,7 +244,10 @@ impl App {
 
     pub fn pause_music(&mut self) {
         match &self.jukebox.player {
-            Some(player) => player.pause(),
+            Some(player) => {
+                player.pause();
+                self.jukebox.held = self.jukebox.menu;
+            }
             None => self.jukebox.now = None, // encore en décodage : il ne doit pas démarrer sur le jeu
         }
     }
@@ -164,16 +274,16 @@ impl App {
     }
 
     pub fn music_note(&self, games: &[Game]) -> Vec<String> {
-        let Some(albums) = &self.jukebox.albums else { return vec!["Je cherche les musiques dans tes jeux…".into()] };
+        let Some(albums) = &self.jukebox.albums else { return vec![tr!("Je cherche les musiques dans tes jeux…").into()] };
         let count: usize = albums.values().flatten().map(Vec::len).sum();
-        let mut notes = vec![format!("{count} musiques dans tes jeux")];
+        let mut notes = vec![tr!("{0} musiques dans tes jeux", count)];
         let packed = albums.values().filter(|a| a.is_none()).count();
         if packed > 0 {
-            notes.push(format!("{packed} en copie compressée : musiques disponibles après un premier lancement du jeu"));
+            notes.push(tr!("{0} en copie compressée : musiques disponibles après un premier lancement du jeu", packed));
         }
         let silent: Vec<&str> = games.iter().filter(|g| matches!(albums.get(&g.key), Some(Some(a)) if a.is_empty())).map(|g| g.title.as_str()).collect();
         if !silent.is_empty() {
-            notes.push(format!("Sans musique que je sache lire : {}", silent.join(", ")));
+            notes.push(tr!("Sans musique que je sache lire : {0}", silent.join(", ")));
         }
         notes
     }
@@ -181,14 +291,17 @@ impl App {
     fn album(&mut self, ui: &mut Ui, area: Rect, game: &Game) {
         let pal = self.ux.pal;
         let songs = self.songs(&game.key).to_vec();
+        let mut chosen = None;
         scroll(ui, area, &format!("musiques {}", game.key), |ui, space| {
-            let title = format!("{}  ·  {} musique{}", game.title, songs.len(), if songs.len() > 1 { "s" } else { "" });
-            text(ui.painter(), space.min + vec2(0.0, 8.0), Align2::LEFT_TOP, &title, 22.0, true, pal.text, space.width() - 180.0);
+            let title = tr!("{0}  ·  {1} musique{2}", game.title, songs.len(), if songs.len() > 1 { "s" } else { "" });
+            text(ui.painter(), space.min + vec2(0.0, 4.0), Align2::LEFT_TOP, &title, 22.0, true, pal.text, space.width() - 180.0);
             let back = Rect::from_min_size(space.right_top() - vec2(160.0, 0.0), vec2(160.0, 42.0));
+            text(ui.painter(), space.min + vec2(0.0, 38.0), Align2::LEFT_TOP, tr!("La maison à côté d'un morceau le fait tourner dans les menus"), 13.0, false, pal.muted, space.width() - 180.0);
             let width = (space.width() - 12.0) / 2.0;
             for (i, song) in songs.iter().enumerate() {
-                let at = space.min + vec2((i % 2) as f32 * (width + 12.0), 60.0 + (i / 2) as f32 * 54.0);
+                let at = space.min + vec2((i % 2) as f32 * (width + 12.0), 66.0 + (i / 2) as f32 * 54.0);
                 let r = Rect::from_min_size(at, vec2(width, 46.0));
+                let (r, home) = (r.with_max_x(r.right() - 54.0), r.with_min_x(r.right() - 46.0));
                 let place = (game.key.clone(), i);
                 let current = self.jukebox.now.as_ref() == Some(&place);
                 let resp = self.ux.hit(ui, r, Id::unique(("musique", &game.key, i)), &song.name);
@@ -197,7 +310,7 @@ impl App {
                     gradient(p, r, 16.0, pal.plate);
                     let ink = if current { pal.ink(pal.second) } else { pal.text };
                     ui::icon(p, r.left_center() + vec2(26.0, 0.0), 8.5, ui::Icon::Note, if current { pal.ink(pal.second) } else { pal.muted });
-                    text(p, r.left_center() + vec2(50.0, 0.0), Align2::LEFT_CENTER, &song.name, 15.0, true, ink, width - 130.0);
+                    text(p, r.left_center() + vec2(50.0, 0.0), Align2::LEFT_CENTER, &song.name, 15.0, true, ink, r.width() - 130.0);
                     text(p, r.right_center() - vec2(18.0, 0.0), Align2::RIGHT_CENTER, &clock(song.secs.into()), 14.0, false, pal.muted, 60.0);
                 }
                 if resp.has_focus() {
@@ -205,15 +318,34 @@ impl App {
                 }
                 if resp.clicked() {
                     self.jukebox.past.extend(self.jukebox.now.clone());
-                    self.play(place);
+                    self.jukebox.menu = false;
+                    self.play(place.clone());
+                }
+                let on = self.cfg.menu_songs.contains(&place);
+                let resp = self.ux.hit(ui, home, Id::unique(("musique de menu", &game.key, i)), if on { tr!("Retirer des menus") } else { tr!("Mettre dans les menus") });
+                if ui.is_rect_visible(home) {
+                    gradient(ui.painter(), home, 16.0, pal.plate);
+                    if on {
+                        ui.painter().rect_filled(home, 16.0, pal.second.gamma_multiply(0.22));
+                    }
+                    ui::icon(ui.painter(), home.center(), 10.0, ui::Icon::Home, if on { pal.ink(pal.second) } else { pal.muted });
+                }
+                if resp.has_focus() {
+                    self.ux.ring(ui, home, 16.0);
+                }
+                if resp.clicked() {
+                    chosen = Some(place);
                 }
             }
             // Dessiné après la liste : le curseur arrive sur la première musique.
-            if self.ux.button(ui, back, Id::unique("retour musiques"), "Retour", Kind::Plain) {
+            if self.ux.button(ui, back, Id::unique("retour musiques"), tr!("Retour"), Kind::Plain) {
                 self.back();
             }
-            ui.allocate_space(vec2(1.0, 60.0 + songs.len().div_ceil(2) as f32 * 54.0 + 16.0));
+            ui.allocate_space(vec2(1.0, 66.0 + songs.len().div_ceil(2) as f32 * 54.0 + 16.0));
         });
+        if let Some(place) = chosen {
+            self.toggle_menu_song(place);
+        }
         if let Some(Some(c)) = self.covers.get(&game.key) {
             self.next_wall = Some(Wall { blur: Some(c.blur.id()), accent: c.accent });
         }
@@ -230,7 +362,7 @@ impl App {
         self.artwork(p, Rect::from_min_size(r.min + vec2(10.0, 8.0), vec2(64.0, r.height() - 16.0)), 8.0, game);
         let (paused, at) = self.jukebox.player.as_ref().map_or((false, None), |p| (p.is_paused(), Some(p.get_pos().as_secs_f32())));
 
-        let labels = ["Précédent", if paused { "Reprendre" } else { "Pause" }, "Suivant", if self.jukebox.shuffle { "Au hasard" } else { "Dans l'ordre" }];
+        let labels = [tr!("Précédent"), if paused { tr!("Reprendre") } else { tr!("Pause") }, tr!("Suivant"), if self.jukebox.shuffle { tr!("Au hasard") } else { tr!("Dans l'ordre") }];
         let slot = |i: usize| Rect::from_min_size(pos2(r.right() - 14.0 - (4 - i) as f32 * 126.0 + 8.0, r.center().y - 20.0), vec2(118.0, 40.0));
         let x = r.left() + 88.0;
         let knob = |i: f32| Rect::from_min_size(pos2(slot(0).left() - 148.0 + i * 98.0, r.center().y - 20.0), vec2(40.0, 40.0));
@@ -241,18 +373,15 @@ impl App {
         p.rect_filled(line, 3.5, pal.bg[0]);
         let share = (at.unwrap_or(0.0) / song.secs.max(1) as f32).clamp(0.0, 1.0);
         p.rect_filled(line.with_max_x(line.left() + line.width() * share), 3.5, pal.second);
-        let time = at.map_or("Lecture…".into(), |at| format!("{} / {}", clock(at as u64), clock(song.secs.into())));
+        let time = at.map_or(tr!("Lecture…").into(), |at| format!("{} / {}", clock(at as u64), clock(song.secs.into())));
         text(p, pos2(x + width, line.center().y), Align2::RIGHT_CENTER, &time, 13.0, false, pal.muted, 92.0);
 
         let volume = self.cfg.volume.min(100);
         text(p, pos2((knob(0.0).right() + knob(1.0).left()) / 2.0, r.center().y), Align2::CENTER_CENTER, &format!("{volume} %"), 13.0, true, pal.text, 56.0);
-        let less = self.ux.sign(ui, knob(0.0), Id::unique("moins fort"), "Baisser le volume", "−", Kind::Plain);
-        let more = self.ux.sign(ui, knob(1.0), Id::unique("plus fort"), "Monter le volume", "+", Kind::Plain);
+        let less = self.ux.sign(ui, knob(0.0), Id::unique("moins fort"), tr!("Baisser le volume"), "−", Kind::Plain);
+        let more = self.ux.sign(ui, knob(1.0), Id::unique("plus fort"), tr!("Monter le volume"), "+", Kind::Plain);
         if less || more {
             self.cfg.volume = if more { (volume + 10).min(100) } else { volume.saturating_sub(10) };
-            if let Some(player) = &self.jukebox.player {
-                player.set_volume(loudness(self.cfg.volume));
-            }
             self.save();
         }
 
@@ -266,6 +395,7 @@ impl App {
         }
         if pressed[1] && let Some(player) = &self.jukebox.player {
             if paused { player.play() } else { player.pause() }
+            self.follow_player(paused);
         }
         if pressed[2] {
             self.next_song();

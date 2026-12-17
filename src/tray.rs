@@ -99,7 +99,7 @@ mod win {
 
     impl Tray {
         pub fn new(dir: &Path, act: impl Fn(Event) + Send + Sync + 'static) -> Option<Tray> {
-            let (open, quit) = (MenuItem::new("Ouvrir Decompii", true, None), MenuItem::new("Quitter Decompii", true, None));
+            let (open, quit) = (MenuItem::new(tr!("Ouvrir Decompii"), true, None), MenuItem::new(tr!("Quitter Decompii"), true, None));
             let menu = Menu::with_items(&[&open, &PredefinedMenuItem::separator(), &quit]).ok()?;
             let icon = Icon::from_rgba(super::logo(32), 32, 32).ok()?;
             let tray = TrayIconBuilder::new().with_menu(Box::new(menu)).with_menu_on_left_click(false).with_tooltip("Decompii").with_icon(icon).build().ok()?;

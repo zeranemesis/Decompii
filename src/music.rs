@@ -166,7 +166,7 @@ pub fn tracks(game: &Game) -> Option<Vec<Track>> {
         out.extend(set.list().into_iter().filter(|s| s.2 >= SHORTEST).map(|(i, name, secs)| Track { name: pretty(name), secs, file: path.clone(), parts: vec![], format: Format::Jaudio(i) }));
     }
     if let Some(set) = musyx::Set::open(&mut f, &files) {
-        out.extend(set.list().into_iter().filter(|s| s.1 >= SHORTEST).map(|(i, secs)| Track { name: format!("Morceau {}", i + 1), secs, file: path.clone(), parts: vec![], format: Format::Musyx(i) }));
+        out.extend(set.list().into_iter().filter(|s| s.1 >= SHORTEST).map(|(i, secs)| Track { name: tr!("Morceau {0}", i + 1), secs, file: path.clone(), parts: vec![], format: Format::Musyx(i) }));
     }
     Some(out)
 }
@@ -253,7 +253,7 @@ fn pdt(f: &mut File, path: &Path, at: u64) -> Option<Vec<Track>> {
         if !table.is_empty() && (SHORTEST..=LONGEST).contains(&secs) {
             let parts = both.map(|(start, _)| (at + start as u64, size as u64 / 2)).collect();
             let format = Format::Bare { rate, samples: nibbles(size) as usize, coefs: table };
-            out.push(Track { name: format!("Musique {}", i + 1), secs, file: path.into(), parts, format });
+            out.push(Track { name: tr!("Musique {0}", i + 1), secs, file: path.into(), parts, format });
         }
     }
     Some(out)
