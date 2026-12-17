@@ -1,0 +1,430 @@
+//! Langage visuel : verre sur jaquette floutée, plaques de plastique, curseur aux deux couleurs choisies par le joueur.
+use eframe::egui::{
+    Align2, Color32, Context, CornerRadius, FontFamily, FontId, Id, Mesh, Painter, Pos2, Rect, Response, Sense, Shadow, Shape, Stroke, StrokeKind, TextEdit,
+    TextureId, Ui, Vec2, WidgetInfo, accesskit::Role, epaint::RectShape, pos2, text::{LayoutJob, TextWrapping}, vec2,
+};
+use std::f32::consts::{PI, TAU};
+
+pub const CORAL: Color32 = Color32::from_rgb(242, 118, 148);
+pub const TEAL: Color32 = Color32::from_rgb(70, 208, 190);
+pub const AMBER: Color32 = Color32::from_rgb(240, 180, 76);
+pub const IRIS: Color32 = Color32::from_rgb(138, 136, 238);
+pub const GREEN: Color32 = Color32::from_rgb(84, 204, 136);
+pub const INK: Color32 = Color32::from_rgb(38, 26, 44);
+pub const FULL: Rect = Rect { min: Pos2::ZERO, max: pos2(1.0, 1.0) };
+
+#[derive(Clone, Copy)]
+pub struct Pal {
+    pub bg: [Color32; 2],
+    pub glass: Color32,
+    pub edge: Color32,
+    pub plate: [Color32; 2],
+    pub text: Color32,
+    pub muted: Color32,
+    pub veil: f32,
+    /// Boutons et curseur, puis la couleur d'appoint.
+    pub accent: Color32,
+    pub second: Color32,
+    dark: bool,
+    shadow: u8,
+}
+
+impl Pal {
+    /// Une couleur vive, assombrie en thème clair pour rester lisible en texte ou en trait.
+    pub fn ink(&self, color: Color32) -> Color32 {
+        if self.dark { color } else { color.lerp_to_gamma(Color32::BLACK, 0.45) }
+    }
+
+    pub fn new(dark: bool, accent: Color32, second: Color32) -> Pal {
+        let c = Color32::from_rgb;
+        if dark {
+            Pal {
+                bg: [c(30, 24, 44), c(13, 10, 22)],
+                glass: Color32::from_rgba_unmultiplied(34, 28, 50, 138),
+                edge: Color32::from_white_alpha(38),
+                plate: [c(62, 54, 84), c(44, 38, 62)],
+                text: c(245, 240, 250),
+                muted: c(184, 174, 200),
+                veil: 0.36,
+                accent,
+                second,
+                dark,
+                shadow: 120,
+            }
+        } else {
+            Pal {
+                bg: [c(246, 243, 237), c(226, 221, 211)],
+                glass: Color32::from_rgba_unmultiplied(255, 253, 249, 170),
+                edge: Color32::from_rgba_unmultiplied(70, 46, 60, 46),
+                plate: [c(255, 255, 255), c(243, 239, 232)],
+                text: c(42, 32, 48),
+                muted: c(104, 92, 112),
+                veil: 0.5,
+                accent,
+                second,
+                dark,
+                shadow: 44,
+            }
+        }
+    }
+}
+
+#[derive(Clone, Copy, PartialEq)]
+pub enum Kind {
+    Primary,
+    Plain,
+}
+
+/// État de navigation partagé par tous les écrans. Le focus lui-même est celui d'egui.
+pub struct Ux {
+    pub pal: Pal,
+    /// Nom de l'élément sous le curseur, affiché en haut de l'écran.
+    pub label: String,
+    pub first: Option<Id>,
+    pub last: Option<Id>,
+    pub refocus: Option<Id>,
+    pub editing: bool,
+    /// Échap vient de quitter un champ : le curseur va au premier bouton, pas dans un autre champ.
+    pub escaped: bool,
+    /// Un élément a été cliqué pendant cette image.
+    pub pressed: bool,
+    /// La question posée à l'écran, pour les lecteurs d'écran : elle n'est que peinte.
+    pub spoken: String,
+    was_editing: bool,
+    /// La souris mène : la vue ne doit pas courir après le curseur.
+    pub moved: bool,
+    ring: Option<Rect>,
+}
+
+impl Ux {
+    pub fn new(pal: Pal) -> Ux {
+        Ux { pal, label: String::new(), first: None, last: None, refocus: None, editing: false, escaped: false, pressed: false, spoken: String::new(), was_editing: false, moved: false, ring: None }
+    }
+
+    pub fn begin(&mut self, ctx: &Context) {
+        self.label.clear();
+        self.spoken.clear();
+        self.first = None;
+        self.pressed = false;
+        self.was_editing = std::mem::take(&mut self.editing);
+        self.moved = ctx.input(|i| i.pointer.delta() != Vec2::ZERO || i.pointer.any_down());
+    }
+
+    pub fn was_editing(&self) -> bool {
+        self.was_editing
+    }
+
+    /// Le curseur ne disparaît jamais : une manette n'aurait aucun moyen de le retrouver.
+    pub fn end(&mut self, ctx: &Context) {
+        self.escaped = false;
+        let focused = ctx.memory(|m| m.focused());
+        let target = self.refocus.take().or(if focused.is_none() { self.first } else { None });
+        if let Some(id) = target {
+            ctx.memory_mut(|m| m.request_focus(id));
+            ctx.request_repaint();
+        }
+    }
+
+    pub fn hit(&mut self, ui: &Ui, rect: Rect, id: Id, label: &str) -> Response {
+        let resp = ui.interact(rect, id, Sense::click());
+        resp.widget_info(|| WidgetInfo::labeled(Role::Button, true, label));
+        self.first.get_or_insert(id);
+        self.pressed |= resp.clicked();
+        if resp.hovered() && self.moved && !self.was_editing {
+            resp.request_focus();
+        }
+        // Sans passer par la réponse : elle dit non dès que la fenêtre est en arrière-plan.
+        if ui.memory(|m| m.has_focus(id)) {
+            self.label = label.into();
+            self.reach(ui, rect, id);
+        }
+        resp
+    }
+
+    /// Le curseur est ici. S'il vient d'arriver sans la souris, la vue le suit ; `gained_focus` ne voit pas passer les flèches.
+    fn reach(&mut self, ui: &Ui, rect: Rect, id: Id) {
+        if self.last.replace(id) != Some(id) && !self.moved {
+            follow(ui, rect);
+        }
+    }
+
+    /// Anneau animé autour de l'élément actif ; il glisse d'un élément à l'autre.
+    pub fn ring(&mut self, ui: &Ui, rect: Rect, radius: f32) {
+        let (dt, time) = ui.input(|i| (i.stable_dt.min(0.05), i.time as f32));
+        let target = rect.expand(4.0);
+        let from = self.ring.unwrap_or(target);
+        let k = 1.0 - (-dt * 24.0).exp();
+        let now = Rect::from_min_max(from.min.lerp(target.min, k), from.max.lerp(target.max, k));
+        self.ring = Some(now);
+
+        let soft = 1.0 / ui.pixels_per_point();
+        let edges = [0.0, soft, 4.0 - soft, 4.0].map(|grow| outline(now.expand(grow), radius + 4.0 + grow));
+        // Halo en contour seulement : un fond plein teinterait la jaquette.
+        let glow = RectShape::new(now, radius + 4.0, Color32::TRANSPARENT, Stroke::new(9.0, self.pal.accent.gamma_multiply(0.45)), StrokeKind::Outside);
+        ui.painter().add(glow.with_blur_width(12.0));
+        let mut mesh = Mesh::default();
+        for i in 0..edges[0].len() {
+            let angle = (edges[3][i] - now.center()).angle();
+            let color = self.pal.accent.lerp_to_gamma(self.pal.second, 0.5 + 0.5 * (angle + time * 1.4).sin());
+            for (line, ink) in edges.iter().zip([Color32::TRANSPARENT, color, color, Color32::TRANSPARENT]) {
+                mesh.colored_vertex(line[i], ink);
+            }
+        }
+        bands(&mut mesh, 4, edges[0].len() as u32, true);
+        ui.painter().add(Shape::mesh(mesh));
+    }
+
+    pub fn button(&mut self, ui: &Ui, rect: Rect, id: Id, label: &str, kind: Kind) -> bool {
+        self.sign(ui, rect, id, label, label, kind)
+    }
+
+    /// Un bouton qui montre un signe et annonce son nom en entier.
+    pub fn sign(&mut self, ui: &Ui, rect: Rect, id: Id, label: &str, sign: &str, kind: Kind) -> bool {
+        let resp = self.hit(ui, rect, id, label);
+        let press = if resp.is_pointer_button_down_on() { 1.5 } else { 0.0 };
+        let r = rect.shrink(press);
+        let radius = r.height() / 2.0;
+        let (fill, ink) = match kind {
+            Kind::Primary => ([self.pal.accent.lerp_to_gamma(Color32::WHITE, 0.14), self.pal.accent], INK),
+            Kind::Plain => (self.pal.plate, self.pal.text),
+        };
+        self.shadow(ui.painter(), r, radius, 8);
+        gradient(ui.painter(), r, radius, fill);
+        ui.painter().rect_stroke(r, radius, Stroke::new(1.0, self.pal.edge), StrokeKind::Inside);
+        text(ui.painter(), r.center(), Align2::CENTER_CENTER, sign, 15.0, true, ink, r.width() - 22.0);
+        if resp.has_focus() {
+            self.ring(ui, r, radius);
+        }
+        resp.clicked()
+    }
+
+    /// Champ de texte ; renvoie vrai quand la saisie est terminée et a changé quelque chose.
+    pub fn field(&mut self, ui: &mut Ui, rect: Rect, id: Id, value: &mut String, hint: &str, limit: usize) -> bool {
+        let radius = 14.0;
+        ui.painter().rect_filled(rect, radius, self.pal.plate[1]);
+        ui.painter().rect_stroke(rect, radius, Stroke::new(1.0, self.pal.edge), StrokeKind::Inside);
+        let edit = TextEdit::singleline(value)
+            .id(id)
+            .hint_text(hint)
+            .char_limit(limit)
+            .font(FontId::proportional(15.0))
+            .text_color(self.pal.text)
+            .frame(eframe::egui::Frame::NONE)
+            .align(Align2::LEFT_CENTER);
+        let resp = ui.put(rect.shrink2(vec2(14.0, 4.0)), edit);
+        if !self.escaped {
+            self.first.get_or_insert(id);
+        }
+        if resp.has_focus() {
+            self.label = hint.into();
+            self.reach(ui, rect, id);
+            self.editing = true;
+            self.ring(ui, rect, radius);
+        }
+        resp.lost_focus()
+    }
+
+    pub fn shadow(&self, p: &Painter, rect: Rect, radius: f32, lift: u8) {
+        let shadow = Shadow { offset: [0, (lift / 3) as i8], blur: lift * 2, spread: 0, color: Color32::from_black_alpha(self.pal.shadow) };
+        p.add(shadow.as_shape(rect, radius));
+    }
+
+    pub fn glass(&self, p: &Painter, rect: Rect, radius: f32) {
+        self.shadow(p, rect, radius, 12);
+        p.rect_filled(rect, radius, self.pal.glass);
+        p.rect_stroke(rect, radius, Stroke::new(1.5, self.pal.edge), StrokeKind::Inside);
+    }
+}
+
+/// Fait défiler jusqu'à cette tuile, avec le titre du dessus et le haut de la rangée suivante : sinon « bas » trouverait la
+/// barre de l'écran plus proche que cette rangée encore cachée.
+pub fn follow(ui: &Ui, rect: Rect) {
+    ui.scroll_to_rect(Rect::from_min_max(rect.min - vec2(26.0, 60.0), rect.max + vec2(26.0, 140.0)), None);
+}
+
+/// Contour d'un rectangle arrondi, toujours avec le même nombre de points.
+fn outline(rect: Rect, radius: f32) -> Vec<Pos2> {
+    let r = radius.min(rect.width() / 2.0).min(rect.height() / 2.0);
+    let c = rect.shrink(r);
+    let corners = [(c.right_bottom(), 0.0), (c.left_bottom(), 0.5), (c.left_top(), 1.0), (c.right_top(), 1.5)];
+    corners.iter().flat_map(|&(p, start)| (0..=12).map(move |i| p + r * Vec2::angled((start + i as f32 / 24.0) * PI))).collect()
+}
+
+/// Relie des points rangés par tranches de `across`. Les bords de ces formes s'effacent sur un pixel, comme ceux d'egui :
+/// l'anticrénelage matériel, lui, quadruplait le travail de la puce graphique.
+fn bands(mesh: &mut Mesh, across: u32, slices: u32, closed: bool) {
+    for i in 0..slices - u32::from(!closed) {
+        for k in 0..across - 1 {
+            let (a, b) = (i * across + k, (i + 1) % slices * across + k);
+            mesh.add_triangle(a, a + 1, b);
+            mesh.add_triangle(b, a + 1, b + 1);
+        }
+    }
+}
+
+/// Dégradé vertical dans un rectangle arrondi.
+pub fn gradient(p: &Painter, rect: Rect, radius: f32, [top, bottom]: [Color32; 2]) {
+    let mut mesh = Mesh::default();
+    let shade = |q: Pos2| top.lerp_to_gamma(bottom, ((q.y - rect.top()) / rect.height()).clamp(0.0, 1.0));
+    let soft = 0.5 / p.pixels_per_point();
+    let edge = outline(rect.shrink(soft), (radius - soft).max(0.0));
+    for (q, faded) in edge.iter().zip(outline(rect.expand(soft), radius + soft)) {
+        mesh.colored_vertex(*q, shade(*q));
+        mesh.colored_vertex(faded, Color32::TRANSPARENT);
+    }
+    let n = edge.len() as u32;
+    bands(&mut mesh, 2, n, true);
+    mesh.colored_vertex(rect.center(), shade(rect.center()));
+    (0..n).for_each(|i| mesh.add_triangle(2 * n, 2 * i, 2 * ((i + 1) % n)));
+    p.add(Shape::mesh(mesh));
+}
+
+pub fn text(p: &Painter, pos: Pos2, anchor: Align2, s: &str, size: f32, bold: bool, color: Color32, max: f32) -> Rect {
+    let mut job = LayoutJob::simple_singleline(s.into(), font(size, bold), color);
+    job.wrap = TextWrapping::truncate_at_width(max);
+    let galley = p.layout_job(job);
+    let rect = anchor.anchor_size(pos, galley.size());
+    p.galley(rect.min, galley, color);
+    rect
+}
+
+/// Texte sur plusieurs lignes ; `rows` borne la hauteur.
+pub fn paragraph(p: &Painter, pos: Pos2, s: &str, size: f32, bold: bool, color: Color32, width: f32, rows: usize) -> Rect {
+    let mut job = LayoutJob::simple(s.into(), font(size, bold), color, width);
+    job.wrap.max_rows = rows;
+    let galley = p.layout_job(job);
+    let rect = Rect::from_min_size(pos, galley.size());
+    p.galley(pos, galley, color);
+    rect
+}
+
+fn font(size: f32, bold: bool) -> FontId {
+    FontId::new(size, if bold { FontFamily::Name("bold".into()) } else { FontFamily::Proportional })
+}
+
+pub fn picture(p: &Painter, rect: Rect, radius: f32, tex: TextureId, uv: Rect, tint: Color32) {
+    p.add(RectShape::filled(rect, CornerRadius::from(radius), tint).with_texture(tex, uv));
+}
+
+/// Rubans ondulants en bas de l'écran.
+pub fn waves(p: &Painter, rect: Rect, time: f32, color: Color32) {
+    for (n, (height, speed, alpha)) in [(0.30, 0.16, 0.10), (0.20, -0.22, 0.13), (0.11, 0.30, 0.16)].into_iter().enumerate() {
+        let mut mesh = Mesh::default();
+        let tint = color.gamma_multiply(alpha);
+        for i in 0..=48u32 {
+            let x = i as f32 / 48.0;
+            let swell = (x * TAU * (0.8 + n as f32 * 0.3) + time * speed * TAU).sin() * 0.035 + (x * 9.0 - time * speed).cos() * 0.012;
+            let px = rect.left() + x * rect.width();
+            let py = rect.bottom() - (height + swell) * rect.height();
+            mesh.colored_vertex(pos2(px, py - 1.0 / p.pixels_per_point()), Color32::TRANSPARENT);
+            mesh.colored_vertex(pos2(px, py), tint);
+            mesh.colored_vertex(pos2(px, rect.bottom()), tint);
+        }
+        bands(&mut mesh, 3, 49, false);
+        p.add(Shape::mesh(mesh));
+    }
+}
+
+/// Visage tiré de la clé publique : chacun reconnaît un ami sans échanger d'image.
+pub fn avatar(p: &Painter, c: Pos2, r: f32, seed: &[u8; 32], dim: bool) {
+    let hue = eframe::egui::ecolor::Hsva::new(seed[0] as f32 / 255.0, if dim { 0.12 } else { 0.52 }, if dim { 0.5 } else { 0.92 }, 1.0);
+    p.circle_filled(c, r, Color32::from(hue));
+    let eye = r * (0.10 + seed[1] as f32 / 255.0 * 0.07);
+    let gap = r * (0.26 + seed[2] as f32 / 255.0 * 0.14);
+    for x in [-gap, gap] {
+        p.circle_filled(c + vec2(x, -r * 0.12), eye, INK);
+    }
+    let (wide, deep) = (r * (0.24 + seed[3] as f32 / 255.0 * 0.16), r * (0.08 + seed[4] as f32 / 255.0 * 0.2));
+    let smile = (0..=10).map(|i| i as f32 / 5.0 - 1.0).map(|t| c + vec2(t * wide, r * 0.22 + deep * (1.0 - t * t))).collect();
+    p.line(smile, Stroke::new((r * 0.1).max(1.5), INK));
+}
+
+#[derive(Clone, Copy, PartialEq)]
+pub enum Icon {
+    Home,
+    Pad,
+    Box,
+    Disk,
+    Banana,
+    Note,
+    Smile,
+    Sliders,
+    Power,
+}
+
+/// Icônes du dock, dessinées.
+pub fn icon(p: &Painter, c: Pos2, s: f32, which: Icon, color: Color32) {
+    let at = |x: f32, y: f32| c + vec2(x, y) * s;
+    let line = Stroke::new(s * 0.17, color);
+    let rect = |x0, y0, x1, y1| Rect::from_min_max(at(x0, y0), at(x1, y1));
+    match which {
+        Icon::Home => {
+            p.line(vec![at(-1.0, 0.0), at(0.0, -0.9), at(1.0, 0.0)], line);
+            p.line(vec![at(-0.7, -0.1), at(-0.7, 0.85), at(0.7, 0.85), at(0.7, -0.1)], line);
+            p.rect_filled(rect(-0.2, 0.25, 0.2, 0.85), s * 0.08, color);
+        }
+        Icon::Pad => {
+            p.rect_stroke(rect(-1.15, -0.65, 1.15, 0.65), s * 0.6, line, StrokeKind::Middle);
+            p.line_segment([at(-0.85, 0.0), at(-0.25, 0.0)], line);
+            p.line_segment([at(-0.55, -0.3), at(-0.55, 0.3)], line);
+            p.circle_filled(at(0.4, 0.18), s * 0.14, color);
+            p.circle_filled(at(0.72, -0.18), s * 0.14, color);
+        }
+        Icon::Box => {
+            p.line_segment([at(0.0, -0.95), at(0.0, 0.3)], line);
+            p.line(vec![at(-0.45, -0.12), at(0.0, 0.34), at(0.45, -0.12)], line);
+            p.line(vec![at(-0.95, 0.2), at(-0.95, 0.85), at(0.95, 0.85), at(0.95, 0.2)], line);
+        }
+        Icon::Disk => {
+            p.rect_stroke(rect(-1.0, -0.7, 1.0, 0.7), s * 0.3, line, StrokeKind::Middle);
+            p.line_segment([at(-1.0, 0.15), at(1.0, 0.15)], line);
+            p.circle_filled(at(0.6, 0.43), s * 0.13, color);
+        }
+        Icon::Banana => {
+            let bend = |[a, b, c]: [(f32, f32); 3]| {
+                let mix = |i: i32, a: f32, b: f32, c: f32| {
+                    let t = i as f32 / 12.0;
+                    a * (1.0 - t).powi(2) + b * 2.0 * t * (1.0 - t) + c * t * t
+                };
+                (0..=12).map(move |i| at(mix(i, a.0, b.0, c.0), mix(i, a.1, b.1, c.1)))
+            };
+            // Un croissant ventru, sa queue en haut et son bout sombre en bas.
+            let back = bend([(0.74, -0.6), (1.22, 1.3), (-0.86, 0.94)]);
+            let belly = bend([(-0.98, 0.56), (0.02, 0.4), (0.3, -0.56)]);
+            p.add(Shape::closed_line(back.chain(belly).chain([at(0.34, -1.0), at(0.66, -1.0)]).collect(), line));
+            p.line(bend([(-0.5, 0.68), (0.36, 0.6), (0.58, -0.22)]).collect(), Stroke::new(s * 0.1, color));
+        }
+        Icon::Note => {
+            p.circle_filled(at(-0.52, 0.62), s * 0.32, color);
+            p.circle_filled(at(0.6, 0.42), s * 0.32, color);
+            p.line(vec![at(-0.28, 0.62), at(-0.28, -0.68), at(0.84, -0.9), at(0.84, 0.42)], line);
+            p.line_segment([at(-0.28, -0.28), at(0.84, -0.5)], line);
+        }
+        Icon::Smile => {
+            p.rect_stroke(rect(-0.92, -0.92, 0.92, 0.92), s * 0.5, line, StrokeKind::Middle);
+            p.circle_filled(at(-0.34, -0.22), s * 0.13, color);
+            p.circle_filled(at(0.34, -0.22), s * 0.13, color);
+            let smile = (0..=8).map(|i| i as f32 / 4.0 - 1.0).map(|t| at(t * 0.44, 0.22 + 0.24 * (1.0 - t * t))).collect();
+            p.line(smile, line);
+        }
+        Icon::Power => {
+            let arc = (0..=20).map(|i| (-0.5 + 0.18 + i as f32 / 20.0 * 1.64) * PI).map(|a| at(a.cos() * 0.9, a.sin() * 0.9)).collect();
+            p.line(arc, line);
+            p.line_segment([at(0.0, -1.05), at(0.0, -0.1)], line);
+        }
+        Icon::Sliders => {
+            for (y, x) in [(-0.62, 0.35), (0.0, -0.4), (0.62, 0.15)] {
+                p.line_segment([at(-0.95, y), at(0.95, y)], line);
+                p.circle_filled(at(x, y), s * 0.26, color);
+            }
+        }
+    }
+}
+
+pub fn heart(p: &Painter, c: Pos2, s: f32, color: Color32) {
+    let left = c + vec2(-0.45, -0.2) * s;
+    let right = c + vec2(0.45, -0.2) * s;
+    p.circle_filled(left, s * 0.52, color);
+    p.circle_filled(right, s * 0.52, color);
+    p.add(Shape::convex_polygon(vec![c + vec2(-0.9, 0.06) * s, c + vec2(0.9, 0.06) * s, c + vec2(0.0, 1.0) * s], color, Stroke::NONE));
+}

@@ -1,0 +1,1335 @@
+#![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
+
+mod arrange;
+mod atelier;
+mod chat;
+mod covers;
+mod engines;
+mod friends;
+mod jaudio;
+mod jukebox;
+mod library;
+mod mii;
+mod mods;
+mod music;
+mod musyx;
+mod opening;
+mod pad;
+mod places;
+mod screens;
+mod sheet;
+mod sounds;
+mod storage;
+mod style;
+mod synth;
+mod tray;
+mod ui;
+#[cfg(windows)]
+mod window;
+
+use covers::Art;
+use eframe::egui::{self, Align2, Color32, Context, FontData, FontDefinitions, FontFamily, Id, Key, Rect, TextureHandle, TextureOptions, Ui, pos2, vec2};
+use friends::{EndpointId, Net, Played, Social, State, Status};
+use engines::{ENGINES, Engine, Progress, Release};
+use jukebox::{Albums, Jukebox, Place};
+use library::{Config, Game};
+use sheet::ModsPage;
+use storage::{Disk, Usage};
+use style::Back;
+use std::{
+    collections::HashMap,
+    fs::File,
+    io::{Read, Seek, SeekFrom},
+    mem::ManuallyDrop,
+    path::{Path, PathBuf},
+    process::{Child, Stdio},
+    sync::{
+        Arc,
+        mpsc::{Receiver, Sender, channel},
+    },
+    time::{Duration, Instant},
+};
+use ui::{CORAL, IRIS, Icon, TEAL, Ux};
+
+#[derive(Clone, Copy, PartialEq)]
+enum Tab {
+    Home,
+    Games,
+    Mods,
+    Music,
+    Storage,
+    Engines,
+    Friends,
+    Settings,
+}
+
+const BANANA: Color32 = Color32::from_rgb(250, 210, 66);
+
+const TABS: [(Tab, Icon, &str, Color32); 8] = [
+    (Tab::Home, Icon::Home, "Accueil", IRIS),
+    (Tab::Games, Icon::Pad, "Mes jeux", Color32::from_rgb(92, 178, 236)),
+    (Tab::Mods, Icon::Banana, "Mods GameBanana", BANANA),
+    (Tab::Music, Icon::Note, "Juke-box", Color32::from_rgb(214, 128, 232)),
+    (Tab::Storage, Icon::Disk, "Stockage", ui::GREEN),
+    (Tab::Engines, Icon::Box, "Moteurs et mises à jour", ui::AMBER),
+    (Tab::Friends, Icon::Smile, "Amis", TEAL),
+    (Tab::Settings, Icon::Sliders, "Réglages", CORAL),
+];
+
+/// Ce que le joueur choisit dans une fenêtre de Windows.
+#[derive(Clone, Copy)]
+enum Pick {
+    Games,
+    /// Numéro de la ligne et son nom, dans « Dossiers du disque ».
+    Place(usize, &'static str),
+    Backdrop,
+    Mii,
+}
+
+enum Event {
+    Picked(Pick, PathBuf),
+    /// Image ou description que le réseau n'a pas donnée : à redemander.
+    Forget(String),
+    Missing(&'static str, Vec<&'static str>),
+    Open,
+    /// Clic sur la notification Windows d'un ami.
+    Answer,
+    Quit,
+    /// Une annonce, et l'ami qui attend une réponse s'il y en a un.
+    Toast(String, Option<EndpointId>),
+    Scanned(Vec<Game>),
+    Cover(String, Art),
+    Release(&'static str, Result<Release, String>),
+    Downloaded(&'static str, f32),
+    Installed(&'static str, Result<engines::Installed, String>),
+    Progress(Progress),
+    /// Noms des fonctions du jeu, pris avant sa première compilation.
+    Named { key: String, done: Result<(), String> },
+    Exited { played: Duration, error: Option<String> },
+    ModsFound { key: String, page: u32, found: Result<(Vec<mods::Mod>, bool), String> },
+    ModsMine { key: String, mine: Vec<mods::Mod> },
+    ModDone { key: String, id: String, done: Result<String, String>, mine: Vec<mods::Mod> },
+    About { id: String, text: String, image: Option<String> },
+    Albums(Albums),
+    Backdrop(Result<egui::ColorImage, String>),
+    Decoded(Place, Option<music::Sound>),
+    Measured(HashMap<String, Usage>, Vec<Disk>),
+    Freed { key: String, done: Result<String, String> },
+    /// Un des dossiers du disque change de place : numéro, part faite.
+    Moving(usize, f32),
+    Moved(Result<String, String>),
+}
+
+/// Le jeu lancé : d'abord préparé par son moteur, puis joué.
+struct Running {
+    key: String,
+    title: String,
+    engine: &'static str,
+    pid: u32,
+    progress: Progress,
+    /// Quand le joueur a demandé l'arrêt.
+    stopped: Option<Instant>,
+    since: Instant,
+}
+
+struct Cover {
+    tex: TextureHandle,
+    blur: TextureHandle,
+    accent: Color32,
+}
+
+/// Fond d'écran : couleur seule, ou jaquette floutée.
+#[derive(Clone, PartialEq)]
+struct Wall {
+    blur: Option<egui::TextureId>,
+    accent: Color32,
+}
+
+struct App {
+    dir: PathBuf,
+    cfg: Config,
+    /// Jamais détruit : il attendrait la fin du jeu suivi, fenêtre figée. Tout s'arrête avec le programme.
+    rt: ManuallyDrop<tokio::runtime::Runtime>,
+    /// Modèle des fenêtres de choix, rattachées à la nôtre.
+    dialogs: rfd::AsyncFileDialog,
+    http: reqwest::Client,
+    slots: Arc<tokio::sync::Semaphore>,
+    tx: Sender<Event>,
+    rx: Receiver<Event>,
+    ctx: Context,
+    pad: pad::Pad,
+    ux: Ux,
+    social: Social,
+    tab: Tab,
+    console: Option<&'static Engine>,
+    sheet: Option<String>,
+    /// La fiche ouverte montre un jeu déjà compilé.
+    built: bool,
+    mods: Option<ModsPage>,
+    /// Plein écran demandé à la fenêtre, et jeu en grand dans le carrousel.
+    full: bool,
+    rail: String,
+    search: String,
+    /// Description de chaque mod vu, par numéro GameBanana.
+    about: HashMap<String, String>,
+    jukebox: Jukebox,
+    /// Place prise par chaque jeu ; `None` tant que la mesure n'est pas faite.
+    usage: Option<HashMap<String, Usage>>,
+    disks: Vec<Disk>,
+    /// Jeu dont on attend la confirmation avant de libérer sa place, et celui en cours.
+    confirm: Option<String>,
+    freeing: Option<String>,
+    missing: HashMap<&'static str, Vec<&'static str>>,
+    games: Arc<Vec<Game>>,
+    covers: HashMap<String, Option<Cover>>,
+    /// Logo de chaque console, par moteur.
+    logos: HashMap<&'static str, TextureHandle>,
+    releases: HashMap<&'static str, Option<Result<Release, String>>>,
+    installs: HashMap<&'static str, f32>,
+    running: Option<Running>,
+    /// Le mode rangement, et la dernière tuile dessinée : cliquée, sous le curseur.
+    arranging: Option<arrange::Arranging>,
+    touched: Option<(Id, bool, bool)>,
+    /// La jaquette dont on a ouvert la fiche : le curseur y revient.
+    opened_from: Option<Id>,
+    /// Le jeu dont le boîtier est en train de s'ouvrir.
+    opening: Option<(Game, Instant)>,
+    speaker: Sender<sounds::Cue>,
+    /// Le son que cette image réclame, et quand le dernier est parti.
+    cue: Option<sounds::Cue>,
+    sounded: Instant,
+    /// Où étaient l'onglet et le curseur à l'image d'avant.
+    heard: (Tab, Option<Id>),
+    /// Les messages, et depuis quand ils sont à l'écran ; `None` : pas encore vus, la fenêtre est cachée.
+    toasts: Vec<(String, Option<Instant>)>,
+    /// Les derniers, gardés pour être relus, et l'écran qui les montre.
+    news: Vec<(String, chrono::DateTime<chrono::Local>)>,
+    reading: bool,
+    wall: [Wall; 2],
+    fade: f32,
+    next_wall: Option<Wall>,
+    /// L'image de fond du joueur, et l'écran « Personnaliser » ouvert dans les réglages.
+    backdrop: Option<TextureHandle>,
+    styling: bool,
+    /// L'écran « Dossiers du disque », et le déplacement en cours.
+    placing: bool,
+    moving: Option<(usize, f32)>,
+    /// Le jeu dont un mod s'installe, même si sa page n'est plus ouverte.
+    modding: Option<String>,
+    friend_code: String,
+    /// Ami dont la conversation est ouverte, et le message en cours d'écriture.
+    chat: Option<EndpointId>,
+    draft: String,
+    mii: Option<mii::Mii>,
+    atelier: Option<atelier::Atelier>,
+    /// Sans icône près de l'horloge, fermer la fenêtre quitte pour de bon.
+    tray: Option<tray::Tray>,
+    /// L'ami annoncé par la dernière notification Windows.
+    caller: Option<EndpointId>,
+    hidden: bool,
+    /// Messages non lus annoncés par l'icône.
+    told: u32,
+    /// La question « quitter ? » est posée, et la réponse est oui.
+    leaving: bool,
+    /// Dernière fois que quelque chose a bougé à l'écran.
+    stirred: Instant,
+    quit: bool,
+}
+
+impl App {
+    fn new(ctx: &Context, dialogs: rfd::AsyncFileDialog, dir: PathBuf) -> Result<App, String> {
+        let cfg = Config::load(&dir)?;
+        places::mend();
+        let _ = std::fs::create_dir_all(cfg.games_dir(&dir)); // en cas d'échec, « Ouvrir » le dira
+        let (tx, rx) = channel();
+        let notify = {
+            let (tx, ctx) = (tx.clone(), ctx.clone());
+            move |text, from| {
+                let _ = tx.send(Event::Toast(text, from));
+                ctx.request_repaint();
+            }
+        };
+        let social = Social::new(&dir, &cfg.name, notify)?;
+        let http = reqwest::Client::builder()
+            .user_agent("decompii")
+            .connect_timeout(Duration::from_secs(15))
+            .read_timeout(Duration::from_secs(30))
+            .build()
+            .map_err(|e| e.to_string())?;
+        fonts(ctx);
+        let plain = Wall { blur: None, accent: IRIS };
+        let mut app = App {
+            rt: ManuallyDrop::new(tokio::runtime::Runtime::new().map_err(|e| e.to_string())?),
+            dialogs,
+            slots: Arc::new(tokio::sync::Semaphore::new(6)),
+            ctx: ctx.clone(),
+            pad: pad::Pad::new(),
+            ux: Ux::new(cfg.style.pal(cfg.dark)),
+            tab: Tab::Home,
+            console: None,
+            sheet: None,
+            built: false,
+            mods: None,
+            full: false,
+            rail: String::new(),
+            search: String::new(),
+            about: HashMap::new(),
+            jukebox: Jukebox::default(),
+            usage: None,
+            disks: vec![],
+            confirm: None,
+            freeing: None,
+            missing: HashMap::new(),
+            games: Arc::default(),
+            covers: HashMap::new(),
+            logos: ENGINES.iter().filter_map(|e| Some((e.id, logo(ctx, e)?))).collect(),
+            releases: HashMap::new(),
+            installs: HashMap::new(),
+            running: None,
+            arranging: None,
+            touched: None,
+            opened_from: None,
+            opening: None,
+            speaker: sounds::speaker(),
+            cue: None,
+            sounded: Instant::now(),
+            heard: (Tab::Home, None),
+            toasts: vec![],
+            news: vec![],
+            reading: false,
+            wall: [plain.clone(), plain],
+            fade: 1.0,
+            next_wall: None,
+            backdrop: None,
+            styling: false,
+            placing: false,
+            moving: None,
+            modding: None,
+            friend_code: String::new(),
+            chat: None,
+            draft: String::new(),
+            mii: mii::load(),
+            atelier: None,
+            tray: None,
+            caller: None,
+            hidden: false,
+            told: 0,
+            leaving: false,
+            stirred: Instant::now(),
+            quit: false,
+            dir,
+            cfg,
+            http,
+            tx,
+            rx,
+            social,
+        };
+        app.rescan();
+        app.load_backdrop();
+        app.go_online();
+        ENGINES.iter().for_each(|e| app.want_release(e));
+        app.tray = tray::Tray::new(app.remote());
+        if !app.cfg.welcomed {
+            app.open_atelier(true);
+        }
+        app.tell_friends();
+        Ok(app)
+    }
+
+    /// Envoie un évènement depuis un autre fil, même fenêtre cachée.
+    fn remote(&self) -> impl Fn(Event) + Send + Sync + 'static {
+        let (tx, ctx) = (self.tx.clone(), self.ctx.clone());
+        move |event| {
+            let _ = tx.send(event);
+            ctx.request_repaint();
+        }
+    }
+
+    fn toast(&mut self, text: impl Into<String>) {
+        let text = text.into();
+        self.news.push((text.clone(), chrono::Local::now()));
+        let extra = self.news.len().saturating_sub(50);
+        self.news.drain(..extra);
+        self.toasts.push((text, None));
+    }
+
+    /// Ouvre la fenêtre de choix de Windows sans arrêter l'affichage ni la musique.
+    fn pick(&self, what: Pick) {
+        let dialog = self.dialogs.clone();
+        let found: std::pin::Pin<Box<dyn Future<Output = Option<rfd::FileHandle>> + Send>> = match what {
+            Pick::Games => Box::pin(dialog.set_title("Dossier de tes jeux").pick_folder()),
+            Pick::Place(_, name) => Box::pin(dialog.set_title(name).pick_folder()),
+            Pick::Backdrop => Box::pin(dialog.set_title("Ton image de fond").add_filter("Images", &["png", "jpg", "jpeg", "webp"]).pick_file()),
+            Pick::Mii => Box::pin(dialog.set_title("Un Mii de ta 3DS, ou son CFL_DB.dat").pick_file()),
+        };
+        self.background(async move { found.await.map(|f| Event::Picked(what, f.into())) });
+    }
+
+    fn sound(&mut self, cue: sounds::Cue) {
+        if self.cfg.style.sounds {
+            // Le curseur peut filer : chaque case s'entend.
+            if cue != sounds::Cue::Move {
+                self.sounded = Instant::now();
+            }
+            let _ = self.speaker.send(cue);
+        }
+    }
+
+    /// Un seul son par image : celui demandé, sinon l'onglet, le clic, ou le curseur qui avance.
+    fn echo(&mut self) {
+        let now = (self.tab, self.ux.last);
+        let (tab, at) = std::mem::replace(&mut self.heard, now);
+        // Le curseur saute aussi de lui-même, après un clic ou quand son bouton disparaît : ce n'est pas le joueur qui avance.
+        let moved = at.is_some() && at != now.1 && self.sounded.elapsed() > Duration::from_millis(250) && self.stirred.elapsed() < Duration::from_millis(200);
+        let cue = self.cue.take().or(match () {
+            _ if tab != now.0 => Some(sounds::Cue::Tab),
+            _ if self.ux.pressed => Some(sounds::Cue::Press),
+            _ if moved => Some(sounds::Cue::Move),
+            _ => None,
+        });
+        if let Some(cue) = cue {
+            self.sound(cue);
+        }
+    }
+
+    fn save(&mut self) {
+        if let Err(e) = self.cfg.save(&self.dir) {
+            self.toast(format!("Réglages non enregistrés : {e}"));
+        }
+    }
+
+    /// Lance une tâche de fond dont le résultat revient comme évènement.
+    fn background(&self, task: impl Future<Output = Option<Event>> + Send + 'static) {
+        let (tx, ctx) = (self.tx.clone(), self.ctx.clone());
+        self.rt.spawn(async move {
+            if let Some(event) = task.await {
+                let _ = tx.send(event);
+                ctx.request_repaint();
+            }
+        });
+    }
+
+    fn rescan(&self) {
+        let dirs: Vec<PathBuf> = [self.cfg.games_dir(&self.dir)].into_iter().chain(self.cfg.game_dirs.clone()).collect();
+        self.background(async move { tokio::task::spawn_blocking(move || Event::Scanned(library::scan(&dirs))).await.ok() });
+    }
+
+    fn measure(&self) {
+        let (games, data, dirs) = (self.games.clone(), self.cfg.games_dir(&self.dir), self.cfg.game_dirs.clone());
+        self.background(async move {
+            let work = move || {
+                let homes: Vec<PathBuf> = ENGINES.iter().map(Engine::home).chain(places::targets()).collect();
+                let disks = storage::disks([&data].into_iter().chain(&dirs).chain(&homes).map(PathBuf::as_path));
+                Event::Measured(storage::measure(&games), disks)
+            };
+            tokio::task::spawn_blocking(work).await.ok()
+        });
+    }
+
+    fn free(&mut self, game: &Game) {
+        if self.running.as_ref().is_some_and(|r| r.key == game.key) {
+            return self.toast("Ferme d'abord le jeu");
+        }
+        if self.moving_files() {
+            return;
+        }
+        if self.freeing.is_some() {
+            return self.toast("Une suppression est déjà en cours");
+        }
+        self.freeing = Some(game.key.clone());
+        let game = game.clone();
+        self.background(async move {
+            let key = game.key.clone();
+            let work = move || match storage::free(&game) {
+                Ok(()) => Ok(format!("{} sera recompilé au prochain lancement", game.title)),
+                Err(e) => Err(format!("{} : suppression impossible, le jeu est peut-être ouvert ({e})", game.title)),
+            };
+            Some(Event::Freed { key, done: tokio::task::spawn_blocking(work).await.ok()? })
+        });
+    }
+
+    fn go_online(&mut self) {
+        let _guard = self.rt.enter();
+        if self.cfg.online {
+            self.social.connect(self.cfg.relays);
+        } else {
+            self.social.disconnect();
+        }
+    }
+
+    fn tell_friends(&self) {
+        let mut status = Status { mii: self.mii.as_ref().map(mii::Mii::look), ..Status::default() };
+        if self.cfg.share {
+            status.playing = self.running.as_ref().filter(|r| r.progress.playing).map(|r| r.title.clone());
+            let mut played: Vec<_> = self.games.iter().filter_map(|g| Some((g, self.cfg.stats.get(&g.key).filter(|s| s.last > 0)?))).collect();
+            played.sort_by_key(|(_, s)| std::cmp::Reverse(s.last));
+            status.games = played.into_iter().map(|(g, s)| Played { title: g.title.clone(), secs: s.secs, done: s.done, total: s.total }).collect();
+        }
+        self.social.set_me(&self.cfg.name, status);
+    }
+
+    fn want_cover(&mut self, game: &Game) {
+        if !self.covers.contains_key(&game.key) {
+            let urls = covers::urls(game);
+            self.want_picture(game.key.clone(), urls);
+        }
+    }
+
+    fn want_disc(&mut self, game: &Game) {
+        let (key, urls) = (format!("disque:{}", game.key), covers::disc_urls(game));
+        if !urls.is_empty() && !self.covers.contains_key(&key) {
+            self.want_picture(key, urls);
+        }
+    }
+
+    fn want_about(&mut self, mod_id: &str) {
+        if !self.about.contains_key(mod_id) && self.cfg.fetch_covers {
+            self.about.insert(mod_id.into(), String::new());
+            let (http, id, slots) = (self.http.clone(), mod_id.to_string(), self.slots.clone());
+            self.background(async move {
+                let slot = slots.acquire_owned().await.ok()?;
+                let about = mods::about(&http, &id).await;
+                drop(slot);
+                Some(match about {
+                    Some((text, image)) => Event::About { id, text, image },
+                    None => forget(id).await,
+                })
+            });
+        }
+    }
+
+    fn want_picture(&mut self, key: String, urls: Vec<String>) {
+        self.covers.insert(key.clone(), None);
+        let (http, cache, online, slots) = (self.http.clone(), self.dir.join("images"), self.cfg.fetch_covers, self.slots.clone());
+        self.background(async move {
+            let slot = slots.acquire_owned().await.ok()?;
+            let found = covers::load(http, urls, cache, online).await;
+            drop(slot);
+            match found {
+                Ok(art) => Some(Event::Cover(key, art?)),
+                Err(covers::Offline) => Some(forget(key).await),
+            }
+        });
+    }
+
+    fn want_release(&mut self, engine: &'static Engine) {
+        self.background(async move { tokio::task::spawn_blocking(move || Event::Missing(engine.id, engine.missing_tools())).await.ok() });
+        if matches!(self.releases.get(engine.id), None | Some(Some(Err(_)))) {
+            self.releases.insert(engine.id, None);
+            let http = self.http.clone();
+            self.background(async move { Some(Event::Release(engine.id, engines::latest(&http, engine).await)) });
+        }
+    }
+
+    /// La version publiée, si elle remplace celle que Decompii a installée.
+    fn update_of(&self, engine: &Engine) -> Option<&Release> {
+        let release = self.releases.get(engine.id)?.as_ref()?.as_ref().ok()?;
+        self.cfg.engines.get(engine.id).is_some_and(|i| release.replaces(i)).then_some(release)
+    }
+
+    fn install(&mut self, engine: &'static Engine, release: Release) {
+        if self.running.as_ref().is_some_and(|r| r.engine == engine.id) {
+            return self.toast("Ferme d'abord le jeu en cours");
+        }
+        if self.installs.insert(engine.id, 0.0).is_some() {
+            return;
+        }
+        let (http, root, tx, ctx) = (self.http.clone(), self.dir.join("moteurs"), self.tx.clone(), self.ctx.clone());
+        self.background(async move {
+            let progress = move |p| {
+                let _ = tx.send(Event::Downloaded(engine.id, p));
+                ctx.request_repaint();
+            };
+            Some(Event::Installed(engine.id, engines::install(&http, engine, &release, &root, progress).await))
+        });
+    }
+
+    fn launch(&mut self, game: &Game) {
+        if let Some(r) = &self.running {
+            return self.toast(format!("{} est déjà en cours", r.title));
+        }
+        if self.installs.contains_key(game.engine.id) {
+            return self.toast(format!("{} est en cours d'installation", game.engine.id));
+        }
+        if self.moving_files() {
+            return;
+        }
+        if self.freeing.as_ref() == Some(&game.key) || self.modding.as_ref() == Some(&game.key) {
+            return self.toast("Attends la fin de l'opération en cours sur ce jeu");
+        }
+        if let Some(dir) = places::lost(game.engine) {
+            return self.toast(format!("Rebranche le disque de {}", dir.display()));
+        }
+        self.pause_music();
+        self.open_case(game);
+        let names = engines::names_of(game, &self.dir).filter(|(_, dir)| !dir.is_dir() && !game.engine.is_built(&game.code));
+        let Some((repo, dir)) = names else { return self.start_game(game) };
+        // Sans numéro de processus : rien à tuer, l'arrêt oublie seulement ce lancement.
+        let progress = Progress { label: "Noms des fonctions".into(), ..Progress::default() };
+        self.running = Some(Running { key: game.key.clone(), title: game.title.clone(), engine: game.engine.id, pid: 0, progress, stopped: None, since: Instant::now() });
+        let key = game.key.clone();
+        self.background(async move { Some(Event::Named { key, done: tokio::task::spawn_blocking(move || engines::fetch_names(repo, &dir)).await.ok()? }) });
+    }
+
+    /// Le journal de la dernière partie d'un jeu, écrasé à chaque lancement.
+    fn log_of(&self, key: &str) -> PathBuf {
+        let name: String = key.chars().map(|c| if c.is_ascii_alphanumeric() { c } else { '_' }).take(60).collect();
+        self.dir.join("journaux").join(name + ".log")
+    }
+
+    fn start_game(&mut self, game: &Game) {
+        let log = self.log_of(&game.key);
+        let logs = self.dir.join("journaux");
+        // La sortie va dans un fichier et non un tube : fermer Decompii ne coupe pas la partie.
+        let started = engines::launch_command(&self.cfg, game, &self.dir).and_then(|mut cmd| {
+            let out = std::fs::create_dir_all(&logs).and_then(|()| File::create(&log)).map_err(|e| format!("Journal impossible à créer : {e}"))?;
+            let err = out.try_clone().map_err(|e| e.to_string())?;
+            cmd.stdin(Stdio::null()).stdout(out).stderr(err).spawn().map_err(|_| "Python 3 est introuvable : il fait tourner les outils du moteur".to_string())
+        });
+        let child = match started {
+            Ok(child) => child,
+            Err(e) => return self.toast(e),
+        };
+        let progress = Progress { label: "Démarrage".into(), ..Progress::default() };
+        self.running = Some(Running { key: game.key.clone(), title: game.title.clone(), engine: game.engine.id, pid: child.id(), progress: progress.clone(), stopped: None, since: Instant::now() });
+        self.cfg.stats.entry(game.key.clone()).or_default().last = chrono::Utc::now().timestamp();
+        self.save();
+        self.tell_friends();
+        let (tx, ctx) = (self.tx.clone(), self.ctx.clone());
+        self.background(async move {
+            let tell = move |p| {
+                let _ = tx.send(Event::Progress(p));
+                ctx.request_repaint();
+            };
+            tokio::task::spawn_blocking(move || follow(child, &log, progress, tell)).await.ok()
+        });
+    }
+
+    /// Arrête le jeu, ou sa préparation et tous les compilateurs qu'elle a lancés. Sans `force`, sa fenêtre est seulement
+    /// priée de se fermer : il finit d'écrire sa sauvegarde.
+    fn stop(&mut self, force: bool) {
+        let Some(r) = &mut self.running else { return };
+        if r.pid == 0 {
+            self.running = None;
+            return;
+        }
+        r.stopped = Some(Instant::now());
+        let pid = r.pid.to_string();
+        let mut cmd = if cfg!(windows) { engines::quiet("taskkill") } else { engines::quiet("kill") };
+        let done = if cfg!(windows) { cmd.args(["/T", "/PID", &pid]).args(force.then_some("/F")) } else { cmd.arg(&pid) }.stdout(Stdio::null()).stderr(Stdio::null()).spawn();
+        if let Err(e) = done {
+            self.toast(format!("Arrêt impossible : {e}"));
+        }
+    }
+
+    fn toggle_favourite(&mut self, key: &str) {
+        if !self.cfg.favourites.remove(key) {
+            self.cfg.favourites.insert(key.into());
+        }
+        self.save();
+    }
+
+    /// Le jeu a atteint la partie : il est compilé avec la version actuelle du moteur. Le noter plus tôt ferait croire
+    /// à jour un jeu dont la recompilation a été arrêtée.
+    fn note_build(&mut self, r: &Running) {
+        if r.progress.playing && r.stopped.is_none()
+            && let Some(engine) = self.cfg.engines.get(r.engine)
+        {
+            self.cfg.built.insert(r.key.clone(), engine.version.clone());
+        }
+    }
+
+    fn receive(&mut self) {
+        while let Ok(event) = self.rx.try_recv() {
+            match event {
+                Event::Picked(what, path) => match what {
+                    Pick::Games => self.add_folder(path),
+                    Pick::Place(i, _) => self.change_place(i, Some(path)),
+                    Pick::Backdrop => self.take_backdrop(path),
+                    Pick::Mii => self.import_mii(&path),
+                },
+                Event::Forget(key) => {
+                    self.about.remove(&key);
+                    if matches!(self.covers.get(&key), Some(None)) {
+                        self.covers.remove(&key);
+                    }
+                }
+                Event::Missing(id, tools) => drop(self.missing.insert(id, tools)),
+                Event::Toast(text, from) => {
+                    // Rien par-dessus une partie en cours.
+                    if !self.running.as_ref().is_some_and(|r| r.progress.playing) {
+                        if from.is_some()
+                            && (self.hidden || !self.ctx.input(|i| i.focused))
+                            && let Some(tray) = &self.tray
+                        {
+                            tray.notify(&text);
+                            self.caller = from;
+                        }
+                        self.sound(sounds::Cue::Message);
+                    }
+                    self.toast(text);
+                }
+                Event::Open => self.reveal(),
+                Event::Answer => {
+                    self.reveal();
+                    // Le Mii en cours de retouche reste ouvert.
+                    if self.atelier.is_none() {
+                        self.switch(Tab::Friends);
+                        let friend = |id: &EndpointId| self.social.friends().iter().any(|(i, f)| i == id && f.state == friends::State::Friend);
+                        if let Some(id) = self.caller.take().filter(friend) {
+                            self.open_chat(id);
+                        }
+                    }
+                }
+                Event::Quit => self.leave(),
+                Event::Scanned(games) => {
+                    self.games = Arc::new(games);
+                    self.tell_friends();
+                    self.measure();
+                }
+                Event::Cover(key, art) => {
+                    // Les anciens visages des amis, relus du disque au besoin.
+                    if key.starts_with("mii:") && self.atelier.is_none() && self.covers.keys().filter(|k| k.starts_with("mii:")).count() > 64 {
+                        self.covers.retain(|k, _| !k.starts_with("mii:"));
+                    }
+                    let load = |name: &str, img| self.ctx.load_texture(format!("{name}{key}"), img, TextureOptions::LINEAR.with_mipmap_mode(Some(egui::TextureFilter::Linear)));
+                    let cover = Cover { tex: load("", art.cover), blur: load("flou:", art.blur), accent: art.accent };
+                    self.covers.insert(key, Some(cover));
+                }
+                Event::Release(id, result) => {
+                    self.releases.insert(id, Some(result));
+                    let engine = ENGINES.iter().find(|e| e.id == id);
+                    if let Some(rel) = engine.and_then(|e| self.update_of(e)) {
+                        self.toast(format!("Mise à jour disponible : {id} {}", rel.tag));
+                    }
+                }
+                Event::Downloaded(id, p) => drop(self.installs.insert(id, p)),
+                Event::Installed(id, result) => {
+                    self.installs.remove(id);
+                    match result {
+                        Ok(installed) => {
+                            self.toast(format!("{id} {} est prêt", installed.version));
+                            self.cfg.engines.insert(id.into(), installed);
+                            self.save();
+                        }
+                        Err(e) => self.toast(e),
+                    }
+                }
+                Event::Progress(p) => {
+                    let Some(r) = &mut self.running else { continue };
+                    let news = p.playing != r.progress.playing || p.achievements != r.progress.achievements;
+                    if let Some((done, total)) = p.achievements {
+                        let stat = self.cfg.stats.entry(r.key.clone()).or_default();
+                        (stat.done, stat.total) = (done, total);
+                    }
+                    #[cfg(windows)]
+                    if p.playing && !r.progress.playing && r.engine == "ctrnative" {
+                        let pid = r.pid;
+                        std::thread::spawn(move || window::fill_screen(pid));
+                    }
+                    r.progress = p;
+                    if news {
+                        self.save();
+                        self.tell_friends();
+                    }
+                }
+                Event::Named { key, done } => {
+                    let Some(r) = self.running.take_if(|r| r.pid == 0 && r.key == key) else { continue };
+                    let games = self.games.clone();
+                    match (done, games.iter().find(|g| g.key == r.key)) {
+                        (Ok(()), Some(game)) => self.start_game(game),
+                        (Err(e), _) => self.toast(format!("{} : noms des fonctions non téléchargés ({e})", r.title)),
+                        _ => {}
+                    }
+                }
+                Event::Exited { played, error } => {
+                    let Some(r) = self.running.take() else { continue };
+                    self.note_build(&r);
+                    self.cfg.stats.entry(r.key).or_default().secs += played.as_secs();
+                    if let Some(e) = error.filter(|_| r.stopped.is_none()) {
+                        self.toast(format!("{} s'est arrêté : {e}\nSon journal s'ouvre depuis sa fiche.", r.title));
+                    }
+                    if let Some(game) = self.games.iter().find(|g| Some(&g.key) == self.sheet.as_ref()) {
+                        self.built = game.engine.is_built(&game.code); // une préparation arrêtée n'a rien fini
+                    }
+                    self.save();
+                    self.tell_friends();
+                }
+                Event::ModsFound { key, page, found } => self.mods_found(&key, page, found),
+                Event::About { id, text, image } => {
+                    self.about.insert(id.clone(), text);
+                    if let Some(url) = image {
+                        self.want_picture(format!("mod:{id}"), vec![url]);
+                    }
+                }
+                Event::Backdrop(image) => self.backdrop_ready(image),
+                Event::Albums(albums) => self.music_found(albums),
+                Event::Decoded(place, sound) => self.decoded(place, sound),
+                Event::ModsMine { key, mine } => self.my_mods(&key, mine),
+                Event::ModDone { key, id, done, mine } => {
+                    self.modding = None;
+                    self.mod_done(&key, &id, done, mine);
+                    self.measure();
+                }
+                Event::Moving(i, share) => self.moving = Some((i, share)),
+                Event::Moved(done) => {
+                    self.moving = None;
+                    self.toast(done.unwrap_or_else(|e| e));
+                    self.measure();
+                }
+                Event::Measured(usage, disks) => (self.usage, self.disks) = (Some(usage), disks),
+                Event::Freed { key, done } => {
+                    self.freeing = None;
+                    self.cfg.built.remove(&key);
+                    self.save();
+                    self.toast(done.unwrap_or_else(|e| e));
+                    self.measure();
+                }
+            }
+        }
+    }
+
+    fn switch(&mut self, tab: Tab) {
+        if self.arranging.take().is_some() {
+            self.save();
+        }
+        (self.tab, self.console, self.sheet, self.mods) = (tab, None, None, None);
+        (self.confirm, self.chat, self.styling, self.placing, self.reading) = (None, None, false, false, false);
+        if tab != Tab::Games {
+            self.search.clear();
+        }
+        if tab == Tab::Storage {
+            self.measure();
+        }
+        if tab == Tab::Music {
+            self.find_music();
+        }
+        if tab == Tab::Engines {
+            ENGINES.iter().for_each(|e| self.want_release(e));
+        }
+        self.ux.refocus = None;
+        // Sans focus, le premier élément du nouvel écran le reçoit.
+        self.ctx.memory_mut(|m| m.focused().map(|id| m.surrender_focus(id)));
+    }
+
+    fn back(&mut self) {
+        if let Some(key) = self.sheet.take() {
+            self.ux.refocus = self.opened_from.take().or(Some(Id::unique(("jeu", &key))));
+        } else if let Some(page) = self.mods.take() {
+            if self.tab == Tab::Games {
+                self.open_sheet(&page.game);
+            } else {
+                self.ux.refocus = Some(Id::unique(("jeu", &page.game.key)));
+            }
+        } else if self.close_album() || self.close_chat() || self.close_style() || self.close_places() || self.close_news() {
+        } else if self.tab == Tab::Games && !self.search.is_empty() {
+            self.search.clear();
+        } else if let Some(console) = self.console.take() {
+            self.ux.refocus = Some(Id::unique(("console", console.id)));
+        } else if self.tab != Tab::Home {
+            self.switch(Tab::Home);
+        } else {
+            self.ux.refocus = self.ux.last;
+        }
+    }
+
+    /// Un travail sur les fichiers du joueur, à finir avant de quitter.
+    fn busy(&self) -> bool {
+        self.moving.is_some() || self.modding.is_some() || self.freeing.is_some()
+    }
+
+    fn leave(&mut self) {
+        self.quit = true;
+        if let Some(r) = self.running.take_if(|r| r.progress.playing) {
+            self.note_build(&r);
+            self.save();
+            self.running = Some(r);
+        }
+        self.ctx.send_viewport_cmd(egui::ViewportCommand::Close);
+    }
+
+    fn reveal(&mut self) {
+        // Rouvrir pendant qu'il finit un travail, c'est changer d'avis.
+        (self.hidden, self.quit) = (false, false);
+        for command in [egui::ViewportCommand::Visible(true), egui::ViewportCommand::Minimized(false), egui::ViewportCommand::Focus] {
+            self.ctx.send_viewport_cmd(command);
+        }
+    }
+
+    /// Fermer la fenêtre la cache ; amis, musique et temps de jeu continuent.
+    fn hide(&mut self) {
+        (self.hidden, self.leaving) = (true, false);
+        self.social.read(None);
+        self.ctx.send_viewport_cmd(egui::ViewportCommand::Visible(false));
+    }
+
+    fn ask_to_leave(&mut self, ctx: &Context) {
+        if !self.leaving {
+            return;
+        }
+        (self.ux.first, self.ux.last) = (None, None);
+        let response = egui::Modal::new(Id::unique("quitter ?")).backdrop_color(Color32::from_black_alpha(150)).frame(egui::Frame::NONE).show(ctx, |ui| {
+            let (rect, _) = ui.allocate_exact_size(vec2(600.0, 236.0), egui::Sense::hover());
+            let (pal, p) = (self.ux.pal, ui.painter().clone());
+            self.ux.shadow(&p, rect, 30.0, 24);
+            ui::gradient(&p, rect, 30.0, [pal.plate[1], pal.bg[0]]);
+            let title = ui::text(&p, rect.min + vec2(32.0, 28.0), Align2::LEFT_TOP, "Quitter Decompii ?", 26.0, true, pal.text, 536.0);
+            let words = match &self.running {
+                _ if self.busy() => "Decompii finira d'abord ce qu'il fait sur tes fichiers, puis se fermera.".into(),
+                Some(r) if r.progress.playing => format!("{} reste ouvert, mais son temps de jeu ne sera plus compté.", r.title),
+                Some(r) => format!("La préparation de {} continuera sans être suivie.", r.title),
+                None => "Tes amis te verront hors ligne. En arrière-plan, Decompii reste en bas à droite, près de l'horloge.".into(),
+            };
+            self.ux.spoken = format!("Quitter Decompii ? {words}");
+            ui::paragraph(&p, title.left_bottom() + vec2(0.0, 10.0), &words, 15.0, false, pal.muted, 536.0, 2);
+            let slot = |i: f32| Rect::from_min_size(pos2(rect.left() + 32.0 + i * 184.0, rect.bottom() - 74.0), vec2(168.0, 46.0));
+            if self.ux.button(ui, slot(0.0), Id::unique("rester"), "Annuler", ui::Kind::Plain) {
+                self.leaving = false;
+            }
+            if self.tray.is_some() && self.ux.button(ui, slot(1.0), Id::unique("arrière-plan"), "En arrière-plan", ui::Kind::Plain) {
+                self.hide();
+            }
+            if self.ux.button(ui, slot(2.0), Id::unique("quitter"), "Quitter", ui::Kind::Primary) {
+                self.leave();
+            }
+        });
+        if response.backdrop_response.clicked() {
+            self.leaving = false;
+        } else if self.leaving && self.ux.last.is_none() && self.ux.refocus.is_none() {
+            self.ux.refocus = self.ux.first;
+        }
+    }
+
+    fn toggle_big(&mut self) {
+        self.cfg.big_picture = !self.cfg.big_picture;
+        self.save();
+        self.switch(Tab::Home);
+    }
+
+    fn on_rail(&self) -> bool {
+        self.cfg.big_picture && self.tab == Tab::Home && !self.games.is_empty()
+    }
+
+    fn shortcuts(&mut self) {
+        let pressed = |k| self.ctx.input(|i| i.key_pressed(k));
+        let (esc, prev, next, full, tidy) = (pressed(Key::Escape), pressed(Key::PageUp), pressed(Key::PageDown), pressed(Key::F11), pressed(Key::R));
+        if full && self.atelier.is_none() {
+            self.toggle_big();
+        }
+        if self.full != self.cfg.big_picture {
+            self.full = self.cfg.big_picture;
+            self.ctx.send_viewport_cmd(egui::ViewportCommand::Fullscreen(self.full));
+        }
+        if self.ux.was_editing() {
+            self.ux.escaped = esc;
+            return;
+        }
+        if esc {
+            self.cue = Some(sounds::Cue::Back);
+        }
+        if self.leaving {
+            self.leaving = !esc;
+        } else if self.atelier.is_some() {
+            if esc {
+                self.leave_atelier();
+            } else if prev != next {
+                self.turn_atelier(next);
+            }
+        } else if esc && self.arranging.is_some() {
+            self.leave_arranging();
+        } else if esc {
+            self.back();
+        } else if tidy && self.can_arrange() {
+            self.toggle_arranging();
+        } else if prev != next {
+            let at = TABS.iter().position(|t| t.0 == self.tab).unwrap_or(0);
+            let step = if next { 1 } else { TABS.len() - 1 };
+            self.switch(TABS[(at + step) % TABS.len()].0);
+        }
+    }
+
+    fn background_wall(&mut self, ui: &Ui, screen: Rect) {
+        if let Some(next) = self.next_wall.take()
+            && next != self.wall[1]
+        {
+            self.wall.swap(0, 1);
+            self.wall[1] = next;
+            self.fade = 0.0;
+        }
+        let (dt, time) = ui.input(|i| (i.stable_dt.min(0.05), i.time as f32));
+        self.fade = (self.fade + dt * 2.2).min(1.0);
+        let pal = self.ux.pal;
+        let p = ui.painter();
+        let style = &self.cfg.style;
+        // Le carrousel écrit directement sur ce fond : il lui faut plus de contraste.
+        let mut veil = if self.on_rail() { pal.veil.max(0.72) } else { pal.veil };
+        let mut tint = pal.accent;
+        // Chaque couche couvre tout l'écran : on ne dessine pas celles qu'une autre cache, une puce intégrée le sentirait.
+        match (style.back, &self.backdrop) {
+            (Back::Colors, _) => {
+                ui::gradient(p, screen, 0.0, [pal.bg[0].lerp_to_gamma(pal.accent, 0.3), pal.bg[1].lerp_to_gamma(pal.second, 0.22)]);
+                veil = 0.0;
+            }
+            (Back::Picture, Some(image)) => ui::picture(p, screen, 0.0, image.id(), style::fill(image.resolution_vec2(), screen.size()), Color32::WHITE),
+            _ => {
+                tint = self.wall[0].accent.lerp_to_gamma(self.wall[1].accent, self.fade);
+                if self.fade < 1.0 || self.wall[1].blur.is_none() {
+                    ui::gradient(p, screen, 0.0, pal.bg);
+                }
+                for (wall, alpha) in [(&self.wall[0], 1.0 - self.fade), (&self.wall[1], self.fade)] {
+                    if let Some(tex) = wall.blur.filter(|_| alpha > 0.0) {
+                        ui::picture(p, screen, 0.0, tex, ui::FULL, Color32::WHITE.gamma_multiply(alpha));
+                    }
+                }
+            }
+        }
+        if veil > 0.0 {
+            p.rect_filled(screen, 0.0, pal.bg[1].gamma_multiply(veil));
+        }
+        if style.waves {
+            ui::waves(p, screen, time, tint);
+        }
+    }
+
+    /// Un bouton de la barre du haut : clic, et sous le curseur ou non. Au clavier et à la manette, seul « haut » y mène ;
+    /// sinon « droite » y sauterait depuis n'importe quel écran.
+    fn corner(&mut self, ui: &Ui, rect: Rect, name: &str, label: &str) -> (bool, bool) {
+        let on_top = ui.memory(|m| m.focused()).is_some_and(|f| f == Id::unique("mon mii") || f == Id::unique("bouton quitter"));
+        if on_top || ui.input(|i| i.key_pressed(Key::ArrowUp)) {
+            let resp = self.ux.hit(ui, rect, Id::unique(name), label);
+            if resp.has_focus() {
+                self.ux.ring(ui, rect, rect.height() / 2.0);
+            }
+            return (resp.clicked(), resp.has_focus());
+        }
+        let resp = ui.interact(rect, Id::unique((name, "souris")), egui::Sense::CLICK);
+        self.ux.pressed |= resp.clicked();
+        if resp.hovered() {
+            self.ux.label = label.into();
+        }
+        (resp.clicked(), resp.hovered())
+    }
+
+    fn top_bar(&mut self, ui: &Ui, screen: Rect) {
+        let pal = self.ux.pal;
+        let p = &ui.painter().clone();
+        let mid = screen.top() + 42.0;
+
+        // Amis en ligne, à gauche.
+        let friends = self.social.friends();
+        let online: Vec<_> = friends.iter().filter(|(_, f)| f.online()).collect();
+        let shown = online.len().min(4);
+        let status = match self.social.net() {
+            Net::Off => "Hors ligne".to_string(),
+            Net::Starting => "Connexion…".into(),
+            Net::Failed(_) => "Réseau indisponible".into(),
+            Net::On => format!("{} en ligne", online.len()),
+        };
+        let left = Rect::from_min_max(pos2(screen.left() - 30.0, mid - 22.0), pos2(screen.left() + 170.0 + shown as f32 * 22.0, mid + 22.0));
+        self.ux.glass(p, left, 22.0);
+        for (i, (id, f)) in online.iter().take(shown).enumerate() {
+            self.portrait(p, pos2(screen.left() + 34.0 + i as f32 * 22.0, mid), 15.0, id.as_bytes(), f.mii.as_deref(), false);
+        }
+        let x = screen.left() + if shown > 0 { 38.0 + shown as f32 * 22.0 } else { 26.0 };
+        ui::text(p, pos2(x, mid), Align2::LEFT_CENTER, &status, 15.0, true, pal.text, 140.0);
+
+        // Horloge et demandes d'ami, à droite.
+        let clock = chrono::Local::now().format("%H:%M   %d/%m").to_string();
+        let requests = friends.iter().filter(|(_, f)| f.state == State::Incoming).count();
+        let right = Rect::from_min_max(pos2(screen.right() - 222.0, mid - 22.0), pos2(screen.right() + 30.0, mid + 22.0));
+        self.ux.glass(p, right, 22.0);
+        ui::text(p, pos2(screen.right() - 74.0, mid), Align2::RIGHT_CENTER, &clock, 15.0, true, pal.text, 140.0);
+        let face = pos2(screen.right() - 38.0, mid);
+        let (round, off) = (Rect::from_center_size(face, vec2(48.0, 48.0)), Rect::from_center_size(pos2(screen.right() - 252.0, mid), vec2(44.0, 44.0)));
+        let look = self.mii.as_ref().map(mii::Mii::look);
+        self.portrait(p, face, 24.0, self.social.id().as_bytes(), look.as_deref(), false);
+        let edit = self.corner(ui, round, "mon mii", "Modifier mon Mii").0;
+        self.ux.glass(p, off, 22.0);
+        let (quit, lit) = self.corner(ui, off, "bouton quitter", "Quitter Decompii");
+        ui::icon(p, off.center(), 9.5, Icon::Power, if lit { pal.ink(pal.accent) } else { pal.text });
+        self.leaving |= quit;
+        if edit {
+            self.open_atelier(false);
+        }
+        let news = requests + self.social.unread().values().sum::<u32>() as usize;
+        if news > 0 {
+            let c = pos2(screen.right() - 18.0, mid - 18.0);
+            p.circle_filled(c, 10.0, CORAL);
+            ui::text(p, c, Align2::CENTER_CENTER, &news.to_string(), 12.0, true, Color32::BLACK, 20.0);
+        }
+    }
+
+    fn title_pill(&self, ui: &Ui, screen: Rect) {
+        let label = match self.ux.label.as_str() {
+            _ if self.on_rail() && self.pad.used => "Big Picture  ·  Select pour quitter",
+            _ if self.on_rail() => "Big Picture  ·  F11 pour quitter",
+            "" => "Decompii",
+            label => label,
+        };
+        let label = if self.arranging.is_some() { &format!("Rangement  ·  {label}") } else { label };
+        let pill = Rect::from_center_size(pos2(screen.center().x, screen.top() + 42.0), vec2(430.0, 44.0));
+        self.ux.glass(ui.painter(), pill, 22.0);
+        ui::text(ui.painter(), pill.center(), Align2::CENTER_CENTER, label, 17.0, true, self.ux.pal.text, 396.0);
+    }
+
+    fn dock(&mut self, ui: &Ui, screen: Rect) {
+        let pal = self.ux.pal;
+        let bar = Rect::from_center_size(pos2(screen.center().x, screen.bottom() - 48.0), vec2(516.0, 64.0));
+        self.ux.glass(ui.painter(), bar, 28.0);
+        let names = if self.pad.used { ["LB", "RB"] } else { ["PgUp", "PgDn"] };
+        for (x, name) in [(bar.left() + 8.0, names[0]), (bar.right() - 8.0, names[1])] {
+            let chip = Rect::from_center_size(pos2(x, bar.top()), vec2(if self.pad.used { 30.0 } else { 44.0 }, 20.0));
+            ui.painter().rect_filled(chip, 7.0, pal.text);
+            ui::text(ui.painter(), chip.center(), Align2::CENTER_CENTER, name, 11.0, true, pal.bg[0], 42.0);
+        }
+        for (i, (tab, icon, name, color)) in TABS.into_iter().enumerate() {
+            let cell = Rect::from_center_size(pos2(bar.left() + 58.5 + i as f32 * 57.0, bar.center().y), vec2(52.0, 46.0));
+            let resp = self.ux.hit(ui, cell, Id::unique(("dock", name)), name);
+            let active = tab == self.tab;
+            let ink = pal.ink(color);
+            if active {
+                ui.painter().rect_filled(cell, 16.0, color.gamma_multiply(0.22));
+            }
+            ui::icon(ui.painter(), cell.center(), 13.5, icon, if active { ink } else { pal.muted });
+            if resp.has_focus() {
+                self.ux.ring(ui, cell, 16.0);
+            }
+            if resp.clicked() {
+                self.switch(tab);
+            }
+        }
+        let [enter, esc, like, tidy] = if self.pad.used { ["A", "B", "X", "Y"] } else { ["Entrée", "Échap", "F", "R"] };
+        let held = self.arranging.as_ref().map(|mode| mode.held.is_some());
+        let hints = match held {
+            Some(true) => vec![(enter, "Poser"), (esc, "Annuler")],
+            Some(false) => vec![(enter, "Prendre"), (esc, "Terminer")],
+            None if self.can_arrange() && self.tab == Tab::Home => vec![(enter, "Ouvrir"), (tidy, "Ranger"), (like, "Favori")],
+            None if self.can_arrange() => vec![(enter, "Ouvrir"), (esc, "Retour"), (tidy, "Ranger")],
+            None => vec![(enter, "Ouvrir"), (esc, "Retour"), (like, "Favori")],
+        };
+        // Fenêtre presque carrée : il n'y a pas la place de tout écrire à côté de la barre.
+        let room = screen.right() - bar.right() - 50.0;
+        let shown = if room < 300.0 { 2 } else { 3 };
+        let hints: String = hints.iter().take(shown).map(|(k, v)| format!("{k}  {v}      ")).collect();
+        ui::text(ui.painter(), pos2(screen.right() - 24.0, screen.bottom() - 40.0), Align2::RIGHT_CENTER, hints.trim_end(), 13.0, true, pal.text, room);
+        if let Some(r) = &self.running {
+            let doing = if r.progress.playing { "En cours" } else { &r.progress.label };
+            let text = format!("{doing} : {}", r.title);
+            ui::text(ui.painter(), pos2(screen.left() + 24.0, screen.bottom() - 40.0), Align2::LEFT_CENTER, &text, 13.0, true, pal.ink(pal.second), room.min(290.0));
+        } else {
+            self.music_corner(ui, screen);
+        }
+    }
+
+    /// À la fréquence de l'écran tant que quelque chose bouge, 30 images par seconde quand personne ne touche à rien
+    /// (il ne reste que le fond, très lent), et une seule derrière un jeu, pour lui laisser la machine.
+    fn pace(&mut self, ctx: &Context) {
+        let (focused, input) = ctx.input(|i| (i.focused, !i.events.is_empty()));
+        if input || self.fade < 1.0 || self.opening.is_some() {
+            self.stirred = Instant::now();
+        }
+        match () {
+            _ if !focused && self.running.as_ref().is_some_and(|r| r.progress.playing) => ctx.request_repaint_after(Duration::from_secs(1)),
+            _ if self.stirred.elapsed() > Duration::from_secs(2) => ctx.request_repaint_after(Duration::from_millis(33)),
+            _ => ctx.request_repaint(),
+        }
+    }
+
+    fn draw_toasts(&mut self, screen: Rect) {
+        // Au retour d'une longue absence, seulement les derniers : les autres se relisent dans les réglages.
+        let extra = self.toasts.len().saturating_sub(4);
+        self.toasts.drain(..extra);
+        // Le temps ne court que pour un message affiché, et laisse celui de lire les longs.
+        self.toasts.retain_mut(|(text, at)| at.get_or_insert_with(Instant::now).elapsed() < Duration::from_secs(6 + text.chars().count() as u64 / 20));
+        // Au-dessus de tout, y compris d'une fiche ouverte.
+        let p = self.ctx.layer_painter(egui::LayerId::new(egui::Order::Tooltip, Id::unique("messages")));
+        let mut top = screen.top() + 76.0;
+        for (text, at) in self.toasts.iter().rev() {
+            let enter = (at.map_or(0.0, |at| at.elapsed().as_secs_f32()) * 6.0).min(1.0);
+            let lines = p.layout(text.clone(), egui::FontId::new(14.0, FontFamily::Name("bold".into())), Color32::WHITE, 560.0).size().y.min(76.0);
+            let pill = Rect::from_min_size(pos2(screen.center().x - 310.0, top - (1.0 - enter) * 24.0), vec2(620.0, lines + 22.0));
+            top += pill.height() + 8.0;
+            self.ux.shadow(&p, pill, 20.0, 10);
+            ui::gradient(&p, pill, 20.0, self.ux.pal.plate);
+            p.circle_filled(pill.left_center() + vec2(22.0, 0.0), 5.0, self.ux.pal.accent);
+            ui::paragraph(&p, pill.min + vec2(38.0, 11.0), text, 14.0, true, self.ux.pal.text, 560.0, 4);
+        }
+    }
+
+    /// Dit aux lecteurs d'écran la question posée, ou le dernier message : ils ne sont que peints.
+    fn announce(&self, ctx: &Context) {
+        let latest = self.toasts.last().map_or("", |(text, _)| text);
+        let words = if self.ux.spoken.is_empty() { latest } else { &self.ux.spoken };
+        ctx.accesskit_node_builder(Id::unique("annonce"), |node| {
+            node.set_role(egui::accesskit::Role::Status);
+            node.set_live(egui::accesskit::Live::Polite);
+            node.set_label(words);
+        });
+    }
+}
+
+impl eframe::App for App {
+    /// Appelé aussi quand la fenêtre est réduite.
+    fn logic(&mut self, ctx: &Context, _: &mut eframe::Frame) {
+        self.receive();
+        self.keep_playing();
+        if ctx.input(|i| i.viewport().close_requested()) {
+            // Sans icône près de l'horloge, fermer la fenêtre, c'est quitter.
+            self.quit |= self.tray.is_none();
+            if self.busy() || !self.quit {
+                ctx.send_viewport_cmd(egui::ViewportCommand::CancelClose);
+                self.hide();
+            }
+        } else if self.quit && self.hidden && !self.busy() {
+            self.leave();
+        }
+        if let Some(tray) = &self.tray {
+            let unread: u32 = self.social.unread().values().sum();
+            if self.hidden && unread != self.told {
+                self.told = unread;
+                tray.tell(&if unread > 0 { format!("Decompii  ·  {unread} message{} non lu{0}", if unread > 1 { "s" } else { "" }) } else { "Decompii".into() });
+            }
+        }
+        if self.hidden || ctx.input(|i| i.viewport().minimized == Some(true)) {
+            ctx.request_repaint_after(Duration::from_secs(1));
+        }
+    }
+
+    fn raw_input_hook(&mut self, _: &Context, raw: &mut egui::RawInput) {
+        self.pad.feed(raw);
+    }
+
+    fn ui(&mut self, ui: &mut Ui, _: &mut eframe::Frame) {
+        let ctx = ui.ctx().clone();
+        // Toute l'interface est dessinée pour 720 points de haut, comme sur une console.
+        let size = ctx.content_rect().size() * ctx.zoom_factor();
+        let zoom = (size.x / 1120.0).min(size.y / 720.0).clamp(0.4, 5.0);
+        if (zoom - ctx.zoom_factor()).abs() > 0.005 {
+            ctx.set_zoom_factor(zoom);
+        }
+        self.follow_windows();
+        self.ux.begin(&ctx);
+        self.shortcuts();
+
+        let screen = ctx.content_rect();
+        self.social.read(self.chat.filter(|_| ctx.input(|i| i.focused)));
+        self.background_wall(ui, screen);
+        if self.atelier.is_some() {
+            self.atelier_screen(ui, screen);
+            self.draw_toasts(screen);
+            self.announce(&ctx);
+            self.ux.end(&ctx);
+            self.echo();
+            self.pace(&ctx);
+            return;
+        }
+        // Le curseur arrive sur l'écran, pas sur la barre du haut dessinée avant lui.
+        self.top_bar(ui, screen);
+        self.ux.first = None;
+        let area = Rect::from_min_max(screen.min + vec2(44.0, 82.0), screen.max - vec2(44.0, 100.0));
+        self.screen(ui, area);
+        self.dock(ui, screen);
+        self.title_pill(ui, screen);
+        self.show_sheet(&ctx);
+        self.ask_to_leave(&ctx);
+        self.draw_opening(screen);
+        self.draw_toasts(screen);
+        self.announce(&ctx);
+        self.ux.end(&ctx);
+        self.echo();
+
+        self.pace(&ctx);
+    }
+}
+
+fn logo(ctx: &Context, engine: &Engine) -> Option<TextureHandle> {
+    let img = ::image::load_from_memory(engine.logo).ok()?.into_rgba8();
+    let img = egui::ColorImage::from_rgba_unmultiplied([img.width() as usize, img.height() as usize], &img);
+    Some(ctx.load_texture(engine.id, img, TextureOptions::LINEAR.with_mipmap_mode(Some(egui::TextureFilter::Linear))))
+}
+
+/// Une panne de réseau : on redemandera dans une minute, si c'est encore à l'écran.
+async fn forget(key: String) -> Event {
+    tokio::time::sleep(Duration::from_secs(60)).await;
+    Event::Forget(key)
+}
+
+/// Suit un jeu par son journal jusqu'à sa fin. Le temps de jeu ne compte pas la préparation.
+fn follow(mut child: Child, log: &Path, mut progress: Progress, tell: impl Fn(Progress)) -> Event {
+    let (mut at, mut since) = (0, Instant::now());
+    loop {
+        let status = child.try_wait();
+        let mut text = vec![];
+        // Seulement les lignes finies, sauf à la fin.
+        if let Ok(mut f) = File::open(log)
+            && f.seek(SeekFrom::Start(at)).and_then(|_| f.read_to_end(&mut text)).is_ok()
+        {
+            let whole = if matches!(status, Ok(None)) { text.iter().rposition(|&b| b == b'\n').map_or(0, |i| i + 1) } else { text.len() };
+            at += whole as u64;
+            let before = progress.clone();
+            String::from_utf8_lossy(&text[..whole]).lines().for_each(|l| progress.line(l));
+            if !progress.playing {
+                since = Instant::now();
+            }
+            if progress != before {
+                tell(progress.clone());
+            }
+        }
+        match status {
+            Ok(None) => std::thread::sleep(Duration::from_millis(300)),
+            Ok(Some(s)) => return Event::Exited { played: since.elapsed(), error: (!s.success()).then_some(progress.last) },
+            Err(e) => return Event::Exited { played: since.elapsed(), error: Some(e.to_string()) },
+        }
+    }
+}
+
+fn fonts(ctx: &Context) {
+    let mut defs = FontDefinitions::default();
+    let medium: &[u8] = include_bytes!("../assets/fonts/rounded_medium.ttf");
+    let bold: &[u8] = include_bytes!("../assets/fonts/rounded_extrabold.ttf");
+    for (name, bytes) in [("medium", medium), ("bold", bold)] {
+        defs.font_data.insert(name.into(), Arc::new(FontData::from_static(bytes)));
+    }
+    // Les polices d'egui restent en secours pour les caractères absents.
+    let mut fallback = defs.families[&FontFamily::Proportional].clone();
+    // Celles d'egui n'ont pas tous les émojis que des amis s'envoient (dont la main de « Coucou ») ; Windows, si.
+    #[cfg(windows)]
+    if let Ok(bytes) = std::fs::read(Path::new(&std::env::var_os("WINDIR").unwrap_or_default()).join("Fonts/seguisym.ttf")) {
+        defs.font_data.insert("symboles".into(), Arc::new(FontData::from_owned(bytes)));
+        fallback.insert(0, "symboles".into());
+    }
+    for (family, name) in [(FontFamily::Proportional, "medium"), (FontFamily::Name("bold".into()), "bold")] {
+        defs.families.insert(family, [name.to_string()].into_iter().chain(fallback.clone()).collect());
+    }
+    ctx.set_fonts(defs);
+}
+
+fn main() -> eframe::Result {
+    let dir = library::data_dir();
+    #[cfg(windows)]
+    let Some(signal) = tray::only_one(&dir) else { return Ok(()) };
+    let icon = egui::IconData { rgba: tray::logo(128), width: 128, height: 128 };
+    let options = eframe::NativeOptions {
+        viewport: egui::ViewportBuilder::default().with_title("Decompii").with_icon(icon).with_inner_size([1280.0, 720.0]).with_min_inner_size([720.0, 440.0]),
+        ..Default::default()
+    };
+    let result = eframe::run_native(
+        "Decompii",
+        options,
+        Box::new(move |cc| {
+            std::fs::create_dir_all(&dir)?;
+            let app = App::new(&cc.egui_ctx, rfd::AsyncFileDialog::new().set_parent(cc), dir)?;
+            #[cfg(windows)]
+            {
+                let wake = app.remote();
+                tray::wait_for_others(signal, move || wake(Event::Open));
+            }
+            Ok(Box::new(app))
+        }),
+    );
+    if let Err(e) = &result {
+        // Sans console, une erreur de démarrage serait invisible.
+        rfd::MessageDialog::new().set_title("Decompii").set_description(e.to_string()).set_level(rfd::MessageLevel::Error).show();
+    }
+    result
+}

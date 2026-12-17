@@ -1,0 +1,597 @@
+//! Les deux moteurs de recompilation statique : installation, mise à jour et lancement d'un jeu.
+use crate::library::{Config, Game};
+use serde::{Deserialize, Serialize};
+use sha2::{Digest, Sha256};
+use std::{
+    fs::{self, File},
+    io::{self, Write},
+    path::{Path, PathBuf},
+    process::Command,
+};
+
+pub struct Engine {
+    pub id: &'static str,
+    pub console: &'static str,
+    /// Sigle affiché sur la tuile.
+    pub short: &'static str,
+    /// Logo de la console, sur fond transparent (Wikimedia Commons ; les marques restent à Nintendo).
+    pub logo: &'static [u8],
+    pub color: [u8; 3],
+    /// Largeur d'une jaquette pour une hauteur de 1.
+    pub box_ratio: f32,
+    pub about: &'static str,
+    pub repo: &'static str,
+    pub exts: &'static [&'static str],
+    script: &'static str,
+    /// Clé de son menu.json qui liste les dossiers de jeux.
+    dirs_key: &'static str,
+    /// Fichier présent dans le cache d'un jeu une fois compilé.
+    product: &'static str,
+    /// Publié sans paquet compilé : on prend ses sources avec git.
+    from_source: bool,
+    tools: &'static [&'static str],
+    /// Réglages du joueur (menu.json) → variable lue par le jeu, et valeur par défaut qu'on ne passe pas.
+    vars: &'static [(&'static str, &'static str, &'static str)],
+}
+
+pub static ENGINES: [Engine; 2] = [
+    Engine {
+        id: "ctrnative",
+        console: "Nintendo 3DS",
+        short: "3DS",
+        logo: include_bytes!("../assets/consoles/3ds.png"),
+        color: [206, 58, 62],
+        box_ratio: 1.13,
+        about: "Traduit le code ARM du jeu en C, puis le compile pour ton PC.",
+        repo: "zeranemesis/ctrnative",
+        exts: &["3ds", "cci"],
+        script: "tools/ctrn.py",
+        dirs_key: "roms",
+        product: "module.dll",
+        from_source: false,
+        tools: &["python", "clang"],
+        vars: &[
+            ("language", "CTRN_LANG", "auto"),
+            ("scale", "CTRN_SCALE", ""),
+            ("layout", "CTRN_LAYOUT", ""),
+            ("anisotropy", "PN_ANISOTROPY", "0"),
+            ("stereo", "CTRN_STEREO", "off"),
+            ("texture_upscale", "PN_TEXTURE_UPSCALE", "1"),
+            ("ssaa", "CTRN_SSAA", "1"),
+            ("fps", "CTRN_FPS", "original"),
+            ("amiibo", "CTRN_AMIIBO_DIR", ""),
+            ("3dsrecomp", "CTRN_3DSRECOMP", ""),
+        ],
+    },
+    Engine {
+        id: "dolnative",
+        console: "GameCube",
+        short: "GC",
+        logo: include_bytes!("../assets/consoles/gamecube.png"),
+        color: [112, 96, 206],
+        box_ratio: 0.712,
+        about: "Traduit le code PowerPC du jeu en C ; rendu par Aurora.",
+        repo: "zeranemesis/dolnative",
+        exts: &["iso", "gcm", "rvz", "wia", "gcz", "zip", "7z"],
+        script: "tools/dolnative.py",
+        dirs_key: "folders",
+        product: "dolnative.exe",
+        from_source: true,
+        tools: &["python", "clang", "cmake", "ninja", "git", "Visual Studio"],
+        vars: &[
+            ("scale", "DOLN_SCALE", "1"),
+            ("aspect", "DOLN_ASPECT", "fit"),
+            ("msaa", "DOLN_MSAA", "1"),
+            ("anisotropy", "DOLN_ANISOTROPY", "1"),
+            ("fullscreen", "DOLN_FULLSCREEN", "0"),
+            ("vsync", "DOLN_VSYNC", "0"),
+            ("pal60", "DOLN_PAL60", "0"),
+            ("target_fps", "DOLN_TARGET_FPS", "0"),
+            ("target_fps", "DOLN_SMS_FPS", "0"),
+            ("fps", "DOLN_FPS", "0"),
+            ("ra", "DOLN_RA", "1"),
+            ("ra_hardcore", "DOLN_RA_HARDCORE", "0"),
+            ("dolphintool", "DOLPHINTOOL", ""),
+        ],
+    },
+];
+
+#[derive(Serialize, Deserialize, Clone)]
+pub struct Installed {
+    pub version: String,
+    pub digest: String,
+    pub root: PathBuf,
+}
+
+const PYTHON: &str = if cfg!(windows) { "python" } else { "python3" };
+const LLVM: &str = r"C:\Program Files\LLVM\bin";
+
+/// git, qui renonce quand rien n'arrive pendant 30 secondes au lieu d'attendre sans fin.
+fn git() -> Command {
+    let mut cmd = quiet("git");
+    cmd.args(["-c", "http.lowSpeedLimit=1000", "-c", "http.lowSpeedTime=30"]).env("GIT_TERMINAL_PROMPT", "0");
+    cmd
+}
+
+/// Programme sans fenêtre de console.
+pub fn quiet(program: impl AsRef<std::ffi::OsStr>) -> Command {
+    #[allow(unused_mut)]
+    let mut cmd = Command::new(program);
+    #[cfg(windows)]
+    std::os::windows::process::CommandExt::creation_flags(&mut cmd, 0x0800_0000);
+    cmd
+}
+
+impl Engine {
+    /// Là où le moteur range jeux compilés, sauvegardes et mods.
+    pub fn home(&self) -> PathBuf {
+        std::env::var_os("LOCALAPPDATA").map_or_else(|| PathBuf::from("."), PathBuf::from).join(self.id)
+    }
+
+    fn settings(&self) -> serde_json::Map<String, serde_json::Value> {
+        fs::read(self.home().join("menu.json")).ok().and_then(|b| serde_json::from_slice(&b).ok()).unwrap_or_default()
+    }
+
+    pub fn known_dirs(&self) -> Vec<PathBuf> {
+        let listed = self.settings().get(self.dirs_key).and_then(|v| v.as_str()).unwrap_or_default().to_string();
+        listed.split(';').filter(|d| !d.is_empty()).map(PathBuf::from).collect()
+    }
+
+    /// Lent (il lance Python) : à appeler en arrière-plan.
+    pub fn missing_tools(&self) -> Vec<&'static str> {
+        let path = std::env::var_os("PATH").unwrap_or_default();
+        let found = |tool: &str| {
+            // Windows fournit un faux python.exe, qui ne fait qu'ouvrir sa boutique : seul un vrai sait dire sa version.
+            if tool == "python" {
+                return quiet(PYTHON).arg("--version").output().is_ok_and(|out| out.status.success());
+            }
+            let exe = format!("{tool}{}", std::env::consts::EXE_SUFFIX);
+            std::env::split_paths(&path).any(|d| d.join(&exe).is_file())
+                || tool == "clang" && Path::new(LLVM).join(&exe).is_file()
+                || tool == "Visual Studio"
+                    && std::env::var_os("ProgramFiles(x86)").is_some_and(|p| Path::new(&p).join("Microsoft Visual Studio/Installer/vswhere.exe").is_file())
+        };
+        self.tools.iter().copied().filter(|t| !found(t)).collect()
+    }
+
+    fn is_root(&self, dir: &Path) -> bool {
+        dir.join(self.script).is_file()
+    }
+
+    /// Une commande python d'un outil du moteur, avec les réglages du joueur dans l'environnement.
+    fn python(&self, root: &Path, script: &str) -> Command {
+        let mut cmd = quiet(PYTHON);
+        cmd.arg("-u").arg(root.join(script)).current_dir(root).env("PYTHONIOENCODING", "utf-8");
+        let path = std::env::var_os("PATH").unwrap_or_default();
+        if let Ok(path) = std::env::join_paths([LLVM.into()].into_iter().chain(std::env::split_paths(&path))) {
+            cmd.env("PATH", path);
+        }
+        let settings = self.settings();
+        let value = |key: &str| settings.get(key).and_then(|v| v.as_str()).unwrap_or_default();
+        for (key, var, default) in self.vars {
+            if !value(key).is_empty() && value(key) != *default {
+                cmd.env(var, value(key));
+            }
+        }
+        if self.id == "ctrnative" {
+            let on: Vec<_> = ["sharpen", "lcd", "scanlines"].into_iter().filter(|k| value(k) == "on").collect();
+            if !on.is_empty() {
+                cmd.env("CTRN_EFFECTS", on.join(","));
+            }
+            // shortcut: une disposition « personnalisée » jamais placée à la souris garde celle du moteur ;
+            // la calculer comme le fait son menu si quelqu'un l'utilise.
+            match (value("layout"), value("layout_top"), value("layout_bottom")) {
+                ("custom", "", _) | ("custom", _, "") => drop(cmd.env_remove("CTRN_LAYOUT")),
+                ("custom", top, bottom) => drop(cmd.env("CTRN_LAYOUT_TOP", top).env("CTRN_LAYOUT_BOTTOM", bottom)),
+                _ => {}
+            }
+            cmd.env("CTRN_LAYOUT_SAVE", self.home().join("disposition.txt"));
+        }
+        cmd
+    }
+
+    pub fn handles_mods(&self, root: &Path) -> bool {
+        root.join("tools/mods.py").is_file()
+    }
+
+    pub fn mods_script(&self, root: &Path) -> Option<Command> {
+        self.handles_mods(root).then(|| {
+            let mut cmd = self.python(root, "tools/mods.py");
+            cmd.env("CTRN_LANG", "fr");
+            cmd
+        })
+    }
+
+    /// Déjà traduit et compilé ? Pour cet identifiant, quelle que soit la révision du jeu.
+    pub fn is_built(&self, code: &str) -> bool {
+        let of_game = |e: &fs::DirEntry| e.file_name().to_str().is_some_and(|n| n.starts_with(&format!("{code}-")) && !n.ends_with(".supprime"));
+        let dirs = fs::read_dir(self.home().join("games"));
+        !code.is_empty() && dirs.into_iter().flatten().flatten().any(|e| of_game(&e) && e.path().join(self.product).is_file())
+    }
+}
+
+/// dolnative reconnaît les fonctions d'un jeu grâce à sa décompilation ; sans elle, le jeu compile mais s'arrête au démarrage.
+const DECOMPS: [(&str, &str); 10] = [
+    ("GAL", "doldecomp/melee"),
+    ("GM4", "doldecomp/mkdd"),
+    ("GMS", "doldecomp/sms"),
+    ("G8M", "doldecomp/ttyd"),
+    ("GZ2", "zeldaret/tp"),
+    ("GZL", "zeldaret/tww"),
+    ("GMP", "mariopartyrd/marioparty4"),
+    ("GP5", "mariopartyrd/marioparty5"),
+    ("GP6", "mariopartyrd/marioparty6"),
+    ("GP7", "mariopartyrd/marioparty7"),
+];
+
+/// Le dépôt des noms de ce jeu et sa place ici.
+pub fn names_of(game: &Game, data: &Path) -> Option<(&'static str, PathBuf)> {
+    let (_, repo) = DECOMPS.iter().find(|(code, _)| game.engine.id == "dolnative" && game.code.starts_with(code))?;
+    Some((repo, data.join("decomps").join(repo.rsplit('/').next()?)))
+}
+
+/// Seulement `config/` : des listes de noms, et non le code du jeu.
+pub fn fetch_names(repo: &str, dir: &Path) -> Result<(), String> {
+    let part = dir.with_extension("part");
+    let _ = fs::remove_dir_all(&part); // reste d'un téléchargement coupé
+    fs::create_dir_all(dir.parent().unwrap_or(dir)).map_err(|e| e.to_string())?;
+    let run = |cmd: &mut Command| {
+        let out = cmd.output().map_err(|_| "git est introuvable")?;
+        let why = String::from_utf8_lossy(&out.stderr);
+        out.status.success().then_some(()).ok_or_else(|| why.lines().last().unwrap_or("échec de git").to_string())
+    };
+    let url = format!("https://github.com/{repo}.git");
+    run(git().args(["clone", "--quiet", "--depth", "1", "--filter=blob:none", "--sparse", &url]).arg(&part))?;
+    run(git().arg("-C").arg(&part).args(["sparse-checkout", "set", "config"]))?;
+    fs::rename(&part, dir).map_err(|e| e.to_string())
+}
+
+pub fn launch_command(cfg: &Config, game: &Game, data: &Path) -> Result<Command, String> {
+    let engine = game.engine;
+    let installed = cfg.engines.get(engine.id).ok_or_else(|| format!("{} n'est pas installé", engine.id))?;
+    if !engine.is_root(&installed.root) {
+        return Err(format!("{} introuvable dans {}", engine.script, installed.root.display()));
+    }
+    if game.encrypted {
+        return Err("Cette ROM est chiffrée : il faut ta copie déchiffrée".into());
+    }
+    if !game.rom.is_file() {
+        return Err(format!("Fichier introuvable : {}", game.rom.display()));
+    }
+    let mut cmd = engine.python(&installed.root, engine.script);
+    cmd.arg(&game.rom);
+    if let Some((_, names)) = names_of(game, data).filter(|(_, dir)| dir.is_dir()) {
+        cmd.arg("--decomp").arg(names);
+    }
+    let host = installed.root.join("ctrnative.exe");
+    if engine.id == "ctrnative" && host.is_file() {
+        cmd.arg("--host").arg(host);
+    }
+    // ctrn.py sait seul ce qu'une nouvelle version change ; dolnative garde l'ancien programme si on ne le dit pas.
+    if engine.id == "dolnative" && cfg.built.get(&game.key).is_some_and(|v| *v != installed.version) {
+        cmd.arg("--rebuild");
+    }
+    // ctrnative n'a pas ce réglage : voir `window.rs`.
+    if engine.id == "dolnative" {
+        cmd.env("DOLN_FULLSCREEN", "1");
+    }
+    Ok(cmd)
+}
+
+/// Où en est un lancement, d'après ce qu'écrit le moteur.
+#[derive(Clone, Default, PartialEq, Debug)]
+pub struct Progress {
+    pub label: String,
+    pub share: Option<f32>,
+    pub playing: bool,
+    /// Succès débloqués, sur combien : le moteur les annonce quand RetroAchievements reconnaît le jeu.
+    pub achievements: Option<(u32, u32)>,
+    /// Dernière ligne utile, montrée si le lancement échoue.
+    pub last: String,
+    pub todo: u32,
+    pub done: u32,
+}
+
+const UNSUPPORTED: &str = "cette version de dolnative ne sait pas encore faire tourner ce jeu";
+
+impl Progress {
+    pub fn line(&mut self, line: &str) {
+        let line = line.trim();
+        if line.is_empty() {
+            return;
+        }
+        // Après un arrêt brutal viennent la pile d'appels et ses adresses : elles cacheraient la vraie cause.
+        if self.last == UNSUPPORTED {
+            return;
+        }
+        self.last = line.into();
+        if line.starts_with("dolnative: ") && (line.contains("needs a native replacement") || line.starts_with("dolnative: abort")) {
+            self.last = UNSUPPORTED.into();
+        }
+        if line.starts_with("Python was not found") {
+            self.last = "Python 3 est introuvable : il fait tourner les outils du moteur".into();
+        }
+        if line.contains("DolphinTool") {
+            self.last = "ce disque est compressé, installe Dolphin pour que dolnative puisse le convertir".into();
+        }
+        if line.contains("RetroAchievements: ")
+            && let Some((done, total)) = line.strip_suffix(" achievements").and_then(|l| l.rsplit(' ').next()?.split_once('/'))
+            && let (Ok(done), Ok(total)) = (done.parse(), total.parse())
+        {
+            self.achievements = Some((done, total));
+        }
+        let mut step = |label: &str, share| (self.label, self.share, self.playing) = (label.into(), share, false);
+        if line.contains("translating the code") {
+            step("Traduction du code", None);
+        } else if let Some((_, rest)) = line.split_once(" objects kept, ") {
+            self.todo = rest.split(' ').next().and_then(|n| n.parse().ok()).unwrap_or(0);
+            self.done = 0;
+            step("Compilation", Some(0.0));
+        } else if line.starts_with("compiled ") {
+            self.done += 1;
+            step("Compilation", (self.todo > 0).then(|| (self.done as f32 / self.todo as f32).min(1.0)));
+        } else if let Some(rest) = line.strip_prefix("[ctrn] GPU pipelines ") {
+            step("Préparation des shaders", rest.split('%').next().and_then(|n| n.parse::<f32>().ok()).map(|p| p / 100.0));
+        } else if line.starts_with("[host]") {
+            (self.label, self.share, self.playing) = (String::new(), None, true);
+        } else if let Some(name) = line.strip_suffix("...").filter(|_| !line.starts_with('[')) {
+            let label = match name {
+                "function discovery" => "Recherche des fonctions",
+                "translation" => "Traduction du code",
+                "configuration" => "Configuration",
+                "compilation" => "Compilation",
+                "disc conversion" => "Conversion du disque",
+                n if n.starts_with("extracting ") => "Extraction du disque",
+                "model meshes" => "Modèles du jeu",
+                "mods" => "Préparation des mods",
+                n if n.starts_with("names from ") || n == "OS names" || n == "function list" => "Noms des fonctions",
+                other => other,
+            };
+            step(label, None);
+        } else if line.starts_with("disc: ") || line.ends_with(" s") && line.contains(": ") && !line.starts_with('[') {
+            // dolnative n'annonce pas la partie : elle commence quand plus aucune étape ne court.
+            (self.label, self.share, self.playing) = (String::new(), None, true);
+        }
+    }
+}
+
+#[derive(Deserialize, Clone)]
+pub struct Asset {
+    name: String,
+    browser_download_url: String,
+    pub size: u64,
+    /// « sha256:… »
+    digest: Option<String>,
+}
+
+#[derive(Deserialize)]
+struct GithubRelease {
+    tag_name: String,
+    prerelease: bool,
+    assets: Vec<Asset>,
+}
+
+#[derive(Clone)]
+pub struct Release {
+    pub tag: String,
+    /// Paquet et son SHA-256 ; `None` : les sources, à cette version.
+    pub package: Option<(Asset, String)>,
+}
+
+impl Release {
+    pub fn replaces(&self, installed: &Installed) -> bool {
+        let same_package = self.package.as_ref().is_none_or(|(_, sha)| *sha == installed.digest);
+        self.tag != installed.version || !same_package
+    }
+}
+
+fn choose(releases: Vec<GithubRelease>, from_source: bool) -> Result<Release, String> {
+    let windows = |a: &&Asset| a.name.contains("windows") && a.name.ends_with(".zip");
+    let usable = |r: &&GithubRelease| from_source || r.assets.iter().any(|a| windows(&a));
+    // Une version stable passe avant une préversion, même plus récente.
+    let found = releases.iter().filter(|r| !r.prerelease).find(usable).or_else(|| releases.iter().find(usable));
+    let release = found.ok_or("Aucune version publiée pour Windows")?;
+    let package = match release.assets.iter().find(windows) {
+        Some(asset) => {
+            let sha = asset.digest.as_deref().and_then(|d| d.strip_prefix("sha256:")).ok_or("Paquet sans empreinte, impossible à vérifier")?;
+            Some((asset.clone(), sha.to_lowercase()))
+        }
+        None => None,
+    };
+    Ok(Release { tag: release.tag_name.clone(), package })
+}
+
+pub async fn latest(http: &reqwest::Client, engine: &Engine) -> Result<Release, String> {
+    let url = format!("https://api.github.com/repos/{}/releases?per_page=10", engine.repo);
+    let resp = http.get(url).send().await.map_err(|_| "GitHub est injoignable")?;
+    if resp.status() == 403 || resp.status() == 429 {
+        return Err("Limite de requêtes GitHub atteinte, réessaie dans une heure".into());
+    }
+    let body = resp.error_for_status().map_err(|e| e.to_string())?.bytes().await.map_err(|e| e.to_string())?;
+    choose(serde_json::from_slice(&body).map_err(|e| e.to_string())?, engine.from_source)
+}
+
+/// Prépare la nouvelle version à côté, puis l'échange d'un coup avec l'ancienne.
+pub async fn install(http: &reqwest::Client, engine: &'static Engine, rel: &Release, base: &Path, progress: impl Fn(f32)) -> Result<Installed, String> {
+    let (dir, fresh, part) = (base.join(engine.id), base.join(format!("{}.neuf", engine.id)), base.join(format!("{}.part", engine.id)));
+    let _ = fs::remove_dir_all(&fresh); // d'une installation coupée
+    fs::create_dir_all(base).map_err(|e| e.to_string())?;
+    if let Some((asset, sha)) = &rel.package {
+        fetch(http, asset, sha, &part, progress).await?;
+    }
+    let (source, tag, unpacked) = (rel.package.is_none(), rel.tag.clone(), fresh.clone());
+    let result = tokio::task::spawn_blocking(move || {
+        if source { clone(engine, &tag, &unpacked)? } else { unzip(&part, &unpacked)? }
+        swap(&find_root(engine, &unpacked).ok_or("Cette version n'a pas la forme attendue")?, &dir)?;
+        Ok::<_, String>(dir)
+    });
+    let result = result.await.map_err(|e| e.to_string())?;
+    let _ = fs::remove_dir_all(&fresh);
+    let digest = rel.package.as_ref().map(|(_, sha)| sha.clone()).unwrap_or_default();
+    Ok(Installed { version: rel.tag.clone(), digest, root: result? })
+}
+
+async fn fetch(http: &reqwest::Client, asset: &Asset, sha: &str, part: &Path, progress: impl Fn(f32)) -> Result<(), String> {
+    let text = |e: reqwest::Error| format!("Téléchargement interrompu : {}", e.without_url());
+    let mut resp = http.get(&asset.browser_download_url).send().await.and_then(|r| r.error_for_status()).map_err(text)?;
+    let mut file = File::create(part).map_err(|e| e.to_string())?;
+    let (mut hash, mut got) = (Sha256::new(), 0u64);
+    while let Some(chunk) = resp.chunk().await.map_err(text)? {
+        got += chunk.len() as u64;
+        if got > asset.size {
+            return Err("Paquet plus gros qu'annoncé, installation refusée".into());
+        }
+        hash.update(&chunk);
+        file.write_all(&chunk).map_err(|e| e.to_string())?;
+        progress(got as f32 / asset.size as f32);
+    }
+    let sum: String = hash.finalize().iter().map(|b| format!("{b:02x}")).collect();
+    if sum != sha {
+        return Err("Empreinte SHA-256 incorrecte, installation refusée".into());
+    }
+    Ok(())
+}
+
+fn unzip(part: &Path, dir: &Path) -> Result<(), String> {
+    let done = File::open(part).map_err(|e| e.to_string()).and_then(|file| {
+        zip::ZipArchive::new(file).and_then(|mut z| z.extract(dir)).map_err(|e| format!("Archive illisible : {e}"))
+    });
+    let _ = fs::remove_file(part);
+    done
+}
+
+fn clone(engine: &Engine, tag: &str, dir: &Path) -> Result<(), String> {
+    let out = git()
+        .args(["clone", "--quiet", "--depth", "1", "--recurse-submodules", "--shallow-submodules"])
+        .arg(format!("--branch={tag}"))
+        .arg(format!("https://github.com/{}.git", engine.repo))
+        .arg(dir)
+        .output()
+        .map_err(|_| "git est introuvable : il sert à télécharger ce moteur")?;
+    let why = String::from_utf8_lossy(&out.stderr);
+    out.status.success().then_some(()).ok_or_else(|| format!("git : {}", why.lines().last().unwrap_or("échec")))
+}
+
+/// Le paquet a un dossier de tête, les sources non.
+fn find_root(engine: &Engine, dir: &Path) -> Option<PathBuf> {
+    let inside = fs::read_dir(dir).ok()?.flatten().map(|e| e.path());
+    [dir.to_path_buf()].into_iter().chain(inside).find(|d| engine.is_root(d))
+}
+
+/// Ce que le joueur peut avoir posé dans le dossier d'un moteur, et qui doit survivre à une mise à jour.
+const KEPT: [&str; 2] = ["jeux", "amiibo"];
+
+/// Renommer un dossier échoue tant qu'un de ses fichiers sert : l'échange a lieu en entier, ou pas du tout.
+fn swap(new: &Path, dir: &Path) -> Result<(), String> {
+    let old = dir.with_extension("ancien");
+    if !dir.exists() && old.exists() {
+        fs::rename(&old, dir).map_err(|e| e.to_string())?; // coupé au milieu la fois d'avant
+    }
+    let keep = || KEPT.iter().try_for_each(|name| move_missing(&old.join(name), &dir.join(name))).map_err(|e| format!("Tes fichiers restent dans {} : {e}", old.display()));
+    if dir.exists() {
+        if old.exists() {
+            keep()?; // ce que la mise à jour précédente n'a pas pu reprendre
+            fs::remove_dir_all(&old).map_err(|e| e.to_string())?;
+        }
+        fs::rename(dir, &old).map_err(|_| "Le moteur est en cours d'utilisation : ferme ses jeux et son menu, puis réessaie")?;
+    }
+    if let Err(e) = fs::rename(new, dir) {
+        let _ = fs::rename(&old, dir);
+        return Err(e.to_string());
+    }
+    keep()?;
+    let _ = fs::remove_dir_all(old);
+    Ok(())
+}
+
+fn move_missing(from: &Path, to: &Path) -> io::Result<()> {
+    let Ok(entries) = fs::read_dir(from) else { return Ok(()) };
+    fs::create_dir_all(to)?;
+    for entry in entries {
+        let entry = entry?;
+        let target = to.join(entry.file_name());
+        if target.is_dir() && entry.path().is_dir() {
+            move_missing(&entry.path(), &target)?;
+        } else if !target.exists() {
+            fs::rename(entry.path(), target)?;
+        }
+    }
+    Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn release(tag: &str, prerelease: bool, names: &[&str]) -> GithubRelease {
+        let asset = |n: &&str| Asset { name: n.to_string(), browser_download_url: String::new(), size: 1, digest: Some("sha256:AB".into()) };
+        GithubRelease { tag_name: tag.into(), prerelease, assets: names.iter().map(asset).collect() }
+    }
+
+    #[test]
+    fn picks_the_release() {
+        let zip = ["x-android-arm64.apk", "x-windows-x64.zip"];
+        let pick = |list, source| choose(list, source);
+        let found = pick(vec![release("v2-beta", true, &zip), release("v1", false, &zip)], false).unwrap();
+        assert_eq!((found.tag.as_str(), found.package.as_ref().unwrap().1.as_str()), ("v1", "ab"));
+        assert!(pick(vec![release("v1", false, &zip[..1])], false).is_err());
+        assert!(pick(vec![release("v3", true, &[])], true).unwrap().package.is_none());
+
+        let have = |version: &str, digest: &str| Installed { version: version.into(), digest: digest.into(), root: PathBuf::new() };
+        assert!(!found.replaces(&have("v1", "ab")));
+        assert!(found.replaces(&have("v0", "ab")) && found.replaces(&have("v1", "cd")));
+    }
+
+    #[test]
+    fn update_keeps_the_players_files() {
+        let base = std::env::temp_dir().join(format!("decompii-moteur-{}", std::process::id()));
+        let (dir, new) = (base.join("m"), base.join("neuf"));
+        let put = |path: &Path, text: &str| {
+            fs::create_dir_all(path.parent().unwrap()).unwrap();
+            fs::write(path, text).unwrap();
+        };
+        put(&dir.join("jeux/a.3ds"), "ma rom");
+        put(&dir.join("jeux/RPG/b.3ds"), "mon rpg");
+        put(&new.join("jeux/RPG/lisez.txt"), "");
+        // Restée là après une mise à jour coupée.
+        put(&base.join("m.ancien/jeux/RPG/c.3ds"), "oubliée");
+        put(&dir.join("vieux.py"), "");
+        put(&new.join("jeux/lisez.txt"), "");
+        put(&new.join("neuf.py"), "");
+        swap(&new, &dir).unwrap();
+        assert_eq!(fs::read_to_string(dir.join("jeux/a.3ds")).unwrap(), "ma rom");
+        assert_eq!(fs::read_to_string(dir.join("jeux/RPG/b.3ds")).unwrap(), "mon rpg");
+        assert_eq!(fs::read_to_string(dir.join("jeux/RPG/c.3ds")).unwrap(), "oubliée");
+        assert!(dir.join("neuf.py").is_file() && dir.join("jeux/lisez.txt").is_file() && !dir.join("vieux.py").exists());
+        assert!(!base.join("m.ancien").exists());
+        fs::remove_dir_all(base).unwrap();
+    }
+
+    #[test]
+    fn follows_both_engines() {
+        let mut p = Progress::default();
+        p.line("[ctrn] 0004000000053F00: translating the code");
+        assert_eq!(p.label, "Traduction du code");
+        p.line("3 objects kept, 4 to compile");
+        p.line("compiled a.c");
+        assert_eq!(p.share, Some(0.25));
+        p.line("[ctrn] GPU pipelines 50% (5/10)");
+        assert_eq!(p.share, Some(0.5));
+        p.line("[host] prêt");
+        assert!(p.playing);
+
+        let mut p = Progress::default();
+        p.line("compilation...");
+        assert!(!p.playing && p.label == "Compilation");
+        p.line("compilation: 212 s");
+        assert!(p.playing);
+        p.line("dolnative: RetroAchievements: Luigi's Mansion, 12/52 achievements");
+        assert!(p.playing && p.achievements == Some((12, 52)));
+        p.line("translation failed (exit 1): see build.log");
+        assert_eq!(p.last, "translation failed (exit 1): see build.log");
+        for line in ["dolnative: hardware register 0xCC006000 touched: that SDK function needs a native replacement", "  ntdll.dll 0xc9c6c"] {
+            p.line(line);
+        }
+        assert_eq!(p.last, UNSUPPORTED);
+    }
+}

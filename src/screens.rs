@@ -1,0 +1,954 @@
+//! Les écrans : accueil, jeux, stockage, moteurs, amis et réglages. La fiche d'un jeu et ses mods sont dans `sheet.rs`.
+use crate::{
+    App, Pick, Tab, Wall,
+    arrange::{self, Seen, ranks},
+    engines::{ENGINES, Engine},
+    friends::{EndpointId, Friend, Net, Played, State},
+    library::{Game, Sort},
+    sheet::{Flow, open_folder, progress_bar},
+    storage::{Usage, size},
+    style::Style,
+    ui::{self, AMBER, CORAL, GREEN, Kind, TEAL, gradient, paragraph, text},
+};
+use eframe::egui::{Align2, Color32, FontId, Id, Key, OpenUrl, Painter, Rect, ScrollArea, Ui, UiBuilder, Vec2, pos2, vec2};
+use std::path::PathBuf;
+
+/// Hauteur des tuiles d'action, et place de la légende sous une jaquette.
+const SHORT: f32 = 150.0;
+const CAPTION: f32 = 50.0;
+/// Dans l'ordre de `Usage::parts`.
+const PARTS: [(&str, Color32); 4] = [("Copies", ui::IRIS), ("Compilés", TEAL), ("Disques convertis", AMBER), ("Mods", CORAL)];
+const GAP: f32 = 18.0;
+const RADIUS: f32 = 22.0;
+const DARK_INK: Color32 = Color32::from_rgb(38, 26, 44);
+
+pub enum Cell {
+    Resume(usize),
+    Welcome,
+    AddFolder,
+    BigPicture,
+    ToEngines,
+    Update(&'static Engine, String),
+    Console(&'static Engine, usize),
+    Game(usize),
+    /// Un favori de l'accueil, qui peut aussi être dans les récents.
+    Liked(usize),
+    Title(String),
+    /// Titre d'une rubrique de l'accueil, qu'on peut monter en mode rangement.
+    Part(&'static str, &'static str),
+    /// Titre de la liste, tri et recherche ; puis le premier jeu trouvé.
+    Tools(String, Option<Id>),
+}
+
+impl Cell {
+    fn span(&self) -> usize {
+        match self {
+            Cell::Resume(_) | Cell::Welcome => 3,
+            _ => 1,
+        }
+    }
+}
+
+fn rgb([r, g, b]: [u8; 3]) -> Color32 {
+    Color32::from_rgb(r, g, b)
+}
+
+pub fn duration(secs: u64) -> String {
+    match secs / 60 {
+        0 => "Moins d'une minute".into(),
+        m @ 1..60 => format!("{m} min"),
+        m => format!("{} h {:02}", m / 60, m % 60),
+    }
+}
+
+/// « 2 h 10  ·  12/52 succès »
+pub fn record(secs: u64, done: u32, total: u32) -> String {
+    let time = duration(secs);
+    if total > 0 { format!("{time}  ·  {done}/{total} succès") } else { time }
+}
+
+fn consoles(games: &[Game]) -> impl Iterator<Item = Cell> {
+    let count = |e: &Engine| games.iter().filter(|g| g.engine.id == e.id).count();
+    ENGINES.iter().map(move |e| (e, count(e))).filter(|(_, n)| *n > 0).map(|(e, n)| Cell::Console(e, n))
+}
+
+/// Contenu défilant dans un panneau de verre.
+pub fn scroll(ui: &mut Ui, area: Rect, salt: &str, content: impl FnOnce(&mut Ui, Rect)) {
+    let inner = area.shrink(8.0);
+    ui.scope_builder(UiBuilder::new().max_rect(inner), |ui| {
+        ScrollArea::vertical().id_salt(salt).auto_shrink(false).show(ui, |ui| {
+            let space = Rect::from_min_size(ui.cursor().min, inner.size()).shrink(16.0);
+            content(ui, space);
+        });
+    });
+}
+
+impl App {
+    pub fn screen(&mut self, ui: &mut Ui, area: Rect) {
+        if self.on_rail() {
+            return self.rail(ui, area);
+        }
+        self.ux.glass(ui.painter(), if self.tab == Tab::Friends { area.with_min_x(area.left() + 360.0) } else { area }, 28.0);
+        if self.mods.is_some() {
+            return self.mods_screen(ui, area);
+        }
+        let games = self.games.clone();
+        match self.tab {
+            Tab::Home => self.grid(ui, area, "accueil", &games, self.home_cells(&games)),
+            Tab::Games => {
+                let console = self.console;
+                let shown = (0..games.len()).filter(|&i| console.is_none_or(|c| c.id == games[i].engine.id));
+                let mut cells: Vec<Cell> = if console.is_none() { self.tidy(consoles(&games).chain([Cell::AddFolder]).collect(), &games) } else { vec![] };
+                let mut shown: Vec<usize> = shown.filter(|&i| games[i].matches(&self.search)).collect();
+                let stat = |i: usize| self.cfg.stats.get(&games[i].key).copied().unwrap_or_default();
+                let weight = |i: usize| self.usage.as_ref().and_then(|u| u.get(&games[i].key)).map_or(0, Usage::total);
+                // La bibliothèque est déjà par titre, et ces tris gardent cet ordre à égalité.
+                match self.cfg.sort {
+                    Sort::Title => {}
+                    Sort::Recent => shown.sort_by_key(|&i| std::cmp::Reverse(stat(i).last)),
+                    Sort::Time => shown.sort_by_key(|&i| std::cmp::Reverse(stat(i).secs)),
+                    Sort::Size => shown.sort_by_key(|&i| std::cmp::Reverse(weight(i))),
+                    Sort::Mine => {
+                        let rank = ranks(&self.cfg.style.order);
+                        shown.sort_by_cached_key(|&i| rank(&format!("jeu:{}", games[i].key)));
+                    }
+                }
+                let plural = if shown.len() > 1 { "x" } else { "" };
+                let first = shown.first().map(|&i| Id::unique(("jeu", &games[i].key)));
+                cells.push(Cell::Tools(format!("{}  ·  {} jeu{plural}", console.map_or("Tous mes jeux", |c| c.console), shown.len()), first));
+                cells.extend(shown.into_iter().map(Cell::Game));
+                self.grid(ui, area, console.map_or("jeux", |c| c.id), &games, cells);
+            }
+            Tab::Mods => {
+                let cells = self.mods_cells(&games);
+                self.grid(ui, area, "jeux moddables", &games, cells);
+            }
+            Tab::Music => self.jukebox_screen(ui, area),
+            Tab::Storage => self.storage(ui, area, &games),
+            Tab::Engines => {
+                let width = (area.width() - 72.0) / 2.0;
+                for (i, engine) in ENGINES.iter().enumerate() {
+                    let left = area.left() + 24.0 + i as f32 * (width + 24.0);
+                    self.engine_card(ui, Rect::from_min_size(pos2(left, area.top() + 24.0), vec2(width, area.height() - 48.0)), engine);
+                }
+            }
+            Tab::Friends => self.friends(ui, area),
+            Tab::Settings if self.styling => scroll(ui, area, "personnaliser", |ui, space| self.style_screen(ui, space)),
+            Tab::Settings if self.reading => scroll(ui, area, "messages reçus", |ui, space| self.news_screen(ui, space)),
+            Tab::Settings if self.placing => scroll(ui, area, "dossiers", |ui, space| self.places_screen(ui, space)),
+            Tab::Settings => scroll(ui, area, "réglages", |ui, space| self.settings(ui, space)),
+        }
+    }
+
+    /// Big Picture : tous les jeux sur une rangée, les derniers joués puis les favoris d'abord, et le choisi en grand.
+    fn rail(&mut self, ui: &Ui, area: Rect) {
+        let games = self.games.clone();
+        let id = |g: &Game| Id::unique(("jeu", &g.key));
+        let focused = ui.memory(|m| m.focused());
+        let stat = |g: &Game| self.cfg.stats.get(&g.key).copied().unwrap_or_default();
+        let mut row: Vec<&Game> = games.iter().collect();
+        if self.cfg.sort == Sort::Mine {
+            let rank = ranks(&self.cfg.style.order);
+            row.sort_by_cached_key(|g| rank(&format!("jeu:{}", g.key)));
+        } else {
+            row.sort_by_key(|g| (std::cmp::Reverse(stat(g).last), !self.cfg.favourites.contains(&g.key)));
+        }
+        if let Some(g) = row.iter().find(|g| Some(id(g)) == focused) {
+            self.rail = g.key.clone();
+        }
+        let at = row.iter().position(|g| g.key == self.rail).unwrap_or(0);
+        self.ux.first.get_or_insert(id(row[at]));
+
+        let height = |g: &Game, on| 225.0 + 125.0 * ui.ctx().animate_bool_with_time(id(g).with("grand"), on, 0.16);
+        let sizes: Vec<Vec2> = row.iter().enumerate().map(|(i, g)| height(g, i == at)).zip(&row).map(|(h, g)| vec2(h * self.ratio(g), h)).collect();
+        let before: f32 = sizes[..at].iter().map(|s| s.x + 26.0).sum();
+        let floor = area.bottom() - 116.0;
+        let mut x = area.left() + 96.0 - ui.ctx().animate_value_with_time(Id::unique("rangée"), before, 0.18);
+        for (i, (game, size)) in row.iter().zip(sizes).enumerate() {
+            let rect = Rect::from_min_size(pos2(x, floor - size.y), size);
+            x += size.x + 26.0;
+            let (r, clicked, focus) = self.tile(ui, rect, id(game), &game.title);
+            if clicked {
+                self.open_sheet(game);
+            }
+            if ui.is_rect_visible(r) {
+                let wall = self.artwork(ui.painter(), r, 16.0, game);
+                if i == at {
+                    self.next_wall = Some(wall);
+                }
+            }
+            if focus {
+                self.ux.ring(ui, r, 16.0);
+                if ui.input(|i| i.key_pressed(Key::F)) {
+                    self.toggle_favourite(&game.key);
+                }
+            }
+        }
+
+        let (game, pal, p) = (row[at], self.ux.pal, ui.painter());
+        let title = text(p, pos2(area.left() + 96.0, floor + 22.0), Align2::LEFT_TOP, &game.title, 38.0, true, pal.text, area.width() - 192.0);
+        let chip = Rect::from_min_size(title.left_bottom() + vec2(0.0, 8.0), vec2(60.0, 26.0));
+        p.rect_filled(chip, 11.0, rgb(game.engine.color));
+        text(p, chip.center(), Align2::CENTER_CENTER, game.engine.short, 14.0, true, Color32::WHITE, 56.0);
+        let played = self.cfg.stats.get(&game.key).filter(|s| s.last > 0).map_or("Jamais joué".into(), |s| record(s.secs, s.done, s.total));
+        let line = text(p, chip.right_center() + vec2(14.0, 0.0), Align2::LEFT_CENTER, &played, 18.0, false, pal.text, 400.0);
+        if self.cfg.favourites.contains(&game.key) {
+            ui::heart(p, line.right_center() + vec2(24.0, 0.0), 9.0, CORAL);
+        }
+    }
+
+    fn home_cells(&self, games: &[Game]) -> Vec<Cell> {
+        let last = |i: usize| self.cfg.stats.get(&games[i].key).map_or(0, |s| s.last);
+        let mut recent: Vec<usize> = (0..games.len()).filter(|&i| last(i) > 0).collect();
+        recent.sort_by_key(|&i| std::cmp::Reverse(last(i)));
+        recent.truncate(7);
+
+        let mut cells = vec![];
+        match recent.first() {
+            Some(&i) => cells.push(Cell::Resume(i)),
+            None => {
+                cells.extend([Cell::Welcome, Cell::AddFolder]);
+                if self.cfg.engines.len() < ENGINES.len() {
+                    cells.push(Cell::ToEngines);
+                }
+            }
+        }
+        cells.extend(ENGINES.iter().filter_map(|e| Some(Cell::Update(e, self.update_of(e)?.tag.clone()))));
+        let style = &self.cfg.style;
+        cells.extend(consoles(games).filter(|_| style.consoles));
+        cells.extend(style.big_picture.then_some(Cell::BigPicture));
+        let cells = self.tidy(cells, games);
+        let others = recent.into_iter().skip(1).filter(|_| style.recent).map(Cell::Game).collect();
+        let liked = (0..games.len()).filter(|&i| style.favourites && self.cfg.favourites.contains(&games[i].key)).map(Cell::Liked).collect();
+        let [tiles, recents, favourites] = arrange::PARTS;
+        let mut parts = [(tiles, "Consoles et raccourcis", cells), (recents, "Joués récemment", others), (favourites, "Favoris", self.tidy(liked, games))];
+        let rank = ranks(&style.order);
+        parts.sort_by_key(|(part, ..)| rank(part));
+        // Les tuiles n'ont besoin d'un titre que pour être déplacées.
+        let titled = |part: &str| part != tiles || self.arranging.is_some();
+        let full = parts.into_iter().filter(|(.., list)| !list.is_empty());
+        full.flat_map(|(part, title, list)| titled(part).then_some(Cell::Part(part, title)).into_iter().chain(list)).collect()
+    }
+
+    /// Les mêmes tuiles, dans l'ordre choisi par le joueur.
+    fn tidy(&self, mut cells: Vec<Cell>, games: &[Game]) -> Vec<Cell> {
+        let rank = ranks(&self.cfg.style.order);
+        cells.sort_by_cached_key(|c| c.spot(games, self.tab).map_or(usize::MAX, |(_, key)| rank(&key)));
+        cells
+    }
+
+    /// Les jeux dont le moteur installé accepte des mods, ceux qui en ont déjà d'abord.
+    fn mods_cells(&self, games: &[Game]) -> Vec<Cell> {
+        let able = |e: &Engine| self.cfg.engines.get(e.id).is_some_and(|i| e.handles_mods(&i.root));
+        let mut shown: Vec<usize> = (0..games.len()).filter(|&i| able(games[i].engine)).collect();
+        shown.sort_by_key(|&i| self.mods_size(&games[i]) == 0);
+        let title = if shown.is_empty() { "Aucun de tes jeux n'accepte encore de mods" } else { "Choisis un jeu pour voir ses mods sur GameBanana" };
+        let mut cells = vec![Cell::Title(title.into())];
+        cells.extend(shown.into_iter().map(Cell::Game));
+        for e in ENGINES.iter().filter(|e| !able(e) && games.iter().any(|g| g.engine.id == e.id)) {
+            let why = if self.cfg.engines.contains_key(e.id) { "la version installée ne gère pas encore les mods" } else { "moteur à installer d'abord" };
+            cells.push(Cell::Title(format!("{}  ·  {} : {why}", e.console, e.id)));
+        }
+        cells
+    }
+
+    pub fn jukebox_cells(&self, games: &[Game]) -> Vec<Cell> {
+        let mut notes = self.music_note(games).into_iter().map(Cell::Title);
+        let first = notes.next();
+        let full = (0..games.len()).filter(|&i| !self.songs(&games[i].key).is_empty()).map(Cell::Game);
+        first.into_iter().chain(full).chain(notes).collect()
+    }
+
+    fn mods_size(&self, game: &Game) -> u64 {
+        self.usage.as_ref().and_then(|u| u.get(&game.key)).map_or(0, |u| u.parts()[3])
+    }
+
+    pub fn grid(&mut self, ui: &mut Ui, area: Rect, salt: &str, games: &[Game], cells: Vec<Cell>) {
+        scroll(ui, area, salt, |ui, space| {
+            let part = |cols: usize| (space.width() - GAP * (cols - 1) as f32) / cols as f32;
+            let side = part(Style::default().columns(space.width()));
+            // Un boîtier 3DS, plus large qu'un GameCube, a la même hauteur.
+            let tall = part(self.cfg.style.columns(space.width())) / 0.712;
+            let (mut x, mut y, mut height) = (space.left(), space.top(), 0.0);
+            let parts: Vec<_> = cells.iter().filter_map(|c| if let Cell::Part(part, _) = c { Some(*part) } else { None }).collect();
+            let mut seen = vec![];
+            for cell in cells {
+                let (w, h) = match &cell {
+                    Cell::Game(i) | Cell::Liked(i) => (tall * self.ratio(&games[*i]), tall + CAPTION),
+                    Cell::Title(_) | Cell::Part(..) => (space.width(), 24.0),
+                    Cell::Tools(..) => (space.width(), 42.0),
+                    _ => ((side + GAP) * cell.span() as f32 - GAP, SHORT),
+                };
+                // Une rangée ne mélange pas les hauteurs : jaquettes et tuiles d'action restent alignées.
+                if x > space.left() && (x + w > space.right() + 1.0 || h != height) {
+                    (x, y) = (space.left(), y + height + GAP);
+                }
+                height = h;
+                let mut rect = Rect::from_min_size(pos2(x, y), vec2(w, h));
+                x += w + GAP;
+                let goal = rect;
+                let spot = self.arranging.as_ref().and_then(|_| cell.spot(games, self.tab));
+                if let Some((group, key)) = &spot {
+                    // Les tuiles glissent vers leur nouvelle place ; `space` compense le défilement.
+                    let id = Id::unique(("place", group, key));
+                    let slide = |axis: &str, to: f32| ui.ctx().animate_value_with_time(id.with(axis), to, 0.14);
+                    rect = Rect::from_min_size(space.min + vec2(slide("x", rect.left() - space.left()), slide("y", rect.top() - space.top())), rect.size());
+                }
+                self.touched = None;
+                self.cell(ui, rect, games, cell, &parts);
+                if let (Some((group, key)), Some((id, clicked, focus))) = (spot, self.touched) {
+                    if self.arranging.as_ref().is_some_and(|mode| mode.follow && mode.held.as_ref().is_some_and(|h| h.id == id)) {
+                        ui::follow(ui, goal);
+                    }
+                    seen.push(Seen { group, key, rect: goal, id, clicked, focus });
+                }
+            }
+            if let Some(mode) = &mut self.arranging {
+                mode.follow = false;
+                self.arrange(ui, &seen);
+            }
+            ui.allocate_space(vec2(1.0, y + height - space.top() + GAP + 16.0));
+        });
+    }
+
+    fn cell(&mut self, ui: &mut Ui, rect: Rect, games: &[Game], cell: Cell, parts: &[&'static str]) {
+        match cell {
+            Cell::Game(i) => self.game_tile(ui, rect, &games[i], "jeu"),
+            Cell::Liked(i) => self.game_tile(ui, rect, &games[i], "favori"),
+            Cell::Part(part, title) => {
+                text(ui.painter(), rect.left_center() + vec2(4.0, 0.0), Align2::LEFT_CENTER, title, 17.0, true, self.ux.pal.text, rect.width() - 160.0);
+                let slot = Rect::from_min_size(rect.right_center() - vec2(140.0, 15.0), vec2(140.0, 30.0));
+                let first = self.ux.first;
+                let free = self.arranging.as_ref().is_some_and(|mode| mode.held.is_none()) && parts.len() > 1;
+                if free && self.ux.button(ui, slot, Id::unique(("monter", part)), if parts[0] == part { "Descendre" } else { "Monter" }, Kind::Plain) {
+                    self.raise(part, parts);
+                }
+                // Le curseur arrive sur une tuile, pas sur ce bouton.
+                self.ux.first = first;
+            }
+            Cell::Resume(i) => self.resume_tile(ui, rect, &games[i]),
+            Cell::Title(title) => {
+                text(ui.painter(), rect.left_center() + vec2(4.0, 0.0), Align2::LEFT_CENTER, &title, 17.0, true, self.ux.pal.text, rect.width());
+            }
+            Cell::Tools(title, first) => {
+                text(ui.painter(), rect.left_center() + vec2(4.0, 0.0), Align2::LEFT_CENTER, &title, 17.0, true, self.ux.pal.text, 400.0);
+                let field = Rect::from_min_max(pos2(rect.right() - 300.0, rect.top()), rect.max);
+                let sort = Rect::from_min_max(pos2(field.left() - 232.0, rect.top()), pos2(field.left() - 14.0, rect.bottom()));
+                if self.ux.button(ui, sort, Id::unique("tri"), self.cfg.sort.label(), Kind::Plain) {
+                    self.cfg.sort = self.cfg.sort.next();
+                    self.save();
+                }
+                if self.ux.field(ui, field, Id::unique("recherche"), &mut self.search, "Rechercher un jeu", 60) && first.is_some() {
+                    self.ux.refocus = first;
+                }
+                if first.is_none() && !self.search.is_empty() {
+                    let at = rect.center_bottom() + vec2(0.0, 70.0);
+                    text(ui.painter(), at, Align2::CENTER_CENTER, "Aucun jeu ne correspond", 17.0, true, self.ux.pal.muted, rect.width());
+                }
+            }
+            Cell::Console(console, count) => self.console_tile(ui, rect, console, count),
+            Cell::Welcome => {
+                let (p, pal) = (ui.painter(), self.ux.pal);
+                let title = text(p, rect.min + vec2(4.0, 0.0), Align2::LEFT_TOP, "Bienvenue dans Decompii", 25.0, true, pal.text, rect.width() - 24.0);
+                let body = "Tes jeux 3DS et GameCube recompilés pour ton PC, sans émulateur. Dépose tes copies dans le dossier Jeux de Decompii, ou ajoute le tien.";
+                paragraph(p, title.left_bottom() + vec2(0.0, 6.0), body, 15.0, false, pal.muted, rect.width() - 24.0, 3);
+                let at = Rect::from_min_size(rect.left_bottom() + vec2(4.0, -42.0), vec2(230.0, 40.0));
+                if self.ux.button(ui, at, Id::unique("ouvrir jeux"), "Ouvrir le dossier Jeux", Kind::Primary) {
+                    self.open_games_dir();
+                }
+            }
+            Cell::AddFolder => {
+                if self.action_tile(ui, rect, "Ajouter un dossier de jeux", TEAL, "+") {
+                    self.pick(Pick::Games);
+                }
+            }
+            Cell::BigPicture => {
+                if self.action_tile(ui, rect, "Passer en Big Picture", ui::IRIS, "TV") {
+                    self.toggle_big();
+                }
+            }
+            Cell::ToEngines => {
+                if self.action_tile(ui, rect, "Installer les moteurs", CORAL, ">") {
+                    self.switch(Tab::Engines);
+                }
+            }
+            Cell::Update(engine, tag) => {
+                if self.action_tile(ui, rect, &format!("Mise à jour {} {tag}", engine.id), AMBER, "!") {
+                    self.switch(Tab::Engines);
+                }
+            }
+        }
+    }
+
+    fn open_games_dir(&mut self) {
+        if let Err(e) = open_folder(&self.cfg.games_dir(&self.dir)) {
+            self.toast(format!("Dossier inaccessible : {e}"));
+        }
+    }
+
+    pub fn add_folder(&mut self, dir: PathBuf) {
+        if !self.cfg.game_dirs.contains(&dir) {
+            self.cfg.game_dirs.push(dir);
+            self.save();
+            self.rescan();
+        }
+    }
+
+    /// Socle commun des tuiles. Rend le rectangle à peindre, le clic et le focus.
+    fn tile(&mut self, ui: &Ui, rect: Rect, id: Id, label: &str) -> (Rect, bool, bool) {
+        let resp = self.ux.hit(ui, rect, id, label);
+        let grow = ui.ctx().animate_bool_with_time(id.with("taille"), resp.has_focus(), 0.14) * 4.0;
+        let press = if resp.is_pointer_button_down_on() { 4.0 } else { 0.0 };
+        let mut r = rect.expand(grow - press);
+        self.touched = Some((id, resp.clicked(), resp.has_focus()));
+        // Tenue, la tuile flotte au-dessus des autres.
+        if self.arranging.as_ref().and_then(|mode| mode.held.as_ref()).is_some_and(|h| h.id == id) {
+            let sway = ui.input(|i| (i.time * 7.0).sin()) as f32;
+            r = r.expand(3.0).translate(vec2(0.0, -6.0 - 2.5 * sway));
+            self.ux.shadow(ui.painter(), r, RADIUS, 26);
+        }
+        self.ux.shadow(ui.painter(), r, RADIUS, 9);
+        // En mode rangement, un clic prend la tuile au lieu de l'ouvrir.
+        (r, resp.clicked() && self.arranging.is_none(), resp.has_focus())
+    }
+
+    fn action_tile(&mut self, ui: &Ui, rect: Rect, label: &str, color: Color32, sign: &str) -> bool {
+        let (r, clicked, focus) = self.tile(ui, rect, Id::unique(("action", label)), label);
+        let p = ui.painter();
+        gradient(p, r, RADIUS, self.ux.pal.plate);
+        let c = r.center_top() + vec2(0.0, r.height() * 0.34);
+        p.circle_filled(c, 23.0, color);
+        text(p, c, Align2::CENTER_CENTER, sign, 27.0, true, DARK_INK, 40.0);
+        paragraph(p, pos2(r.left() + 14.0, r.top() + r.height() * 0.62), label, 14.0, true, self.ux.pal.text, r.width() - 24.0, 2);
+        if focus {
+            self.ux.ring(ui, r, RADIUS);
+        }
+        clicked
+    }
+
+    /// Le logo de la console, le plus grand possible au milieu de cette place.
+    fn logo(&self, p: &Painter, place: Rect, console: &Engine) {
+        if let Some(logo) = self.logos.get(console.id) {
+            let size = logo.resolution_vec2();
+            let k = (place.size() / size).min_elem();
+            ui::picture(p, Rect::from_center_size(place.center(), size * k), 0.0, logo.id(), ui::FULL, Color32::WHITE);
+        }
+    }
+
+    fn console_tile(&mut self, ui: &Ui, rect: Rect, console: &'static Engine, count: usize) {
+        let plural = if count > 1 { "x" } else { "" };
+        let (r, clicked, focus) = self.tile(ui, rect, Id::unique(("console", console.id)), &format!("{}  ·  {count} jeu{plural}", console.console));
+        let (p, color) = (ui.painter(), rgb(console.color));
+        gradient(p, r, RADIUS, [color.lerp_to_gamma(Color32::WHITE, 0.22), color.lerp_to_gamma(Color32::BLACK, 0.16)]);
+        self.logo(p, Rect::from_min_max(r.min + vec2(26.0, 18.0), r.max - vec2(26.0, 42.0)), console);
+        text(p, r.center_bottom() - vec2(0.0, 15.0), Align2::CENTER_BOTTOM, console.console, 12.0, true, Color32::from_white_alpha(225), r.width() - 20.0);
+        if focus {
+            self.next_wall = Some(Wall { blur: None, accent: color });
+            self.ux.ring(ui, r, RADIUS);
+        }
+        if clicked {
+            self.switch(Tab::Games);
+            self.console = Some(console);
+        }
+    }
+
+    /// Jaquette entière, centrée dans la place donnée, ou tuile typographique à défaut.
+    /// Les cases prennent la forme de la jaquette.
+    fn ratio(&self, game: &Game) -> f32 {
+        let loaded = self.covers.get(&game.key).and_then(Option::as_ref).map(|c| c.tex.resolution_vec2());
+        loaded.map_or(game.engine.box_ratio, |size| (size.x / size.y).clamp(0.6, 1.5))
+    }
+
+    pub fn artwork(&mut self, p: &Painter, r: Rect, radius: f32, game: &Game) -> Wall {
+        self.want_cover(game);
+        let color = rgb(game.engine.color);
+        match self.covers.get(&game.key) {
+            Some(Some(c)) => {
+                let size = c.tex.resolution_vec2();
+                let fit = Rect::from_center_size(r.center(), size * (r.width() / size.x).min(r.height() / size.y));
+                ui::picture(p, fit, radius, c.tex.id(), ui::FULL, Color32::WHITE);
+                Wall { blur: Some(c.blur.id()), accent: c.accent }
+            }
+            _ => {
+                gradient(p, r, radius, [color.lerp_to_gamma(Color32::WHITE, 0.14), color.lerp_to_gamma(Color32::BLACK, 0.34)]);
+                let size = (r.height() * 0.115).clamp(14.0, 26.0);
+                paragraph(p, r.min + vec2(13.0, r.height() * 0.28), &game.title, size, true, Color32::WHITE, r.width() - 24.0, 4);
+                Wall { blur: None, accent: color }
+            }
+        }
+    }
+
+    fn game_tile(&mut self, ui: &Ui, rect: Rect, game: &Game, kind: &str) {
+        let (cover, caption) = rect.split_top_bottom_at_y(rect.bottom() - CAPTION);
+        let id = Id::unique((kind, &game.key));
+        let (r, clicked, focus) = self.tile(ui, cover, id, &game.title);
+        if clicked {
+            self.opened_from = Some(id);
+            match self.tab {
+                Tab::Mods => self.open_mods(game),
+                Tab::Music => (self.jukebox.open, self.ux.refocus) = (Some(game.key.clone()), Some(Id::unique(("musique", &game.key, 0usize)))),
+                _ => self.open_sheet(game),
+            }
+        }
+        // Hors de vue : ni peinture, ni téléchargement de jaquette.
+        if !ui.is_rect_visible(rect.expand(4.0)) {
+            return;
+        }
+        let pal = self.ux.pal;
+        let p = ui.painter();
+        let wall = self.artwork(p, r, 14.0, game);
+        let ink = if focus { pal.ink(pal.accent) } else { pal.text };
+        let title = text(p, caption.min + vec2(2.0, 9.0), Align2::LEFT_TOP, &game.title, 14.5, true, ink, caption.width() - 4.0);
+        let chip = Rect::from_min_size(title.left_bottom() + vec2(0.0, 3.0), vec2(12.0 + game.engine.short.len() as f32 * 7.2, 17.0));
+        p.rect_filled(chip, 7.0, rgb(game.engine.color));
+        text(p, chip.center(), Align2::CENTER_CENTER, game.engine.short, 10.0, true, Color32::WHITE, chip.width());
+        let played = match (self.tab, self.mods_size(game)) {
+            (Tab::Mods, 0) => "Aucun mod installé".into(),
+            (Tab::Mods, n) => format!("{} de mods", size(n)),
+            (Tab::Music, _) => match self.songs(&game.key).len() {
+                1 => "1 musique".into(),
+                n => format!("{n} musiques"),
+            },
+            _ => self.cfg.stats.get(&game.key).filter(|s| s.last > 0).map_or("Jamais joué".into(), |s| duration(s.secs)),
+        };
+        text(p, chip.right_center() + vec2(7.0, 0.0), Align2::LEFT_CENTER, &played, 12.0, false, pal.muted, caption.right() - chip.right() - 9.0);
+        if self.cfg.favourites.contains(&game.key) {
+            let c = r.right_top() + vec2(-19.0, 18.0);
+            p.circle_filled(c, 13.0, Color32::from_black_alpha(150));
+            ui::heart(p, c, 6.5, CORAL);
+        }
+        if focus {
+            self.next_wall = Some(wall);
+            self.ux.ring(ui, r, 14.0);
+            if ui.input(|i| i.key_pressed(Key::F)) {
+                self.toggle_favourite(&game.key);
+            }
+        }
+    }
+
+    fn resume_tile(&mut self, ui: &Ui, rect: Rect, game: &Game) {
+        let (r, clicked, focus) = self.tile(ui, rect, Id::unique(("jeu", &game.key)), &format!("Reprendre {}", game.title));
+        if clicked {
+            self.opened_from = None;
+        }
+        let p = ui.painter();
+        match self.covers.get(&game.key) {
+            Some(Some(c)) => ui::picture(p, r, RADIUS, c.blur.id(), Rect::from_min_max(pos2(0.0, 0.2), pos2(1.0, 0.8)), Color32::from_gray(140)),
+            _ => {
+                let color = rgb(game.engine.color);
+                gradient(p, r, RADIUS, [color.lerp_to_gamma(Color32::BLACK, 0.35), color.lerp_to_gamma(Color32::BLACK, 0.6)]);
+            }
+        }
+        let art = Rect::from_min_size(r.min + vec2(14.0, 14.0), Vec2::splat(r.height() - 28.0));
+        let wall = self.artwork(p, art, 14.0, game);
+        let x = art.right() + 18.0;
+        let width = r.right() - x - 14.0;
+        let title = paragraph(p, pos2(x, r.top() + 18.0), &game.title, 19.0, true, Color32::WHITE, width, 2);
+        let played = self.cfg.stats.get(&game.key).map_or(0, |s| s.secs);
+        text(p, title.left_bottom() + vec2(0.0, 4.0), Align2::LEFT_TOP, &duration(played), 13.0, false, Color32::from_white_alpha(220), width);
+        let pill = Rect::from_min_size(pos2(x, r.bottom() - 46.0), vec2(116.0, 32.0));
+        p.rect_filled(pill, 16.0, Color32::from_white_alpha(235));
+        text(p, pill.center(), Align2::CENTER_CENTER, "Reprendre", 14.0, true, DARK_INK, 110.0);
+        if focus {
+            self.next_wall = Some(wall);
+            self.ux.ring(ui, r, RADIUS);
+        }
+        if clicked {
+            self.open_sheet(game);
+        }
+    }
+
+    fn storage(&mut self, ui: &mut Ui, area: Rect, games: &[Game]) {
+        let pal = self.ux.pal;
+        let usage = self.usage.clone();
+        scroll(ui, area, "stockage", |ui, space| {
+            let p = ui.painter().clone();
+            let Some(usage) = usage else {
+                text(&p, space.center(), Align2::CENTER_CENTER, "Mesure de la place…", 19.0, true, pal.muted, space.width());
+                return;
+            };
+            let mut y = space.top();
+            for d in &self.disks {
+                let r = Rect::from_min_size(pos2(space.left(), y), vec2(space.width(), 74.0));
+                y += 84.0;
+                gradient(&p, r, 22.0, pal.plate);
+                text(&p, r.min + vec2(20.0, 14.0), Align2::LEFT_TOP, &format!("Disque {}", d.name), 17.0, true, pal.text, 300.0);
+                let color = if d.free < d.total / 10 { CORAL } else { GREEN };
+                let free = format!("{} libres sur {}", size(d.free), size(d.total));
+                text(&p, r.right_top() + vec2(-20.0, 15.0), Align2::RIGHT_TOP, &free, 15.0, true, color, 500.0);
+                let bar = Rect::from_min_max(r.min + vec2(20.0, 46.0), r.max - vec2(20.0, 14.0));
+                let used = (d.total - d.free) as f32 / d.total as f32;
+                p.rect_filled(bar, 7.0, pal.bg[0]);
+                p.rect_filled(bar.with_max_x(bar.left() + bar.width() * used.max(0.02)), 7.0, color);
+            }
+            let mut sum = [0; 4];
+            usage.values().for_each(|u| (0..4).for_each(|i| sum[i] += u.parts()[i]));
+            let line = y + 15.0;
+            let all = format!("Tes jeux : {}", size(sum.iter().sum()));
+            let mut x = text(&p, pos2(space.left() + 4.0, line), Align2::LEFT_CENTER, &all, 17.0, true, pal.text, 300.0).right() + 28.0;
+            for ((name, color), bytes) in PARTS.into_iter().zip(sum) {
+                p.circle_filled(pos2(x, line), 6.0, color);
+                x = text(&p, pos2(x + 13.0, line), Align2::LEFT_CENTER, &format!("{name}  {}", size(bytes)), 13.0, false, pal.muted, 260.0).right() + 26.0;
+            }
+            y += 40.0;
+            let mut rows: Vec<(&Game, Usage)> = games.iter().filter_map(|g| Some((g, *usage.get(&g.key)?))).collect();
+            rows.sort_by_key(|(_, u)| std::cmp::Reverse(u.total()));
+            let largest = rows.first().map_or(1, |(_, u)| u.total().max(1));
+            for (game, u) in rows {
+                self.storage_row(ui, Rect::from_min_size(pos2(space.left(), y), vec2(space.width(), 76.0)), game, u, largest);
+                y += 86.0;
+            }
+            ui.allocate_space(vec2(1.0, y - space.top() + 16.0));
+        });
+    }
+
+    fn storage_row(&mut self, ui: &Ui, r: Rect, game: &Game, u: Usage, largest: u64) {
+        let pal = self.ux.pal;
+        let asking = self.confirm.as_ref() == Some(&game.key);
+        let slot = |n: f32| Rect::from_min_size(pos2(r.right() - n * 132.0 - 6.0, r.center().y - 20.0), vec2(124.0, 40.0));
+        if ui.is_rect_visible(r) {
+            let p = ui.painter();
+            gradient(p, r, 20.0, pal.plate);
+            self.artwork(p, Rect::from_min_size(r.min + vec2(12.0, 8.0), vec2(43.0, 60.0)), 6.0, game);
+            let (x, right) = (r.left() + 72.0, slot(2.0).left() - 18.0);
+            text(p, pos2(right, r.center().y), Align2::RIGHT_CENTER, &size(u.total()), 18.0, true, pal.text, 110.0);
+            let width = right - 110.0 - x;
+            text(p, pos2(x, r.top() + 10.0), Align2::LEFT_TOP, &game.title, 16.0, true, pal.text, width);
+            if asking {
+                self.ux.spoken = format!("Supprimer {} pour {} ? Le jeu sera recompilé.", size(u.freeable()), game.title);
+            }
+            let (detail, ink) = if asking {
+                (format!("Supprimer {} ? Copie, sauvegardes et mods restent ; le jeu sera recompilé.", size(u.freeable())), pal.ink(CORAL))
+            } else {
+                let named = ["copie", "compilé", "disque converti", "mods"].into_iter().zip(u.parts()).filter(|(_, n)| *n > 0);
+                (named.map(|(name, n)| format!("{name} {}", size(n))).collect::<Vec<_>>().join("  ·  "), pal.muted)
+            };
+            text(p, pos2(x, r.top() + 32.0), Align2::LEFT_TOP, &detail, 13.0, asking, ink, width);
+            let mut left = x;
+            for ((_, color), part) in PARTS.into_iter().zip(u.parts()) {
+                let w = width * (part as f64 / largest as f64) as f32;
+                p.rect_filled(Rect::from_min_size(pos2(left, r.bottom() - 18.0), vec2(w, 7.0)), 2.0, color);
+                left += w;
+            }
+        }
+        let id = |what: &str| Id::unique(("place", what, &game.key));
+        if self.freeing.as_ref() == Some(&game.key) {
+            text(ui.painter(), slot(1.0).center(), Align2::CENTER_CENTER, "En cours…", 14.0, true, pal.ink(pal.second), 124.0);
+        } else if asking {
+            if self.ux.button(ui, slot(2.0), id("libérer"), "Annuler", Kind::Plain) {
+                self.confirm = None;
+            }
+            if self.ux.button(ui, slot(1.0), id("confirmer"), "Supprimer", Kind::Primary) {
+                self.confirm = None;
+                self.free(game);
+            }
+        } else {
+            if self.cfg.engines.contains_key(game.engine.id) && self.ux.button(ui, slot(2.0), id("mods"), "Mods", Kind::Plain) {
+                self.open_mods(game);
+            }
+            if u.freeable() > 0 && self.ux.button(ui, slot(1.0), id("libérer"), "Libérer", Kind::Plain) {
+                self.confirm = Some(game.key.clone());
+            }
+        }
+    }
+
+    fn engine_card(&mut self, ui: &mut Ui, r: Rect, engine: &'static Engine) {
+        let pal = self.ux.pal;
+        let p = ui.painter().clone();
+        gradient(&p, r, 26.0, pal.plate);
+        let badge = Rect::from_min_size(r.min + vec2(24.0, 24.0), Vec2::splat(88.0));
+        let color = rgb(engine.color);
+        gradient(&p, badge, 22.0, [color.lerp_to_gamma(Color32::WHITE, 0.22), color.lerp_to_gamma(Color32::BLACK, 0.16)]);
+        self.logo(&p, badge.shrink(14.0), engine);
+        let (x, width) = (badge.right() + 18.0, r.right() - badge.right() - 42.0);
+        let name = text(&p, pos2(x, badge.top() + 2.0), Align2::LEFT_TOP, engine.id, 25.0, true, pal.text, width);
+        let console = text(&p, name.left_bottom(), Align2::LEFT_TOP, engine.console, 15.0, true, pal.ink(pal.second), width);
+        paragraph(&p, console.left_bottom() + vec2(0.0, 4.0), engine.about, 13.0, false, pal.muted, width, 2);
+
+        let (left, width) = (r.left() + 24.0, r.width() - 48.0);
+        let installed = self.cfg.engines.get(engine.id).cloned();
+        let release = self.releases.get(engine.id).cloned().flatten();
+        let update = self.update_of(engine).is_some();
+        let version = match &installed {
+            None => "Pas encore installé".to_string(),
+            Some(i) => format!("Version {}", i.version),
+        };
+        let mut note = match (&release, &installed) {
+            (None, _) => "Recherche de la dernière version…".into(),
+            (Some(Err(e)), _) => e.clone(),
+            (Some(Ok(rel)), Some(_)) if update => format!("{} est disponible. Tes jeux, sauvegardes et mods sont conservés.", rel.tag),
+            (Some(Ok(_)), Some(_)) => "À jour.".into(),
+            (Some(Ok(rel)), None) if rel.package.is_some() => format!("{} : paquet vérifié par son empreinte SHA-256.", rel.tag),
+            (Some(Ok(rel)), None) => format!("{} : sources prises sur GitHub, compilées au premier jeu.", rel.tag),
+        };
+        if let Some(missing) = self.missing.get(engine.id).filter(|m| !m.is_empty()) {
+            note += &format!(" Il manque sur ce PC : {}.", missing.join(", "));
+        }
+        let title = text(&p, pos2(left, badge.bottom() + 24.0), Align2::LEFT_TOP, &version, 19.0, true, if update { AMBER } else { pal.text }, width);
+        let at = title.left_bottom() + vec2(0.0, 8.0);
+        let mut flow = Flow { at: pos2(left, badge.bottom() + 158.0), left, width };
+        let id = |what: &str| Id::unique(("moteur", engine.id, what));
+        if let Some(&share) = self.installs.get(engine.id) {
+            let label = if share > 0.0 && share < 1.0 { format!("Téléchargement  {:.0} %", share * 100.0) } else { "Installation…".into() };
+            progress_bar(&p, at + vec2(0.0, 6.0), width, (share > 0.0 && share < 1.0).then_some(share), &label, &pal);
+        } else {
+            paragraph(&p, at, &note, 14.0, false, pal.muted, width, 4);
+            if let Some(Ok(rel)) = release
+                && (installed.is_none() || update)
+            {
+                let verb = if update { "Mettre à jour" } else { "Installer" };
+                let label = rel.package.as_ref().map_or(verb.into(), |(a, _)| format!("{verb}  ·  {}", size(a.size)));
+                if flow.button(self, ui, id("installer"), &label, Kind::Primary) {
+                    self.install(engine, rel);
+                }
+            }
+        }
+        if flow.button(self, ui, id("page"), "Nouveautés sur GitHub", Kind::Plain) {
+            self.ctx.open_url(OpenUrl::new_tab(format!("https://github.com/{}/releases", engine.repo)));
+        }
+    }
+
+    fn friends(&mut self, ui: &mut Ui, area: Rect) {
+        let left = area.with_max_x(area.left() + 342.0);
+        self.ux.glass(ui.painter(), left, 28.0);
+        let mut friends = self.social.friends();
+        let chat = self.chat.and_then(|id| friends.iter().find(|(f, _)| *f == id).cloned());
+        // Ni le curseur ni Échap n'arrivent dans un champ de texte : il retiendrait LB, RB et Page suivante.
+        self.ux.first.get_or_insert(Id::unique(if chat.is_some() { "retour amis" } else { "en ligne" }));
+        self.my_card(ui, left.shrink(24.0));
+        if let Some((id, friend)) = chat {
+            return self.chat_screen(ui, area.with_min_x(area.left() + 360.0), id, &friend);
+        }
+        let rank = |f: &Friend| match f.state {
+            State::Incoming => 0,
+            State::Friend if f.online() => 1,
+            State::Friend => 2,
+            State::Outgoing | State::Refused => 3,
+        };
+        friends.sort_by_key(|(_, f)| (rank(f), f.name.to_lowercase()));
+        let pal = self.ux.pal;
+        let unread = self.social.unread();
+        scroll(ui, area.with_min_x(area.left() + 360.0), "amis", |ui, space| {
+            if friends.is_empty() {
+                let c = space.center() - vec2(0.0, 50.0);
+                ui::icon(ui.painter(), c, 34.0, ui::Icon::Smile, pal.muted);
+                text(ui.painter(), c + vec2(0.0, 66.0), Align2::CENTER_CENTER, "Pas encore d'amis ici", 20.0, true, pal.text, space.width());
+                let hint = "Échangez vos codes, puis passez tous les deux en ligne.";
+                text(ui.painter(), c + vec2(0.0, 94.0), Align2::CENTER_CENTER, hint, 14.0, false, pal.muted, space.width());
+            }
+            let asking: Vec<EndpointId> = friends.iter().filter(|(_, f)| f.state == State::Incoming).map(|(id, _)| *id).collect();
+            let top = if asking.len() > 2 { 54.0 } else { 0.0 };
+            if top > 0.0 {
+                let label = format!("Refuser les {} demandes", asking.len());
+                if self.ux.button(ui, Rect::from_min_size(space.min, vec2(280.0, 42.0)), Id::unique("tout refuser"), &label, Kind::Plain) {
+                    asking.iter().for_each(|id| self.social.refuse(*id));
+                }
+            }
+            for (i, (id, friend)) in friends.iter().enumerate() {
+                let r = Rect::from_min_size(space.min + vec2(0.0, top + i as f32 * 100.0), vec2(space.width(), 88.0));
+                let p = &ui.painter().clone();
+                gradient(p, r, 22.0, pal.plate);
+                self.portrait(p, r.left_center() + vec2(40.0, 0.0), 29.0, id.as_bytes(), friend.mii.as_deref(), !friend.online());
+                text(p, r.left_center() + vec2(80.0, -24.0), Align2::LEFT_CENTER, &friend.name, 17.0, true, pal.text, 260.0);
+                let shared = friend.status().cloned().unwrap_or_default();
+                let now = shared.playing.as_ref().map(|title| {
+                    let known = shared.games.iter().find(|g| g.title == *title);
+                    known.map_or(format!("Joue à {title}"), |g| format!("Joue à {title}  ·  {}", record(g.secs, g.done, g.total)))
+                });
+                let (status, dot) = match (friend.state, now) {
+                    (State::Incoming, _) => ("Veut être ton ami".to_string(), CORAL),
+                    (State::Outgoing | State::Refused, _) => ("En attente de sa réponse".into(), AMBER),
+                    (State::Friend, Some(now)) => (now, TEAL),
+                    (State::Friend, None) if friend.online() => ("En ligne".into(), GREEN),
+                    (State::Friend, None) => ("Hors ligne".into(), pal.muted),
+                };
+                p.circle_filled(r.left_center() + vec2(86.0, 1.0), 5.0, dot);
+                let room = r.width() - 98.0 - 140.0;
+                text(p, r.left_center() + vec2(98.0, 1.0), Align2::LEFT_CENTER, &status, 13.0, false, pal.text, if friend.state == State::Incoming { room - 122.0 } else { room });
+                let recent: Vec<String> = shared.games.iter().filter(|g| Some(&g.title) != shared.playing.as_ref()).take(2).map(|g: &Played| format!("{} ({})", g.title, record(g.secs, g.done, g.total))).collect();
+                if !recent.is_empty() {
+                    text(p, r.left_center() + vec2(80.0, 24.0), Align2::LEFT_CENTER, &format!("Récemment : {}", recent.join(", ")), 12.5, false, pal.muted, room + 18.0);
+                }
+                let slot = |n: f32| Rect::from_min_size(pos2(r.right() - 6.0 - n * 122.0, r.center().y - 20.0), vec2(112.0, 40.0));
+                if friend.state == State::Incoming {
+                    if self.ux.button(ui, slot(2.0), Id::unique(("accepter", id)), "Accepter", Kind::Primary) {
+                        self.social.accept(*id);
+                    }
+                    if self.ux.button(ui, slot(1.0), Id::unique(("retirer", id)), "Refuser", Kind::Plain) {
+                        self.social.refuse(*id);
+                        self.toast(format!("{} est refusé. Pour changer d'avis, ajoute son code", friend.name));
+                    }
+                } else if friend.state == State::Outgoing {
+                    if self.ux.button(ui, slot(1.0), Id::unique(("retirer", id)), "Annuler", Kind::Plain) {
+                        self.social.remove(*id);
+                    }
+                } else {
+                    let (label, kind) = unread.get(id).map_or(("Message".into(), Kind::Plain), |n| (format!("{n} non lu{}", if *n > 1 { "s" } else { "" }), Kind::Primary));
+                    if self.ux.button(ui, slot(1.0), Id::unique(("discuter", id)), &label, kind) {
+                        self.open_chat(*id);
+                    }
+                }
+            }
+            ui.allocate_space(vec2(1.0, top + friends.len() as f32 * 100.0 + 20.0));
+        });
+    }
+
+    fn my_card(&mut self, ui: &mut Ui, area: Rect) {
+        let pal = self.ux.pal;
+        let row = |y: f32, h: f32| Rect::from_min_size(area.min + vec2(0.0, y), vec2(area.width(), h));
+        let face = area.min + vec2(38.0, 36.0);
+        let look = self.mii.as_ref().map(crate::mii::Mii::look);
+        self.portrait(&ui.painter().clone(), face, 38.0, self.social.id().as_bytes(), look.as_deref(), false);
+        let name_rect = Rect::from_min_max(face + vec2(52.0, -38.0), pos2(area.right(), face.y - 1.0));
+        let edit = Rect::from_min_max(face + vec2(52.0, 6.0), pos2(area.right(), face.y + 38.0));
+        if self.ux.button(ui, edit, Id::unique("modifier mii"), if look.is_some() { "Modifier mon Mii" } else { "Créer mon Mii" }, Kind::Plain) {
+            self.open_atelier(false);
+        }
+        if self.ux.field(ui, name_rect, Id::unique("pseudo"), &mut self.cfg.name, "Ton pseudo", crate::mii::MAX_NAME) {
+            self.save();
+            self.rename_mii();
+            self.tell_friends();
+        }
+
+        let (status, color) = match self.social.net() {
+            Net::Off => ("Hors ligne : rien ne circule".to_string(), pal.muted),
+            Net::Starting => ("Connexion…".into(), AMBER),
+            Net::On => ("En ligne, sans serveur central".into(), GREEN),
+            Net::Failed(e) => (e, CORAL),
+        };
+        let line = row(88.0, 20.0).left_center();
+        ui.painter().circle_filled(line + vec2(8.0, 0.0), 6.0, color);
+        text(ui.painter(), line + vec2(24.0, 0.0), Align2::LEFT_CENTER, &status, 14.0, true, pal.text, area.width() - 24.0);
+        let (label, kind) = if self.cfg.online { ("Passer hors ligne", Kind::Plain) } else { ("Passer en ligne", Kind::Primary) };
+        if self.ux.button(ui, row(120.0, 42.0), Id::unique("en ligne"), label, kind) {
+            self.cfg.online = !self.cfg.online;
+            self.save();
+            self.go_online();
+        }
+
+        text(ui.painter(), row(188.0, 20.0).min, Align2::LEFT_TOP, "Mon code ami", 15.0, true, pal.text, area.width());
+        let code = self.social.code();
+        paragraph(ui.painter(), row(212.0, 40.0).min, &code, 13.0, false, pal.muted, area.width(), 2);
+        if self.ux.button(ui, row(256.0, 42.0), Id::unique("copier"), "Copier mon code", Kind::Plain) {
+            self.ctx.copy_text(code);
+            self.toast("Code copié : envoie-le à ton ami en privé");
+        }
+
+        text(ui.painter(), row(324.0, 20.0).min, Align2::LEFT_TOP, "Ajouter un ami", 15.0, true, pal.text, area.width());
+        self.ux.field(ui, row(350.0, 44.0), Id::unique("code ami"), &mut self.friend_code, "Colle son code ici", 120);
+        if self.ux.button(ui, row(406.0, 42.0), Id::unique("ajouter"), "Envoyer la demande", Kind::Primary) {
+            match self.social.add(&self.friend_code) {
+                Ok(()) => {
+                    self.friend_code.clear();
+                    let online = "La demande partira dès que ton ami sera joignable";
+                    self.toast(if self.cfg.online { online } else { "Demande prête : passe en ligne pour l'envoyer" });
+                }
+                Err(e) => self.toast(e),
+            }
+        }
+    }
+
+    pub fn news_screen(&mut self, ui: &mut Ui, space: Rect) {
+        let pal = self.ux.pal;
+        let mut y = space.top();
+        if self.news.is_empty() {
+            y = text(ui.painter(), space.min, Align2::LEFT_TOP, "Rien depuis l'ouverture de Decompii.", 15.0, false, pal.muted, space.width()).bottom();
+        }
+        for (i, (words, at)) in self.news.clone().iter().enumerate().rev() {
+            let ink = FontId::proportional(15.0);
+            let words_at = ui.painter().layout(words.clone(), ink, pal.text, space.width() - 110.0);
+            let r = Rect::from_min_size(pos2(space.left(), y), vec2(space.width(), words_at.size().y + 24.0));
+            y = r.bottom() + 8.0;
+            // Atteignable au curseur : à la manette, c'est ainsi qu'on descend la liste.
+            let focus = self.ux.hit(ui, r, Id::unique(("annonce", i)), words).has_focus();
+            gradient(ui.painter(), r, 16.0, pal.plate);
+            text(ui.painter(), r.left_top() + vec2(18.0, 13.0), Align2::LEFT_TOP, &at.format("%H:%M").to_string(), 13.0, true, pal.ink(pal.second), 60.0);
+            ui.painter().galley(r.min + vec2(80.0, 12.0), words_at, pal.text);
+            if focus {
+                self.ux.ring(ui, r, 16.0);
+            }
+        }
+        ui.allocate_space(vec2(1.0, y - space.top() + 16.0));
+    }
+
+    pub fn close_news(&mut self) -> bool {
+        let open = std::mem::take(&mut self.reading);
+        if open {
+            self.ux.refocus = Some(Id::unique("derniers messages"));
+        }
+        open
+    }
+
+    fn settings(&mut self, ui: &mut Ui, space: Rect) {
+        let pal = self.ux.pal;
+        let mut y = space.top();
+        let mut row = |ui: &Ui, title: &str, detail: &str| {
+            let r = Rect::from_min_size(pos2(space.left(), y), vec2(space.width(), 64.0));
+            y += 76.0;
+            gradient(ui.painter(), r, 20.0, pal.plate);
+            text(ui.painter(), r.left_center() + vec2(22.0, -11.0), Align2::LEFT_CENTER, title, 16.0, true, pal.text, 500.0);
+            text(ui.painter(), r.left_center() + vec2(22.0, 12.0), Align2::LEFT_CENTER, detail, 13.0, false, pal.muted, 780.0);
+            // Place du bouton, à droite.
+            Rect::from_min_max(pos2(r.right() - 144.0, r.center().y - 20.0), pos2(r.right() - 14.0, r.center().y + 20.0))
+        };
+        let on_off = |on| if on { ("Activé", Kind::Primary) } else { ("Désactivé", Kind::Plain) };
+
+        let slot = row(ui, "Apparence", "Thème, couleurs, fond, taille des jaquettes et contenu de l'accueil");
+        if self.ux.button(ui, slot, Id::unique("apparence"), "Personnaliser", Kind::Primary) {
+            self.switch(Tab::Settings);
+            self.styling = true;
+        }
+        let slot = row(ui, "Big Picture", "Plein écran et carrousel, pour la télé et la manette. F11 ou Select, de partout.");
+        let (label, kind) = on_off(self.cfg.big_picture);
+        if self.ux.button(ui, slot, Id::unique("big picture"), label, kind) {
+            self.toggle_big();
+        }
+        let slot = row(ui, "Images en ligne", "Demande à GameTDB jaquettes et disques, à GameBanana la page des mods, à Mii Studio (Nintendo) le dessin des Mii");
+        let (label, kind) = on_off(self.cfg.fetch_covers);
+        if self.ux.button(ui, slot, Id::unique("jaquettes"), label, kind) {
+            self.cfg.fetch_covers = !self.cfg.fetch_covers;
+            self.covers.retain(|_, c| c.is_some());
+            self.save();
+        }
+        let slot = row(ui, "Partager mon activité", "Tes amis acceptés voient ton jeu en cours, tes temps de jeu et tes succès RetroAchievements.");
+        let (label, kind) = on_off(self.cfg.share);
+        if self.ux.button(ui, slot, Id::unique("partage"), label, kind) {
+            self.cfg.share = !self.cfg.share;
+            self.save();
+            self.tell_friends();
+        }
+        let slot = row(ui, "Relais de secours", "Utiles si ta box bloque le direct ; ils ne voient que du chiffré. Sans eux, ton adresse IP est publiée.");
+        let (label, kind) = on_off(self.cfg.relays);
+        if self.ux.button(ui, slot, Id::unique("relais"), label, kind) {
+            self.cfg.relays = !self.cfg.relays;
+            self.save();
+            self.go_online();
+        }
+        let slot = row(ui, "Derniers messages", "Les annonces et les erreurs passées en haut de l'écran, en entier");
+        if self.ux.button(ui, slot, Id::unique("derniers messages"), "Relire", Kind::Plain) {
+            self.switch(Tab::Settings);
+            self.reading = true;
+        }
+        let slot = row(ui, "Dossier par défaut", &self.cfg.games_dir(&self.dir).to_string_lossy());
+        if self.ux.button(ui, slot, Id::unique("ouvrir jeux"), "Ouvrir", Kind::Plain) {
+            self.open_games_dir();
+        }
+        let slot = row(ui, "Autres dossiers de jeux", "Tes copies : .3ds et .cci déchiffrés, disques GameCube .iso, .rvz, .zip…");
+        if self.ux.button(ui, slot, Id::unique("ajout dossier"), "Ajouter", Kind::Primary) {
+            self.pick(Pick::Games);
+        }
+        let slot = row(ui, "Dossiers du disque", "Facultatif : mettre ailleurs jeux compilés, disques convertis, mods ou copies de jeux");
+        if self.ux.button(ui, slot, Id::unique("dossiers"), "Choisir", Kind::Plain) {
+            self.open_places();
+        }
+        for dir in self.cfg.game_dirs.clone() {
+            let slot = row(ui, &dir.file_name().unwrap_or(dir.as_os_str()).to_string_lossy(), &dir.to_string_lossy());
+            if self.ux.button(ui, slot, Id::unique(("retirer dossier", &dir)), "Retirer", Kind::Plain) {
+                self.cfg.game_dirs.retain(|d| *d != dir);
+                self.save();
+                self.rescan();
+            }
+        }
+        ui.allocate_space(vec2(1.0, y - space.top() + 16.0));
+    }
+}

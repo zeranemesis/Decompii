@@ -1,0 +1,295 @@
+//! L'apparence choisie par le joueur, et l'écran où il la règle : chaque choix s'applique aussitôt.
+use crate::{
+    App, Event, Pick, Tab,
+    library::write_atomic,
+    ui::{self, Kind, Pal, gradient, text},
+};
+use eframe::egui::{Align2, Color32, ColorImage, Id, Rect, TextureOptions, Ui, pos2, vec2};
+use image::{DynamicImage, ImageDecoder, ImageReader, codecs::jpeg::JpegEncoder, imageops::FilterType};
+use serde::{Deserialize, Serialize};
+use std::path::{Path, PathBuf};
+
+/// Nom, couleur des boutons, couleur d'appoint. Le curseur va de l'une à l'autre.
+const DUOS: [(&str, Color32, Color32); 8] = [
+    ("Corail", ui::CORAL, ui::TEAL),
+    ("Océan", Color32::from_rgb(96, 172, 246), Color32::from_rgb(84, 222, 220)),
+    ("Forêt", Color32::from_rgb(112, 200, 120), Color32::from_rgb(214, 214, 92)),
+    ("Soleil", Color32::from_rgb(248, 176, 72), Color32::from_rgb(250, 142, 120)),
+    ("Violette", Color32::from_rgb(176, 146, 250), Color32::from_rgb(244, 144, 208)),
+    ("Cerise", Color32::from_rgb(248, 116, 112), Color32::from_rgb(250, 186, 96)),
+    ("Menthe", Color32::from_rgb(92, 214, 182), Color32::from_rgb(130, 182, 250)),
+    ("Ardoise", Color32::from_rgb(176, 184, 204), Color32::from_rgb(150, 188, 228)),
+];
+
+#[derive(Serialize, Deserialize, Clone, Copy, PartialEq, Debug)]
+pub enum Back {
+    /// La jaquette du jeu choisi, floutée.
+    Cover,
+    Colors,
+    Picture,
+}
+
+#[derive(Serialize, Deserialize, Clone, PartialEq, Debug)]
+#[serde(default)]
+pub struct Style {
+    /// Clair ou sombre selon Windows.
+    pub follow: bool,
+    colors: usize,
+    pub back: Back,
+    pub waves: bool,
+    /// Boîtiers GameCube par rangée, dans une fenêtre ordinaire.
+    covers: usize,
+    pub consoles: bool,
+    pub big_picture: bool,
+    pub recent: bool,
+    pub favourites: bool,
+    /// Tuiles, rubriques et jeux dans l'ordre choisi par le joueur ; voir `arrange.rs`.
+    pub order: Vec<String>,
+    /// Le boîtier s'ouvre au lancement d'un jeu.
+    pub case: bool,
+    pub sounds: bool,
+}
+
+impl Default for Style {
+    fn default() -> Style {
+        Style { follow: false, colors: 0, back: Back::Cover, waves: true, covers: 6, consoles: true, big_picture: true, recent: true, favourites: true, order: vec![], case: true, sounds: true }
+    }
+}
+
+impl Style {
+    pub fn pal(&self, dark: bool) -> Pal {
+        let (_, accent, second) = DUOS[self.colors.min(DUOS.len() - 1)];
+        Pal::new(dark, accent, second)
+    }
+
+    /// Sur un écran très large, plus de jaquettes plutôt que des jaquettes qui ne tiennent plus en hauteur.
+    pub fn columns(&self, width: f32) -> usize {
+        let base = self.covers.clamp(4, 10);
+        base.max((width * base as f32 / 1128.0) as usize)
+    }
+}
+
+fn file(dir: &Path) -> PathBuf {
+    dir.join("fond.jpg")
+}
+
+fn open(path: &Path) -> Option<DynamicImage> {
+    let mut decoder = ImageReader::open(path).ok()?.with_guessed_format().ok()?.into_decoder().ok()?;
+    // Une photo de téléphone est souvent couchée, avec son sens noté à côté.
+    let way = decoder.orientation().ok()?;
+    let mut img = DynamicImage::from_decoder(decoder).ok()?;
+    img.apply_orientation(way);
+    Some(img)
+}
+
+/// Copie l'image choisie dans le dossier de Decompii : l'original peut ensuite bouger ou disparaître.
+fn import(path: &Path, dir: &Path) -> Result<ColorImage, String> {
+    let img = open(path).ok_or("Cette image ne se lit pas : il faut un PNG, un JPEG ou un WebP")?;
+    let img = if img.width().max(img.height()) > 2560 { img.resize(2560, 2560, FilterType::Triangle) } else { img };
+    let rgb = DynamicImage::ImageRgb8(img.to_rgb8());
+    let mut out = vec![];
+    rgb.write_with_encoder(JpegEncoder::new_with_quality(&mut out, 90)).map_err(|e| e.to_string())?;
+    write_atomic(&file(dir), &out).map_err(|e| format!("Fond non enregistré : {e}"))?;
+    Ok(pixels(&rgb))
+}
+
+fn pixels(img: &DynamicImage) -> ColorImage {
+    ColorImage::from_rgb([img.width() as usize, img.height() as usize], &img.to_rgb8())
+}
+
+/// La partie de l'image qui remplit l'écran sans la déformer.
+pub fn fill(image: eframe::egui::Vec2, screen: eframe::egui::Vec2) -> Rect {
+    let part = screen / image;
+    Rect::from_center_size(pos2(0.5, 0.5), part / part.max_elem())
+}
+
+impl App {
+    /// À refaire après chaque changement de thème ou de couleurs.
+    fn restyle(&mut self) {
+        self.ux.pal = self.cfg.style.pal(self.cfg.dark);
+    }
+
+    pub fn follow_windows(&mut self) {
+        let dark = self.ctx.system_theme().map(|t| t == eframe::egui::Theme::Dark);
+        if let Some(dark) = dark.filter(|d| self.cfg.style.follow && *d != self.cfg.dark) {
+            self.cfg.dark = dark;
+            self.restyle();
+        }
+    }
+
+    pub fn load_backdrop(&self) {
+        let path = file(&self.dir);
+        if self.cfg.style.back == Back::Picture {
+            let work = move || Event::Backdrop(open(&path).map(|i| pixels(&i)).ok_or("Ton image de fond est introuvable".into()));
+            self.background(async move { tokio::task::spawn_blocking(work).await.ok() });
+        }
+    }
+
+    pub fn backdrop_ready(&mut self, image: Result<ColorImage, String>) {
+        match image {
+            Ok(image) => {
+                self.backdrop = Some(self.ctx.load_texture("fond", image, TextureOptions::LINEAR));
+                self.cfg.style.back = Back::Picture;
+                self.save();
+            }
+            Err(e) => self.toast(e),
+        }
+    }
+
+    pub fn take_backdrop(&mut self, path: PathBuf) {
+        let dir = self.dir.clone();
+        self.background(async move { tokio::task::spawn_blocking(move || Event::Backdrop(import(&path, &dir))).await.ok() });
+    }
+
+    pub fn close_style(&mut self) -> bool {
+        let open = std::mem::take(&mut self.styling);
+        if open {
+            self.ux.refocus = Some(Id::unique("apparence"));
+        }
+        open
+    }
+
+    pub fn style_screen(&mut self, ui: &mut Ui, space: Rect) {
+        let (pal, before) = (self.ux.pal, (self.cfg.dark, self.cfg.style.clone()));
+        let mut y = space.top();
+        let mut row = |ui: &Ui, title: &str| {
+            let r = Rect::from_min_size(pos2(space.left(), y), vec2(space.width(), 60.0));
+            y += 70.0;
+            gradient(ui.painter(), r, 20.0, pal.plate);
+            text(ui.painter(), r.left_center() + vec2(22.0, 0.0), Align2::LEFT_CENTER, title, 16.0, true, pal.text, 150.0);
+            pos2(r.left() + 180.0, r.center().y)
+        };
+        let slot = |start: eframe::egui::Pos2, i: usize| Rect::from_min_size(start + vec2(i as f32 * 156.0, -19.0), vec2(146.0, 38.0));
+        let kind = |on| if on { Kind::Primary } else { Kind::Plain };
+
+        let at = row(ui, "Thème");
+        let follow = self.cfg.style.follow;
+        for (i, (name, on)) in [("Sombre", !follow && self.cfg.dark), ("Clair", !follow && !self.cfg.dark), ("Comme Windows", follow)].into_iter().enumerate() {
+            if self.ux.button(ui, slot(at, i), Id::unique(("thème", i)), name, kind(on)) {
+                self.cfg.style.follow = i == 2;
+                if i < 2 {
+                    self.cfg.dark = i == 0;
+                }
+            }
+        }
+
+        let at = row(ui, "Couleurs");
+        for (i, (name, accent, second)) in DUOS.into_iter().enumerate() {
+            let c = at + vec2(22.0 + i as f32 * 52.0, 0.0);
+            let cell = Rect::from_center_size(c, vec2(44.0, 44.0));
+            let resp = self.ux.hit(ui, cell, Id::unique(("couleurs", i)), name);
+            let p = ui.painter();
+            p.circle_filled(c, 16.0, accent);
+            p.with_clip_rect(cell.with_min_x(c.x)).circle_filled(c, 16.0, second);
+            if i == self.cfg.style.colors {
+                p.circle_filled(c, 5.5, pal.text);
+                text(p, at + vec2(440.0, 0.0), Align2::LEFT_CENTER, name, 15.0, true, pal.text, 200.0);
+            }
+            if resp.has_focus() {
+                self.ux.ring(ui, cell.shrink(4.0), 18.0);
+            }
+            if resp.clicked() {
+                self.cfg.style.colors = i;
+            }
+        }
+
+        let at = row(ui, "Fond");
+        for (i, (name, back)) in [("Jaquette", Back::Cover), ("Couleurs", Back::Colors), ("Mon image", Back::Picture)].into_iter().enumerate() {
+            if self.ux.button(ui, slot(at, i), Id::unique(("fond", i)), name, kind(self.cfg.style.back == back)) {
+                // L'image ne remplace le fond qu'une fois choisie et lue.
+                if back == Back::Picture { self.pick(Pick::Backdrop) } else { self.cfg.style.back = back }
+            }
+        }
+        if self.ux.button(ui, slot(at, 4), Id::unique("vagues"), "Vagues", kind(self.cfg.style.waves)) {
+            self.cfg.style.waves ^= true;
+        }
+
+        let at = row(ui, "Jaquettes");
+        for (i, (name, covers)) in [("Petites", 8), ("Moyennes", 6), ("Grandes", 5)].into_iter().enumerate() {
+            if self.ux.button(ui, slot(at, i), Id::unique(("taille", i)), name, kind(self.cfg.style.covers == covers)) {
+                self.cfg.style.covers = covers;
+            }
+        }
+
+        let at = row(ui, "Accueil");
+        let style = &mut self.cfg.style;
+        let parts = [("Consoles", &mut style.consoles), ("Big Picture", &mut style.big_picture), ("Récents", &mut style.recent), ("Favoris", &mut style.favourites)];
+        for (i, (name, on)) in parts.into_iter().enumerate() {
+            *on ^= self.ux.button(ui, slot(at, i), Id::unique(("accueil", i)), name, kind(*on));
+        }
+        if self.ux.button(ui, slot(at, 4), Id::unique("ranger"), "Ranger", Kind::Plain) {
+            self.switch(if self.cfg.big_picture { Tab::Games } else { Tab::Home });
+            self.toggle_arranging();
+        }
+
+        let at = row(ui, "Ambiance");
+        if self.ux.button(ui, slot(at, 0), Id::unique("boîtier animé"), "Boîtier animé", kind(self.cfg.style.case)) {
+            self.cfg.style.case ^= true;
+        }
+        if self.ux.button(ui, slot(at, 1), Id::unique("sons"), "Sons", kind(self.cfg.style.sounds)) {
+            self.cfg.style.sounds ^= true;
+        }
+        if self.ux.button(ui, slot(at, 4), Id::unique("style d'origine"), "Tout remettre", Kind::Plain) {
+            (self.cfg.dark, self.cfg.style) = (true, Style::default());
+        }
+        ui.allocate_space(vec2(1.0, y - space.top()));
+        if before != (self.cfg.dark, self.cfg.style.clone()) {
+            self.restyle();
+            self.save();
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn light(c: Color32) -> f32 {
+        let part = |v: u8| ((v as f32 / 255.0 + 0.055) / 1.055).powf(2.4);
+        0.2126 * part(c.r()) + 0.7152 * part(c.g()) + 0.0722 * part(c.b())
+    }
+
+    fn contrast(a: Color32, b: Color32) -> f32 {
+        let (a, b) = (light(a) + 0.05, light(b) + 0.05);
+        a.max(b) / a.min(b)
+    }
+
+    #[test]
+    fn every_palette_stays_readable() {
+        for (name, accent, second) in DUOS {
+            assert!(contrast(accent, ui::INK) > 4.5, "{name} : bouton {}", contrast(accent, ui::INK));
+            for pal in [Pal::new(true, accent, second), Pal::new(false, accent, second)] {
+                for ink in [pal.ink(accent), pal.ink(second)] {
+                    let worst = pal.plate.map(|b| contrast(ink, b)).into_iter().fold(99.0, f32::min);
+                    assert!(worst > 3.8, "{name} : texte {worst}");
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn damaged_choices_still_draw() {
+        let style: Style = serde_json::from_str(r#"{"colors": 99, "covers": 0}"#).unwrap();
+        style.pal(true);
+        assert_eq!((style.columns(1128.0), style.waves), (4, true));
+        assert_eq!([1000.0, 1128.0, 1590.0].map(|w| Style::default().columns(w)), [6, 6, 8]);
+    }
+
+    #[test]
+    fn own_picture_is_copied_and_fills_the_screen() {
+        let dir = std::env::temp_dir().join(format!("decompii-fond-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("photo.png");
+        DynamicImage::new_rgb8(3000, 1000).save(&path).unwrap();
+        assert_eq!(import(&path, &dir).unwrap().resolution(), [2560, 853]);
+        std::fs::remove_file(&path).unwrap();
+        assert!(open(&file(&dir)).is_some());
+        std::fs::write(&path, "pas une image").unwrap();
+        assert!(import(&path, &dir).is_err());
+        assert!(open(&file(&dir)).is_some()); // un échec garde l'ancien fond
+        std::fs::remove_dir_all(dir).unwrap();
+
+        let uv = fill(vec2(2000.0, 1000.0), vec2(1000.0, 1000.0));
+        assert_eq!((uv.width(), uv.height()), (0.5, 1.0));
+    }
+}

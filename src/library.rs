@@ -1,0 +1,442 @@
+//! Configuration et bibliothèque : les copies de jeux du joueur, lues pour savoir quel moteur les fait tourner.
+use crate::{
+    engines::{ENGINES, Engine, Installed},
+    style::Style,
+};
+use serde::{Deserialize, Serialize};
+use std::{
+    collections::{BTreeMap, BTreeSet, HashSet},
+    fs::{self, File},
+    io::{self, Read, Seek, SeekFrom, Write},
+    path::{Path, PathBuf},
+};
+
+#[derive(Clone)]
+pub struct Game {
+    /// Identité du jeu, indépendante du fichier : temps de jeu et favoris survivent à un déplacement.
+    pub key: String,
+    pub title: String,
+    pub engine: &'static Engine,
+    pub rom: PathBuf,
+    /// Nom du disque dans l'archive, s'il y en a une.
+    pub inner: String,
+    /// Title ID (3DS) ou identifiant du disque (GameCube) ; vide si l'archive ne se lit pas d'ici.
+    pub code: String,
+    /// Code de la jaquette sur GameTDB.
+    pub cover: String,
+    /// Nom sous lequel GameBanana connaît le jeu.
+    pub english: String,
+    pub encrypted: bool,
+}
+
+#[derive(Serialize, Deserialize, Clone, Copy, Default)]
+pub struct Stat {
+    pub last: i64,
+    pub secs: u64,
+    /// Succès RetroAchievements débloqués, sur combien.
+    #[serde(default)]
+    pub done: u32,
+    #[serde(default)]
+    pub total: u32,
+}
+
+#[derive(Serialize, Deserialize, Clone, Copy, Default, PartialEq, Debug)]
+pub enum Sort {
+    #[default]
+    Title,
+    Recent,
+    Time,
+    Size,
+    /// L'ordre choisi par le joueur, `Style::order`.
+    Mine,
+}
+
+impl Sort {
+    pub fn label(self) -> &'static str {
+        match self {
+            Sort::Title => "Tri : titre",
+            Sort::Recent => "Tri : derniers joués",
+            Sort::Time => "Tri : temps de jeu",
+            Sort::Size => "Tri : place prise",
+            Sort::Mine => "Tri : mon rangement",
+        }
+    }
+
+    pub fn next(self) -> Sort {
+        match self {
+            Sort::Title => Sort::Recent,
+            Sort::Recent => Sort::Time,
+            Sort::Time => Sort::Size,
+            Sort::Size => Sort::Mine,
+            Sort::Mine => Sort::Title,
+        }
+    }
+}
+
+#[derive(Serialize, Deserialize)]
+#[serde(default)]
+pub struct Config {
+    pub name: String,
+    pub dark: bool,
+    pub style: Style,
+    pub online: bool,
+    pub relays: bool,
+    /// Jeu en cours, temps de jeu et succès visibles par les amis acceptés.
+    pub share: bool,
+    pub fetch_covers: bool,
+    /// L'accueil du premier démarrage est passé.
+    pub welcomed: bool,
+    /// Plein écran et carrousel, pour la télé ; gardé d'un démarrage à l'autre.
+    pub big_picture: bool,
+    pub sort: Sort,
+    /// Volume du juke-box, en pour cent.
+    pub volume: u8,
+    /// Dossier par défaut choisi par le joueur, sinon celui de `games_dir`.
+    pub games_home: Option<PathBuf>,
+    pub game_dirs: Vec<PathBuf>,
+    pub engines: BTreeMap<String, Installed>,
+    /// Version du moteur qui a compilé chaque jeu, pour le recompiler après une mise à jour.
+    pub built: BTreeMap<String, String>,
+    pub favourites: BTreeSet<String>,
+    pub stats: BTreeMap<String, Stat>,
+}
+
+impl Default for Config {
+    fn default() -> Self {
+        Config {
+            name: "Joueur".into(),
+            dark: true,
+            style: Style::default(),
+            // Rien ne part vers les amis tant que le joueur n'a pas choisi de passer en ligne.
+            online: false,
+            relays: true,
+            share: true,
+            fetch_covers: true,
+            welcomed: false,
+            big_picture: false,
+            sort: Sort::Title,
+            volume: 100,
+            games_home: None,
+            game_dirs: vec![],
+            engines: BTreeMap::new(),
+            built: BTreeMap::new(),
+            favourites: BTreeSet::new(),
+            stats: BTreeMap::new(),
+        }
+    }
+}
+
+fn var(name: &str) -> Option<PathBuf> {
+    std::env::var_os(name).map(PathBuf::from)
+}
+
+pub fn data_dir() -> PathBuf {
+    var("DECOMPII_DATA")
+        .or_else(|| var("LOCALAPPDATA").map(|p| p.join("Decompii")))
+        .or_else(|| var("HOME").map(|p| p.join(".local/share/decompii")))
+        .unwrap_or_else(|| "decompii-data".into())
+}
+
+/// Écrit à côté puis renomme : une coupure ne laisse jamais un fichier à moitié écrit.
+pub fn write_atomic(path: &Path, bytes: &[u8]) -> io::Result<()> {
+    let tmp = path.with_extension("tmp");
+    let mut file = File::create(&tmp)?;
+    file.write_all(bytes)?;
+    // Sans quoi une coupure de courant peut garder le nouveau nom, mais pas le contenu.
+    file.sync_all()?;
+    drop(file);
+    fs::rename(tmp, path)
+}
+
+/// `None` : jamais enregistré. Un fichier tenu par un antivirus ou une sauvegarde n'est pas un fichier absent : le croire
+/// l'écraserait à l'enregistrement suivant.
+pub fn read_saved(path: &Path) -> Result<Option<Vec<u8>>, String> {
+    for wait in [100, 400, 1500, 0] {
+        match fs::read(path) {
+            Ok(bytes) => return Ok(Some(bytes)),
+            Err(e) if e.kind() == io::ErrorKind::NotFound => return Ok(None),
+            Err(e) if wait == 0 => return Err(format!("{} est illisible pour l'instant ({e}). Réessaie dans un moment : rien n'a été perdu.", path.display())),
+            Err(_) => std::thread::sleep(std::time::Duration::from_millis(wait)),
+        }
+    }
+    unreachable!("le dernier essai rend toujours une réponse")
+}
+
+impl Config {
+    pub fn load(dir: &Path) -> Result<Config, String> {
+        let path = dir.join("config.json");
+        let Some(bytes) = read_saved(&path)? else {
+            // Premier démarrage : les dossiers déjà choisis dans les menus de ctrnative et dolnative.
+            let game_dirs = ENGINES.iter().flat_map(Engine::known_dirs).collect();
+            return Ok(Config { game_dirs, ..Config::default() });
+        };
+        Ok(serde_json::from_slice(&bytes).unwrap_or_else(|_| {
+            // Illisible : on la garde de côté au lieu de l'écraser à la prochaine sauvegarde.
+            let _ = fs::rename(&path, dir.join("config.illisible.json"));
+            Config::default()
+        }))
+    }
+
+    /// Le dossier de jeux par défaut : toujours lu, à côté des moteurs sauf si le joueur l'a mis ailleurs.
+    pub fn games_dir(&self, data: &Path) -> PathBuf {
+        self.games_home.clone().unwrap_or_else(|| data.join("jeux"))
+    }
+
+    pub fn save(&self, dir: &Path) -> io::Result<()> {
+        write_atomic(&dir.join("config.json"), &serde_json::to_vec_pretty(self)?)
+    }
+}
+
+/// Sans casse ni accents : « pokemon » trouve « Pokémon ».
+fn fold(text: &str) -> String {
+    let plain = |c: char| match c {
+        'à' | 'â' | 'ä' | 'á' | 'ã' => 'a',
+        'é' | 'è' | 'ê' | 'ë' => 'e',
+        'î' | 'ï' | 'í' => 'i',
+        'ô' | 'ö' | 'ó' | 'õ' => 'o',
+        'ù' | 'û' | 'ü' | 'ú' => 'u',
+        'ç' => 'c',
+        'ñ' => 'n',
+        c => c,
+    };
+    text.to_lowercase().chars().map(plain).collect()
+}
+
+impl Game {
+    /// Chaque mot cherché se trouve dans le titre, français ou anglais.
+    pub fn matches(&self, search: &str) -> bool {
+        let names = fold(&format!("{} {}", self.title, self.english));
+        fold(search).split_whitespace().all(|word| names.contains(word))
+    }
+
+    /// Le dossier des mods de ce jeu, tel que son moteur le lit.
+    pub fn mods_dir(&self) -> Option<PathBuf> {
+        let root = var("CTRN_MODS_DIR").filter(|_| self.engine.id == "ctrnative");
+        (!self.code.is_empty()).then(|| root.unwrap_or_else(|| self.engine.home().join("mods")).join(&self.code))
+    }
+}
+
+/// « Luigis-Mansion-Europe-En-Fr » et « Zelda, The (USA) [!] » sans ce qui suit le titre.
+fn clean_title(stem: &str) -> String {
+    let cut = stem.find(['(', '[']).filter(|&i| i > 0).unwrap_or(stem.len());
+    stem[..cut].replace('_', " ").trim().to_string()
+}
+
+/// Un fichier nommé comme dans les bases de sauvegarde, « Titre, The (Europe) », dit mieux le titre que bien des disques
+/// (« battleGC »). Sinon, rien.
+fn title_from_name(file: &Path) -> Option<String> {
+    let stem = file.file_stem()?.to_string_lossy();
+    let title = clean_title(stem.split_once(" (").map(|(title, _)| title)?);
+    let (head, tail) = title.split_once(" - ").map_or((title.as_str(), String::new()), |(h, t)| (h, format!(" - {t}")));
+    Some(head.strip_suffix(", The").map_or(head.into(), |h| format!("The {h}")) + &tail)
+}
+
+/// Les disques nomment souvent leur jeu tout en majuscules.
+fn soften(title: &str) -> String {
+    if title.chars().any(char::is_lowercase) {
+        return title.into();
+    }
+    let word = |w: &str| {
+        let mut c = w.chars();
+        c.next().map_or(String::new(), |first| format!("{first}{}", c.as_str().to_lowercase()))
+    };
+    title.split_whitespace().map(word).collect::<Vec<_>>().join(" ")
+}
+
+fn le32(b: &[u8], at: usize) -> u64 {
+    u32::from_le_bytes(b[at..at + 4].try_into().unwrap()) as u64
+}
+
+fn read_at<const N: usize>(f: &mut (impl Read + Seek), at: u64) -> Option<[u8; N]> {
+    let mut out = [0; N];
+    f.seek(SeekFrom::Start(at)).ok()?;
+    f.read_exact(&mut out).ok()?;
+    Some(out)
+}
+
+fn utf16(b: &[u8]) -> String {
+    let units: Vec<u16> = b.chunks_exact(2).map(|c| u16::from_le_bytes([c[0], c[1]])).take_while(|&u| u != 0).collect();
+    String::from_utf16_lossy(&units).replace('\n', " ").trim().to_string()
+}
+
+/// Une ROM 3DS (NCSD, ou NCCH seul) : identifiant, code produit, et titres de son icône (SMDH).
+fn read_3ds(engine: &'static Engine, rom: &Path, f: &mut (impl Read + Seek)) -> Option<Game> {
+    let mut head: [u8; 0x200] = read_at(f, 0)?;
+    let mut base = 0;
+    if &head[0x100..0x104] == b"NCSD" {
+        base = le32(&head, 0x120) * 0x200;
+        head = read_at(f, base)?;
+    }
+    if &head[0x100..0x104] != b"NCCH" {
+        return None;
+    }
+    let code = format!("{:08X}{:08X}", le32(&head, 0x10C), le32(&head, 0x108));
+    let product: String = head[0x150..0x160].iter().take_while(|b| b.is_ascii_graphic()).map(|&b| b as char).collect();
+    let exefs = base + le32(&head, 0x1A0) * 0x200;
+    let table: [u8; 0xA0] = read_at(f, exefs)?;
+    let icon = table.chunks_exact(16).find(|e| &e[..8] == b"icon\0\0\0\0").map(|e| exefs + 0x200 + le32(e, 8));
+    let smdh = icon.and_then(|at| read_at::<0x2008>(f, at)).filter(|s| &s[..4] == b"SMDH");
+    // Langue 1 : anglais ; 2 : français. Titre court (0x80 octets) puis titre long (0x100).
+    let name = |lang: usize, at: usize, len: usize| smdh.as_ref().map(|s| utf16(&s[8 + lang * 0x200 + at..][..len])).filter(|t| !t.is_empty());
+    let stem = clean_title(&rom.file_stem()?.to_string_lossy());
+    Some(Game {
+        key: format!("3ds:{code}"),
+        title: name(2, 0, 0x80).or_else(|| name(1, 0, 0x80)).map_or(stem.clone(), |t| soften(&t)),
+        english: name(1, 0x80, 0x100).or_else(|| name(1, 0, 0x80)).unwrap_or(stem),
+        cover: product.rsplit('-').next().filter(|c| c.len() == 4).unwrap_or_default().into(),
+        engine,
+        rom: rom.into(),
+        inner: String::new(),
+        code,
+        // Chiffrée, sa table de fichiers est illisible ; certains outils déchiffrent sans lever le drapeau.
+        encrypted: head[0x18F] & 4 == 0 && &table[..5] != b".code",
+    })
+}
+
+/// L'en-tête d'un disque GameCube, aussi dans un RVZ/WIA (qui en garde une copie en clair).
+fn read_gc(engine: &'static Engine, rom: &Path, inner: &str, f: &mut impl Read) -> Option<Game> {
+    let mut raw = [0; 0xD8];
+    f.read_exact(&mut raw).ok()?;
+    let disc = if matches!(&raw[..3], b"RVZ" | b"WIA") { &raw[0x58..] } else { &raw[..] };
+    if disc[0x1C..0x20] != [0xC2, 0x33, 0x9F, 0x3D] || !disc[..6].iter().all(u8::is_ascii_alphanumeric) {
+        return None;
+    }
+    let code: String = disc[..6].iter().map(|&b| b as char).collect();
+    let name: String = disc[0x20..0x80].iter().take_while(|&&b| b != 0).map(|&b| b as char).collect();
+    let number = disc[6];
+    let second = if number > 0 { format!(" (disque {})", number + 1) } else { String::new() };
+    Some(Game {
+        key: format!("gc:{code}:{number}"),
+        title: title_from_name(Path::new(inner)).or_else(|| title_from_name(rom)).unwrap_or_else(|| soften(name.trim())) + &second,
+        english: name.trim().into(),
+        cover: code.clone(),
+        engine,
+        rom: rom.into(),
+        inner: inner.into(),
+        code,
+        encrypted: false,
+    })
+}
+
+fn identify(path: &Path) -> Option<Game> {
+    let ext = path.extension()?.to_str()?.to_lowercase();
+    let engine = ENGINES.iter().find(|e| e.exts.contains(&ext.as_str()))?;
+    let mut file = File::open(path).ok()?;
+    match ext.as_str() {
+        "3ds" | "cci" => read_3ds(engine, path, &mut file),
+        "zip" => {
+            let mut zip = zip::ZipArchive::new(file).ok()?;
+            let disc = |n: &str| [".iso", ".gcm", ".rvz", ".wia", ".gcz", ".ciso"].iter().any(|e| n.to_lowercase().ends_with(e));
+            let name = zip.file_names().flatten().find(|n| disc(n))?.to_string();
+            read_gc(engine, path, &name, &mut zip.by_name(&name).ok()?)
+        }
+        "iso" | "gcm" | "rvz" | "wia" => read_gc(engine, path, "", &mut file),
+        // shortcut: .gcz et .7z sans jaquette ni identité ; les décoder ici si quelqu'un en a beaucoup.
+        _ => {
+            let title = clean_title(&path.file_stem()?.to_string_lossy());
+            Some(Game {
+                key: format!("gc:{}", path.display()),
+                english: title.clone(),
+                title,
+                engine,
+                rom: path.into(),
+                inner: String::new(),
+                code: String::new(),
+                cover: String::new(),
+                encrypted: false,
+            })
+        }
+    }
+}
+
+fn walk(dir: &Path, depth: u8, out: &mut Vec<Game>) {
+    for entry in fs::read_dir(dir).into_iter().flatten().flatten() {
+        // file_type() ne suit pas les liens : pas de boucle possible.
+        let Ok(kind) = entry.file_type() else { continue };
+        if kind.is_dir() && depth > 0 {
+            walk(&entry.path(), depth - 1, out);
+        } else if kind.is_file() {
+            out.extend(identify(&entry.path()));
+        }
+    }
+}
+
+/// Les jeux des dossiers choisis, triés par titre ; un jeu présent deux fois n'apparaît qu'une fois.
+pub fn scan(dirs: &[PathBuf]) -> Vec<Game> {
+    let mut games = vec![];
+    dirs.iter().for_each(|d| walk(d, 3, &mut games));
+    let mut seen = HashSet::new();
+    games.retain(|g| seen.insert(g.key.clone()));
+    games.sort_by_cached_key(|g| (g.title.to_lowercase(), g.key.clone()));
+    games
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn disc(id: &[u8; 6], title: &str) -> Vec<u8> {
+        let mut d = vec![0; 0x200];
+        d[..6].copy_from_slice(id);
+        d[0x1C..0x20].copy_from_slice(&[0xC2, 0x33, 0x9F, 0x3D]);
+        d[0x20..0x20 + title.len()].copy_from_slice(title.as_bytes());
+        d
+    }
+
+    #[test]
+    fn gamecube_discs() {
+        let gc = &ENGINES[1];
+        let read = |d: &[u8]| read_gc(gc, Path::new("x.iso"), "", &mut &d[..]);
+        let plain = read(&disc(b"GMSP01", "SUPER MARIO SUNSHINE")).unwrap();
+        assert_eq!((plain.code.as_str(), plain.title.as_str(), plain.key.as_str()), ("GMSP01", "Super Mario Sunshine", "gc:GMSP01:0"));
+        let mut rvz = b"RVZ\x01".to_vec();
+        rvz.resize(0x58, 0);
+        rvz.extend(disc(b"GZLP01", "Zelda"));
+        assert_eq!(read(&rvz).unwrap().code, "GZLP01");
+        let zelda = read_gc(gc, Path::new("z.zip"), "Legend of Zelda, The - The Wind Waker (Europe) (En,Fr).rvz", &mut &rvz[..]).unwrap();
+        assert_eq!(zelda.title, "The Legend of Zelda - The Wind Waker");
+        assert!(read(&[0; 0x200]).is_none(), "une image d'une autre console est ignorée");
+    }
+
+    #[test]
+    fn nintendo_3ds_rom() {
+        let mut rom = vec![0; 0x8000];
+        rom[0x100..0x104].copy_from_slice(b"NCSD");
+        rom[0x120] = 2; // NCCH à 0x400
+        let ncch = 0x400;
+        rom[ncch + 0x100..ncch + 0x104].copy_from_slice(b"NCCH");
+        rom[ncch + 0x108..ncch + 0x110].copy_from_slice(&0x0004000000053F00u64.to_le_bytes());
+        rom[ncch + 0x150..ncch + 0x15A].copy_from_slice(b"CTR-P-AREP");
+        rom[ncch + 0x1A0] = 1; // ExeFS à 0x600
+        rom[0x600..0x605].copy_from_slice(b".code");
+        rom[0x610..0x614].copy_from_slice(b"icon");
+        rom[0x800..0x804].copy_from_slice(b"SMDH");
+        let title: Vec<u8> = "SUPER MARIO\n3D LAND".encode_utf16().flat_map(u16::to_le_bytes).collect();
+        rom[0xA08..0xA08 + title.len()].copy_from_slice(&title);
+        let game = read_3ds(&ENGINES[0], Path::new("sm3dl.3ds"), &mut io::Cursor::new(&rom)).unwrap();
+        assert_eq!((game.code.as_str(), game.cover.as_str()), ("0004000000053F00", "AREP"));
+        assert_eq!((game.title.as_str(), game.encrypted), ("Super Mario 3d Land", false));
+        assert!(game.matches("") && game.matches("LAND mario") && game.matches("süper") && !game.matches("mario kart"));
+        rom[0x600] = 0x9A;
+        assert!(read_3ds(&ENGINES[0], Path::new("x.3ds"), &mut io::Cursor::new(&rom)).unwrap().encrypted);
+    }
+
+    #[test]
+    fn unreadable_config_is_kept() {
+        let dir = std::env::temp_dir().join(format!("decompii-cfg-{}", std::process::id()));
+        fs::create_dir_all(&dir).unwrap();
+        fs::write(dir.join("config.json"), "{oups").unwrap();
+        let cfg = Config::load(&dir).unwrap();
+        cfg.save(&dir).unwrap();
+        assert_eq!(fs::read_to_string(dir.join("config.illisible.json")).unwrap(), "{oups");
+        assert_eq!(Config::load(&dir).unwrap().name, "Joueur");
+        // Tenue par un autre programme : refusée, jamais prise pour un premier démarrage.
+        #[cfg(windows)]
+        {
+            use std::os::windows::fs::OpenOptionsExt;
+            let _held = fs::OpenOptions::new().read(true).share_mode(0).open(dir.join("config.json")).unwrap();
+            assert!(Config::load(&dir).is_err());
+        }
+        fs::remove_dir_all(dir).unwrap();
+    }
+}

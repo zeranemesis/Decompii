@@ -1,0 +1,132 @@
+# Decompii
+
+Un lanceur pour tes jeux Nintendo 3DS et GameCube **recompilés en natif** avec
+[ctrnative](https://github.com/zeranemesis/ctrnative) et [dolnative](https://github.com/zeranemesis/dolnative).
+Écrit en Rust. Aucun émulateur, et aucun moyen d'en ajouter un.
+
+Decompii ne contient ni jeu ni BIOS : il te faut tes propres copies.
+
+## Démarrer
+
+Télécharge `Decompii-windows-x64.zip` dans les [Releases](https://github.com/zeranemesis/Decompii/releases), décompresse-le et
+lance `decompii.exe` (Windows 10 ou 11, 64 bits). L'exécutable n'est pas signé : Windows peut demander une confirmation.
+
+Pour le compiler toi-même : `cargo run --release`.
+
+Au premier démarrage, Decompii te guide pour créer ton Mii, puis :
+
+1. Onglet **Moteurs** : installe ctrnative (3DS), dolnative (GameCube), ou les deux.
+2. Dépose tes copies dans le dossier Jeux de Decompii (**Réglages → Dossier par défaut**), ou ajoute le tien.
+3. Choisis un jeu, puis **Jouer**. Le premier lancement traduit et compile le jeu, ce qui prend plusieurs minutes.
+
+Il faut Python 3 et les outils de compilation des moteurs ; l'onglet Moteurs dit ce qui manque.
+Les disques compressés (`.rvz`) demandent aussi Dolphin, pour son convertisseur.
+
+## Ce qu'il fait
+
+| Onglet | Contenu |
+|---|---|
+| Accueil | Reprendre, joués récemment, favoris |
+| Mes jeux | Tuiles à la forme de la jaquette, tri et recherche |
+| Mods | Ceux de GameBanana pour tes jeux : description, installation, activation, suppression |
+| Juke-box | Les musiques enregistrées dans tes jeux, à la suite ou au hasard, avec leur volume |
+| Stockage | Place restante, place prise par jeu, et libération de ce qui se refabrique |
+| Moteurs | Installation et mises à jour depuis GitHub |
+| Amis | Ajout par code, messages et coucou, jeu en cours, temps de jeu et succès |
+| Réglages | Personnalisation, Big Picture, partage, dossiers |
+
+Au lancement, le boîtier du jeu s'ouvre et son disque d'origine descend dans la fente (une carte 3DS s'enclenche).
+Jaquettes et disques viennent de [GameTDB](https://www.gametdb.com), à partir du seul code du jeu ; **Réglages → Images en
+ligne** coupe ces demandes.
+
+Les jeux s'ouvrent en plein écran. Pour revenir à une fenêtre : F11 dans un jeu 3DS, F1 puis « Plein écran » dans un jeu
+GameCube. La fiche d'un jeu en cours permet de l'arrêter : sa fenêtre est d'abord priée de se fermer, et l'arrêt forcé n'est
+proposé que s'il ne répond pas. **Voir le journal** ouvre ce que le moteur a écrit à la dernière partie, utile après un plantage.
+
+## Personnaliser
+
+**Réglages → Personnaliser** : thème sombre, clair ou celui de Windows, huit couples de couleurs, fond (jaquette floutée,
+couleurs ou ta propre image), vagues, taille des jaquettes, contenu de l'accueil, animation du boîtier et sons. Chaque choix
+s'applique aussitôt. Ton image est copiée dans le dossier de Decompii (`fond.jpg`) et ne part nulle part.
+
+### Ranger les tuiles
+
+**R** (Y à la manette), ou **Réglages → Personnaliser → Ranger**, ouvre le mode rangement sur l'accueil et dans Mes jeux. Prends
+une tuile avec Entrée ou en la faisant glisser, déplace-la, pose-la ; Échap annule, puis termine. Les rubriques de l'accueil
+montent et descendent avec leur bouton. « Joués récemment » suit tes parties et ne se range pas. Dans Mes jeux, ton ordre
+devient le tri « mon rangement », que Big Picture reprend.
+
+### Mettre les gros dossiers ailleurs
+
+Facultatif : **Réglages → Dossiers du disque** déplace jeux compilés, disques convertis et mods, par exemple sur un autre
+disque. Un lien reste à leur ancienne place, donc les moteurs et leurs menus continuent de les trouver. Les sauvegardes ne
+bougent pas. Pour tes copies de jeux, seul le dossier change : les fichiers déjà là restent où ils sont, et restent lus.
+
+## Ton Mii
+
+Clique sur ton visage, en haut à droite, pour le retoucher. Il est au format de la 3DS et rangé là où ctrnative le lit
+(`%LOCALAPPDATA%\ctrnative\user\mii.bin`) : tes jeux 3DS l'utilisent au lancement suivant. Tu peux aussi importer celui de ta
+console (un fichier de Mii, ou `CFL_DB.dat`).
+
+Les portraits sont dessinés par Mii Studio, de Nintendo. Seule l'apparence lui est envoyée, jamais le nom ; **Images en
+ligne** coupe aussi ces demandes. Tes amis reçoivent ton nom et cette apparence, pas les numéros de ta console.
+
+## En arrière-plan
+
+Fermer la fenêtre laisse Decompii près de l'horloge : amis, musique et temps de jeu continuent. Un clic sur son icône, ou
+relancer Decompii, rouvre la fenêtre. Pour quitter : le bouton rond en haut à droite, ou un clic droit sur l'icône. Un jeu en
+cours reste ouvert. Un message, une invitation ou une demande d'ami passe alors par une notification Windows ; cliquer dessus
+ouvre la conversation. Rien ne s'affiche pendant une partie. Une annonce ratée se relit dans **Réglages → Derniers messages**.
+
+**Big Picture** : F11, ou Select à la manette.
+
+| | Clavier | Manette |
+|---|---|---|
+| Se déplacer | Flèches | Croix ou stick |
+| Ouvrir / retour | Entrée / Échap | A / B |
+| Favori | F | X |
+| Ranger | R | Y |
+| Changer d'onglet | Page préc. / suiv. | LB / RB |
+
+## Amis, sans serveur central
+
+Ton code ami est une clé publique, créée sur ton PC. Les échanges vont directement d'un PC à l'autre, chiffrés
+([iroh](https://www.iroh.computer)). Tu es **hors ligne par défaut**.
+
+- En ligne, ton adresse est publiée sous ta clé dans l'annuaire distribué de BitTorrent (Mainline DHT) pour que tes amis
+  te trouvent. Un réseau d'entreprise peut signaler ce trafic.
+- Les relais de secours aident quand la box bloque le direct. Ils ne voient que du chiffré, et se coupent dans Réglages.
+- Un message écrit à un ami absent attend sur ton PC et part quand vous êtes tous les deux en ligne. Les 200 derniers de chaque
+  ami sont gardés, en clair, dans `messages.json`.
+- Une demande refusée ne revient pas. Pour changer d'avis, ajoute toi-même le code de cette personne.
+- Seuls les amis que tu as acceptés voient ton activité ; **Réglages → Partager mon activité** la coupe.
+
+## Limites connues
+
+- **Mods GameCube** : la version publiée de dolnative n'a pas encore `tools/mods.py`. L'onglet s'ouvrira dès qu'une version l'aura.
+- **RetroAchievements** : GameCube seulement. Tu te connectes dans le menu du jeu (F1). dolnative n'annonce le décompte qu'au
+  démarrage du jeu, donc un succès débloqué apparaît au lancement suivant.
+- **Juke-box** : les morceaux d'au moins 25 secondes. Ceux que la console joue note à note sont rejoués sans écho ni filtres,
+  et n'ont pas toujours de nom sur le disque (« Morceau 12 »). Une copie compressée n'est lisible qu'après un premier lancement.
+- **Mii dans les jeux 3DS** : les visages sont dessinés avec les données de la console, que ctrnative remplace par des formes
+  simples tant que tu n'as pas fourni les tiennes.
+- Testé sous Windows 11 seulement.
+
+## Fichiers
+
+Tout est dans `%LOCALAPPDATA%\Decompii`, ou dans le dossier donné par la variable `DECOMPII_DATA`. `identite.key` est ta clé
+d'ami : ne la partage pas, et garde-en une copie si tu changes de PC. `decomps` garde les noms de fonctions dont dolnative a
+besoin pour compiler certains jeux GameCube ; Decompii les télécharge au premier lancement.
+
+## Marques
+
+Decompii n'est ni fait ni approuvé par Nintendo. Nintendo 3DS, GameCube et leurs logos sont des marques de Nintendo ; les logos
+viennent de Wikimedia Commons.
+
+## Vérifier
+
+```
+cargo test
+```
+
+Pour décoder toutes les musiques de vrais disques : `DECOMPII_JEUX=<dossier> cargo test --release -- --ignored --nocapture`.

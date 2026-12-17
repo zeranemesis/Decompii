@@ -1,0 +1,3 @@
+# Sans cela, l'exécutable demanderait le « Visual C++ Redistributable » sur le PC du joueur.
+[target.x86_64-pc-windows-msvc]
+rustflags = ["-C", "target-feature=+crt-static"]
