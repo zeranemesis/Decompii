@@ -90,6 +90,8 @@ pub struct Ux {
     pub pressed: bool,
     /// La question posée à l'écran, pour les lecteurs d'écran : elle n'est que peinte.
     pub spoken: String,
+    /// Le curseur est dans une annonce : une fiche ouverte en dessous ne doit pas le reprendre.
+    pub aside: bool,
     was_editing: bool,
     /// La souris mène : la vue ne doit pas courir après le curseur.
     pub moved: bool,
@@ -98,7 +100,7 @@ pub struct Ux {
 
 impl Ux {
     pub fn new(pal: Pal) -> Ux {
-        Ux { pal, label: String::new(), first: None, last: None, refocus: None, editing: false, escaped: false, pressed: false, spoken: String::new(), was_editing: false, moved: false, ring: None }
+        Ux { pal, label: String::new(), first: None, last: None, refocus: None, editing: false, escaped: false, pressed: false, spoken: String::new(), aside: false, was_editing: false, moved: false, ring: None }
     }
 
     pub fn begin(&mut self, ctx: &Context) {

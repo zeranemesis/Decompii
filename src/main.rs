@@ -13,6 +13,8 @@ mod mii;
 mod mods;
 mod music;
 mod musyx;
+#[cfg(windows)]
+mod notice;
 mod opening;
 mod pad;
 mod places;
@@ -94,11 +96,17 @@ enum Event {
     Forget(String),
     Missing(&'static str, Vec<&'static str>),
     Open,
-    /// Clic sur la notification Windows d'un ami.
-    Answer,
+    /// Clic sur la notification Windows d'un ami ; `None` : le dernier annoncé.
+    Answer(Option<EndpointId>),
+    /// Réponse écrite ou choisie dans une notification.
+    Reply(EndpointId, String),
+    /// Une demande d'ami acceptée, ou refusée, depuis une notification.
+    Judge(EndpointId, bool),
+    /// Windows n'a pas montré cette notification.
+    Unshown(String, EndpointId),
     Quit,
     /// Une annonce, et l'ami qui attend une réponse s'il y en a un.
-    Toast(String, Option<EndpointId>),
+    Toast(String, Option<friends::Caller>),
     Scanned(Vec<Game>),
     Cover(String, Art),
     Release(&'static str, Result<Release, String>),
@@ -122,6 +130,20 @@ enum Event {
     /// Un des dossiers du disque change de place : numéro, part faite.
     Moving(usize, f32),
     Moved(Result<String, String>),
+}
+
+/// Une annonce à l'écran. `at` : depuis quand ; `None` : pas encore vue, la fenêtre est cachée.
+struct Notice {
+    text: String,
+    at: Option<Instant>,
+    from: Option<friends::Caller>,
+}
+
+/// Ce que le joueur choisit sous une annonce.
+enum Quick {
+    Write,
+    Say(String),
+    Judge(bool),
 }
 
 /// Le jeu lancé : d'abord préparé par son moteur, puis joué.
@@ -209,8 +231,11 @@ struct App {
     sounded: Instant,
     /// Où étaient l'onglet et le curseur à l'image d'avant.
     heard: (Tab, Option<Id>),
-    /// Les messages, et depuis quand ils sont à l'écran ; `None` : pas encore vus, la fenêtre est cachée.
-    toasts: Vec<(String, Option<Instant>)>,
+    toasts: Vec<Notice>,
+    /// La réponse en train d'être écrite dans une annonce.
+    quick: Option<(EndpointId, String)>,
+    /// Les amis en train de jouer, relus à chaque image.
+    players: Vec<(EndpointId, friends::Friend)>,
     /// Les derniers, gardés pour être relus, et l'écran qui les montre.
     news: Vec<(String, chrono::DateTime<chrono::Local>)>,
     reading: bool,
@@ -321,6 +346,8 @@ impl App {
             atelier: None,
             tray: None,
             caller: None,
+            quick: None,
+            players: vec![],
             hidden: false,
             told: 0,
             leaving: false,
@@ -340,7 +367,7 @@ impl App {
         app.go_online();
         ENGINES.iter().for_each(|e| app.want_release(e));
         app.follow_updates();
-        app.tray = tray::Tray::new(app.remote());
+        app.tray = tray::Tray::new(&app.dir, app.remote());
         if !app.cfg.welcomed {
             app.open_atelier(true);
         }
@@ -358,11 +385,52 @@ impl App {
     }
 
     fn toast(&mut self, text: impl Into<String>) {
-        let text = text.into();
+        self.call(text.into(), None);
+    }
+
+    /// Une annonce à laquelle on peut répondre. Seule la dernière de chaque ami garde ses boutons.
+    fn call(&mut self, text: String, from: Option<friends::Caller>) {
+        if let Some((id, _)) = from {
+            self.settle(id);
+        }
         self.news.push((text.clone(), chrono::Local::now()));
         let extra = self.news.len().saturating_sub(50);
         self.news.drain(..extra);
-        self.toasts.push((text, None));
+        self.toasts.push(Notice { text, at: None, from });
+    }
+
+    /// Les annonces de cet ami n'attendent plus de réponse.
+    fn settle(&mut self, id: EndpointId) {
+        self.toasts.iter_mut().filter(|n| n.from.is_some_and(|(i, _)| i == id)).for_each(|n| n.from = None);
+    }
+
+    fn reply(&mut self, id: EndpointId, words: &str) {
+        // Retiré entre l'annonce et la réponse : rien ne part vers lui.
+        if self.is_friend(id) {
+            self.say(id, words);
+            self.social.read(Some(id));
+        }
+        self.quick.take_if(|(to, _)| *to == id);
+        self.settle(id);
+    }
+
+    fn judge(&mut self, id: EndpointId, yes: bool) {
+        if self.social.friends().iter().any(|(i, f)| *i == id && f.state == friends::State::Incoming) {
+            if yes { self.social.accept(id) } else { self.social.refuse(id) }
+        }
+        self.settle(id);
+    }
+
+    /// Le Mii d'un ami dans un fichier que Windows sait montrer ; il lui faut une extension.
+    fn face_file(&self, id: EndpointId) -> Option<PathBuf> {
+        let look = self.social.friends().into_iter().find(|(i, _)| *i == id)?.1.mii?;
+        let kept = covers::kept(&self.dir.join("images"), &mii::picture_url(&look, "face", 270));
+        let file = kept.with_extension("png");
+        (file.is_file() || (std::fs::metadata(&kept).is_ok_and(|m| m.len() > 0) && std::fs::copy(&kept, &file).is_ok())).then_some(file)
+    }
+
+    fn is_friend(&self, id: EndpointId) -> bool {
+        self.social.friends().iter().any(|(i, f)| *i == id && f.state == friends::State::Friend)
     }
 
     /// Ouvre la fenêtre de choix de Windows sans arrêter l'affichage ni la musique.
@@ -713,27 +781,36 @@ impl App {
                 }
                 Event::Missing(id, tools) => drop(self.missing.insert(id, tools)),
                 Event::Toast(text, from) => {
-                    // Rien par-dessus une partie en cours.
-                    if !self.running.as_ref().is_some_and(|r| r.progress.playing) {
-                        if from.is_some()
-                            && (self.hidden || !self.ctx.input(|i| i.focused))
+                    let away = self.hidden || !self.ctx.input(|i| i.focused);
+                    // Rien par-dessus une partie en cours ; mais revenu ici, le joueur entend l'annonce.
+                    if !(away && self.running.as_ref().is_some_and(|r| r.progress.playing)) {
+                        let face = from.filter(|_| away).and_then(|(id, _)| self.face_file(id));
+                        if let Some(from) = from
+                            && away
                             && let Some(tray) = &self.tray
                         {
-                            tray.notify(&text);
-                            self.caller = from;
+                            tray.notify(&text, from, face.as_deref());
+                            self.caller = Some(from.0);
                         }
                         self.sound(sounds::Cue::Message);
                     }
-                    self.toast(text);
+                    self.call(text, from);
                 }
                 Event::Open => self.reveal(),
-                Event::Answer => {
+                Event::Reply(id, words) => self.reply(id, &words),
+                Event::Judge(id, yes) => self.judge(id, yes),
+                Event::Unshown(text, id) => {
+                    if let Some(tray) = &self.tray {
+                        tray.balloon(&text);
+                        self.caller = Some(id);
+                    }
+                }
+                Event::Answer(who) => {
                     self.reveal();
                     // Le Mii en cours de retouche reste ouvert.
                     if self.atelier.is_none() {
                         self.switch(Tab::Friends);
-                        let friend = |id: &EndpointId| self.social.friends().iter().any(|(i, f)| i == id && f.state == friends::State::Friend);
-                        if let Some(id) = self.caller.take().filter(friend) {
+                        if let Some(id) = who.or(self.caller.take()).filter(|id| self.is_friend(*id)) {
                             self.open_chat(id);
                         }
                     }
@@ -959,7 +1036,7 @@ impl App {
         });
         if response.backdrop_response.clicked() {
             self.leaving = false;
-        } else if self.leaving && self.ux.last.is_none() && self.ux.refocus.is_none() {
+        } else if self.leaving && !self.ux.aside && self.ux.last.is_none() && self.ux.refocus.is_none() {
             self.ux.refocus = self.ux.first;
         }
     }
@@ -976,6 +1053,10 @@ impl App {
 
     fn shortcuts(&mut self) {
         let pressed = |k| self.ctx.input(|i| i.key_pressed(k));
+        // L'annonce qui attend une réponse prend le curseur, où qu'il soit.
+        if pressed(Key::T) && !self.ux.was_editing() && self.toasts.iter().any(|n| n.from.is_some()) {
+            self.ux.refocus = Some(Id::unique(if self.quick.is_some() { "réponse" } else { "répondre" }));
+        }
         let (esc, prev, next, full, tidy) = (pressed(Key::Escape), pressed(Key::PageUp), pressed(Key::PageDown), pressed(Key::F11), pressed(Key::R));
         if full && self.atelier.is_none() {
             self.toggle_big();
@@ -1164,13 +1245,16 @@ impl App {
         }
         let [enter, esc, like, tidy] = if self.pad.used { ["A", "B", "X", "Y"] } else { ["Entrée", "Échap", "F", "R"] };
         let held = self.arranging.as_ref().map(|mode| mode.held.is_some());
-        let hints = match held {
+        let mut hints = match held {
             Some(true) => vec![(enter, "Poser"), (esc, "Annuler")],
             Some(false) => vec![(enter, "Prendre"), (esc, "Terminer")],
             None if self.can_arrange() && self.tab == Tab::Home => vec![(enter, "Ouvrir"), (tidy, "Ranger"), (like, "Favori")],
             None if self.can_arrange() => vec![(enter, "Ouvrir"), (esc, "Retour"), (tidy, "Ranger")],
             None => vec![(enter, "Ouvrir"), (esc, "Retour"), (like, "Favori")],
         };
+        if self.toasts.iter().any(|n| n.from.is_some()) {
+            hints.insert(0, (if self.pad.used { "Start" } else { "T" }, "Répondre"));
+        }
         // Fenêtre presque carrée : il n'y a pas la place de tout écrire à côté de la barre.
         let room = screen.right() - bar.right() - 50.0;
         let shown = if room < 300.0 { 2 } else { 3 };
@@ -1186,14 +1270,18 @@ impl App {
     }
 
     /// À la fréquence de l'écran tant que quelque chose bouge, 30 images par seconde quand personne ne touche à rien
-    /// (il ne reste que le fond, très lent), et une seule derrière un jeu, pour lui laisser la machine.
+    /// (il ne reste que le fond, très lent), et une seule quand un jeu nous recouvre, pour lui laisser la machine.
     fn pace(&mut self, ctx: &Context) {
         let (focused, input) = ctx.input(|i| (i.focused, !i.events.is_empty()));
         if input || self.fade < 1.0 || self.opening.is_some() {
             self.stirred = Instant::now();
         }
+        let behind = || {
+            let (place, k) = ctx.input(|i| (i.viewport().inner_rect, i.pixels_per_point()));
+            place.is_none_or(|r| tray::covered([r.left(), r.top(), r.right(), r.bottom()].map(|v| (v * k) as i32)))
+        };
         match () {
-            _ if !focused && self.running.as_ref().is_some_and(|r| r.progress.playing) => ctx.request_repaint_after(Duration::from_secs(1)),
+            _ if !focused && self.running.as_ref().is_some_and(|r| r.progress.playing) && behind() => ctx.request_repaint_after(Duration::from_secs(1)),
             _ if self.stirred.elapsed() > Duration::from_secs(2) => ctx.request_repaint_after(Duration::from_millis(33)),
             _ => ctx.request_repaint(),
         }
@@ -1201,28 +1289,93 @@ impl App {
 
     fn draw_toasts(&mut self, screen: Rect) {
         // Au retour d'une longue absence, seulement les derniers : les autres se relisent dans les réglages.
-        let extra = self.toasts.len().saturating_sub(4);
-        self.toasts.drain(..extra);
+        let writing = self.quick.as_ref().map(|(id, _)| *id);
+        let busy = |n: &Notice| writing.is_some() && n.from.map(|(id, _)| id) == writing;
+        while self.toasts.len() > 4 {
+            // Jamais celle où une réponse s'écrit.
+            let oldest = self.toasts.iter().position(|n| !busy(n)).unwrap_or(0);
+            self.toasts.remove(oldest);
+        }
         // Le temps ne court que pour un message affiché, et laisse celui de lire les longs.
-        self.toasts.retain_mut(|(text, at)| at.get_or_insert_with(Instant::now).elapsed() < Duration::from_secs(6 + text.chars().count() as u64 / 20));
+        self.toasts.retain_mut(|n| {
+            let base = if n.from.is_some() { 15 } else { 6 };
+            let busy = busy(n);
+            n.at.get_or_insert_with(Instant::now).elapsed() < Duration::from_secs(base + n.text.chars().count() as u64 / 20) || busy
+        });
+        let before = self.ux.last.take();
+        let mut done = None;
         // Au-dessus de tout, y compris d'une fiche ouverte.
-        let p = self.ctx.layer_painter(egui::LayerId::new(egui::Order::Tooltip, Id::unique("messages")));
+        let ctx = self.ctx.clone();
+        let toasts = std::mem::take(&mut self.toasts);
+        let friends = if toasts.iter().any(|n| n.from.is_some()) { self.social.friends() } else { vec![] };
         let mut top = screen.top() + 76.0;
-        for (text, at) in self.toasts.iter().rev() {
+        for (i, Notice { text, at, from }) in toasts.iter().rev().enumerate() {
+            // Peinte dans la couche de ses boutons, sinon elle les couvrirait.
+            let place = from.map_or(Id::unique("messages"), |(id, _)| Id::unique(("annonce", &id)));
+            let p = ctx.layer_painter(egui::LayerId::new(egui::Order::Tooltip, place));
+            // La place du visage.
+            let inset = if from.is_some() { 82.0 } else { 38.0 };
+            let wide = 598.0 - inset;
             let enter = (at.map_or(0.0, |at| at.elapsed().as_secs_f32()) * 6.0).min(1.0);
-            let lines = p.layout(text.clone(), egui::FontId::new(14.0, FontFamily::Name("bold".into())), Color32::WHITE, 560.0).size().y.min(76.0);
-            let pill = Rect::from_min_size(pos2(screen.center().x - 310.0, top - (1.0 - enter) * 24.0), vec2(620.0, lines + 22.0));
+            let lines = p.layout(text.clone(), egui::FontId::new(14.0, FontFamily::Name("bold".into())), Color32::WHITE, wide).size().y.min(76.0);
+            let room = if from.is_some() { 48.0 } else { 0.0 };
+            let pill = Rect::from_min_size(pos2(screen.center().x - 310.0, top - (1.0 - enter) * 24.0), vec2(620.0, lines + 22.0 + room));
             top += pill.height() + 8.0;
             self.ux.shadow(&p, pill, 20.0, 10);
             ui::gradient(&p, pill, 20.0, self.ux.pal.plate);
-            p.circle_filled(pill.left_center() + vec2(22.0, 0.0), 5.0, self.ux.pal.accent);
-            ui::paragraph(&p, pill.min + vec2(38.0, 11.0), text, 14.0, true, self.ux.pal.text, 560.0, 4);
+            ui::paragraph(&p, pill.min + vec2(inset, 11.0), text, 14.0, true, self.ux.pal.text, wide, 4);
+            let Some((id, why)) = *from else {
+                p.circle_filled(pill.left_center() + vec2(22.0, 0.0), 5.0, self.ux.pal.accent);
+                continue;
+            };
+            let look = friends.iter().find(|(i, _)| *i == id).and_then(|(_, f)| f.mii.as_deref());
+            self.portrait(&p, pill.left_center() + vec2(43.0, 0.0), 27.0, id.as_bytes(), look, false);
+            // Le premier bouton de l'annonce du haut porte le nom que cherche le raccourci.
+            let fresh = !toasts.iter().rev().take(i).any(|n| n.from.is_some());
+            let name = |n: usize| if n == 0 && fresh { Id::unique("répondre") } else { Id::unique(("répondre", &id, n)) };
+            let row = Rect::from_min_max(pos2(pill.left() + inset, pill.bottom() - 48.0), pill.max - vec2(22.0, 10.0));
+            let slot = |n: usize| Rect::from_min_size(row.min + vec2(n as f32 * 152.0, 0.0), vec2(142.0, row.height()));
+            let area = egui::Area::new(place).order(egui::Order::Tooltip).fixed_pos(pill.min).constrain(false).fade_in(false);
+            area.show(&ctx, |ui| {
+                ui.allocate_rect(pill, egui::Sense::hover());
+                if let Some((_, words)) = self.quick.as_mut().filter(|(to, _)| *to == id) {
+                    let left = self.ux.field(ui, row.with_max_x(row.right() - 130.0), Id::unique("réponse"), words, "Ta réponse", friends::MAX_TEXT);
+                    let entered = left && ui.input(|i| i.key_pressed(Key::Enter));
+                    if self.ux.button(ui, row.with_min_x(row.right() - 118.0), name(1), "Envoyer", ui::Kind::Primary) || entered {
+                        done = Some((id, Some(Quick::Say(words.clone()))));
+                    } else if self.ux.escaped {
+                        done = Some((id, None));
+                    }
+                    return;
+                }
+                let choices = match why {
+                    friends::Why::Message => vec![("Répondre", Quick::Write), ("Coucou", Quick::Say(chat::WAVE.into()))],
+                    friends::Why::Invite => vec![(chat::COMING, Quick::Say(chat::COMING.into())), (chat::LATER, Quick::Say(chat::LATER.into())), ("Répondre", Quick::Write)],
+                    friends::Why::Request => vec![("Accepter", Quick::Judge(true)), ("Refuser", Quick::Judge(false))],
+                };
+                for (n, (label, quick)) in choices.into_iter().enumerate() {
+                    if self.ux.button(ui, slot(n), name(n), label, if n == 0 { ui::Kind::Primary } else { ui::Kind::Plain }) {
+                        done = Some((id, Some(quick)));
+                    }
+                }
+            });
+        }
+        self.toasts = toasts;
+        self.ux.aside = self.ux.last.is_some();
+        self.ux.last = self.ux.last.or(before);
+        let Some((id, quick)) = done else { return };
+        self.quick = None;
+        match quick {
+            Some(Quick::Write) => (self.quick, self.ux.refocus) = (Some((id, String::new())), Some(Id::unique("réponse"))),
+            Some(Quick::Say(words)) => self.reply(id, &words),
+            Some(Quick::Judge(yes)) => self.judge(id, yes),
+            None => {}
         }
     }
 
     /// Dit aux lecteurs d'écran la question posée, ou le dernier message : ils ne sont que peints.
     fn announce(&self, ctx: &Context) {
-        let latest = self.toasts.last().map_or("", |(text, _)| text);
+        let latest = self.toasts.last().map_or("", |n| &n.text);
         let words = if self.ux.spoken.is_empty() { latest } else { &self.ux.spoken };
         ctx.accesskit_node_builder(Id::unique("annonce"), |node| {
             node.set_role(egui::accesskit::Role::Status);
@@ -1260,6 +1413,9 @@ impl eframe::App for App {
     }
 
     fn on_exit(&mut self, _: Option<&eframe::glow::Context>) {
+        if let Some(tray) = &self.tray {
+            tray.clear();
+        }
         if self.restart
             && let Ok(exe) = std::env::current_exe()
         {
@@ -1285,6 +1441,8 @@ impl eframe::App for App {
 
         let screen = ctx.content_rect();
         self.social.read(self.chat.filter(|_| ctx.input(|i| i.focused)));
+        self.players = self.social.friends();
+        self.players.retain(|(_, f)| f.status().is_some_and(|s| s.playing.is_some()));
         self.background_wall(ui, screen);
         if self.atelier.is_some() {
             self.atelier_screen(ui, screen);

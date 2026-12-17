@@ -45,6 +45,11 @@ fn addresses(game: &Game, kind: &str, ext: &str) -> Vec<String> {
 /// Le réseau n'a pas répondu : à redemander plus tard.
 pub struct Offline;
 
+/// Où l'image de cette adresse est gardée.
+pub fn kept(cache: &Path, url: &str) -> PathBuf {
+    cache.join(Sha256::digest(url).iter().take(16).map(|b| format!("{b:02x}")).collect::<String>())
+}
+
 /// La première de ces adresses qui existe ; `None` : il n'y a pas d'image.
 pub async fn load(http: reqwest::Client, urls: Vec<String>, cache: PathBuf, online: bool) -> Result<Option<Art>, Offline> {
     let Some(first) = urls.first() else { return Ok(None) };
@@ -52,8 +57,7 @@ pub async fn load(http: reqwest::Client, urls: Vec<String>, cache: PathBuf, onli
     if !first.starts_with("https://") {
         return Ok(decode(fs::read(first).unwrap_or_default(), false).await);
     }
-    let hash: String = Sha256::digest(first).iter().take(16).map(|b| format!("{b:02x}")).collect();
-    let file = cache.join(hash);
+    let file = kept(&cache, first);
     // Scan du boîtier déplié, net : dos, tranche et face. On n'en montre que la face.
     let unfolded = first.contains("/coverfullHQ/");
     if let Ok(bytes) = fs::read(&file) {

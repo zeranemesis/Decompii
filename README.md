@@ -36,7 +36,7 @@ Les disques compressés (`.rvz`) demandent aussi Dolphin, pour son convertisseur
 | Juke-box | Les musiques enregistrées dans tes jeux, à la suite ou au hasard, avec leur volume |
 | Stockage | Place restante, place prise par jeu, et libération de ce qui se refabrique |
 | Moteurs | Installation et mises à jour depuis GitHub |
-| Amis | Ajout par code, messages et coucou, jeu en cours, temps de jeu et succès |
+| Amis | Ajout par code, messages et coucou, réponse depuis la notification, Mii sur la jaquette du jeu en cours, temps de jeu et succès |
 | Réglages | Personnalisation, Big Picture, partage, dossiers |
 
 Au lancement, le boîtier du jeu s'ouvre et son disque d'origine descend dans la fente (une carte 3DS s'enclenche).
@@ -83,8 +83,9 @@ ligne** coupe aussi ces demandes. Tes amis reçoivent ton nom et cette apparence
 
 Fermer la fenêtre laisse Decompii près de l'horloge : amis, musique et temps de jeu continuent. Un clic sur son icône, ou
 relancer Decompii, rouvre la fenêtre. Pour quitter : le bouton rond en haut à droite, ou un clic droit sur l'icône. Un jeu en
-cours reste ouvert. Un message, une invitation ou une demande d'ami passe alors par une notification Windows ; cliquer dessus
-ouvre la conversation. Rien ne s'affiche pendant une partie. Une annonce ratée se relit dans **Réglages → Derniers messages**.
+cours reste ouvert. Si Decompii n'est pas au premier plan, un message, une invitation ou une demande d'ami passe par une
+notification Windows : réponds directement dedans, ou clique dessus pour ouvrir la conversation. Sinon, Decompii l'annonce
+lui-même, avec les mêmes réponses rapides. Rien ne s'affiche pendant une partie. Une annonce ratée se relit dans **Réglages → Derniers messages**.
 
 **Big Picture** : F11, ou Select à la manette.
 
@@ -94,6 +95,7 @@ ouvre la conversation. Rien ne s'affiche pendant une partie. Une annonce ratée 
 | Ouvrir / retour | Entrée / Échap | A / B |
 | Favori | F | X |
 | Ranger | R | Y |
+| Répondre à une annonce | T | Start |
 | Changer d'onglet | Page préc. / suiv. | LB / RB |
 
 ## Amis, sans serveur central

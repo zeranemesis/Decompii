@@ -22,6 +22,7 @@ fn key(button: Button) -> Option<Key> {
         Button::LeftTrigger => Key::PageUp,
         Button::RightTrigger => Key::PageDown,
         Button::Select => Key::F11,
+        Button::Start => Key::T,
         _ => return None,
     })
 }

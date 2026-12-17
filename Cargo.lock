@@ -1202,7 +1202,7 @@ dependencies = [
 
 [[package]]
 name = "decompii"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "arboard",
  "chrono",
@@ -1220,6 +1220,7 @@ dependencies = [
  "sha2",
  "tokio",
  "tray-icon",
+ "windows",
  "windows-sys 0.61.2",
  "zip",
 ]

@@ -84,7 +84,7 @@ impl App {
         });
         if response.backdrop_response.clicked() {
             self.back();
-        } else if self.sheet.is_some() && self.ux.last.is_none() && self.ux.refocus.is_none() {
+        } else if self.sheet.is_some() && !self.ux.aside && self.ux.last.is_none() && self.ux.refocus.is_none() {
             self.ux.refocus = self.ux.first;
         }
     }

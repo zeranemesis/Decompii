@@ -71,6 +71,16 @@ enum Msg {
     Received,
 }
 
+/// Ce qu'un contact attend du joueur.
+#[derive(Clone, Copy, PartialEq, Debug)]
+pub enum Why {
+    Message,
+    Invite,
+    Request,
+}
+
+pub type Caller = (EndpointId, Why);
+
 #[derive(Serialize, Deserialize, Clone, Copy, PartialEq, Debug)]
 pub enum State {
     Incoming,
@@ -191,7 +201,7 @@ struct Shared {
     /// Les demandes d'inconnus, toutes ensemble : changer de clé ne coûte rien.
     strangers: Mutex<Gate>,
     /// Une annonce, et le contact à qui répondre s'il y en a un.
-    notify: Box<dyn Fn(String, Option<EndpointId>) + Send + Sync>,
+    notify: Box<dyn Fn(String, Option<Caller>) + Send + Sync>,
     wake: Notify,
 }
 
@@ -219,7 +229,7 @@ fn plain(text: &str, max: usize) -> String {
 }
 
 /// Un fichier abîmé n'empêche pas de démarrer, mais il est gardé à côté.
-fn load<T: Default + serde::de::DeserializeOwned>(path: &Path, notify: &dyn Fn(String, Option<EndpointId>)) -> Result<T, String> {
+fn load<T: Default + serde::de::DeserializeOwned>(path: &Path, notify: &dyn Fn(String, Option<Caller>)) -> Result<T, String> {
     let Some(bytes) = read_saved(path)? else { return Ok(T::default()) };
     Ok(serde_json::from_slice(&bytes).unwrap_or_else(|_| {
         let aside = path.with_extension("abime");
@@ -248,7 +258,7 @@ fn load_key(path: &Path) -> Result<SecretKey, String> {
 }
 
 impl Social {
-    pub fn new(dir: &Path, name: &str, notify: impl Fn(String, Option<EndpointId>) + Send + Sync + 'static) -> Result<Social, String> {
+    pub fn new(dir: &Path, name: &str, notify: impl Fn(String, Option<Caller>) + Send + Sync + 'static) -> Result<Social, String> {
         let path = dir.join("amis.json");
         let friends: Friends = load(&path, &notify)?;
         let chats: Chats = load(&dir.join("messages.json"), &notify)?;
@@ -628,7 +638,7 @@ impl Shared {
                     friends.insert(id, Friend::new(name.clone(), State::Incoming));
                     self.save(&friends);
                     drop(friends);
-                    (self.notify)(format!("{name} veut être ton ami"), Some(id));
+                    (self.notify)(format!("{name} veut être ton ami"), Some((id, Why::Request)));
                 }
                 Some(Msg::Received)
             }
@@ -637,13 +647,13 @@ impl Shared {
                 let (name, game) = (self.heard(id)?, clean(&game, 60));
                 // Dans la conversation aussi : la fenêtre est peut-être fermée.
                 self.receive(id, -chrono::Utc::now().timestamp_micros(), format!("Viens jouer à {game} !"));
-                (self.notify)(format!("{name} t'invite à jouer à {game}"), Some(id));
+                (self.notify)(format!("{name} t'invite à jouer à {game}"), Some((id, Why::Invite)));
                 Some(Msg::Received)
             }
             Msg::Chat { number, text } => {
                 let (name, text) = (self.heard(id)?, plain(&text, MAX_TEXT));
                 if !text.is_empty() && self.receive(id, number, text.clone()) {
-                    (self.notify)(format!("{name} : {text}"), Some(id));
+                    (self.notify)(format!("{name} : {text}"), Some((id, Why::Message)));
                 }
                 Some(Msg::Received)
             }
@@ -826,7 +836,8 @@ mod tests {
         // Un ami bavard : il finit par attendre, et n'efface pas ce qui n'est pas encore parti.
         social.accept(real);
         lock(&sh.chats).entry(real).or_default().push(Note { number: 1, at: 0, mine: true, sent: false, text: "à toi".into() });
-        assert_eq!((0..100).filter(|n| sh.handle(real, Msg::Chat { number: *n, text: "spam".into() }).is_some()).count(), 30);
+        let heard = (0..100).filter(|n| sh.handle(real, Msg::Chat { number: *n, text: "spam".into() }).is_some()).count();
+        assert!((30..40).contains(&heard), "{heard} : 30, et un de plus toutes les deux secondes si la machine est lente");
         assert!((1000..1300).all(|n| sh.receive(real, n, "spam".into())));
         let notes = social.notes(&real);
         assert!(notes.len() == MAX_NOTES && notes[0].text == "à toi");

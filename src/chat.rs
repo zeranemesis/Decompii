@@ -7,7 +7,10 @@ use crate::{
 use chrono::{DateTime, Local};
 use eframe::egui::{Align2, Color32, FontId, Id, Key, Rect, ScrollArea, Ui, UiBuilder, pos2, vec2};
 
-const WAVE: &str = "Coucou ! 👋";
+pub const WAVE: &str = "Coucou ! 👋";
+/// Les réponses toutes faites à une invitation.
+pub const COMING: &str = "J'arrive !";
+pub const LATER: &str = "Pas maintenant";
 
 fn when(at: i64) -> String {
     let Some(at) = DateTime::from_timestamp(at, 0).map(|d| d.with_timezone(&Local)) else { return String::new() };
@@ -30,7 +33,7 @@ impl App {
         true
     }
 
-    fn say(&mut self, id: EndpointId, words: &str) {
+    pub fn say(&mut self, id: EndpointId, words: &str) {
         self.social.say(id, words, self.rt.handle());
     }
 

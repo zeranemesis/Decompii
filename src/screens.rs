@@ -169,12 +169,13 @@ impl App {
         for (i, (game, size)) in row.iter().zip(sizes).enumerate() {
             let rect = Rect::from_min_size(pos2(x, floor - size.y), size);
             x += size.x + 26.0;
-            let (r, clicked, focus) = self.tile(ui, rect, id(game), &game.title);
+            let (r, clicked, focus) = self.tile(ui, rect, id(game), &self.called(game));
             if clicked {
                 self.open_sheet(game);
             }
             if ui.is_rect_visible(r) {
                 let wall = self.artwork(ui.painter(), r, 16.0, game);
+                self.faces(ui.painter(), r, game);
                 if i == at {
                     self.next_wall = Some(wall);
                 }
@@ -480,10 +481,31 @@ impl App {
         }
     }
 
+    /// Le nom d'un jeu, et des amis qui y jouent : l'anneau et les lecteurs d'écran le disent.
+    fn called(&self, game: &Game) -> String {
+        let names: Vec<&str> = self.on(game).map(|(_, f)| f.name.as_str()).collect();
+        if names.is_empty() { game.title.clone() } else { format!("{}  ·  {} y joue{}", game.title, names.join(", "), if names.len() > 1 { "nt" } else { "" }) }
+    }
+
+    fn on(&self, game: &Game) -> impl Iterator<Item = &(EndpointId, Friend)> {
+        let title = game.title.to_lowercase();
+        self.players.iter().filter(move |(_, f)| f.status().and_then(|s| s.playing.as_ref()).is_some_and(|p| p.to_lowercase() == title))
+    }
+
+    /// Les amis en train d'y jouer, en bas à droite de la jaquette.
+    fn faces(&mut self, p: &Painter, r: Rect, game: &Game) {
+        let here: Vec<_> = self.on(game).take(3).map(|(id, f)| (*id, f.mii.clone())).collect();
+        for (i, (id, look)) in here.iter().enumerate() {
+            let c = r.right_bottom() - vec2(27.0 + i as f32 * 30.0, 27.0);
+            p.circle_filled(c, 22.5, TEAL);
+            self.portrait(p, c, 20.0, id.as_bytes(), look.as_deref(), false);
+        }
+    }
+
     fn game_tile(&mut self, ui: &Ui, rect: Rect, game: &Game, kind: &str) {
         let (cover, caption) = rect.split_top_bottom_at_y(rect.bottom() - CAPTION);
         let id = Id::unique((kind, &game.key));
-        let (r, clicked, focus) = self.tile(ui, cover, id, &game.title);
+        let (r, clicked, focus) = self.tile(ui, cover, id, &self.called(game));
         if clicked {
             self.opened_from = Some(id);
             match self.tab {
@@ -519,6 +541,7 @@ impl App {
             p.circle_filled(c, 13.0, Color32::from_black_alpha(150));
             ui::heart(p, c, 6.5, CORAL);
         }
+        self.faces(p, r, game);
         if focus {
             self.next_wall = Some(wall);
             self.ux.ring(ui, r, 14.0);
@@ -529,7 +552,7 @@ impl App {
     }
 
     fn resume_tile(&mut self, ui: &Ui, rect: Rect, game: &Game) {
-        let (r, clicked, focus) = self.tile(ui, rect, Id::unique(("jeu", &game.key)), &format!("Reprendre {}", game.title));
+        let (r, clicked, focus) = self.tile(ui, rect, Id::unique(("jeu", &game.key)), &format!("Reprendre {}", self.called(game)));
         if clicked {
             self.opened_from = None;
         }
@@ -551,6 +574,7 @@ impl App {
         let pill = Rect::from_min_size(pos2(x, r.bottom() - 46.0), vec2(116.0, 32.0));
         p.rect_filled(pill, 16.0, Color32::from_white_alpha(235));
         text(p, pill.center(), Align2::CENTER_CENTER, "Reprendre", 14.0, true, DARK_INK, 110.0);
+        self.faces(p, r, game);
         if focus {
             self.next_wall = Some(wall);
             self.ux.ring(ui, r, RADIUS);

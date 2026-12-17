@@ -1,17 +1,24 @@
 //! Decompii près de l'horloge : fermer la fenêtre le cache, et le relancer rouvre celui qui tourne déjà.
 #[cfg(windows)]
-pub use win::{Tray, only_one, wait_for, wait_for_others};
+pub use win::{Tray, covered, only_one, wait_for, wait_for_others};
 
 /// Ailleurs que sous Windows, fermer la fenêtre quitte : il n'y a pas d'icône pour la rouvrir.
 #[cfg(not(windows))]
 pub struct Tray;
 #[cfg(not(windows))]
 impl Tray {
-    pub fn new(_: impl Fn(crate::Event) + Send + Sync + 'static) -> Option<Tray> {
+    pub fn new(_: &std::path::Path, _: impl Fn(crate::Event) + Send + Sync + 'static) -> Option<Tray> {
         None
     }
     pub fn tell(&self, _: &str) {}
-    pub fn notify(&self, _: &str) {}
+    pub fn notify(&self, _: &str, _: crate::friends::Caller, _: Option<&std::path::Path>) {}
+    pub fn balloon(&self, _: &str) {}
+    pub fn clear(&self) {}
+}
+
+#[cfg(not(windows))]
+pub fn covered(_: [i32; 4]) -> bool {
+    true
 }
 
 /// Une pastille corail et turquoise avec les deux « i » de Decompii, pour la fenêtre et pour l'horloge.
@@ -35,22 +42,22 @@ pub fn logo(side: usize) -> Vec<u8> {
 
 #[cfg(windows)]
 mod win {
-    use crate::Event;
+    use crate::{Event, friends::Caller, notice::{self, Notices}};
     use std::{os::windows::ffi::OsStrExt, path::Path};
     use tray_icon::{
         Icon, MouseButton, MouseButtonState, TrayIcon, TrayIconBuilder, TrayIconEvent,
         menu::{Menu, MenuEvent, MenuItem, PredefinedMenuItem},
     };
     use windows_sys::Win32::{
-        Foundation::{CloseHandle, ERROR_ALREADY_EXISTS, GetLastError, HANDLE, HWND, LPARAM, LRESULT, WAIT_OBJECT_0, WPARAM},
+        Foundation::{POINT, CloseHandle, ERROR_ALREADY_EXISTS, GetLastError, HANDLE, HWND, LPARAM, LRESULT, WAIT_OBJECT_0, WPARAM},
         System::Threading::{CreateEventW, INFINITE, OpenProcess, PROCESS_SYNCHRONIZE, SetEvent, WaitForSingleObject},
         UI::{
             Shell::{DefSubclassProc, NIF_INFO, NIIF_NOSOUND, NIIF_USER, NIM_MODIFY, NIN_BALLOONUSERCLICK, NOTIFYICONDATAW, SetWindowSubclass, Shell_NotifyIconW},
-            WindowsAndMessaging::{ASFW_ANY, AllowSetForegroundWindow},
+            WindowsAndMessaging::{ASFW_ANY, AllowSetForegroundWindow, GetWindowThreadProcessId, WindowFromPoint},
         },
     };
 
-    pub struct Tray(TrayIcon);
+    pub struct Tray(TrayIcon, Notices);
 
     type Act = Box<dyn Fn(Event)>;
 
@@ -59,10 +66,22 @@ mod win {
         // 6002 : le message que tray-icon a donné à Windows pour son icône.
         if msg == 6002 && l as u32 == NIN_BALLOONUSERCLICK {
             // SAFETY: `act` est la fermeture de `Tray::new`, jamais libérée.
-            unsafe { (*(act as *const Act))(Event::Answer) };
+            unsafe { (*(act as *const Act))(Event::Answer(None)) };
         }
         // SAFETY: les arguments reçus de Windows, inchangés.
         unsafe { DefSubclassProc(window, msg, w, l) }
+    }
+
+    /// Plus rien de la fenêtre ne se voit. `[gauche, haut, droite, bas]`, en pixels de l'écran.
+    // shortcut: cinq points regardés, pas toute la surface ; calculer la région visible si un bord qui dépasse saccade.
+    pub fn covered([left, top, right, bottom]: [i32; 4]) -> bool {
+        let spots = [(left + 12, top + 12), (right - 12, top + 12), (left + 12, bottom - 12), (right - 12, bottom - 12), ((left + right) / 2, (top + bottom) / 2)];
+        !spots.into_iter().any(|(x, y)| {
+            let mut owner = 0;
+            // SAFETY: une fenêtre absente ou déjà fermée laisse `owner` à zéro.
+            unsafe { GetWindowThreadProcessId(WindowFromPoint(POINT { x, y }), &mut owner) };
+            owner == std::process::id()
+        })
     }
 
     /// Texte fini par zéro, coupé entre deux caractères s'il ne tient pas.
@@ -79,12 +98,13 @@ mod win {
     }
 
     impl Tray {
-        pub fn new(act: impl Fn(Event) + Send + Sync + 'static) -> Option<Tray> {
+        pub fn new(dir: &Path, act: impl Fn(Event) + Send + Sync + 'static) -> Option<Tray> {
             let (open, quit) = (MenuItem::new("Ouvrir Decompii", true, None), MenuItem::new("Quitter Decompii", true, None));
             let menu = Menu::with_items(&[&open, &PredefinedMenuItem::separator(), &quit]).ok()?;
             let icon = Icon::from_rgba(super::logo(32), 32, 32).ok()?;
             let tray = TrayIconBuilder::new().with_menu(Box::new(menu)).with_menu_on_left_click(false).with_tooltip("Decompii").with_icon(icon).build().ok()?;
             let act = std::sync::Arc::new(act);
+            let notices = Notices::new(dir, act.clone());
             let answer = act.clone();
             let answer: Act = Box::new(move |e| answer(e));
             // SAFETY: la fenêtre vient d'être créée par ce fil ; la fermeture vit jusqu'à la fin du programme.
@@ -101,15 +121,25 @@ mod win {
                     act(if e.id == open { Event::Open } else { Event::Quit });
                 }
             })));
-            Some(Tray(tray))
+            Some(Tray(tray, notices))
         }
 
         pub fn tell(&self, text: &str) {
             let _ = self.0.set_tooltip(Some(text));
         }
 
-        /// Notification Windows, muette : Decompii joue déjà son propre son.
-        pub fn notify(&self, text: &str) {
+        pub fn notify(&self, text: &str, caller: Caller, face: Option<&Path>) {
+            if self.1.show(text, caller, face).is_err() {
+                self.balloon(text);
+            }
+        }
+
+        pub fn clear(&self) {
+            notice::clear();
+        }
+
+        /// L'ancienne notification, sans réponse possible, pour un Windows qui refuse l'autre. Muette : Decompii joue son propre son.
+        pub fn balloon(&self, text: &str) {
             let mut data = NOTIFYICONDATAW {
                 cbSize: size_of::<NOTIFYICONDATAW>() as u32,
                 hWnd: self.0.window_handle(),
