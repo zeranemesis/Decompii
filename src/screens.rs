@@ -9,6 +9,7 @@ use crate::{
     storage::{Usage, size},
     style::Style,
     ui::{self, AMBER, CORAL, GREEN, Kind, TEAL, gradient, paragraph, text},
+    updating,
 };
 use eframe::egui::{Align2, Color32, FontId, Id, Key, OpenUrl, Painter, Rect, ScrollArea, Ui, UiBuilder, Vec2, pos2, vec2};
 use std::path::PathBuf;
@@ -126,10 +127,11 @@ impl App {
             Tab::Music => self.jukebox_screen(ui, area),
             Tab::Storage => self.storage(ui, area, &games),
             Tab::Engines => {
+                self.own_card(ui, Rect::from_min_size(area.min + vec2(24.0, 20.0), vec2(area.width() - 48.0, 62.0)));
                 let width = (area.width() - 72.0) / 2.0;
                 for (i, engine) in ENGINES.iter().enumerate() {
                     let left = area.left() + 24.0 + i as f32 * (width + 24.0);
-                    self.engine_card(ui, Rect::from_min_size(pos2(left, area.top() + 24.0), vec2(width, area.height() - 48.0)), engine);
+                    self.engine_card(ui, Rect::from_min_size(pos2(left, area.top() + 96.0), vec2(width, area.height() - 116.0)), engine);
                 }
             }
             Tab::Friends => self.friends(ui, area),
@@ -652,6 +654,28 @@ impl App {
         }
     }
 
+    /// Decompii lui-même, au-dessus de ses moteurs.
+    fn own_card(&mut self, ui: &Ui, r: Rect) {
+        let pal = self.ux.pal;
+        gradient(ui.painter(), r, 22.0, pal.plate);
+        let button = Rect::from_min_size(pos2(r.right() - 182.0, r.center().y - 21.0), vec2(170.0, 42.0));
+        let (note, ready) = match &self.update {
+            updating::State::Looking => ("Recherche d'une nouvelle version…".into(), false),
+            updating::State::Current => ("À jour. Les nouvelles versions s'installent toutes seules.".into(), false),
+            updating::State::Ready(version) => (format!("La version {version} est installée, il ne manque qu'un redémarrage."), true),
+            updating::State::Failed(e) => (e.clone(), false),
+        };
+        let name = text(ui.painter(), r.left_top() + vec2(24.0, 10.0), Align2::LEFT_TOP, &format!("Decompii {}", updating::VERSION), 17.0, true, if ready { AMBER } else { pal.text }, 260.0);
+        text(ui.painter(), name.left_bottom() + vec2(0.0, 1.0), Align2::LEFT_TOP, &note, 13.0, false, pal.muted, button.left() - name.left() - 16.0);
+        if ready {
+            if self.ux.button(ui, button, Id::unique("redémarrer"), "Redémarrer", Kind::Primary) {
+                self.restart();
+            }
+        } else if self.ux.button(ui, button, Id::unique("nouveautés"), "Nouveautés", Kind::Plain) {
+            self.ctx.open_url(OpenUrl::new_tab(format!("https://github.com/{}/releases", updating::REPO)));
+        }
+    }
+
     fn engine_card(&mut self, ui: &mut Ui, r: Rect, engine: &'static Engine) {
         let pal = self.ux.pal;
         let p = ui.painter().clone();
@@ -830,8 +854,15 @@ impl App {
         let code = self.social.code();
         paragraph(ui.painter(), row(212.0, 40.0).min, &code, 13.0, false, pal.muted, area.width(), 2);
         if self.ux.button(ui, row(256.0, 42.0), Id::unique("copier"), "Copier mon code", Kind::Plain) {
-            self.ctx.copy_text(code);
-            self.toast("Code copié : envoie-le à ton ami en privé");
+            // egui ne dit pas si la copie a échoué.
+            #[cfg(windows)]
+            let copied = arboard::Clipboard::new().and_then(|mut c| c.set_text(code)).is_ok();
+            #[cfg(not(windows))]
+            let copied = {
+                self.ctx.copy_text(code);
+                true
+            };
+            self.toast(if copied { "Code copié : envoie-le à ton ami en privé" } else { "Windows refuse la copie : réessaie, ou recopie le code à la main" });
         }
 
         text(ui.painter(), row(324.0, 20.0).min, Align2::LEFT_TOP, "Ajouter un ami", 15.0, true, pal.text, area.width());

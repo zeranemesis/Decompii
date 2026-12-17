@@ -28,7 +28,7 @@ pub struct Engine {
     /// Fichier présent dans le cache d'un jeu une fois compilé.
     product: &'static str,
     /// Publié sans paquet compilé : on prend ses sources avec git.
-    from_source: bool,
+    pub from_source: bool,
     tools: &'static [&'static str],
     /// Réglages du joueur (menu.json) → variable lue par le jeu, et valeur par défaut qu'on ne passe pas.
     vars: &'static [(&'static str, &'static str, &'static str)],
@@ -401,14 +401,14 @@ fn choose(releases: Vec<GithubRelease>, from_source: bool) -> Result<Release, St
     Ok(Release { tag: release.tag_name.clone(), package })
 }
 
-pub async fn latest(http: &reqwest::Client, engine: &Engine) -> Result<Release, String> {
-    let url = format!("https://api.github.com/repos/{}/releases?per_page=10", engine.repo);
+pub async fn latest(http: &reqwest::Client, repo: &str, from_source: bool) -> Result<Release, String> {
+    let url = format!("https://api.github.com/repos/{}/releases?per_page=10", repo);
     let resp = http.get(url).send().await.map_err(|_| "GitHub est injoignable")?;
     if resp.status() == 403 || resp.status() == 429 {
         return Err("Limite de requêtes GitHub atteinte, réessaie dans une heure".into());
     }
     let body = resp.error_for_status().map_err(|e| e.to_string())?.bytes().await.map_err(|e| e.to_string())?;
-    choose(serde_json::from_slice(&body).map_err(|e| e.to_string())?, engine.from_source)
+    choose(serde_json::from_slice(&body).map_err(|e| e.to_string())?, from_source)
 }
 
 /// Prépare la nouvelle version à côté, puis l'échange d'un coup avec l'ancienne.
@@ -431,7 +431,7 @@ pub async fn install(http: &reqwest::Client, engine: &'static Engine, rel: &Rele
     Ok(Installed { version: rel.tag.clone(), digest, root: result? })
 }
 
-async fn fetch(http: &reqwest::Client, asset: &Asset, sha: &str, part: &Path, progress: impl Fn(f32)) -> Result<(), String> {
+pub async fn fetch(http: &reqwest::Client, asset: &Asset, sha: &str, part: &Path, progress: impl Fn(f32)) -> Result<(), String> {
     let text = |e: reqwest::Error| format!("Téléchargement interrompu : {}", e.without_url());
     let mut resp = http.get(&asset.browser_download_url).send().await.and_then(|r| r.error_for_status()).map_err(text)?;
     let mut file = File::create(part).map_err(|e| e.to_string())?;

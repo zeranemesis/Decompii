@@ -24,6 +24,7 @@ mod style;
 mod synth;
 mod tray;
 mod ui;
+mod updating;
 #[cfg(windows)]
 mod window;
 
@@ -101,6 +102,8 @@ enum Event {
     Cover(String, Art),
     Release(&'static str, Result<Release, String>),
     Downloaded(&'static str, f32),
+    /// Où en est la mise à jour de Decompii lui-même.
+    Updated(updating::State),
     Installed(&'static str, Result<engines::Installed, String>),
     Progress(Progress),
     /// Noms des fonctions du jeu, pris avant sa première compilation.
@@ -186,6 +189,9 @@ struct App {
     logos: HashMap<&'static str, TextureHandle>,
     releases: HashMap<&'static str, Option<Result<Release, String>>>,
     installs: HashMap<&'static str, f32>,
+    update: updating::State,
+    /// Se rouvrir une fois fermé, sur la nouvelle version.
+    restart: bool,
     running: Option<Running>,
     /// Le mode rangement, et la dernière tuile dessinée : cliquée, sous le curseur.
     arranging: Option<arrange::Arranging>,
@@ -315,6 +321,8 @@ impl App {
             hidden: false,
             told: 0,
             leaving: false,
+            update: updating::State::Looking,
+            restart: false,
             stirred: Instant::now(),
             quit: false,
             dir,
@@ -328,6 +336,7 @@ impl App {
         app.load_backdrop();
         app.go_online();
         ENGINES.iter().for_each(|e| app.want_release(e));
+        app.follow_updates();
         app.tray = tray::Tray::new(app.remote());
         if !app.cfg.welcomed {
             app.open_atelier(true);
@@ -517,8 +526,36 @@ impl App {
         if matches!(self.releases.get(engine.id), None | Some(Some(Err(_)))) {
             self.releases.insert(engine.id, None);
             let http = self.http.clone();
-            self.background(async move { Some(Event::Release(engine.id, engines::latest(&http, engine).await)) });
+            self.background(async move { Some(Event::Release(engine.id, engines::latest(&http, engine.repo, engine.from_source).await)) });
         }
+    }
+
+    /// Decompii reste ouvert des jours près de l'horloge : il regarde toutes les six heures, pas seulement au démarrage.
+    fn follow_updates(&self) {
+        if cfg!(debug_assertions) || cfg!(not(windows)) {
+            return; // un programme en cours d'écriture ne se remplace pas, et les paquets sont pour Windows
+        }
+        updating::clean();
+        let (http, dir, send) = (self.http.clone(), self.dir.clone(), self.remote());
+        self.rt.spawn(async move {
+            loop {
+                let state = updating::update(&http, &dir).await;
+                let done = matches!(state, updating::State::Ready(_));
+                send(Event::Updated(state));
+                if done {
+                    break;
+                }
+                tokio::time::sleep(Duration::from_secs(6 * 3600)).await;
+            }
+        });
+    }
+
+    fn restart(&mut self) {
+        if self.running.is_some() {
+            return self.toast("Ferme d'abord le jeu en cours");
+        }
+        self.restart = true;
+        self.leave();
     }
 
     /// La version publiée, si elle remplace celle que Decompii a installée.
@@ -703,6 +740,12 @@ impl App {
                         self.toast(format!("Mise à jour disponible : {id} {}", rel.tag));
                     }
                 }
+                Event::Updated(state) => {
+                    if let updating::State::Ready(version) = &state {
+                        self.toast(format!("Decompii {version} est installé : il s'ouvrira au prochain démarrage"));
+                    }
+                    self.update = state;
+                }
                 Event::Downloaded(id, p) => drop(self.installs.insert(id, p)),
                 Event::Installed(id, result) => {
                     self.installs.remove(id);
@@ -850,7 +893,7 @@ impl App {
 
     fn reveal(&mut self) {
         // Rouvrir pendant qu'il finit un travail, c'est changer d'avis.
-        (self.hidden, self.quit) = (false, false);
+        (self.hidden, self.quit, self.restart) = (false, false, false);
         for command in [egui::ViewportCommand::Visible(true), egui::ViewportCommand::Minimized(false), egui::ViewportCommand::Focus] {
             self.ctx.send_viewport_cmd(command);
         }
@@ -1195,6 +1238,14 @@ impl eframe::App for App {
         }
     }
 
+    fn on_exit(&mut self, _: Option<&eframe::glow::Context>) {
+        if self.restart
+            && let Ok(exe) = std::env::current_exe()
+        {
+            let _ = std::process::Command::new(exe).args([updating::AFTER, &std::process::id().to_string()]).spawn();
+        }
+    }
+
     fn raw_input_hook(&mut self, _: &Context, raw: &mut egui::RawInput) {
         self.pad.feed(raw);
     }
@@ -1306,6 +1357,13 @@ fn fonts(ctx: &Context) {
 
 fn main() -> eframe::Result {
     let dir = library::data_dir();
+    #[cfg(windows)]
+    if let [_, flag, pid] = &std::env::args().collect::<Vec<_>>()[..]
+        && flag == updating::AFTER
+        && let Ok(pid) = pid.parse()
+    {
+        tray::wait_for(pid);
+    }
     #[cfg(windows)]
     let Some(signal) = tray::only_one(&dir) else { return Ok(()) };
     let icon = egui::IconData { rgba: tray::logo(128), width: 128, height: 128 };

@@ -1,6 +1,6 @@
 //! Decompii près de l'horloge : fermer la fenêtre le cache, et le relancer rouvre celui qui tourne déjà.
 #[cfg(windows)]
-pub use win::{Tray, only_one, wait_for_others};
+pub use win::{Tray, only_one, wait_for, wait_for_others};
 
 /// Ailleurs que sous Windows, fermer la fenêtre quitte : il n'y a pas d'icône pour la rouvrir.
 #[cfg(not(windows))]
@@ -42,8 +42,8 @@ mod win {
         menu::{Menu, MenuEvent, MenuItem, PredefinedMenuItem},
     };
     use windows_sys::Win32::{
-        Foundation::{ERROR_ALREADY_EXISTS, GetLastError, HANDLE, HWND, LPARAM, LRESULT, WAIT_OBJECT_0, WPARAM},
-        System::Threading::{CreateEventW, INFINITE, SetEvent, WaitForSingleObject},
+        Foundation::{CloseHandle, ERROR_ALREADY_EXISTS, GetLastError, HANDLE, HWND, LPARAM, LRESULT, WAIT_OBJECT_0, WPARAM},
+        System::Threading::{CreateEventW, INFINITE, OpenProcess, PROCESS_SYNCHRONIZE, SetEvent, WaitForSingleObject},
         UI::{
             Shell::{DefSubclassProc, NIF_INFO, NIIF_NOSOUND, NIIF_USER, NIM_MODIFY, NIN_BALLOONUSERCLICK, NOTIFYICONDATAW, SetWindowSubclass, Shell_NotifyIconW},
             WindowsAndMessaging::{ASFW_ANY, AllowSetForegroundWindow},
@@ -149,6 +149,18 @@ mod win {
                 return None;
             }
             Some(Signal(event))
+        }
+    }
+
+    /// Laisse un autre Decompii finir de se fermer, sans l'attendre plus de 30 secondes.
+    pub fn wait_for(pid: u32) {
+        // SAFETY: le HANDLE est vérifié avant l'attente, puis fermé une seule fois.
+        unsafe {
+            let process = OpenProcess(PROCESS_SYNCHRONIZE, 0, pid);
+            if !process.is_null() {
+                WaitForSingleObject(process, 30_000);
+                CloseHandle(process);
+            }
         }
     }
 

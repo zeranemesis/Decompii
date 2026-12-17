@@ -11,6 +11,9 @@ Decompii ne contient ni jeu ni BIOS : il te faut tes propres copies.
 Télécharge `Decompii-windows-x64.zip` dans les [Releases](https://github.com/zeranemesis/Decompii/releases), décompresse-le et
 lance `decompii.exe` (Windows 10 ou 11, 64 bits). L'exécutable n'est pas signé : Windows peut demander une confirmation.
 
+Ensuite il se met à jour tout seul : la nouvelle version, vérifiée par son empreinte, s'ouvre au démarrage suivant ou tout de
+suite avec **Moteurs → Redémarrer**. Garde-le dans un dossier à toi, pas dans `Program Files`, où il n'a pas le droit d'écrire.
+
 Pour le compiler toi-même : `cargo run --release`.
 
 Au premier démarrage, Decompii te guide pour créer ton Mii, puis :
