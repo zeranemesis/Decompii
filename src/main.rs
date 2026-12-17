@@ -19,6 +19,7 @@ mod places;
 mod screens;
 mod sheet;
 mod sounds;
+mod steam;
 mod storage;
 mod style;
 mod synth;
@@ -31,7 +32,7 @@ mod window;
 use covers::Art;
 use eframe::egui::{self, Align2, Color32, Context, FontData, FontDefinitions, FontFamily, Id, Key, Rect, TextureHandle, TextureOptions, Ui, pos2, vec2};
 use friends::{EndpointId, Net, Played, Social, State, Status};
-use engines::{ENGINES, Engine, Progress, Release};
+use engines::{ENGINES, Engine, Progress, Release, STEAM};
 use jukebox::{Albums, Jukebox, Place};
 use library::{Config, Game};
 use sheet::ModsPage;
@@ -133,6 +134,8 @@ struct Running {
     /// Quand le joueur a demandé l'arrêt.
     stopped: Option<Instant>,
     since: Instant,
+    /// Lâché avec le lancement : celui qui suit un jeu Steam sait alors qu'il n'est plus attendu.
+    _wanted: Arc<()>,
 }
 
 struct Cover {
@@ -288,7 +291,7 @@ impl App {
             missing: HashMap::new(),
             games: Arc::default(),
             covers: HashMap::new(),
-            logos: ENGINES.iter().filter_map(|e| Some((e.id, logo(ctx, e)?))).collect(),
+            logos: ENGINES.iter().chain([&STEAM]).filter_map(|e| Some((e.id, logo(ctx, e)?))).collect(),
             releases: HashMap::new(),
             installs: HashMap::new(),
             running: None,
@@ -598,12 +601,15 @@ impl App {
             return self.toast(format!("Rebranche le disque de {}", dir.display()));
         }
         self.pause_music();
+        if game.engine.is_steam() {
+            return self.start_steam(game);
+        }
         self.open_case(game);
         let names = engines::names_of(game, &self.dir).filter(|(_, dir)| !dir.is_dir() && !game.engine.is_built(&game.code));
         let Some((repo, dir)) = names else { return self.start_game(game) };
         // Sans numéro de processus : rien à tuer, l'arrêt oublie seulement ce lancement.
         let progress = Progress { label: "Noms des fonctions".into(), ..Progress::default() };
-        self.running = Some(Running { key: game.key.clone(), title: game.title.clone(), engine: game.engine.id, pid: 0, progress, stopped: None, since: Instant::now() });
+        self.running = Some(Running { key: game.key.clone(), title: game.title.clone(), engine: game.engine.id, pid: 0, progress, stopped: None, since: Instant::now(), _wanted: Arc::default() });
         let key = game.key.clone();
         self.background(async move { Some(Event::Named { key, done: tokio::task::spawn_blocking(move || engines::fetch_names(repo, &dir)).await.ok()? }) });
     }
@@ -612,6 +618,20 @@ impl App {
     fn log_of(&self, key: &str) -> PathBuf {
         let name: String = key.chars().map(|c| if c.is_ascii_alphanumeric() { c } else { '_' }).take(60).collect();
         self.dir.join("journaux").join(name + ".log")
+    }
+
+    fn start_steam(&mut self, game: &Game) {
+        if let Err(e) = steam::start(game) {
+            return self.toast(e);
+        }
+        let (progress, wanted) = (Progress { label: "Steam ouvre le jeu".into(), ..Progress::default() }, Arc::new(()));
+        let held = Arc::downgrade(&wanted);
+        self.running = Some(Running { key: game.key.clone(), title: game.title.clone(), engine: game.engine.id, pid: 0, progress, stopped: None, since: Instant::now(), _wanted: wanted });
+        self.cfg.stats.entry(game.key.clone()).or_default().last = chrono::Utc::now().timestamp();
+        self.save();
+        self.tell_friends();
+        let (game, send) = (game.clone(), self.remote());
+        self.background(async move { tokio::task::spawn_blocking(move || steam::follow(&game, &held, |p| send(Event::Progress(p)))).await.ok()? });
     }
 
     fn start_game(&mut self, game: &Game) {
@@ -628,7 +648,7 @@ impl App {
             Err(e) => return self.toast(e),
         };
         let progress = Progress { label: "Démarrage".into(), ..Progress::default() };
-        self.running = Some(Running { key: game.key.clone(), title: game.title.clone(), engine: game.engine.id, pid: child.id(), progress: progress.clone(), stopped: None, since: Instant::now() });
+        self.running = Some(Running { key: game.key.clone(), title: game.title.clone(), engine: game.engine.id, pid: child.id(), progress: progress.clone(), stopped: None, since: Instant::now(), _wanted: Arc::default() });
         self.cfg.stats.entry(game.key.clone()).or_default().last = chrono::Utc::now().timestamp();
         self.save();
         self.tell_friends();
@@ -790,7 +810,7 @@ impl App {
                     self.note_build(&r);
                     self.cfg.stats.entry(r.key).or_default().secs += played.as_secs();
                     if let Some(e) = error.filter(|_| r.stopped.is_none()) {
-                        self.toast(format!("{} s'est arrêté : {e}\nSon journal s'ouvre depuis sa fiche.", r.title));
+                        self.toast(if r.engine == STEAM.id { format!("{} : {e}", r.title) } else { format!("{} s'est arrêté : {e}\nSon journal s'ouvre depuis sa fiche.", r.title) });
                     }
                     if let Some(game) = self.games.iter().find(|g| Some(&g.key) == self.sheet.as_ref()) {
                         self.built = game.engine.is_built(&game.code); // une préparation arrêtée n'a rien fini
@@ -892,6 +912,7 @@ impl App {
     }
 
     fn reveal(&mut self) {
+        self.rescan(); // un jeu a pu être installé, dans Steam ou dans un dossier
         // Rouvrir pendant qu'il finit un travail, c'est changer d'avis.
         (self.hidden, self.quit, self.restart) = (false, false, false);
         for command in [egui::ViewportCommand::Visible(true), egui::ViewportCommand::Minimized(false), egui::ViewportCommand::Focus] {

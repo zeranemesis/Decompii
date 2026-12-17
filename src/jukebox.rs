@@ -56,7 +56,7 @@ impl App {
         if !std::mem::replace(&mut self.jukebox.searching, true) {
             let games = self.games.clone();
             self.background(async move {
-                let work = move || games.iter().map(|g| (g.key.clone(), music::tracks(g))).collect();
+                let work = move || games.iter().filter(|g| !g.engine.is_steam()).map(|g| (g.key.clone(), music::tracks(g))).collect();
                 Some(Event::Albums(tokio::task::spawn_blocking(work).await.unwrap_or_default()))
             });
         }

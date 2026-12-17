@@ -82,6 +82,9 @@ pub fn discs(game: &Game, home: &Path) -> Vec<PathBuf> {
 pub fn measure(games: &[Game]) -> HashMap<String, Usage> {
     let sum = |paths: Vec<PathBuf>| paths.iter().map(|p| weigh(p)).sum();
     let one = |g: &Game| {
+        if g.engine.is_steam() {
+            return Usage { copy: crate::steam::weight(g), ..Usage::default() };
+        }
         let home = g.engine.home();
         Usage { copy: weigh(&g.rom), build: sum(builds(g, &home)), disc: sum(discs(g, &home)), mods: g.mods_dir().map_or(0, |d| weigh(&d)) }
     };

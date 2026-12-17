@@ -14,7 +14,7 @@ pub struct Engine {
     pub console: &'static str,
     /// Sigle affiché sur la tuile.
     pub short: &'static str,
-    /// Logo de la console, sur fond transparent (Wikimedia Commons ; les marques restent à Nintendo).
+    /// Logo de la console, sur fond transparent ; les marques restent à leurs propriétaires.
     pub logo: &'static [u8],
     pub color: [u8; 3],
     /// Largeur d'une jaquette pour une hauteur de 1.
@@ -96,6 +96,25 @@ pub static ENGINES: [Engine; 2] = [
     },
 ];
 
+/// Les jeux Steam n'ont pas de moteur : hors de `ENGINES`, rien ne s'installe ni ne se compile pour eux.
+pub static STEAM: Engine = Engine {
+    id: "steam",
+    console: "Steam",
+    short: "STEAM",
+    logo: include_bytes!("../assets/consoles/steam.png"),
+    color: [36, 84, 136],
+    box_ratio: 2.0 / 3.0,
+    about: "",
+    repo: "",
+    exts: &[],
+    script: "",
+    dirs_key: "",
+    product: "",
+    from_source: false,
+    tools: &[],
+    vars: &[],
+};
+
 #[derive(Serialize, Deserialize, Clone)]
 pub struct Installed {
     pub version: String,
@@ -123,6 +142,10 @@ pub fn quiet(program: impl AsRef<std::ffi::OsStr>) -> Command {
 }
 
 impl Engine {
+    pub fn is_steam(&self) -> bool {
+        self.id == STEAM.id
+    }
+
     /// Là où le moteur range jeux compilés, sauvegardes et mods.
     pub fn home(&self) -> PathBuf {
         std::env::var_os("LOCALAPPDATA").map_or_else(|| PathBuf::from("."), PathBuf::from).join(self.id)

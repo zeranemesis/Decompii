@@ -19,13 +19,16 @@ pub struct Art {
 
 /// GameTDB range les jaquettes par langue ; la lettre de région du code dit lesquelles essayer.
 pub fn urls(game: &Game) -> Vec<String> {
+    if game.engine.is_steam() {
+        return vec![game.cover.clone()];
+    }
     let kind = if game.engine.id == "ctrnative" { "3ds/coverHQ" } else { "wii/coverfullHQ" };
     addresses(game, kind, if game.engine.id == "ctrnative" { "jpg" } else { "png" })
 }
 
 /// Le disque GameCube d'origine, photographié ; GameTDB n'a pas les cartouches 3DS.
 pub fn disc_urls(game: &Game) -> Vec<String> {
-    if game.engine.id == "ctrnative" { vec![] } else { addresses(game, "wii/disc", "png") }
+    if game.engine.id != "dolnative" { vec![] } else { addresses(game, "wii/disc", "png") }
 }
 
 fn addresses(game: &Game, kind: &str, ext: &str) -> Vec<String> {
@@ -45,6 +48,10 @@ pub struct Offline;
 /// La première de ces adresses qui existe ; `None` : il n'y a pas d'image.
 pub async fn load(http: reqwest::Client, urls: Vec<String>, cache: PathBuf, online: bool) -> Result<Option<Art>, Offline> {
     let Some(first) = urls.first() else { return Ok(None) };
+    // Steam garde ses jaquettes sur le disque.
+    if !first.starts_with("https://") {
+        return Ok(decode(fs::read(first).unwrap_or_default(), false).await);
+    }
     let hash: String = Sha256::digest(first).iter().take(16).map(|b| format!("{b:02x}")).collect();
     let file = cache.join(hash);
     // Scan du boîtier déplié, net : dos, tranche et face. On n'en montre que la face.

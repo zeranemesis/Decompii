@@ -2,7 +2,7 @@
 use crate::{
     App, Pick, Tab, Wall,
     arrange::{self, Seen, ranks},
-    engines::{ENGINES, Engine},
+    engines::{ENGINES, Engine, STEAM},
     friends::{EndpointId, Friend, Net, Played, State},
     library::{Game, Sort},
     sheet::{Flow, open_folder, progress_bar},
@@ -70,7 +70,7 @@ pub fn record(secs: u64, done: u32, total: u32) -> String {
 
 fn consoles(games: &[Game]) -> impl Iterator<Item = Cell> {
     let count = |e: &Engine| games.iter().filter(|g| g.engine.id == e.id).count();
-    ENGINES.iter().map(move |e| (e, count(e))).filter(|(_, n)| *n > 0).map(|(e, n)| Cell::Console(e, n))
+    ENGINES.iter().chain([&STEAM]).map(move |e| (e, count(e))).filter(|(_, n)| *n > 0).map(|(e, n)| Cell::Console(e, n))
 }
 
 /// Contenu défilant dans un panneau de verre.
@@ -934,7 +934,7 @@ impl App {
         if self.ux.button(ui, slot, Id::unique("big picture"), label, kind) {
             self.toggle_big();
         }
-        let slot = row(ui, "Images en ligne", "Demande à GameTDB jaquettes et disques, à GameBanana la page des mods, à Mii Studio (Nintendo) le dessin des Mii");
+        let slot = row(ui, "Images en ligne", "Demande à GameTDB et Steam jaquettes et disques, à GameBanana la page des mods, à Mii Studio (Nintendo) le dessin des Mii");
         let (label, kind) = on_off(self.cfg.fetch_covers);
         if self.ux.button(ui, slot, Id::unique("jaquettes"), label, kind) {
             self.cfg.fetch_covers = !self.cfg.fetch_covers;

@@ -17,12 +17,13 @@ pub struct Game {
     pub key: String,
     pub title: String,
     pub engine: &'static Engine,
+    /// La copie du joueur, ou le dossier d'un jeu Steam.
     pub rom: PathBuf,
     /// Nom du disque dans l'archive, s'il y en a une.
     pub inner: String,
     /// Title ID (3DS) ou identifiant du disque (GameCube) ; vide si l'archive ne se lit pas d'ici.
     pub code: String,
-    /// Code de la jaquette sur GameTDB.
+    /// Code de la jaquette sur GameTDB ; pour Steam, son fichier ou son adresse.
     pub cover: String,
     /// Nom sous lequel GameBanana connaît le jeu.
     pub english: String,
@@ -365,6 +366,7 @@ fn walk(dir: &Path, depth: u8, out: &mut Vec<Game>) {
 pub fn scan(dirs: &[PathBuf]) -> Vec<Game> {
     let mut games = vec![];
     dirs.iter().for_each(|d| walk(d, 3, &mut games));
+    games.extend(crate::steam::games());
     let mut seen = HashSet::new();
     games.retain(|g| seen.insert(g.key.clone()));
     games.sort_by_cached_key(|g| (g.title.to_lowercase(), g.key.clone()));

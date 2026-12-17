@@ -1,7 +1,8 @@
 # Decompii
 
 Un lanceur pour tes jeux Nintendo 3DS et GameCube **recompilés en natif** avec
-[ctrnative](https://github.com/zeranemesis/ctrnative) et [dolnative](https://github.com/zeranemesis/dolnative).
+[ctrnative](https://github.com/zeranemesis/ctrnative) et [dolnative](https://github.com/zeranemesis/dolnative), et pour tes jeux
+Steam.
 Écrit en Rust. Aucun émulateur, et aucun moyen d'en ajouter un.
 
 Decompii ne contient ni jeu ni BIOS : il te faut tes propres copies.
@@ -42,7 +43,11 @@ Au lancement, le boîtier du jeu s'ouvre et son disque d'origine descend dans la
 Jaquettes et disques viennent de [GameTDB](https://www.gametdb.com), à partir du seul code du jeu ; **Réglages → Images en
 ligne** coupe ces demandes.
 
-Les jeux s'ouvrent en plein écran. Pour revenir à une fenêtre : F11 dans un jeu 3DS, F1 puis « Plein écran » dans un jeu
+Les jeux **Steam** installés apparaissent tout seuls, avec les jaquettes que Steam a déjà téléchargées ; seules celles qui
+manquent sont demandées à ses serveurs. C'est Steam qui les lance, les met à jour et règle leur plein écran : Decompii suit le
+temps de jeu et prévient tes amis. Un jeu installé pendant que Decompii est ouvert apparaît quand sa fenêtre est rouverte.
+
+Les jeux 3DS et GameCube s'ouvrent en plein écran. Pour revenir à une fenêtre : F11 dans un jeu 3DS, F1 puis « Plein écran » dans un jeu
 GameCube. La fiche d'un jeu en cours permet de l'arrêter : sa fenêtre est d'abord priée de se fermer, et l'arrêt forcé n'est
 proposé que s'il ne répond pas. **Voir le journal** ouvre ce que le moteur a écrit à la dernière partie, utile après un plantage.
 
@@ -124,10 +129,10 @@ besoin pour compiler certains jeux GameCube ; Decompii les télécharge au premi
 ## Licence et marques
 
 Le code est sous [licence MIT](LICENSE). Elle ne couvre ni la police Rounded M+ (licence OFL, dans `assets/fonts`), ni les logos des
-consoles.
+consoles et de Steam.
 
-Decompii n'est ni fait ni approuvé par Nintendo. Nintendo 3DS, GameCube et leurs logos sont des marques de Nintendo ; les logos
-viennent de Wikimedia Commons.
+Decompii n'est ni fait ni approuvé par Nintendo ou Valve. Nintendo 3DS, GameCube et leurs logos sont des marques de Nintendo ;
+ces logos viennent de Wikimedia Commons. Steam et son logo sont des marques de Valve.
 
 ## Vérifier
 

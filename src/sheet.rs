@@ -100,7 +100,7 @@ impl App {
         let x = art.right() + 30.0;
         let width = rect.right() - x - 28.0;
         let title = paragraph(&painter, pos2(x, rect.top() + 30.0), &game.title, 28.0, true, pal.text, width, 2);
-        let line = format!("{}  ·  {}", engine.console, engine.id);
+        let line = if engine.is_steam() { engine.console.into() } else { format!("{}  ·  {}", engine.console, engine.id) };
         let line = text(&painter, title.left_bottom() + vec2(0.0, 6.0), Align2::LEFT_TOP, &line, 16.0, true, pal.ink(pal.second), width);
         let stat = self.cfg.stats.get(&game.key).copied().unwrap_or_default();
         let played = match chrono::DateTime::from_timestamp(stat.last, 0).filter(|_| stat.last > 0) {
@@ -118,6 +118,8 @@ impl App {
         let here = self.running.as_ref().filter(|r| r.key == game.key).map(|r| (r.progress.clone(), r.stopped));
         let fresh = self.running.as_ref().is_some_and(|r| r.since.elapsed() > Duration::from_secs(1));
         match (&installed, here) {
+            // shortcut: Steam ne dit pas quel programme est le jeu, donc rien à arrêter d'ici ; le chercher dans son dossier si cela manque.
+            (_, Some((p, _))) if p.playing && engine.is_steam() => note = "Partie en cours. Quitte le jeu depuis son propre menu.".into(),
             (_, Some((p, asked))) if p.playing => {
                 let doomed = format!("partie:{}", game.key);
                 if let Some(asked) = asked {
@@ -155,8 +157,13 @@ impl App {
                 };
                 progress_bar(&painter, note_at, width, p.share, &label, &pal);
                 // Le bouton vient de remplacer « Jouer » sous le curseur : un double appui ne doit pas tout arrêter.
-                if button(self, "arrêter", "Arrêter la préparation", Kind::Plain) && fresh {
+                if button(self, "arrêter", if engine.is_steam() { "Ne plus attendre" } else { "Arrêter la préparation" }, Kind::Plain) && fresh {
                     self.stop(true);
+                }
+            }
+            _ if engine.is_steam() => {
+                if button(self, "jouer", "Jouer", Kind::Primary) {
+                    self.launch(game);
                 }
             }
             (None, _) => {
@@ -184,13 +191,13 @@ impl App {
         if button(self, "favori", if liked { "Retirer des favoris" } else { "Ajouter aux favoris" }, Kind::Plain) {
             self.toggle_favourite(&game.key);
         }
-        if let Some(dir) = game.rom.parent()
+        if let Some(dir) = if engine.is_steam() { Some(&*game.rom) } else { game.rom.parent() }
             && button(self, "dossier", "Ouvrir le dossier", Kind::Plain)
             && let Err(e) = open_folder(dir)
         {
             self.toast(format!("Dossier inaccessible : {e}"));
         }
-        if stat.last > 0 && button(self, "journal", "Voir le journal", Kind::Plain) {
+        if stat.last > 0 && !engine.is_steam() && button(self, "journal", "Voir le journal", Kind::Plain) {
             let log = self.log_of(&game.key);
             // Sans ce test, l'Explorateur ouvrirait un autre dossier.
             if !log.is_file() {
