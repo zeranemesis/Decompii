@@ -563,3 +563,31 @@ Só mais uma coisa: precisas de uma cara para jogar com os teus amigos. Vamos cr
 Saltar
 A: continuar  ·  LB / RB: página
 Enter: continuar  ·  PgUp / PgDn: página
+atalhos não criados
+Desinstalar o Decompii deste PC?
+Apagar também as definições, o Mii e a lista de amigos ({0})? Os teus jogos nunca são apagados.
+O Decompii foi desinstalado.
+Instalar o Decompii neste PC
+Só para ti, sem direitos de administrador: o Decompii entra no menu Iniciar e desinstala-se nas Definições do Windows. Os teus jogos, definições e Mii ficam onde estão.
+Iniciar o Decompii com o Windows
+Escondido junto ao relógio: os amigos e as mensagens chegam logo ao ligar.
+Atalho no ambiente de trabalho
+Além do menu Iniciar.
+Instalação impossível: {0}
+Continuar sem instalar
+Iniciar com o Windows
+Instalação
+Desinstalar
+Ainda não instalado: menu Iniciar, atalho, desinstalação pelo Windows
+Instalação no PC: menu Iniciar, atalho, desinstalação pelo Windows e, se quiseres, arranque com o Windows
+O Deco faz-te uma visita ao Decompii no primeiro arranque, com balões e a sua vozinha
+Widgets para o início: relógio, baterias, música, tempo de jogo, conquistas, amigos e armazenamento, a escolher em Personalizar
+Bateria do PC e dos comandos junto à hora, com o número de cada jogador e um aviso quando está fraca
+Comando: cada botão configura-se nas Definições
+Capas tiradas do próprio jogo quando não há online
+Muito mais música: Pokémon X e Y, Kirby Battle Royale, os Pokémon Rumble e outros, com eco nas sequências
+Listas longas: saltar de letra em letra e faixas quase iguais agrupadas
+Textos que transbordavam corrigidos nas 12 línguas
+Novidades do Decompii {0}
+Fixe!
+Todas as versões

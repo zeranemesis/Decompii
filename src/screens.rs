@@ -760,7 +760,7 @@ impl App {
                 self.restart();
             }
         } else if self.ux.button(ui, button, Id::unique("nouveautés"), tr!("Nouveautés"), Kind::Plain) {
-            self.ctx.open_url(OpenUrl::new_tab(format!("https://github.com/{}/releases", updating::REPO)));
+            self.notes_open = true;
         }
     }
 
@@ -1131,6 +1131,28 @@ impl App {
         #[cfg(target_os = "android")]
         if self.ux.button(ui, row(ui, tr!("Mes jeux et le moteur"), tr!("Ajouter des jeux, régler l'image, la langue et les codes : le menu de ctrnative")), Id::unique("menu moteur"), tr!("Ouvrir"), Kind::Primary) {
             self.open_engine();
+        }
+        #[cfg(windows)]
+        {
+            let on = crate::install::starts_with_windows();
+            let slot = row(ui, tr!("Lancer au démarrage de Windows"), tr!("Caché près de l'horloge : tes amis et leurs messages arrivent dès l'allumage."));
+            let (label, kind) = on_off(on);
+            if self.ux.button(ui, slot, Id::unique("au démarrage"), label, kind)
+                && let Err(e) = crate::install::start_with_windows(!on)
+            {
+                self.toast(e);
+            }
+            if crate::install::running_installed() {
+                let slot = row(ui, tr!("Installation"), &crate::install::home().to_string_lossy());
+                if self.ux.button(ui, slot, Id::unique("désinstaller"), tr!("Désinstaller"), Kind::Plain) {
+                    let _ = std::process::Command::new(crate::install::exe()).arg(crate::install::UNINSTALL).spawn();
+                }
+            } else {
+                let slot = row(ui, tr!("Installation"), tr!("Pas encore installé : menu Démarrer, raccourci, désinstallation par Windows"));
+                if self.ux.button(ui, slot, Id::unique("installer"), tr!("Installer"), Kind::Primary) {
+                    self.setup = Some(crate::install::Setup::default());
+                }
+            }
         }
         #[cfg(not(target_os = "android"))]
         {

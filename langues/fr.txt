@@ -563,3 +563,31 @@ Dernière chose : il te faut un visage pour jouer avec tes amis. Créons ton Mii
 Passer
 A : continuer  ·  LB / RB : page
 Entrée : continuer  ·  PgUp / PgDn : page
+raccourcis non créés
+Désinstaller Decompii de ce PC ?
+Effacer aussi tes réglages, ton Mii et ta liste d'amis ({0}) ? Tes jeux ne sont jamais effacés.
+Decompii est désinstallé.
+Installer Decompii sur ce PC
+Pour toi seul, sans droits d'administrateur : Decompii rejoint le menu Démarrer et se désinstalle depuis les Paramètres de Windows. Tes jeux, tes réglages et ton Mii ne bougent pas.
+Lancer Decompii au démarrage de Windows
+Caché près de l'horloge : tes amis et leurs messages arrivent dès l'allumage.
+Raccourci sur le bureau
+En plus du menu Démarrer.
+Installation impossible : {0}
+Continuer sans installer
+Lancer au démarrage de Windows
+Installation
+Désinstaller
+Pas encore installé : menu Démarrer, raccourci, désinstallation par Windows
+Installation sur le PC : menu Démarrer, raccourci, désinstallation par Windows, et lancement au démarrage si tu le veux
+Deco te fait visiter Decompii au premier démarrage, en bulles et avec sa petite voix
+Widgets pour l'accueil : horloge, batteries, musique, temps de jeu, succès, amis et stockage, à choisir dans Personnaliser
+Batterie du PC et des manettes près de l'heure, avec le numéro de chaque joueur et une alerte quand elle faiblit
+Manette : chaque bouton se règle dans Réglages
+Jaquettes tirées du jeu lui-même quand il n'y en a pas en ligne
+Bien plus de musiques : Pokémon X et Y, Kirby Battle Royale, les Pokémon Rumble et d'autres, avec l'écho des séquences
+Longues listes : saut d'une lettre à l'autre, et morceaux presque identiques regroupés
+Textes qui dépassaient corrigés dans les 12 langues
+Nouveautés de Decompii {0}
+Super !
+Toutes les versions

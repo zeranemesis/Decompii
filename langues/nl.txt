@@ -563,3 +563,31 @@ Nog één ding: je hebt een gezicht nodig om met je vrienden te spelen. Laten we
 Overslaan
 A: verder  ·  LB / RB: pagina
 Enter: verder  ·  PgUp / PgDn: pagina
+snelkoppelingen niet gemaakt
+Decompii van deze pc verwijderen?
+Ook je instellingen, je Mii en je vriendenlijst wissen ({0})? Je games worden nooit gewist.
+Decompii is verwijderd.
+Decompii op deze pc installeren
+Alleen voor jou, zonder beheerdersrechten: Decompii komt in het Startmenu en verwijder je via Windows-instellingen. Je games, instellingen en Mii blijven waar ze zijn.
+Decompii starten bij het opstarten van Windows
+Verborgen naast de klok: je vrienden en hun berichten komen binnen zodra de pc aanstaat.
+Snelkoppeling op het bureaublad
+Naast het Startmenu.
+Installatie mislukt: {0}
+Doorgaan zonder installeren
+Starten met Windows
+Installatie
+Verwijderen
+Nog niet geïnstalleerd: Startmenu, snelkoppeling, verwijderen via Windows
+Installatie op de pc: Startmenu, snelkoppeling, verwijderen via Windows, en desgewenst starten met Windows
+Deco geeft je bij de eerste start een rondleiding door Decompii, met tekstballonnen en zijn stemmetje
+Widgets voor het startscherm: klok, batterijen, muziek, speeltijd, prestaties, vrienden en opslag, te kiezen bij Aanpassen
+Batterij van pc en controllers naast de klok, met het nummer van elke speler en een waarschuwing als hij bijna leeg is
+Controller: elke knop is in te stellen bij Instellingen
+Hoesjes uit het spel zelf als er online geen zijn
+Veel meer muziek: Pokémon X en Y, Kirby Battle Royale, de Pokémon Rumble-games en meer, met galm bij sequenties
+Lange lijsten: van letter naar letter springen, bijna gelijke nummers gegroepeerd
+Tekst die buiten de rand viel verbeterd in alle 12 talen
+Nieuw in Decompii {0}
+Super!
+Alle versies

@@ -87,6 +87,12 @@ pub struct Config {
     pub fetch_covers: bool,
     /// L'accueil du premier démarrage est passé.
     pub welcomed: bool,
+    /// L'installation sur le PC a été proposée : installée, ou refusée.
+    #[serde(default)]
+    pub install_asked: bool,
+    /// La dernière version lancée : une autre montre ses nouveautés.
+    #[serde(default)]
+    pub seen_version: String,
     /// Plein écran et carrousel, pour la télé ; gardé d'un démarrage à l'autre.
     pub big_picture: bool,
     pub sort: Sort,
@@ -119,6 +125,8 @@ impl Default for Config {
             share: true,
             fetch_covers: true,
             welcomed: false,
+            install_asked: false,
+            seen_version: String::new(),
             big_picture: false,
             sort: Sort::Title,
             volume: 100,

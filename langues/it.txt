@@ -563,3 +563,31 @@ Un'ultima cosa: ti serve un volto per giocare con i tuoi amici. Creiamo il tuo M
 Salta
 A: continua  ·  LB / RB: pagina
 Invio: continua  ·  PgSu / PgGiù: pagina
+collegamenti non creati
+Disinstallare Decompii da questo PC?
+Cancellare anche impostazioni, Mii e lista amici ({0})? I tuoi giochi non vengono mai cancellati.
+Decompii è stato disinstallato.
+Installa Decompii su questo PC
+Solo per te, senza diritti di amministratore: Decompii entra nel menu Start e si disinstalla dalle Impostazioni di Windows. Giochi, impostazioni e Mii restano dove sono.
+Avvia Decompii all'avvio di Windows
+Nascosto vicino all'orologio: amici e messaggi arrivano appena accendi il PC.
+Collegamento sul desktop
+Oltre al menu Start.
+Installazione non riuscita: {0}
+Continua senza installare
+Avvia con Windows
+Installazione
+Disinstalla
+Non ancora installato: menu Start, collegamento, disinstallazione da Windows
+Installazione sul PC: menu Start, collegamento, disinstallazione da Windows e avvio con Windows se vuoi
+Deco ti fa visitare Decompii al primo avvio, con fumetti e la sua vocina
+Widget per la home: orologio, batterie, musica, tempo di gioco, obiettivi, amici e spazio, da scegliere in Personalizza
+Batteria del PC e dei controller vicino all'ora, con il numero di ogni giocatore e un avviso quando si scarica
+Controller: ogni tasto si imposta in Impostazioni
+Copertine ricavate dal gioco stesso quando non ce ne sono online
+Molta più musica: Pokémon X e Y, Kirby Battle Royale, i Pokémon Rumble e altri, con l'eco delle sequenze
+Liste lunghe: salto da una lettera all'altra e brani quasi identici raggruppati
+Testi che uscivano dai bordi corretti in tutte le 12 lingue
+Novità di Decompii {0}
+Fantastico!
+Tutte le versioni

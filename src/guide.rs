@@ -184,6 +184,12 @@ fn deco(p: &Painter, foot: Pos2, s: f32, t: f32, body: Color32, glow: Color32, p
     p.circle_filled(under + vec2(s * 0.18, -s * 0.025), s * 0.026, dark);
 }
 
+/// Deco qui fait coucou, ravi : pour l'écran d'installation.
+pub fn wave(p: &Painter, foot: Pos2, s: f32, t: f32, body: Color32, glow: Color32) {
+    let pose = Pose { arms: [2.3, -1.1 + (t * 9.0).sin() * 0.4], happy: (t % 4.0) > 2.0, hop: (t * 2.0).sin().max(0.0) * 0.04, ..Pose::default() };
+    deco(p, foot, s, t, body, glow, &pose);
+}
+
 /// Une étincelle à quatre branches.
 fn sparkle(p: &Painter, c: Pos2, r: f32, color: Color32) {
     p.add(Shape::ellipse_filled(c, vec2(r * 0.22, r), color));

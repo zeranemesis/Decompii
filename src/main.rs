@@ -43,6 +43,9 @@ mod ui;
 mod updating;
 mod widgets;
 mod guide;
+mod notes;
+#[cfg(windows)]
+mod install;
 #[cfg(windows)]
 mod window;
 
@@ -265,6 +268,9 @@ struct App {
     cue: Option<sounds::Cue>,
     /// La visite de Deco, au premier démarrage.
     tour: Option<guide::Tour>,
+    /// L'écran qui propose d'installer Decompii sur le PC.
+    #[cfg(windows)]
+    setup: Option<install::Setup>,
     sounded: Instant,
     /// Où étaient l'onglet et le curseur à l'image d'avant.
     heard: (Tab, Option<Id>),
@@ -275,6 +281,8 @@ struct App {
     players: Vec<(EndpointId, friends::Friend)>,
     /// Les derniers, gardés pour être relus, et l'écran qui les montre.
     news: Vec<(String, chrono::DateTime<chrono::Local>)>,
+    /// Les nouveautés de la version, à l'écran.
+    notes_open: bool,
     reading: bool,
     wall: [Wall; 2],
     fade: f32,
@@ -402,12 +410,15 @@ impl App {
             opened_from: None,
             opening: None,
             tour: None,
+            #[cfg(windows)]
+            setup: None,
             speaker: sounds::speaker(),
             cue: None,
             sounded: Instant::now(),
             heard: (Tab::Home, None),
             toasts: vec![],
             news: vec![],
+            notes_open: false,
             reading: false,
             wall: [plain.clone(), plain],
             fade: 1.0,
@@ -460,8 +471,16 @@ impl App {
         ENGINES.iter().for_each(|e| app.want_release(e));
         app.follow_updates();
         app.tray = tray::Tray::new(&app.dir, app.remote());
+        app.greet_version();
         if !app.cfg.welcomed {
             app.tour = Some(guide::Tour::new());
+        }
+        #[cfg(windows)]
+        if install::running_installed() {
+            // Après une mise à jour, Windows doit montrer la bonne version.
+            let _ = install::register();
+        } else if !app.cfg.install_asked {
+            app.setup = Some(install::Setup::default());
         }
         app.tell_friends();
         #[cfg(target_os = "android")]
@@ -1166,7 +1185,7 @@ impl App {
             } else {
                 self.ux.refocus = Some(Id::unique(("jeu", &page.game.key)));
             }
-        } else if self.close_album() || self.close_chat() || self.close_style() || self.close_places() || self.close_news() {
+        } else if self.close_album() || self.close_chat() || self.close_style() || self.close_places() || self.close_news() || self.close_notes() {
         } else if self.tab == Tab::Games && !self.search.is_empty() {
             self.search.clear();
         } else if let Some(console) = self.console.take() {
@@ -1181,6 +1200,14 @@ impl App {
     /// Un travail sur les fichiers du joueur, à finir avant de quitter.
     fn busy(&self) -> bool {
         self.moving.is_some() || self.modding.is_some() || self.freeing.is_some()
+    }
+
+    /// L'écran d'installation est-il ouvert ?
+    fn setup_open(&self) -> bool {
+        #[cfg(windows)]
+        return self.setup.is_some();
+        #[cfg(not(windows))]
+        false
     }
 
     fn leave(&mut self) {
@@ -1281,6 +1308,7 @@ impl App {
         }
         if self.leaving {
             self.leaving = !esc;
+        } else if self.setup_open() {
         } else if self.tour.is_some() {
             if esc || prev != next {
                 self.turn_tour(next && !esc);
@@ -1657,6 +1685,9 @@ impl App {
         }
         self.show_sheet(&ctx);
         self.ask_to_leave(&ctx);
+        if self.tour.is_none() {
+            self.show_notes(&ctx);
+        }
         self.draw_opening(top);
         self.draw_toasts(top);
         self.announce(&ctx);
@@ -1871,7 +1902,14 @@ impl eframe::App for App {
             self.two_screens(ui, screen);
             return;
         }
-        if self.atelier.is_some() {
+        if self.setup_open() || self.atelier.is_some() {
+            #[cfg(windows)]
+            if self.setup.is_some() {
+                self.setup_screen(ui, screen);
+            } else {
+                self.atelier_screen(ui, screen);
+            }
+            #[cfg(not(windows))]
             self.atelier_screen(ui, screen);
             self.draw_toasts(screen);
             self.announce(&ctx);
@@ -1893,6 +1931,9 @@ impl eframe::App for App {
         self.tour_overlay(ui, screen);
         self.show_sheet(&ctx);
         self.ask_to_leave(&ctx);
+        if self.tour.is_none() {
+            self.show_notes(&ctx);
+        }
         self.draw_opening(screen);
         self.draw_toasts(screen);
         self.announce(&ctx);
@@ -2011,6 +2052,14 @@ fn fonts(ctx: &Context) {
 fn main() -> eframe::Result {
     langue::follow();
     let dir = library::data_dir();
+    let args: Vec<String> = std::env::args().collect();
+    #[cfg(windows)]
+    if args.get(1).is_some_and(|a| a == install::UNINSTALL) {
+        install::uninstall();
+        return Ok(());
+    }
+    // Lancé avec Windows : la fenêtre attend, cachée, qu'on clique sur l'icône près de l'horloge.
+    let hidden = cfg!(windows) && args.get(1).is_some_and(|a| a == "--demarrage");
     #[cfg(windows)]
     if let [_, flag, pid] = &std::env::args().collect::<Vec<_>>()[..]
         && flag == updating::AFTER
@@ -2024,7 +2073,7 @@ fn main() -> eframe::Result {
     let options = eframe::NativeOptions {
         #[cfg(target_os = "android")]
         android_app: android::app(),
-        viewport: egui::ViewportBuilder::default().with_title("Decompii").with_icon(icon).with_inner_size([1280.0, 720.0]).with_min_inner_size([720.0, 440.0]),
+        viewport: egui::ViewportBuilder::default().with_title("Decompii").with_icon(icon).with_inner_size([1280.0, 720.0]).with_min_inner_size([720.0, 440.0]).with_visible(!hidden),
         ..Default::default()
     };
     let result = eframe::run_native(
@@ -2038,6 +2087,11 @@ fn main() -> eframe::Result {
             if let Some(get) = &cc.get_proc_address {
                 // SAFETY: eframe vient de rendre le contexte de la fenêtre actif dans ce fil, et les noms finissent par zéro.
                 app.camera = covers::Camera::new(|| unsafe { eframe::glow::Context::from_loader_function_cstr(|name| get(name)) });
+            }
+            app.hidden = hidden;
+            if hidden {
+                // eframe montre la fenêtre après sa première image, quoi que dise `with_visible`.
+                cc.egui_ctx.send_viewport_cmd(egui::ViewportCommand::Visible(false));
             }
             #[cfg(windows)]
             {
