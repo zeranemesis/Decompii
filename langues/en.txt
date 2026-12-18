@@ -552,3 +552,14 @@ Silence
 Open the jukebox
 No games played yet
 of {0}  ·  RetroAchievements
+Hi! I'm Deco. Welcome to Decompii! Want a tour?
+Here, your 3DS games aren't emulated: they're recompiled to run directly on this console. Smoother, and easier on the battery!
+Here, your 3DS and GameCube games aren't emulated: they're recompiled to run directly on your PC. The engines that do it are installed here, just once.
+In Games, your whole collection is waiting, with covers and animated banners. Arrange it however you like!
+In Music, listen to your games' tracks, and pick the ones that play in the menus.
+In Friends, swap codes with your friends to see each other online, chat and invite each other to play.
+In Settings, change the colours, the background, the home widgets and your controller's buttons.
+One last thing: you need a face to play with your friends. Let's create your Mii!
+Skip
+A: continue  ·  LB / RB: page
+Enter: continue  ·  PgUp / PgDn: page

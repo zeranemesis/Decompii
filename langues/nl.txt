@@ -552,3 +552,14 @@ Stilte
 Jukebox openen
 Nog niets gespeeld
 van {0}  ·  RetroAchievements
+Hoi! Ik ben Deco. Welkom bij Decompii! Zal ik je rondleiden?
+Hier worden je 3DS-games niet geëmuleerd: ze worden opnieuw gecompileerd om direct op deze console te draaien. Vloeiender, en zuiniger met de batterij!
+Hier worden je 3DS- en GameCube-games niet geëmuleerd: ze worden opnieuw gecompileerd om direct op je pc te draaien. De engines die dat doen installeer je hier, één keer.
+In Games wacht je hele collectie, met hoesjes en bewegende banners. Rangschik ze zoals je wilt!
+In Muziek luister je naar de nummers van je games en kies je welke in de menu's spelen.
+In Vrienden wissel je codes met je vrienden om elkaar online te zien, te schrijven en uit te nodigen om te spelen.
+In Instellingen verander je de kleuren, de achtergrond, de widgets van het startscherm en de knoppen van je controller.
+Nog één ding: je hebt een gezicht nodig om met je vrienden te spelen. Laten we je Mii maken!
+Overslaan
+A: verder  ·  LB / RB: pagina
+Enter: verder  ·  PgUp / PgDn: pagina

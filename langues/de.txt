@@ -552,3 +552,14 @@ Stille
 Jukebox öffnen
 Noch nichts gespielt
 von {0}  ·  RetroAchievements
+Hallo! Ich bin Deco. Willkommen bei Decompii! Soll ich dich herumführen?
+Hier werden deine 3DS-Spiele nicht emuliert: Sie werden neu kompiliert und laufen direkt auf dieser Konsole. Flüssiger und akkuschonender!
+Hier werden deine 3DS- und GameCube-Spiele nicht emuliert: Sie werden neu kompiliert und laufen direkt auf deinem PC. Die Engines dafür installierst du hier, nur einmal.
+In Spiele wartet deine ganze Sammlung, mit Covern und animierten Bannern. Ordne sie, wie du willst!
+In Musik hörst du die Stücke deiner Spiele und wählst die, die in den Menüs laufen.
+In Freunde tauschst du Codes mit deinen Freunden, um euch online zu sehen, zu schreiben und zum Spielen einzuladen.
+In Einstellungen änderst du Farben, Hintergrund, die Widgets der Startseite und die Tasten deines Controllers.
+Eine Sache noch: Du brauchst ein Gesicht, um mit deinen Freunden zu spielen. Lass uns deinen Mii erstellen!
+Überspringen
+A: weiter  ·  LB / RB: Seite
+Enter: weiter  ·  Bild↑ / Bild↓: Seite

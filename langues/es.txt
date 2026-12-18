@@ -552,3 +552,14 @@ Silencio
 Abrir la gramola
 Aún no has jugado
 de {0}  ·  RetroAchievements
+¡Hola! Soy Deco. ¡Bienvenido a Decompii! ¿Te enseño todo?
+Aquí tus juegos de 3DS no se emulan: se recompilan para funcionar directamente en esta consola. ¡Más fluidos y gastan menos batería!
+Aquí tus juegos de 3DS y GameCube no se emulan: se recompilan para funcionar directamente en tu PC. Los motores que lo hacen se instalan aquí, una sola vez.
+En Juegos te espera toda tu colección, con portadas y banners animados. ¡Ordénala como quieras!
+En Música, escucha las canciones de tus juegos y elige las que suenan en los menús.
+En Amigos, intercambia tu código con tus amigos para veros en línea, escribiros e invitaros a jugar.
+En Ajustes, cambia los colores, el fondo, los widgets del inicio y los botones de tu mando.
+Una última cosa: necesitas una cara para jugar con tus amigos. ¡Creemos tu Mii!
+Saltar
+A: continuar  ·  LB / RB: página
+Intro: continuar  ·  RePág / AvPág: página

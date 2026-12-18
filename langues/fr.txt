@@ -552,3 +552,14 @@ Silence
 Ouvrir le juke-box
 Aucune partie pour l'instant
 sur {0}  ·  RetroAchievements
+Salut ! Moi, c'est Deco. Bienvenue dans Decompii ! Je te fais visiter ?
+Ici, tes jeux 3DS ne sont pas émulés : ils sont recompilés pour tourner directement sur cette console. Plus fluides, et plus économes en batterie !
+Ici, tes jeux 3DS et GameCube ne sont pas émulés : ils sont recompilés pour tourner directement sur ton PC. Les moteurs qui font ça s'installent ici, une seule fois.
+Dans Jeux, toute ta collection t'attend, avec ses jaquettes et ses bannières animées. Range-la comme tu veux !
+Dans Musique, écoute les morceaux de tes jeux, et choisis ceux qui accompagnent les menus.
+Dans Amis, échange ton code avec tes amis pour vous voir en ligne, vous écrire et vous inviter à jouer.
+Dans Réglages, change les couleurs, le fond, les widgets de l'accueil et les boutons de ta manette.
+Dernière chose : il te faut un visage pour jouer avec tes amis. Créons ton Mii !
+Passer
+A : continuer  ·  LB / RB : page
+Entrée : continuer  ·  PgUp / PgDn : page

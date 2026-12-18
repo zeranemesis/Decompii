@@ -19,6 +19,11 @@ pub enum Cue {
     Back,
     Tab,
     Message,
+    /// Deco : une syllabe de sa voix (0 à 6, du grave à l'aigu), une bulle qui s'ouvre, un pas, un atterrissage.
+    Voice(u8),
+    Pop,
+    Step,
+    Land,
     /// Le boîtier s'ouvre, puis la carte s'enclenche (`card`) ou le disque descend et se met à tourner.
     Case { card: bool },
     /// L'air que la bannière d'un jeu joue ; il remplace le précédent.
@@ -120,6 +125,28 @@ fn render(cue: Cue) -> Vec<f32> {
         Cue::Press => [(0.0, 784.0), (0.055, 1175.0)].iter().for_each(|&(t, f)| note(&mut out, t, f, 0.05, 0.13)),
         Cue::Back => [(0.0, 784.0), (0.055, 523.0)].iter().for_each(|&(t, f)| note(&mut out, t, f, 0.045, 0.12)),
         Cue::Tab => [(0.0, 659.0), (0.0, 988.0)].iter().for_each(|&(t, f)| note(&mut out, t, f, 0.035, 0.08)),
+        Cue::Voice(n) => {
+            // Une syllabe de dessin animé : une note qui glisse vers le bas, avec un peu de nasillard.
+            let base = 340.0 * 2f32.powf([0.0, 2.0, 4.0, 7.0, 9.0, 12.0, 14.0][n.min(6) as usize] / 12.0);
+            let mut phase = 0.0;
+            mix(&mut out, 0.0, 0.075, |t| {
+                phase += base * (1.0 - t * 2.2) / RATE as f32;
+                let v = (phase * TAU).sin() + 0.45 * (phase * 2.0 * TAU).sin() + 0.25 * (phase * 3.0 * TAU).sin().signum();
+                0.075 * v * (1.0 - t / 0.075)
+            });
+        }
+        Cue::Pop => {
+            let mut phase = 0.0;
+            mix(&mut out, 0.0, 0.07, |t| {
+                phase += (500.0 + 9000.0 * t) / RATE as f32;
+                0.16 * (phase * TAU).sin() * (-t / 0.03).exp()
+            });
+        }
+        Cue::Step => clack(&mut out, 0.0, 0.42, 0.07),
+        Cue::Land => {
+            mix(&mut out, 0.0, 0.14, |t| 0.3 * (t * 110.0 * TAU).sin() * (-t / 0.04).exp());
+            clack(&mut out, 0.0, 0.6, 0.12);
+        }
         Cue::Message => [(0.0, 784.0), (0.1, 988.0), (0.2, 1319.0)].iter().for_each(|&(t, f)| note(&mut out, t, f, 0.14, 0.13)),
         Cue::Case { card } => {
             // Le fermoir cède, le volet tourne et se pose à plat.
@@ -156,7 +183,7 @@ mod tests {
 
     #[test]
     fn every_sound_is_heard_without_clipping() {
-        for cue in [Cue::Move, Cue::Press, Cue::Back, Cue::Tab, Cue::Message, Cue::Case { card: true }, Cue::Case { card: false }] {
+        for cue in [Cue::Move, Cue::Press, Cue::Back, Cue::Tab, Cue::Message, Cue::Voice(0), Cue::Voice(6), Cue::Pop, Cue::Step, Cue::Land, Cue::Case { card: true }, Cue::Case { card: false }] {
             let sound = render(cue.clone());
             let top = loudest(&sound);
             assert!(sound.iter().all(|v| v.is_finite()) && top > 0.04 && top < 0.9, "{cue:?} : {top}");

@@ -42,6 +42,7 @@ mod tray;
 mod ui;
 mod updating;
 mod widgets;
+mod guide;
 #[cfg(windows)]
 mod window;
 
@@ -262,6 +263,8 @@ struct App {
     speaker: Sender<sounds::Cue>,
     /// Le son que cette image réclame, et quand le dernier est parti.
     cue: Option<sounds::Cue>,
+    /// La visite de Deco, au premier démarrage.
+    tour: Option<guide::Tour>,
     sounded: Instant,
     /// Où étaient l'onglet et le curseur à l'image d'avant.
     heard: (Tab, Option<Id>),
@@ -398,6 +401,7 @@ impl App {
             touched: None,
             opened_from: None,
             opening: None,
+            tour: None,
             speaker: sounds::speaker(),
             cue: None,
             sounded: Instant::now(),
@@ -457,7 +461,7 @@ impl App {
         app.follow_updates();
         app.tray = tray::Tray::new(&app.dir, app.remote());
         if !app.cfg.welcomed {
-            app.open_atelier(true);
+            app.tour = Some(guide::Tour::new());
         }
         app.tell_friends();
         #[cfg(target_os = "android")]
@@ -1277,6 +1281,10 @@ impl App {
         }
         if self.leaving {
             self.leaving = !esc;
+        } else if self.tour.is_some() {
+            if esc || prev != next {
+                self.turn_tour(next && !esc);
+            }
         } else if self.atelier.is_some() {
             if esc {
                 self.leave_atelier();
@@ -1496,6 +1504,14 @@ impl App {
         ui::text(ui.painter(), pill.center(), Align2::CENTER_CENTER, &self.title(), 17.0, true, self.ux.pal.text, pill.width() - 34.0);
     }
 
+    /// La case d'un menu dans le dock.
+    pub fn dock_cell(&self, screen: Rect, tab: Tab) -> Option<Rect> {
+        let (tabs, wide) = (tabs(), if self.dual { 112.0 } else { 80.0 });
+        let i = tabs.iter().position(|t| t.0 == tab)?;
+        let bar = Rect::from_center_size(pos2(screen.center().x, screen.bottom() - 49.0), vec2(tabs.len() as f32 * wide + 32.0, if self.dual { 84.0 } else { 76.0 }));
+        Some(Rect::from_center_size(pos2(bar.left() + 16.0 + (i as f32 + 0.5) * wide, bar.center().y), vec2(wide - if self.dual { 12.0 } else { 4.0 }, 64.0)))
+    }
+
     fn dock(&mut self, ui: &Ui, screen: Rect) {
         let pal = self.ux.pal;
         let (tabs, wide) = (tabs(), if self.dual { 112.0 } else { 80.0 });
@@ -1507,8 +1523,8 @@ impl App {
             ui.painter().rect_filled(chip, 7.0, pal.text);
             ui::text(ui.painter(), chip.center(), Align2::CENTER_CENTER, name, 11.0, true, pal.bg[0], 42.0);
         }
-        for (i, (tab, icon, name, short, color)) in tabs.into_iter().enumerate() {
-            let cell = Rect::from_center_size(pos2(bar.left() + 16.0 + (i as f32 + 0.5) * wide, bar.center().y), vec2(wide - if self.dual { 12.0 } else { 4.0 }, 64.0));
+        for (tab, icon, name, short, color) in tabs {
+            let Some(cell) = self.dock_cell(screen, tab) else { continue };
             let resp = self.ux.hit(ui, cell, Id::unique(("dock", name)), name);
             let active = tab == self.tab;
             let ink = pal.ink(color);
@@ -1606,7 +1622,7 @@ impl App {
             self.base = self.tab;
         }
         let menu = self.atelier.is_some() || !main(self.tab);
-        self.ux.fenced = menu || self.sheet.is_some() || self.leaving;
+        self.ux.fenced = menu || self.sheet.is_some() || self.leaving || self.tour.is_some();
         let real = std::mem::replace(&mut self.tab, self.base);
         self.screen(ui, Rect::from_min_max(screen.min + vec2(24.0, 18.0), screen.max - vec2(24.0, 100.0)));
         // Un jeu touché en bas ferme le menu du haut : sa fiche prend la place.
@@ -1615,6 +1631,9 @@ impl App {
         }
         self.dock(ui, screen);
         self.ux.fenced = false;
+        if self.tour.is_some() {
+            self.tour_overlay(ui, screen);
+        }
 
         let mut above = ui.new_child(egui::UiBuilder::new().max_rect(top));
         above.set_clip_rect(top);
@@ -1861,6 +1880,8 @@ impl eframe::App for App {
             self.pace(&ctx);
             return;
         }
+        // Pendant la visite, l'interface se montre sans réagir : seul Deco a la main.
+        self.ux.fenced = self.tour.is_some();
         // Le curseur arrive sur l'écran, pas sur la barre du haut dessinée avant lui.
         self.top_bar(ui, screen);
         self.ux.first = None;
@@ -1868,6 +1889,8 @@ impl eframe::App for App {
         self.screen(ui, area);
         self.dock(ui, screen);
         self.title_pill(ui, screen);
+        self.ux.fenced = false;
+        self.tour_overlay(ui, screen);
         self.show_sheet(&ctx);
         self.ask_to_leave(&ctx);
         self.draw_opening(screen);
