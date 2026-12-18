@@ -385,8 +385,12 @@ impl App {
                 } else {
                     tr!("Tes jeux 3DS et GameCube recompilés pour ton PC, sans émulateur. Dépose tes copies dans le dossier Jeux de Decompii, ou ajoute le tien.")
                 };
-                paragraph(p, title.left_bottom() + vec2(0.0, 6.0), body, 15.0, false, pal.muted, rect.width() - 24.0, 3);
                 let at = Rect::from_min_size(rect.left_bottom() + vec2(4.0, -42.0), vec2(230.0, 40.0));
+                // Plus petit si la traduction est longue : le texte s'arrête au-dessus du bouton.
+                let start = title.left_bottom() + vec2(0.0, 6.0);
+                let fits = |size: f32| paragraph(p, start, body, size, false, Color32::TRANSPARENT, rect.width() - 24.0, 4).bottom() <= at.top() - 6.0;
+                let size = [15.0, 14.0, 13.0].into_iter().find(|&s| fits(s)).unwrap_or(12.0);
+                paragraph(p, start, body, size, false, pal.muted, rect.width() - 24.0, 4);
                 #[cfg(target_os = "android")]
                 if games.is_empty() {
                     if self.ux.button(ui, at, Id::unique("ouvrir jeux"), tr!("Ajouter des jeux"), Kind::Primary) {
@@ -521,7 +525,10 @@ impl App {
             _ => {
                 gradient(p, r, radius, [color.lerp_to_gamma(Color32::WHITE, 0.14), color.lerp_to_gamma(Color32::BLACK, 0.34)]);
                 let size = (r.height() * 0.115).clamp(14.0, 26.0);
-                paragraph(p, r.min + vec2(13.0, r.height() * 0.28), &game.title, size, true, Color32::WHITE, r.width() - 24.0, 4);
+                // Une vignette trop petite reste sans titre : il ne tiendrait pas.
+                if r.width() >= 90.0 {
+                    paragraph(p, r.min + vec2(13.0, r.height() * 0.28), &game.title, size, true, Color32::WHITE, r.width() - 24.0, 4);
+                }
                 Wall { blur: None, accent: color }
             }
         }

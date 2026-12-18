@@ -389,7 +389,7 @@ pub fn text(p: &Painter, pos: Pos2, anchor: Align2, s: &str, size: f32, bold: bo
     };
     // Une traduction peut être plus longue que le français : plus petite avant d'être coupée.
     let mut galley = shape(size);
-    for less in [0.9, 0.8] {
+    for less in [0.9, 0.8, 0.7] {
         if galley.elided {
             galley = shape(size * less);
         }
