@@ -9,11 +9,16 @@ Decompii ne contient ni jeu ni BIOS : il te faut tes propres copies.
 
 ## Démarrer
 
-Télécharge `Decompii-windows-x64.zip` dans les [Releases](https://github.com/zeranemesis/Decompii/releases), décompresse-le et
-lance `decompii.exe` (Windows 10 ou 11, 64 bits). L'exécutable n'est pas signé : Windows peut demander une confirmation.
+Télécharge `Decompii-installation-x64.exe` dans les [Releases](https://github.com/zeranemesis/Decompii/releases) et lance-le
+(Windows 10 ou 11, 64 bits). L'exécutable n'est pas signé : Windows peut demander une confirmation. Il propose de s'installer
+pour toi seul, sans droits d'administrateur, dans `%LOCALAPPDATA%\Programs\Decompii` : menu Démarrer, raccourci sur le bureau
+si tu veux, et désinstallation depuis **Paramètres → Applications** de Windows. Une case le lance aussi **au démarrage de
+Windows**, caché près de l'horloge ; elle se change ensuite dans **Réglages → Lancer au démarrage de Windows**. Tu peux aussi
+continuer sans installer : `Decompii-windows-x64.zip` contient le même programme, à poser où tu veux.
 
 Ensuite il se met à jour tout seul : la nouvelle version, vérifiée par son empreinte, s'ouvre au démarrage suivant ou tout de
-suite avec **Moteurs → Redémarrer**. Garde-le dans un dossier à toi, pas dans `Program Files`, où il n'a pas le droit d'écrire.
+suite avec **Moteurs → Redémarrer**, et ses nouveautés s'affichent une fois. Sans installation, garde-le dans un dossier à toi,
+pas dans `Program Files`, où il n'a pas le droit d'écrire.
 
 Pour le compiler toi-même : `cargo run --release`.
 
