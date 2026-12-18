@@ -528,3 +528,27 @@ Choisis une action, puis appuie sur le bouton de la manette. La croix et le stic
 Appuie sur un bouton…
 Batterie faible ({0} %)
 J{0}
+Widgets
+Horloge
+Batteries
+Temps de jeu
+Succès
+lundi
+mardi
+mercredi
+jeudi
+vendredi
+samedi
+dimanche
+Aucune batterie à afficher
+Appareil
+En pause  ·  appuie pour reprendre
+Appuie pour mettre en pause
+Rien en cours  ·  ouvrir le juke-box
+Le plus joué : {0} ({1})
+succès RetroAchievements
+Personne en ligne
+en ligne
+Espace libre inconnu
+{0} Go libres
+sur {0} Go, disque {1}

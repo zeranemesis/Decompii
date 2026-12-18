@@ -41,6 +41,7 @@ mod synth;
 mod tray;
 mod ui;
 mod updating;
+mod widgets;
 #[cfg(windows)]
 mod window;
 

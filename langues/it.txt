@@ -528,3 +528,27 @@ Scegli un'azione, poi premi il tasto del controller. Croce e stick servono sempr
 Premi un tasto…
 Batteria scarica ({0}%)
 G{0}
+Widget
+Orologio
+Batterie
+Tempo di gioco
+Obiettivi
+lunedì
+martedì
+mercoledì
+giovedì
+venerdì
+sabato
+domenica
+Nessuna batteria da mostrare
+Dispositivo
+In pausa  ·  premi per riprendere
+Premi per mettere in pausa
+Niente in riproduzione  ·  apri il jukebox
+Più giocato: {0} ({1})
+obiettivi RetroAchievements
+Nessuno online
+online
+Spazio libero sconosciuto
+{0} GB liberi
+su {0} GB, disco {1}

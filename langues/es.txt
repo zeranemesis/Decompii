@@ -528,3 +528,27 @@ Elige una acción y pulsa el botón del mando. La cruceta y el stick siempre sir
 Pulsa un botón…
 Batería baja ({0} %)
 J{0}
+Widgets
+Reloj
+Baterías
+Tiempo de juego
+Logros
+lunes
+martes
+miércoles
+jueves
+viernes
+sábado
+domingo
+Ninguna batería que mostrar
+Dispositivo
+En pausa  ·  pulsa para reanudar
+Pulsa para pausar
+Nada sonando  ·  abrir la gramola
+Más jugado: {0} ({1})
+logros de RetroAchievements
+Nadie en línea
+en línea
+Espacio libre desconocido
+{0} GB libres
+de {0} GB, disco {1}

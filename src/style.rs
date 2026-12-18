@@ -50,11 +50,13 @@ pub struct Style {
     pub sounds: bool,
     /// Les musiques choisies tournent dans les menus.
     pub music: bool,
+    /// Les widgets montrés sur l'accueil (voir `widgets::WIDGETS`).
+    pub widgets: Vec<String>,
 }
 
 impl Default for Style {
     fn default() -> Style {
-        Style { follow: false, colors: 0, back: Back::Cover, waves: true, covers: 6, consoles: true, big_picture: true, recent: true, favourites: true, order: vec![], case: true, sounds: true, music: true }
+        Style { follow: false, colors: 0, back: Back::Cover, waves: true, covers: 6, consoles: true, big_picture: true, recent: true, favourites: true, order: vec![], case: true, sounds: true, music: true, widgets: crate::widgets::default() }
     }
 }
 
@@ -224,6 +226,17 @@ impl App {
         if self.ux.button(ui, slot(at, 4), Id::unique("ranger"), tr!("Ranger"), Kind::Plain) {
             self.switch(if self.cfg.big_picture { Tab::Games } else { Tab::Home });
             self.toggle_arranging();
+        }
+
+        // Deux rangées de boutons : sept widgets ne tiennent pas sur une.
+        for (line, chunk) in crate::widgets::WIDGETS.chunks(4).enumerate() {
+            let at = row(ui, if line == 0 { tr!("Widgets") } else { "" });
+            for (i, (id, name)) in chunk.iter().enumerate() {
+                let on = self.cfg.style.widgets.iter().any(|w| w == id);
+                if self.ux.button(ui, slot(at, i), Id::unique(("widget", *id)), crate::langue::t(name), kind(on)) {
+                    if on { self.cfg.style.widgets.retain(|w| w != id) } else { self.cfg.style.widgets.push(id.to_string()) }
+                }
+            }
         }
 
         let at = row(ui, tr!("Ambiance"));

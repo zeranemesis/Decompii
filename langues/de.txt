@@ -528,3 +528,27 @@ Wähle eine Aktion und drücke dann die Controller-Taste. Steuerkreuz und Stick 
 Drücke eine Taste…
 Akku schwach ({0} %)
 S{0}
+Widgets
+Uhr
+Akkus
+Spielzeit
+Erfolge
+Montag
+Dienstag
+Mittwoch
+Donnerstag
+Freitag
+Samstag
+Sonntag
+Kein Akku anzuzeigen
+Gerät
+Pausiert  ·  drücken zum Fortsetzen
+Drücken zum Pausieren
+Nichts läuft  ·  Jukebox öffnen
+Am meisten gespielt: {0} ({1})
+RetroAchievements-Erfolge
+Niemand online
+online
+Freier Speicher unbekannt
+{0} GB frei
+von {0} GB, Laufwerk {1}

@@ -31,6 +31,7 @@ pub enum Cell {
     BigPicture,
     ToEngines,
     Update(&'static Engine, String),
+    Widget(&'static str),
     Console(&'static Engine, usize),
     Game(usize),
     /// Un favori de l'accueil, qui peut aussi être dans les récents.
@@ -46,6 +47,7 @@ impl Cell {
     fn span(&self) -> usize {
         match self {
             Cell::Resume(_) | Cell::Welcome => 3,
+            Cell::Widget(_) => 2,
             _ => 1,
         }
     }
@@ -230,8 +232,9 @@ impl App {
         let cells = self.tidy(cells, games);
         let others = recent.into_iter().skip(1).filter(|_| style.recent).map(Cell::Game).collect();
         let liked = (0..games.len()).filter(|&i| style.favourites && self.cfg.favourites.contains(&games[i].key)).map(Cell::Liked).collect();
-        let [tiles, recents, favourites] = arrange::PARTS;
-        let mut parts = [(tiles, tr!("Consoles et raccourcis"), cells), (recents, tr!("Joués récemment"), others), (favourites, tr!("Favoris"), self.tidy(liked, games))];
+        let [tiles, recents, favourites, widgets] = arrange::PARTS;
+        let chosen = crate::widgets::WIDGETS.iter().filter(|w| style.widgets.iter().any(|c| c == w.0)).map(|w| Cell::Widget(w.0)).collect();
+        let mut parts = [(tiles, tr!("Consoles et raccourcis"), cells), (widgets, tr!("Widgets"), self.tidy(chosen, games)), (recents, tr!("Joués récemment"), others), (favourites, tr!("Favoris"), self.tidy(liked, games))];
         let rank = ranks(&style.order);
         parts.sort_by_key(|(part, ..)| rank(part));
         // Les tuiles n'ont besoin d'un titre que pour être déplacées.
@@ -353,6 +356,7 @@ impl App {
                 self.ux.first = first;
             }
             Cell::Resume(i) => self.resume_tile(ui, rect, &games[i]),
+            Cell::Widget(id) => self.widget_tile(ui, rect, games, id),
             Cell::Title(title) => {
                 text(ui.painter(), rect.left_center() + vec2(4.0, 0.0), Align2::LEFT_CENTER, &title, 17.0, true, self.ux.pal.text, rect.width());
             }
@@ -440,7 +444,7 @@ impl App {
     }
 
     /// Socle commun des tuiles. Rend le rectangle à peindre, le clic et le focus.
-    fn tile(&mut self, ui: &Ui, rect: Rect, id: Id, label: &str) -> (Rect, bool, bool) {
+    pub fn tile(&mut self, ui: &Ui, rect: Rect, id: Id, label: &str) -> (Rect, bool, bool) {
         let resp = self.ux.hit(ui, rect, id, label);
         let grow = ui.ctx().animate_bool_with_time(id.with("taille"), resp.has_focus(), 0.14) * 4.0;
         let press = if resp.is_pointer_button_down_on() { 4.0 } else { 0.0 };

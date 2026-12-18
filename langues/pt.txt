@@ -528,3 +528,27 @@ Escolhe uma ação e carrega no botão do comando. A cruz e o stick servem sempr
 Carrega num botão…
 Bateria fraca ({0}%)
 J{0}
+Widgets
+Relógio
+Baterias
+Tempo de jogo
+Conquistas
+segunda-feira
+terça-feira
+quarta-feira
+quinta-feira
+sexta-feira
+sábado
+domingo
+Nenhuma bateria para mostrar
+Aparelho
+Em pausa  ·  carrega para retomar
+Carrega para pausar
+Nada a tocar  ·  abrir a jukebox
+Mais jogado: {0} ({1})
+conquistas RetroAchievements
+Ninguém online
+online
+Espaço livre desconhecido
+{0} GB livres
+de {0} GB, disco {1}

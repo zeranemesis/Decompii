@@ -281,6 +281,18 @@ impl App {
         }
     }
 
+    /// Pause, ou reprise, du morceau en cours.
+    pub fn toggle_music(&mut self) {
+        let Some(player) = &self.jukebox.player else { return };
+        let paused = player.is_paused();
+        if paused { player.play() } else { player.pause() }
+        self.follow_player(paused);
+    }
+
+    pub fn music_paused(&self) -> bool {
+        self.jukebox.player.as_ref().is_some_and(|p| p.is_paused())
+    }
+
     /// Le morceau en cours, pour le coin de l'écran.
     pub fn now_playing(&self) -> Option<String> {
         let place = self.jukebox.now.as_ref()?;
@@ -480,9 +492,8 @@ impl App {
         if pressed[0] && let Some(last) = self.jukebox.past.pop() {
             self.play(last);
         }
-        if pressed[1] && let Some(player) = &self.jukebox.player {
-            if paused { player.play() } else { player.pause() }
-            self.follow_player(paused);
+        if pressed[1] {
+            self.toggle_music();
         }
         if pressed[2] {
             self.next_song();

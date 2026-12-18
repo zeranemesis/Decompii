@@ -528,3 +528,27 @@ Pick an action, then press the controller button. The D-pad and stick always mov
 Press a button…
 Low battery ({0}%)
 P{0}
+Widgets
+Clock
+Batteries
+Play time
+Achievements
+Monday
+Tuesday
+Wednesday
+Thursday
+Friday
+Saturday
+Sunday
+No battery to show
+Device
+Paused  ·  press to resume
+Press to pause
+Nothing playing  ·  open the jukebox
+Most played: {0} ({1})
+RetroAchievements achievements
+Nobody online
+online
+Free space unknown
+{0} GB free
+of {0} GB, drive {1}

@@ -8,7 +8,7 @@ use eframe::egui::{Id, Rect, Ui, Vec2, vec2};
 use std::collections::HashMap;
 
 /// Les rubriques de l'accueil, dans leur ordre d'origine.
-pub const PARTS: [&str; 3] = ["partie:tuiles", "partie:recents", "partie:favoris"];
+pub const PARTS: [&str; 4] = ["partie:tuiles", "partie:recents", "partie:favoris", "partie:widgets"];
 
 /// Le mode rangement est ouvert.
 #[derive(Default)]
