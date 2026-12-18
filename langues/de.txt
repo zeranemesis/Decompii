@@ -594,3 +594,18 @@ Erlaube Decompii, Apps zu installieren, und tippe dann erneut auf Installieren
 Decompii {0} ist heruntergeladen: Es wird installiert, sobald kein Spiel offen ist
 Version {0} ist heruntergeladen: Android fragt nach deiner Zustimmung. Deine Spiele bleiben.
 Keine Version für Android veröffentlicht
+Drücke die Tasten: Sie leuchten auf und tun sonst nichts. Start + Select zusammen oder Esc zum Beenden.
+Schließe einen Controller an
+Xbox-Controller
+PlayStation-Controller
+Nintendo-Controller
+Anderer Controller
+Keine Taste gedrückt
+Gedrückt: {0}
+Linker Stick
+Rechter Stick
+Tasten testen
+Oben
+Unten
+Links
+Rechts

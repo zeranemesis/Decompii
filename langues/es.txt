@@ -594,3 +594,18 @@ Permite que Decompii instale aplicaciones y vuelve a tocar Instalar
 Decompii {0} está descargado: se instala en cuanto no haya ningún juego abierto
 La versión {0} está descargada: Android pide tu permiso para instalarla. Tus juegos se quedan.
 Ninguna versión publicada para Android
+Pulsa los botones: se iluminan y no hacen nada más. Start + Select a la vez, o Esc, para terminar.
+Conecta un mando
+Mando Xbox
+Mando PlayStation
+Mando Nintendo
+Otro mando
+Ningún botón pulsado
+Pulsado: {0}
+Stick izquierdo
+Stick derecho
+Probar los botones
+Arriba
+Abajo
+Izquierda
+Derecha

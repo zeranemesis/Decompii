@@ -28,6 +28,8 @@ mod musyx;
 mod notice;
 mod opening;
 mod pad;
+#[cfg(not(target_os = "android"))]
+mod padview;
 mod places;
 mod screens;
 mod sheet;
@@ -1159,6 +1161,7 @@ impl App {
         }
         (self.tab, self.console, self.sheet, self.mods) = (tab, None, None, None);
         (self.confirm, self.chat, self.styling, self.placing, self.reading, self.mapping) = (None, None, false, false, false, false);
+        self.pad.testing = false;
         self.pad.waiting = None;
         if tab != Tab::Games {
             self.search.clear();
@@ -1196,7 +1199,7 @@ impl App {
             } else {
                 self.ux.refocus = Some(Id::unique(("jeu", &page.game.key)));
             }
-        } else if self.close_album() || self.close_chat() || self.close_style() || self.close_places() || self.close_news() || self.close_notes() {
+        } else if std::mem::take(&mut self.pad.testing) || self.close_album() || self.close_chat() || self.close_style() || self.close_places() || self.close_news() || self.close_notes() {
         } else if self.tab == Tab::Games && !self.search.is_empty() {
             self.search.clear();
         } else if let Some(console) = self.console.take() {

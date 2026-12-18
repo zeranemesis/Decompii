@@ -594,3 +594,18 @@ Decompii {0} 新功能
 Decompii {0} 已下載：沒有開啟遊戲時就會安裝
 版本 {0} 已下載：Android 會請你同意安裝。你的遊戲會保留。
 沒有發布 Android 版本
+按下按鍵會亮起，不會做其他事。同時按 Start + Select 或按 Esc 結束。
+請連接手把
+Xbox 手把
+PlayStation 手把
+Nintendo 手把
+其他手把
+沒有按下按鍵
+按下：{0}
+左搖桿
+右搖桿
+測試按鍵
+上
+下
+左
+右

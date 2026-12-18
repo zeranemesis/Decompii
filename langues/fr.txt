@@ -594,3 +594,18 @@ Autorise Decompii à installer des applications, puis touche à nouveau Installe
 Decompii {0} est téléchargé : il s'installe dès qu'aucun jeu n'est ouvert
 La version {0} est téléchargée : Android demande ton accord pour l'installer. Tes jeux restent.
 Aucune version publiée pour Android
+Appuie sur les boutons : ils s'allument et ne font rien d'autre. Start + Select ensemble, ou Échap, pour finir.
+Branche une manette
+Manette Xbox
+Manette PlayStation
+Manette Nintendo
+Autre manette
+Aucun bouton appuyé
+Appuyé : {0}
+Stick gauche
+Stick droit
+Tester les boutons
+Haut
+Bas
+Gauche
+Droite

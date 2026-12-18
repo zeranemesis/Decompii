@@ -594,3 +594,18 @@ Consenti a Decompii di installare app, poi tocca di nuovo Installa
 Decompii {0} è scaricato: si installa appena nessun gioco è aperto
 La versione {0} è scaricata: Android chiede il tuo consenso per installarla. I giochi restano.
 Nessuna versione pubblicata per Android
+Premi i tasti: si illuminano e non fanno altro. Start + Select insieme, o Esc, per finire.
+Collega un controller
+Controller Xbox
+Controller PlayStation
+Controller Nintendo
+Altro controller
+Nessun tasto premuto
+Premuto: {0}
+Stick sinistro
+Stick destro
+Prova i tasti
+Su
+Giù
+Sinistra
+Destra

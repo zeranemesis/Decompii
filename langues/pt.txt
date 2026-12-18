@@ -594,3 +594,18 @@ Permite que o Decompii instale aplicações e toca de novo em Instalar
 O Decompii {0} foi transferido: instala-se assim que nenhum jogo estiver aberto
 A versão {0} foi transferida: o Android pede a tua autorização para a instalar. Os jogos ficam.
 Nenhuma versão publicada para Android
+Carrega nos botões: acendem-se e não fazem mais nada. Start + Select juntos, ou Esc, para terminar.
+Liga um comando
+Comando Xbox
+Comando PlayStation
+Comando Nintendo
+Outro comando
+Nenhum botão premido
+Premido: {0}
+Analógico esquerdo
+Analógico direito
+Testar os botões
+Cima
+Baixo
+Esquerda
+Direita

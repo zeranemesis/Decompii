@@ -431,7 +431,7 @@ pub fn paragraph(p: &Painter, pos: Pos2, s: &str, size: f32, bold: bool, color: 
     rect
 }
 
-fn font(size: f32, bold: bool) -> FontId {
+pub fn font(size: f32, bold: bool) -> FontId {
     FontId::new(size, if bold { FontFamily::Name("bold".into()) } else { FontFamily::Proportional })
 }
 

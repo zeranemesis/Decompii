@@ -1014,8 +1014,61 @@ impl App {
     }
 
     /// Le bouton de chaque action : on choisit l'action, puis on appuie sur le bouton voulu.
+    /// Le test des boutons : la manette dessinée, et ce qu'on appuie qui s'allume.
+    #[cfg(not(target_os = "android"))]
+    fn pad_test(&mut self, ui: &mut Ui, space: Rect) {
+        use crate::pad::Brand;
+        ui.ctx().request_repaint(); // la manette ne réveille pas egui
+        let (pal, p) = (self.ux.pal, ui.painter().clone());
+        let note = tr!("Appuie sur les boutons : ils s'allument et ne font rien d'autre. Start + Select ensemble, ou Échap, pour finir.");
+        text(&p, space.min + vec2(4.0, 2.0), Align2::LEFT_TOP, note, 14.0, false, pal.muted, space.width());
+        let area = Rect::from_min_size(pos2(space.left(), space.top() + 40.0), vec2(space.width(), (space.width() * 0.5).min(ui.clip_rect().height() - 150.0).max(220.0)));
+        gradient(&p, area, 26.0, pal.plate);
+        let live = self.pad.live();
+        let shown = live.as_ref().map_or_else(crate::pad::Live::default, |l| crate::pad::Live { name: l.name.clone(), brand: l.brand, pressed: l.pressed.clone(), sticks: l.sticks, triggers: l.triggers });
+        crate::padview::draw(&p, area.shrink(24.0), &shown, pal.accent);
+        let mut y = area.bottom() + 16.0;
+        let Some(live) = live else {
+            text(&p, area.center(), Align2::CENTER_CENTER, tr!("Branche une manette"), 22.0, true, pal.text, area.width() - 40.0);
+            ui.allocate_space(vec2(1.0, y - space.top() + 60.0));
+            return;
+        };
+        let brand = live.brand.unwrap_or(Brand::Other);
+        let family = match brand {
+            Brand::Xbox => tr!("Manette Xbox"),
+            Brand::PlayStation => tr!("Manette PlayStation"),
+            Brand::Nintendo => tr!("Manette Nintendo"),
+            Brand::Other => tr!("Autre manette"),
+        };
+        text(&p, pos2(space.left() + 4.0, y), Align2::LEFT_TOP, &format!("{family}  ·  {}", live.name), 16.0, true, pal.text, space.width() - 200.0);
+        y += 28.0;
+        let pressed = live.pressed.iter().map(|n| crate::langue::t(crate::padview::label(brand, n))).collect::<Vec<_>>().join("  ");
+        let line = if pressed.is_empty() { tr!("Aucun bouton appuyé").to_string() } else { tr!("Appuyé : {0}", pressed) };
+        text(&p, pos2(space.left() + 4.0, y), Align2::LEFT_TOP, &line, 15.0, false, pal.ink(pal.second), space.width() - 200.0);
+        y += 26.0;
+        let [lx, ly, rx, ry] = live.sticks;
+        let axes = format!(
+            "{} {lx:+.2} {ly:+.2}    {} {rx:+.2} {ry:+.2}    {} {:.0} %    {} {:.0} %",
+            tr!("Stick gauche"),
+            tr!("Stick droit"),
+            crate::padview::label(brand, "LT"),
+            live.triggers[0] * 100.0,
+            crate::padview::label(brand, "RT"),
+            live.triggers[1] * 100.0
+        );
+        text(&p, pos2(space.left() + 4.0, y), Align2::LEFT_TOP, &axes, 13.0, false, pal.muted, space.width() - 200.0);
+        let done = Rect::from_min_size(pos2(space.right() - 180.0, area.bottom() + 16.0), vec2(180.0, 42.0));
+        if self.ux.button(ui, done, Id::unique("fin du test"), tr!("Terminer"), Kind::Primary) {
+            self.pad.testing = false;
+        }
+        ui.allocate_space(vec2(1.0, y + 40.0 - space.top()));
+    }
+
     #[cfg(not(target_os = "android"))]
     fn pad_screen(&mut self, ui: &mut Ui, space: Rect) {
+        if self.pad.testing {
+            return self.pad_test(ui, space);
+        }
         let pal = self.ux.pal;
         let note = tr!("Choisis une action, puis appuie sur le bouton de la manette. La croix et le stick servent toujours à se déplacer.");
         text(ui.painter(), space.min + vec2(4.0, 2.0), Align2::LEFT_TOP, note, 14.0, false, pal.muted, space.width());
@@ -1055,6 +1108,11 @@ impl App {
             self.pad.remap(&self.cfg.pad);
             self.pad.waiting = None;
             self.save();
+        }
+        let slot = slot.translate(vec2(192.0, 0.0)).expand2(vec2(40.0, 0.0)).translate(vec2(40.0, 0.0));
+        if self.ux.button(ui, slot, Id::unique("tester boutons"), tr!("Tester les boutons"), Kind::Primary) {
+            self.pad.testing = true;
+            self.pad.waiting = None;
         }
         ui.allocate_space(vec2(1.0, y + 58.0 - space.top()));
     }

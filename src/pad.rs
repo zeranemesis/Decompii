@@ -1,7 +1,7 @@
 //! Manette : chaque bouton devient une touche, egui s'occupe du reste (focus, clic, champs).
 use eframe::egui::{Event, Key, Modifiers, RawInput};
 #[cfg(not(target_os = "android"))]
-use gilrs::{Axis, Button, EventType, Gilrs, PowerInfo};
+use gilrs::{Axis, Button, EventType, GamepadId, Gilrs, PowerInfo};
 use std::{collections::BTreeMap, time::{Duration, Instant}};
 
 const DELAY: Duration = Duration::from_millis(380);
@@ -20,6 +20,46 @@ pub struct Pad {
     /// L'action qui attend son nouveau bouton, puis le bouton reçu.
     pub waiting: Option<usize>,
     pub caught: Option<(usize, &'static str)>,
+    /// Le test des boutons : ils ne font plus rien, sauf Start + Select ensemble, qui le finit.
+    pub testing: bool,
+    /// La dernière manette touchée : c'est elle que le test montre.
+    #[cfg(not(target_os = "android"))]
+    last: Option<GamepadId>,
+}
+
+/// La famille de la manette, pour la dessiner avec ses boutons à elle.
+#[derive(Clone, Copy, PartialEq, Debug)]
+pub enum Brand {
+    Xbox,
+    PlayStation,
+    Nintendo,
+    Other,
+}
+
+/// D'après le fabricant USB, sinon le nom que donne le pilote.
+pub fn brand(vendor: Option<u16>, name: &str) -> Brand {
+    let name = name.to_lowercase();
+    let has = |words: &[&str]| words.iter().any(|w| name.contains(w));
+    match vendor {
+        Some(0x045e) => Brand::Xbox,
+        Some(0x054c) => Brand::PlayStation,
+        Some(0x057e) => Brand::Nintendo,
+        _ if has(&["xbox", "xinput", "x-box"]) => Brand::Xbox,
+        _ if has(&["playstation", "dualsense", "dualshock", "ps3", "ps4", "ps5", "sony"]) => Brand::PlayStation,
+        _ if has(&["nintendo", "switch", "pro controller", "joy-con", "joycon"]) => Brand::Nintendo,
+        _ => Brand::Other,
+    }
+}
+
+/// Ce que la manette fait à l'instant : boutons tenus (noms Xbox, plus la croix et Home), sticks et gâchettes.
+#[derive(Default)]
+pub struct Live {
+    pub name: String,
+    pub brand: Option<Brand>,
+    pub pressed: Vec<&'static str>,
+    /// Gauche x, y puis droit x, y ; y vers le haut.
+    pub sticks: [f32; 4],
+    pub triggers: [f32; 2],
 }
 
 /// Ce que fait chaque bouton, dans l'ordre des réglages : son nom, la touche qu'il imite et son bouton d'origine.
@@ -112,6 +152,9 @@ impl Pad {
             map: ACTIONS.map(|a| a.2),
             waiting: None,
             caught: None,
+            testing: false,
+            #[cfg(not(target_os = "android"))]
+            last: None,
         }
     }
 
@@ -153,6 +196,12 @@ impl Pad {
         let gilrs = self.gilrs.as_mut()?;
         let mut keys = vec![];
         while let Some(event) = gilrs.next_event() {
+            if !matches!(event.event, EventType::Disconnected | EventType::Dropped) {
+                self.last = Some(event.id);
+            }
+            if self.testing {
+                continue;
+            }
             if let EventType::ButtonPressed(button, _) = event.event {
                 // Le prochain bouton va à l'action qui l'attend, sans rien faire d'autre.
                 if let (Some(i), Some(name)) = (self.waiting, name(button)) {
@@ -174,7 +223,35 @@ impl Pad {
             .into_iter()
             .find_map(|(b, stick, k)| (stick || g.is_pressed(b)).then_some(k))
         });
+        if self.testing {
+            let both = self.last.and_then(|id| gilrs.connected_gamepad(id)).is_some_and(|g| g.is_pressed(Button::Start) && g.is_pressed(Button::Select));
+            self.testing &= !both;
+            self.held = None;
+            return Some((vec![], None));
+        }
         Some((keys, direction))
+    }
+
+    /// La manette à montrer dans le test : la dernière touchée, sinon la première branchée.
+    #[cfg(not(target_os = "android"))]
+    pub fn live(&self) -> Option<Live> {
+        let gilrs = self.gilrs.as_ref()?;
+        let g = self.last.and_then(|id| gilrs.connected_gamepad(id)).or_else(|| gilrs.gamepads().next().map(|(_, g)| g))?;
+        let seen = BUTTONS.iter().copied().chain([
+            (Button::DPadUp, later!("Haut")),
+            (Button::DPadDown, later!("Bas")),
+            (Button::DPadLeft, later!("Gauche")),
+            (Button::DPadRight, later!("Droite")),
+            (Button::Mode, "Home"),
+        ]);
+        let trigger = |b: Button| g.button_data(b).map_or(0.0, |d| d.value()).max(if g.is_pressed(b) { 1.0 } else { 0.0 });
+        Some(Live {
+            name: g.name().to_string(),
+            brand: Some(brand(g.vendor_id(), g.name())),
+            pressed: seen.filter(|(b, _)| g.is_pressed(*b)).map(|(_, n)| n).collect(),
+            sticks: [Axis::LeftStickX, Axis::LeftStickY, Axis::RightStickX, Axis::RightStickY].map(|a| g.value(a)),
+            triggers: [trigger(Button::LeftTrigger2), trigger(Button::RightTrigger2)],
+        })
     }
 
     /// `scale` : pixels par point.
@@ -206,6 +283,14 @@ impl Pad {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn knows_the_brand() {
+        assert_eq!(brand(Some(0x054c), "Wireless Controller"), Brand::PlayStation);
+        assert_eq!(brand(None, "Xbox Series X Controller"), Brand::Xbox);
+        assert_eq!(brand(None, "Nintendo Switch Pro Controller"), Brand::Nintendo);
+        assert_eq!(brand(Some(0x2dc8), "8BitDo SN30 Pro"), Brand::Other);
+    }
 
     #[test]
     fn a_button_has_one_action() {

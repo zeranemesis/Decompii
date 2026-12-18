@@ -594,3 +594,18 @@ Allow Decompii to install apps, then tap Install again
 Decompii {0} is downloaded: it installs as soon as no game is open
 Version {0} is downloaded: Android asks for your OK to install it. Your games stay.
 No version published for Android
+Press the buttons: they light up and do nothing else. Start + Select together, or Esc, to finish.
+Connect a controller
+Xbox controller
+PlayStation controller
+Nintendo controller
+Other controller
+No button pressed
+Pressed: {0}
+Left stick
+Right stick
+Test the buttons
+Up
+Down
+Left
+Right

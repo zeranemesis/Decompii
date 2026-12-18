@@ -594,3 +594,18 @@ Sta Decompii toe apps te installeren en tik dan opnieuw op Installeren
 Decompii {0} is gedownload: het wordt geïnstalleerd zodra er geen game open is
 Versie {0} is gedownload: Android vraagt je toestemming om te installeren. Je games blijven.
 Geen versie gepubliceerd voor Android
+Druk op de knoppen: ze lichten op en doen verder niets. Start + Select samen, of Esc, om te stoppen.
+Sluit een controller aan
+Xbox-controller
+PlayStation-controller
+Nintendo-controller
+Andere controller
+Geen knop ingedrukt
+Ingedrukt: {0}
+Linkerstick
+Rechterstick
+Knoppen testen
+Omhoog
+Omlaag
+Links
+Rechts
