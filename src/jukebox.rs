@@ -293,6 +293,12 @@ impl App {
         self.jukebox.player.as_ref().is_some_and(|p| p.is_paused())
     }
 
+    /// Le nom du morceau en cours, et la clé de son jeu.
+    pub fn playing(&self) -> Option<(String, String)> {
+        let place = self.jukebox.now.as_ref()?;
+        Some((self.song(place)?.name.to_string(), place.0.clone()))
+    }
+
     /// Le morceau en cours, pour le coin de l'écran.
     pub fn now_playing(&self) -> Option<String> {
         let place = self.jukebox.now.as_ref()?;

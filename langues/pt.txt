@@ -542,13 +542,13 @@ sábado
 domingo
 Nenhuma bateria para mostrar
 Aparelho
-Em pausa  ·  carrega para retomar
-Carrega para pausar
-Nada a tocar  ·  abrir a jukebox
 Mais jogado: {0} ({1})
-conquistas RetroAchievements
 Ninguém online
 online
 Espaço livre desconhecido
 {0} GB livres
 de {0} GB, disco {1}
+Silêncio
+Abrir a jukebox
+Ainda sem jogos
+de {0}  ·  RetroAchievements

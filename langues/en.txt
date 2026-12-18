@@ -542,13 +542,13 @@ Saturday
 Sunday
 No battery to show
 Device
-Paused  ·  press to resume
-Press to pause
-Nothing playing  ·  open the jukebox
 Most played: {0} ({1})
-RetroAchievements achievements
 Nobody online
 online
 Free space unknown
 {0} GB free
 of {0} GB, drive {1}
+Silence
+Open the jukebox
+No games played yet
+of {0}  ·  RetroAchievements

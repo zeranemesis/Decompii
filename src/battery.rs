@@ -16,6 +16,7 @@ pub struct Charge {
 }
 
 /// Ce que donne Android (voir `Ecran.batteries`) : une ligne par batterie, « nom|joueur|pour cent|1 si elle charge ».
+#[cfg_attr(not(target_os = "android"), allow(dead_code))]
 pub fn parse(lines: &str) -> Vec<Charge> {
     lines
         .lines()

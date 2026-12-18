@@ -542,13 +542,13 @@ sábado
 domingo
 Ninguna batería que mostrar
 Dispositivo
-En pausa  ·  pulsa para reanudar
-Pulsa para pausar
-Nada sonando  ·  abrir la gramola
 Más jugado: {0} ({1})
-logros de RetroAchievements
 Nadie en línea
 en línea
 Espacio libre desconocido
 {0} GB libres
 de {0} GB, disco {1}
+Silencio
+Abrir la gramola
+Aún no has jugado
+de {0}  ·  RetroAchievements

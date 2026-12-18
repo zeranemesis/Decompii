@@ -542,13 +542,13 @@ samedi
 dimanche
 Aucune batterie à afficher
 Appareil
-En pause  ·  appuie pour reprendre
-Appuie pour mettre en pause
-Rien en cours  ·  ouvrir le juke-box
 Le plus joué : {0} ({1})
-succès RetroAchievements
 Personne en ligne
 en ligne
 Espace libre inconnu
 {0} Go libres
 sur {0} Go, disque {1}
+Silence
+Ouvrir le juke-box
+Aucune partie pour l'instant
+sur {0}  ·  RetroAchievements

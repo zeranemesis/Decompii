@@ -542,13 +542,13 @@ zaterdag
 zondag
 Geen batterij om te tonen
 Apparaat
-Gepauzeerd  ·  druk om verder te gaan
-Druk om te pauzeren
-Er speelt niets  ·  jukebox openen
 Meest gespeeld: {0} ({1})
-RetroAchievements-prestaties
 Niemand online
 online
 Vrije ruimte onbekend
 {0} GB vrij
 van {0} GB, schijf {1}
+Stilte
+Jukebox openen
+Nog niets gespeeld
+van {0}  ·  RetroAchievements

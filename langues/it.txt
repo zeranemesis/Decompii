@@ -542,13 +542,13 @@ sabato
 domenica
 Nessuna batteria da mostrare
 Dispositivo
-In pausa  ·  premi per riprendere
-Premi per mettere in pausa
-Niente in riproduzione  ·  apri il jukebox
 Più giocato: {0} ({1})
-obiettivi RetroAchievements
 Nessuno online
 online
 Spazio libero sconosciuto
 {0} GB liberi
 su {0} GB, disco {1}
+Silenzio
+Apri il jukebox
+Nessuna partita per ora
+su {0}  ·  RetroAchievements
