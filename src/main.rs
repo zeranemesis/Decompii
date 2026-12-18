@@ -11,6 +11,7 @@ mod arrange;
 mod atelier;
 #[cfg_attr(not(target_os = "android"), allow(dead_code))] // sur le PC, seulement photographiée pour les jaquettes
 mod banner;
+mod battery;
 mod chat;
 mod covers;
 mod cseq;
@@ -311,7 +312,11 @@ struct App {
     flipped: bool,
     /// Ce qu'il affiche déjà.
     #[cfg(target_os = "android")]
-    shown: [String; 3],
+    shown: [String; 4],
+    /// Les batteries de l'appareil et des manettes, relues de temps en temps ; celles déjà signalées presque vides.
+    charges: Vec<battery::Charge>,
+    charged: Option<Instant>,
+    warned: std::collections::HashSet<String>,
     /// Dernière fois que quelque chose a bougé à l'écran.
     stirred: Instant,
     /// Heure de la dernière image et total des pauses : l'horloge des animations s'arrête avec elles.
@@ -426,6 +431,9 @@ impl App {
             flipped: false,
             #[cfg(target_os = "android")]
             shown: Default::default(),
+            charges: vec![],
+            charged: None,
+            warned: Default::default(),
             update: if cfg!(target_os = "android") { updating::State::Failed(String::new()) } else { updating::State::Looking },
             restart: false,
             stirred: Instant::now(),
@@ -1387,11 +1395,34 @@ impl App {
             status += &tr!("  ·  ♪ {0}", song);
         }
         let open = self.sheet.as_ref().and_then(|key| self.games.iter().find(|g| g.key == *key));
-        let now = [status, open.map_or_else(|| self.title(), |g| g.title.clone()), format!("{}   {}", self.cfg.name, chrono::Local::now().format("%H:%M   %d/%m"))];
+        // Les jauges, dessinées par Android à côté de l'heure : mêmes lignes que `battery::parse`.
+        let charges = self.charges.iter().map(|c| format!("{}|{}|{}\n", c.name, c.percent, c.charging as u8)).collect();
+        let now = [status, open.map_or_else(|| self.title(), |g| g.title.clone()), format!("{}   {}", self.cfg.name, chrono::Local::now().format("%H:%M   %d/%m")), charges];
         if now != self.shown {
             android::call("bandeau", &now.each_ref().map(String::as_str));
             self.shown = now;
         }
+    }
+
+    /// Relit les batteries toutes les vingt secondes ; une qui passe sous le seuil est annoncée une fois, et le sera de
+    /// nouveau après une recharge.
+    fn watch_batteries(&mut self) {
+        if self.charged.is_some_and(|t| t.elapsed() < Duration::from_secs(20)) {
+            return;
+        }
+        self.charged = Some(Instant::now());
+        #[cfg(target_os = "android")]
+        let found = battery::parse(&android::call("batteries", &[]).unwrap_or_default());
+        #[cfg(not(target_os = "android"))]
+        let found: Vec<_> = battery::device().into_iter().chain(self.pad.pads().into_iter().filter_map(|p| p.1)).collect();
+        for c in &found {
+            if c.charging || c.percent > battery::LOW + 5 {
+                self.warned.remove(&c.name);
+            } else if c.percent <= battery::LOW && self.warned.insert(c.name.clone()) {
+                self.toast(if c.name.is_empty() { tr!("Batterie faible ({0} %)", c.percent) } else { tr!("Batterie faible : {0} ({1} %)", c.name, c.percent) });
+            }
+        }
+        self.charges = found;
     }
 
     fn top_bar(&mut self, ui: &Ui, screen: Rect) {
@@ -1415,11 +1446,14 @@ impl App {
         // Horloge et demandes d'ami, à droite.
         let clock = chrono::Local::now().format("%H:%M   %d/%m").to_string();
         let requests = friends.iter().filter(|(_, f)| f.state == State::Incoming).count();
-        let right = Rect::from_min_max(pos2(screen.right() - 222.0, mid - 22.0), pos2(screen.right() + 30.0, mid + 22.0));
+        // Les jauges se rangent devant l'heure ; la plaque s'allonge pour elles.
+        let gauges = self.gauges();
+        let right = Rect::from_min_max(pos2(screen.right() - 222.0 - gauges, mid - 22.0), pos2(screen.right() + 30.0, mid + 22.0));
         self.ux.glass(p, right, 22.0);
-        ui::text(p, pos2(screen.right() - 74.0, mid), Align2::RIGHT_CENTER, &clock, 15.0, true, pal.text, 140.0);
+        let clocked = ui::text(p, pos2(screen.right() - 74.0, mid), Align2::RIGHT_CENTER, &clock, 15.0, true, pal.text, 140.0);
+        battery::draw(p, pos2(clocked.left() - 12.0, mid), &self.charges, pal.text);
         let face = pos2(screen.right() - 38.0, mid);
-        let (round, off) = (Rect::from_center_size(face, vec2(48.0, 48.0)), Rect::from_center_size(pos2(screen.right() - 252.0, mid), vec2(44.0, 44.0)));
+        let (round, off) = (Rect::from_center_size(face, vec2(48.0, 48.0)), Rect::from_center_size(pos2(right.left() - 30.0, mid), vec2(44.0, 44.0)));
         let look = self.mii.as_ref().map(mii::Mii::look);
         self.portrait(p, face, 24.0, self.social.id().as_bytes(), look.as_deref(), false);
         let edit = self.corner(ui, round, "mon mii", tr!("Modifier mon Mii")).0;
@@ -1448,8 +1482,14 @@ impl App {
         if self.arranging.is_some() { tr!("Rangement  ·  {0}", label) } else { label.into() }
     }
 
+    /// La place que prennent les jauges de batterie, à droite.
+    fn gauges(&self) -> f32 {
+        self.charges.iter().map(|c| if c.name.is_empty() { 39.0 } else { 59.0 }).sum()
+    }
+
     fn title_pill(&self, ui: &Ui, screen: Rect) {
-        let pill = Rect::from_center_size(pos2(screen.center().x, screen.top() + 42.0), vec2((screen.width() - 590.0).min(430.0), 44.0));
+        // Centré : il cède des deux côtés la place des jauges.
+        let pill = Rect::from_center_size(pos2(screen.center().x, screen.top() + 42.0), vec2((screen.width() - 590.0 - 2.0 * self.gauges()).min(430.0).max(160.0), 44.0));
         self.ux.glass(ui.painter(), pill, 22.0);
         ui::text(ui.painter(), pill.center(), Align2::CENTER_CENTER, &self.title(), 17.0, true, self.ux.pal.text, pill.width() - 34.0);
     }
@@ -1776,9 +1816,7 @@ impl eframe::App for App {
         let ctx = ui.ctx().clone();
         #[cfg(not(target_os = "android"))]
         self.develop();
-        for alert in std::mem::take(&mut self.pad.alerts) {
-            self.toast(alert);
-        }
+        self.watch_batteries();
         if let Some((i, button)) = self.pad.caught.take() {
             // Toute la table est retenue : l'échange avec l'action qui avait ce bouton aussi.
             let mut map = pad::mapped(&self.cfg.pad);

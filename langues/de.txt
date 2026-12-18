@@ -526,3 +526,4 @@ Controller
 Tasten
 Wähle eine Aktion und drücke dann die Controller-Taste. Steuerkreuz und Stick bewegen immer.
 Drücke eine Taste…
+Akku schwach ({0} %)

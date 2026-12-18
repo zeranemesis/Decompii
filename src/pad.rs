@@ -1,7 +1,7 @@
 //! Manette : chaque bouton devient une touche, egui s'occupe du reste (focus, clic, champs).
 use eframe::egui::{Event, Key, Modifiers, RawInput};
 #[cfg(not(target_os = "android"))]
-use gilrs::{Axis, Button, EventType, GamepadId, Gilrs, PowerInfo};
+use gilrs::{Axis, Button, EventType, Gilrs, PowerInfo};
 use std::{collections::BTreeMap, time::{Duration, Instant}};
 
 const DELAY: Duration = Duration::from_millis(380);
@@ -20,10 +20,6 @@ pub struct Pad {
     /// L'action qui attend son nouveau bouton, puis le bouton reçu.
     pub waiting: Option<usize>,
     pub caught: Option<(usize, &'static str)>,
-    /// Les manettes déjà signalées presque vides, et ce qu'il reste à annoncer.
-    #[cfg(not(target_os = "android"))]
-    warned: std::collections::HashSet<GamepadId>,
-    pub alerts: Vec<String>,
 }
 
 /// Ce que fait chaque bouton, dans l'ordre des réglages : son nom, la touche qu'il imite et son bouton d'origine.
@@ -56,10 +52,6 @@ const BUTTONS: [(Button, &str); 12] = [
     (Button::LeftThumb, "L3"),
     (Button::RightThumb, "R3"),
 ];
-
-/// En dessous, la manette le signale.
-#[cfg(not(target_os = "android"))]
-const LOW: u8 = 15;
 
 /// Les boutons choisis par le joueur, sur ceux d'origine. Deux actions ne partagent jamais un bouton : la dernière choisie le
 /// prend, l'autre récupère celui qu'elle laissait.
@@ -120,9 +112,6 @@ impl Pad {
             map: ACTIONS.map(|a| a.2),
             waiting: None,
             caught: None,
-            #[cfg(not(target_os = "android"))]
-            warned: Default::default(),
-            alerts: vec![],
         }
     }
 
@@ -135,34 +124,29 @@ impl Pad {
         ACTIONS.iter().position(|a| a.1 == key).map_or("", |i| self.map[i])
     }
 
-    /// Les manettes branchées : nom, et batterie en pour cent quand elle se décharge.
+    /// Les manettes branchées : nom, et batterie quand elle en a une.
     #[cfg(not(target_os = "android"))]
-    pub fn pads(&self) -> Vec<(String, Option<u8>)> {
+    pub fn pads(&self) -> Vec<(String, Option<crate::battery::Charge>)> {
         let Some(gilrs) = &self.gilrs else { return vec![] };
-        gilrs.gamepads().map(|(_, g)| (g.name().to_string(), match g.power_info() { PowerInfo::Discharging(p) => Some(p), _ => None })).collect()
-    }
-
-    /// Une manette qui passe sous le seuil est annoncée une fois ; rechargée au-dessus, elle pourra l'être de nouveau.
-    #[cfg(not(target_os = "android"))]
-    fn watch_batteries(&mut self) {
-        let Some(gilrs) = &self.gilrs else { return };
-        for (id, g) in gilrs.gamepads() {
-            match g.power_info() {
-                PowerInfo::Discharging(p) if p <= LOW => {
-                    if self.warned.insert(id) {
-                        self.alerts.push(tr!("Batterie faible : {0} ({1} %)", g.name(), p));
-                    }
-                }
-                PowerInfo::Discharging(p) if p <= LOW + 5 => {}
-                _ => _ = self.warned.remove(&id),
-            }
-        }
+        gilrs
+            .gamepads()
+            .map(|(_, g)| {
+                let name = g.name().to_string();
+                let charge = |percent: u8, charging| Some(crate::battery::Charge { name: name.clone(), percent: percent.min(100), charging });
+                let battery = match g.power_info() {
+                    PowerInfo::Discharging(p) => charge(p, false),
+                    PowerInfo::Charging(p) => charge(p, true),
+                    PowerInfo::Charged => charge(100, true),
+                    PowerInfo::Unknown | PowerInfo::Wired => None,
+                };
+                (name, battery)
+            })
+            .collect()
     }
 
     /// Les boutons tout juste appuyés, et la direction tenue.
     #[cfg(not(target_os = "android"))]
     fn read(&mut self) -> Option<(Vec<Key>, Option<Key>)> {
-        self.watch_batteries();
         let gilrs = self.gilrs.as_mut()?;
         let mut keys = vec![];
         while let Some(event) = gilrs.next_event() {

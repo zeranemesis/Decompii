@@ -526,3 +526,4 @@ Comando
 Botões
 Escolhe uma ação e carrega no botão do comando. A cruz e o stick servem sempre para mover.
 Carrega num botão…
+Bateria fraca ({0}%)

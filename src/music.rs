@@ -47,6 +47,8 @@ enum Format {
     Idsp,
     /// Inazuma Eleven 3, venu de la DS.
     Sadl,
+    /// AAC brut, en trames ADTS (Kirby Battle Royale).
+    Aac,
     /// Un morceau d'un recueil (Mario Party, Viewtiful Joe) : sa description est ailleurs.
     Bare { rate: u32, samples: usize, coefs: Vec<[i16; 16]> },
     /// Une partition, par son rang.
@@ -209,10 +211,13 @@ fn track(f: &mut File, path: &Path, stem: &str, ext: &str, parts: Vec<(u64, u64)
         "stm" => Format::Stm,
         "bcwav" => Format::Cwav,
         "sad" => Format::Sadl,
+        "aac" => Format::Aac,
         "dsp" | "l" => Format::Dsp,
         _ => return None,
     };
-    let head = read(f, parts[0].0, parts[0].1.min(0x200))?;
+    // Une trame AAC ne dit pas combien il y en a : on les compte toutes.
+    let whole = matches!(format, Format::Aac) && parts[0].1 <= 32 << 20;
+    let head = read(f, parts[0].0, if whole { parts[0].1 } else { parts[0].1.min(0x200) })?;
     let format = if head.starts_with(b"RS\0\x03") { Format::Rs03 } else { format };
     let (rate, samples) = length(&format, &head, parts[0].1)?;
     let secs = samples.checked_div(rate)?;
@@ -256,6 +261,7 @@ fn length(format: &Format, head: &[u8], len: u64) -> Option<(u32, u32)> {
             let rate = if codec & 6 == 4 { 32_728 } else { 16_364 };
             (codec & 0xF0 == 0xB0 && channels > 0).then(|| (rate, (len.saturating_sub(0x100) / channels / 16 * 30) as u32))
         }
+        Format::Aac => adts(head),
         Format::Idsp => magic(b"IDSP").and(Some((be32(head, 0x0C)?, be32(head, 0x10)?))),
         Format::WiiBgm => magic(b"WiiBGM\0\0").and(Some((be32(head, 0x24)?, be32(head, 0x10)?))),
         Format::RedSpark => magic(b"RedSpark").and(Some((le32(head, 0x3C)?, le32(head, 0x40)?))),
@@ -267,6 +273,51 @@ fn length(format: &Format, head: &[u8], len: u64) -> Option<(u32, u32)> {
         Format::Bare { rate, samples, .. } => Some((*rate, *samples as u32)),
         Format::Jaudio(_) | Format::Musyx(_) | Format::Cseq(_) => None,
     }
+}
+
+/// Fréquence et durée d'un flux ADTS : 1024 échantillons par trame, chaque en-tête donne la taille de sa trame.
+fn adts(data: &[u8]) -> Option<(u32, u32)> {
+    const RATES: [u32; 12] = [96_000, 88_200, 64_000, 48_000, 44_100, 32_000, 24_000, 22_050, 16_000, 12_000, 11_025, 8_000];
+    let rate = *RATES.get((*data.get(2)? >> 2 & 15) as usize)?;
+    let (mut at, mut frames) = (0, 0u32);
+    while let Some(h) = data.get(at..at + 7).filter(|h| h[0] == 0xFF && h[1] & 0xF6 == 0xF0) {
+        let size = ((h[3] as usize & 3) << 11) | (h[4] as usize) << 3 | (h[5] as usize) >> 5;
+        if size < 7 {
+            break;
+        }
+        frames += (h[6] & 3) as u32 + 1;
+        at += size;
+    }
+    (frames > 0).then_some((rate, frames * 1024))
+}
+
+/// Les trames sans leur somme de contrôle (Pokémon X et Y en ont), que symphonia refuse.
+fn without_crc(data: &[u8]) -> Vec<u8> {
+    let (mut out, mut at) = (Vec::with_capacity(data.len()), 0);
+    while let Some(h) = data.get(at..at + 7).filter(|h| h[0] == 0xFF && h[1] & 0xF6 == 0xF0) {
+        let size = ((h[3] as usize & 3) << 11) | (h[4] as usize) << 3 | (h[5] as usize) >> 5;
+        let crc = h[1] & 1 == 0;
+        let Some(frame) = data.get(at..at + size).filter(|_| size >= if crc { 9 } else { 7 }) else { break };
+        if crc {
+            let short = size - 2;
+            out.extend_from_slice(&[h[0], h[1] | 1, h[2], h[3] & !3 | (short >> 11) as u8, (short >> 3) as u8, (h[5] & 0x1F) | (short << 5) as u8, h[6]]);
+            out.extend_from_slice(&frame[9..]);
+        } else {
+            out.extend_from_slice(frame);
+        }
+        at += size;
+    }
+    out
+}
+
+/// L'AAC, décodé par symphonia (celui que rodio sait lire).
+fn aac(data: &[u8], samples: usize) -> Option<Sound> {
+    let data = without_crc(data);
+    let decoder = rodio::Decoder::builder().with_data(std::io::Cursor::new(data.clone())).with_hint("aac").with_byte_len(data.len() as u64).build().ok()?;
+    use rodio::Source;
+    let (rate, channels) = (decoder.sample_rate().get(), decoder.channels().get());
+    let out: Vec<f32> = decoder.take(samples * channels as usize).collect();
+    (!out.is_empty()).then_some(Sound { rate, channels, samples: out })
 }
 
 /// L'ADPCM de Procyon Studio, sur DS : trente échantillons par trame de seize octets, l'en-tête au bout.
@@ -539,6 +590,9 @@ fn decode_parts(format: &Format, parts: &[Vec<u8>]) -> Option<Sound> {
     let data = parts.first()?;
     let (rate, samples) = length(format, data, data.len() as u64)?;
     let samples = (samples as usize).min(rate as usize * LONGEST as usize);
+    if let Format::Aac = format {
+        return aac(data, samples);
+    }
     // Au-delà de deux voies, ce sont des variantes jouées selon l'action : on garde la première paire.
     let mut ears: Vec<Vec<i16>> = match format {
         Format::Bcstm => {
@@ -645,7 +699,7 @@ fn decode_parts(format: &Format, parts: &[Vec<u8>]) -> Option<Sound> {
         }
         Format::Bare { coefs, .. } if parts.len() < coefs.len() => split(data, coefs.len(), SBB as usize, false).iter().zip(coefs).map(|(d, c)| dsp(d, c, samples)).collect(),
         Format::Bare { coefs, .. } => parts.iter().zip(coefs).map(|(d, c)| dsp(d, c, samples)).collect(),
-        Format::Jaudio(_) | Format::Musyx(_) | Format::Cseq(_) => return None,
+        Format::Jaudio(_) | Format::Musyx(_) | Format::Cseq(_) | Format::Aac => return None,
     };
     let shortest = ears.iter().map(Vec::len).min().filter(|n| *n > 0)?.min(samples);
     ears.iter_mut().for_each(|e| e.truncate(shortest));
@@ -698,8 +752,8 @@ mod tests {
 
     #[test]
     fn damaged_files_are_refused() {
-        let formats = [Format::Bcstm, Format::Ast, Format::Afc, Format::Adx, Format::Hps, Format::Dsp, Format::Rs03, Format::Stm, Format::Cwav, Format::RedSpark, Format::WiiBgm, Format::Idsp, Format::Sadl];
-        let heads: [&[u8]; 11] = [b"sadl", b"IDSP", b"WiiBGM\0\0", b"RedSpark", b"CSTM\xFF\xFE", b"STRM", b"\x80\x00", b" HALPST\0", b"RS\0\x03", &[2, 0], b"CWAV\xFF\xFE"];
+        let formats = [Format::Bcstm, Format::Ast, Format::Afc, Format::Adx, Format::Hps, Format::Dsp, Format::Rs03, Format::Stm, Format::Cwav, Format::RedSpark, Format::WiiBgm, Format::Idsp, Format::Sadl, Format::Aac];
+        let heads: [&[u8]; 12] = [b"\xFF\xF1\x54\x80", b"sadl", b"IDSP", b"WiiBGM\0\0", b"RedSpark", b"CSTM\xFF\xFE", b"STRM", b"\x80\x00", b" HALPST\0", b"RS\0\x03", &[2, 0], b"CWAV\xFF\xFE"];
         for format in &formats {
             for head in heads {
                 for fill in [0x00, 0x03, 0x7F, 0xFF] {
@@ -744,6 +798,18 @@ mod tests {
             }
             println!("{} : {} musiques, {bad} à revoir ; {:?}", game.title, tracks.len(), tracks.iter().take(if std::env::var("DECOMPII_TOUS").is_ok() { usize::MAX } else { 4 }).map(|t| (&t.name, t.secs)).collect::<Vec<_>>());
         }
+    }
+
+    #[test]
+    fn adts_frames_lose_their_crc() {
+        // Deux trames de 11 octets avec somme de contrôle, puis une de 8 sans.
+        let crc = |b: u8| vec![0xFF, 0xF0, 0x4C, 0x80, 0x01, 0x7F, 0xFC, 0xAA, 0xBB, b, b];
+        let mut data = [crc(1), crc(2)].concat();
+        data.extend_from_slice(&[0xFF, 0xF1, 0x4C, 0x80, 0x01, 0x1F, 0xFC, 3]);
+        let out = without_crc(&data);
+        assert_eq!(out.len(), 9 + 9 + 8);
+        assert_eq!(&out[..9], [0xFF, 0xF1, 0x4C, 0x80, 0x01, 0x3F, 0xFC, 1, 1]);
+        assert_eq!(adts(&out).map(|a| a.1), Some(3 * 1024));
     }
 
     #[test]

@@ -1004,7 +1004,7 @@ impl App {
         let mut y = space.top() + 34.0;
         for (name, battery) in self.pad.pads() {
             let line = match battery {
-                Some(p) => tr!("{0}  ·  batterie {1} %", name, p),
+                Some(c) => tr!("{0}  ·  batterie {1} %", name, c.percent),
                 None => name,
             };
             text(ui.painter(), pos2(space.left() + 4.0, y), Align2::LEFT_TOP, &line, 14.0, true, pal.text, space.width());
@@ -1125,7 +1125,7 @@ impl App {
             let pads = self.pad.pads();
             let detail = match pads.first() {
                 None => tr!("Aucune manette branchée. Choisis ici le bouton de chaque action.").to_string(),
-                Some((name, Some(p))) => tr!("{0}  ·  batterie {1} %", name, p),
+                Some((name, Some(c))) => tr!("{0}  ·  batterie {1} %", name, c.percent),
                 Some((name, None)) => name.clone(),
             };
             let slot = row(ui, tr!("Manette"), &detail);

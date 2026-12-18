@@ -8,7 +8,12 @@ import android.app.Presentation;
 import android.content.ClipData;
 import android.content.ClipboardManager;
 import android.content.Intent;
+import android.content.IntentFilter;
+import android.graphics.Canvas;
 import android.graphics.Color;
+import android.graphics.Paint;
+import android.graphics.Path;
+import android.graphics.RectF;
 import android.graphics.Typeface;
 import android.graphics.drawable.ColorDrawable;
 import android.graphics.drawable.GradientDrawable;
@@ -16,6 +21,8 @@ import android.hardware.display.DisplayManager;
 import android.net.Uri;
 import android.opengl.EGL14;
 import android.opengl.GLSurfaceView;
+import android.hardware.BatteryState;
+import android.os.BatteryManager;
 import android.os.Build;
 import android.os.Bundle;
 import android.text.InputFilter;
@@ -77,16 +84,123 @@ public class Ecran extends NativeActivity {
     private Bas bas;
     /** Par-dessus la bannière : réseau, titre, joueur et heure. */
     private final TextView[] bandeau = new TextView[3];
+    /** L'heure et les jauges de batterie, sur une même plaque. */
+    private LinearLayout coin;
+    private Jauges jauges;
 
-    public String bandeau(String network, String title, String clock) {
+    public String bandeau(String network, String title, String clock, String batteries) {
         runOnUiThread(() -> {
             String[] texts = {network, title, clock};
             for (int i = 0; i < texts.length; i++) {
                 bandeau[i].setText(texts[i]);
                 bandeau[i].setVisibility(View.VISIBLE);
             }
+            coin.setVisibility(View.VISIBLE);
+            jauges.montrer(batteries);
         });
         return "";
+    }
+
+    /** Une ligne par batterie, « nom|pour cent|1 si elle charge » : l'appareil (sans nom), puis les manettes qui le disent. */
+    public String batteries() {
+        StringBuilder out = new StringBuilder();
+        Intent state = registerReceiver(null, new IntentFilter(Intent.ACTION_BATTERY_CHANGED));
+        if (state != null && state.getBooleanExtra(BatteryManager.EXTRA_PRESENT, true)) {
+            int level = state.getIntExtra(BatteryManager.EXTRA_LEVEL, -1), scale = state.getIntExtra(BatteryManager.EXTRA_SCALE, 100);
+            int status = state.getIntExtra(BatteryManager.EXTRA_STATUS, -1);
+            boolean charging = status == BatteryManager.BATTERY_STATUS_CHARGING || status == BatteryManager.BATTERY_STATUS_FULL;
+            if (level >= 0 && scale > 0) out.append('|').append(level * 100 / scale).append('|').append(charging ? 1 : 0).append('\n');
+        }
+        if (Build.VERSION.SDK_INT >= 31) {
+            for (int id : InputDevice.getDeviceIds()) {
+                InputDevice device = InputDevice.getDevice(id);
+                if (device == null || device.isVirtual() || (device.getSources() & InputDevice.SOURCE_GAMEPAD) != InputDevice.SOURCE_GAMEPAD) continue;
+                BatteryState battery = device.getBatteryState();
+                float level = battery.getCapacity();
+                if (!battery.isPresent() || Float.isNaN(level)) continue;
+                boolean charging = battery.getStatus() == BatteryState.STATUS_CHARGING || battery.getStatus() == BatteryState.STATUS_FULL;
+                out.append(device.getName().replace('\n', ' ')).append('|').append(Math.round(level * 100)).append('|').append(charging ? 1 : 0).append('\n');
+            }
+        }
+        return out.toString();
+    }
+
+    /** Les jauges, dessinées comme dans l'interface native (battery.rs) : vert, orange sous la moitié, rouge sous un cinquième. */
+    private class Jauges extends View {
+        private String[][] lignes = new String[0][];
+        private final Paint pinceau = new Paint(Paint.ANTI_ALIAS_FLAG);
+
+        Jauges() {
+            super(Ecran.this);
+        }
+
+        void montrer(String batteries) {
+            String[] rows = batteries.isEmpty() ? new String[0] : batteries.split("\n");
+            String[][] found = new String[rows.length][];
+            for (int i = 0; i < rows.length; i++) {
+                int b = rows[i].lastIndexOf('|'), a = rows[i].lastIndexOf('|', b - 1);
+                found[i] = a < 0 ? new String[] {"", "0", "0"} : new String[] {rows[i].substring(0, a), rows[i].substring(a + 1, b), rows[i].substring(b + 1)};
+            }
+            lignes = found;
+            setVisibility(found.length == 0 ? GONE : VISIBLE);
+            requestLayout();
+            invalidate();
+        }
+
+        private float large(String[] l) {
+            return points(l[0].isEmpty() ? 39 : 59);
+        }
+
+        @Override
+        protected void onMeasure(int w, int h) {
+            float width = 0;
+            for (String[] l : lignes) width += large(l);
+            setMeasuredDimension(Math.round(width), points(16));
+        }
+
+        @Override
+        protected void onDraw(Canvas canvas) {
+            float x = 0, mid = getHeight() / 2f, u = points(1);
+            int ink = 0xFF2B2B33;
+            for (String[] l : lignes) {
+                int percent = Math.max(0, Math.min(100, Integer.parseInt(l[1].trim().isEmpty() ? "0" : l[1].trim())));
+                boolean charging = l[2].trim().equals("1");
+                pinceau.setColor(ink);
+                if (!l[0].isEmpty()) {
+                    // Une petite manette, devant sa jauge.
+                    pinceau.setStyle(Paint.Style.STROKE);
+                    pinceau.setStrokeWidth(1.2f * u);
+                    canvas.drawRoundRect(new RectF(x + 2 * u, mid - 4.5f * u, x + 16 * u, mid + 4.5f * u), 4 * u, 4 * u, pinceau);
+                    pinceau.setStyle(Paint.Style.FILL);
+                    canvas.drawCircle(x + 12 * u, mid, 1.2f * u, pinceau);
+                    canvas.drawRect(x + 4.5f * u, mid - 0.6f * u, x + 8.5f * u, mid + 0.6f * u, pinceau);
+                    x += 20 * u;
+                }
+                RectF body = new RectF(x, mid - 6.5f * u, x + 23 * u, mid + 6.5f * u);
+                pinceau.setStyle(Paint.Style.FILL);
+                canvas.drawRoundRect(new RectF(body.right + 0.5f * u, mid - 3 * u, body.right + 3 * u, mid + 3 * u), u, u, pinceau);
+                pinceau.setStyle(Paint.Style.STROKE);
+                pinceau.setStrokeWidth(1.5f * u);
+                canvas.drawRoundRect(new RectF(body.left + 0.75f * u, body.top + 0.75f * u, body.right - 0.75f * u, body.bottom - 0.75f * u), 3 * u, 3 * u, pinceau);
+                pinceau.setStyle(Paint.Style.FILL);
+                pinceau.setColor(charging || percent > 50 ? 0xFF54CC88 : percent > 20 ? 0xFFF0B44C : 0xFFF27694);
+                float inner = body.width() - 6 * u;
+                canvas.drawRect(body.left + 3 * u, body.top + 3 * u, body.left + 3 * u + inner * Math.max(percent, 4) / 100f, body.bottom - 3 * u, pinceau);
+                if (charging) {
+                    float cx = body.centerX();
+                    Path bolt = new Path();
+                    bolt.moveTo(cx + 1.5f * u, mid - 5 * u);
+                    bolt.lineTo(cx - 2 * u, mid + 0.5f * u);
+                    bolt.lineTo(cx + 2 * u, mid - 0.5f * u);
+                    bolt.lineTo(cx - 1.5f * u, mid + 5 * u);
+                    pinceau.setColor(ink);
+                    pinceau.setStyle(Paint.Style.STROKE);
+                    pinceau.setStrokeWidth(1.6f * u);
+                    canvas.drawPath(bolt, pinceau);
+                }
+                x = body.right + 16 * u;
+            }
+        }
     }
 
     @Override
@@ -168,7 +282,22 @@ public class Ecran extends NativeActivity {
             FrameLayout.LayoutParams place = new FrameLayout.LayoutParams(FrameLayout.LayoutParams.WRAP_CONTENT, FrameLayout.LayoutParams.WRAP_CONTENT,
                 Gravity.TOP | new int[] {Gravity.START, Gravity.CENTER_HORIZONTAL, Gravity.END}[i]);
             place.setMargins(points(12), points(10), points(12), 0);
-            scene.addView(bandeau[i], place);
+            if (i < 2) {
+                scene.addView(bandeau[i], place);
+                continue;
+            }
+            // L'heure partage sa plaque avec les jauges, rangées devant elle.
+            coin = new LinearLayout(this);
+            coin.setGravity(Gravity.CENTER_VERTICAL);
+            coin.setBackground(bandeau[i].getBackground());
+            coin.setPadding(points(14), 0, 0, 0);
+            coin.setVisibility(View.INVISIBLE);
+            bandeau[i].setBackground(null);
+            jauges = new Jauges();
+            jauges.setVisibility(View.GONE);
+            coin.addView(jauges);
+            coin.addView(bandeau[i]);
+            scene.addView(coin, place);
         }
     }
 

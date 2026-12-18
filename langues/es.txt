@@ -526,3 +526,4 @@ Mando
 Botones
 Elige una acción y pulsa el botón del mando. La cruceta y el stick siempre sirven para moverse.
 Pulsa un botón…
+Batería baja ({0} %)

@@ -526,3 +526,4 @@ Controller
 Buttons
 Pick an action, then press the controller button. The D-pad and stick always move around.
 Press a button…
+Low battery ({0}%)
