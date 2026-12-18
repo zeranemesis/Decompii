@@ -225,7 +225,7 @@ In corso
   ·  ♪ {0}
 Modifica il mio Mii
 Esci da Decompii
-Big Picture  ·  Select per uscire
+Big Picture  ·  {0} per uscire
 Big Picture  ·  F11 per uscire
 Riordino  ·  {0}
 Invio
@@ -512,3 +512,17 @@ pacchetto mancante
 Grandezza
 ,
 Memoria interna
+{0} varianti
+Conferma
+Scheda precedente
+Scheda successiva
+Salta indietro
+Salta avanti
+Big Picture
+Batteria scarica: {0} ({1}%)
+Nessun controller collegato. Scegli qui il tasto di ogni azione.
+{0}  ·  batteria {1}%
+Controller
+Tasti
+Scegli un'azione, poi premi il tasto del controller. Croce e stick servono sempre a muoversi.
+Premi un tasto…

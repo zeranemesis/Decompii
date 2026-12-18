@@ -1,6 +1,6 @@
 //! Langage visuel : verre sur jaquette floutée, plaques de plastique, curseur aux deux couleurs choisies par le joueur.
 use eframe::egui::{
-    Align2, Color32, Context, CornerRadius, FontFamily, FontId, Id, Mesh, Painter, Pos2, Rect, Response, Sense, Shadow, Shape, Stroke, StrokeKind,
+    style::ScrollAnimation, Align2, Color32, Context, CornerRadius, FontFamily, FontId, Id, Mesh, Painter, Pos2, Rect, Response, Sense, Shadow, Shape, Stroke, StrokeKind,
     TextureId, Ui, Vec2, WidgetInfo, accesskit::Role, epaint::RectShape, pos2, text::{LayoutJob, TextWrapping}, vec2,
 };
 use std::f32::consts::{PI, TAU};
@@ -98,11 +98,15 @@ pub struct Ux {
     /// La souris mène : la vue ne doit pas courir après le curseur.
     pub moved: bool,
     ring: Option<Rect>,
+    /// La vue rejoint le curseur : où il était à l'image d'avant.
+    chase: Option<f32>,
+    /// Sa vitesse, en points par seconde.
+    speed: f32,
 }
 
 impl Ux {
     pub fn new(pal: Pal) -> Ux {
-        Ux { pal, label: String::new(), first: None, last: None, refocus: None, editing: false, escaped: false, pressed: false, spoken: String::new(), aside: false, fenced: false, was_editing: false, moved: false, ring: None }
+        Ux { pal, label: String::new(), first: None, last: None, refocus: None, editing: false, escaped: false, pressed: false, spoken: String::new(), aside: false, fenced: false, was_editing: false, moved: false, ring: None, chase: None, speed: 0.0 }
     }
 
     pub fn begin(&mut self, ctx: &Context) {
@@ -150,11 +154,32 @@ impl Ux {
         resp
     }
 
+    /// La tuile sous le curseur a changé de place : la vue la suit.
+    pub fn follow(&mut self) {
+        self.chase = Some(f32::NAN);
+    }
+
     /// Le curseur est ici. S'il vient d'arriver sans la souris, la vue le suit ; `gained_focus` ne voit pas passer les flèches.
+    /// D'un seul élan : le défilement d'egui repart de l'arrêt à chaque appui, et une liste parcourue vite avançait par à-coups.
     fn reach(&mut self, ui: &Ui, rect: Rect, id: Id) {
-        if self.last.replace(id) != Some(id) && !self.moved {
-            follow(ui, rect);
+        if self.last.replace(id) != Some(id) {
+            self.follow();
         }
+        let Some(before) = self.chase.filter(|_| !self.moved) else { return self.rest() };
+        let left = gap(around(rect), ui.clip_rect());
+        // Arrivé, ou au bout de la liste.
+        if left.abs() < 0.5 || rect.top() == before {
+            return self.rest();
+        }
+        self.chase = Some(rect.top());
+        let step = glide(left, &mut self.speed, ui.input(|i| i.stable_dt.min(0.05)));
+        let least = 1.0 / ui.pixels_per_point();
+        ui.scroll_with_delta_animation(vec2(0.0, if step * left.signum() < least { least.copysign(left) } else { step }), ScrollAnimation::none());
+        ui.ctx().request_repaint();
+    }
+
+    fn rest(&mut self) {
+        (self.chase, self.speed) = (None, 0.0);
     }
 
     /// Anneau animé autour de l'élément actif ; il glisse d'un élément à l'autre.
@@ -269,10 +294,24 @@ impl Ux {
     }
 }
 
-/// Fait défiler jusqu'à cette tuile, avec le titre du dessus et le haut de la rangée suivante : sinon « bas » trouverait la
-/// barre de l'écran plus proche que cette rangée encore cachée.
-pub fn follow(ui: &Ui, rect: Rect) {
-    ui.scroll_to_rect(Rect::from_min_max(rect.min - vec2(26.0, 60.0), rect.max + vec2(26.0, 140.0)), None);
+/// Cette tuile avec le titre du dessus et le haut de la rangée suivante : sinon « bas » trouverait la barre de l'écran plus
+/// proche que cette rangée encore cachée.
+fn around(rect: Rect) -> Rect {
+    Rect::from_min_max(rect.min - vec2(26.0, 60.0), rect.max + vec2(26.0, 140.0))
+}
+
+/// De combien avancer en `dt` secondes vers un but à `left` points : un ressort sans rebond, dont l'élan survit quand le but recule.
+fn glide(left: f32, speed: &mut f32, dt: f32) -> f32 {
+    const PULL: f32 = 18.0;
+    let (push, calm) = ((*speed - PULL * left) * dt, (-PULL * dt).exp());
+    *speed = (*speed - PULL * push) * calm;
+    left + (push - left) * calm
+}
+
+/// De combien descendre le contenu pour montrer `goal` ; négatif pour le monter. Trop haut pour la vue, il n'en cache pas plus.
+fn gap(goal: Rect, view: Rect) -> f32 {
+    let (above, below) = (view.top() - goal.top(), goal.bottom() - view.bottom());
+    if above > 0.0 { above.min((-below).max(0.0)) } else if below > 0.0 { -below.min(-above) } else { 0.0 }
 }
 
 /// Contour d'un rectangle arrondi, toujours avec le même nombre de points.
@@ -296,6 +335,36 @@ fn bands(mesh: &mut Mesh, across: u32, slices: u32, closed: bool) {
 }
 
 /// Dégradé vertical dans un rectangle arrondi.
+/// Un grand saut dans une liste : Début/Fin au clavier, gâchettes LT/RT à la manette. −1, 0 ou 1.
+pub fn jump(ui: &Ui) -> i32 {
+    ui.input(|i| i.key_pressed(eframe::egui::Key::End) as i32 - i.key_pressed(eframe::egui::Key::Home) as i32)
+}
+
+/// Où un saut par lettre s'arrête dans `letters`, depuis `at` : le premier élément de la lettre suivante, ou de la précédente.
+pub fn next_letter(letters: &[char], at: usize, step: i32) -> Option<usize> {
+    let here = *letters.get(at)?;
+    if step > 0 {
+        return (at..letters.len()).find(|&k| letters[k] != here);
+    }
+    let before = (0..at).rev().find(|&k| letters[k] != here)?;
+    Some((0..=before).rev().take_while(|&k| letters[k] == letters[before]).last().unwrap_or(before))
+}
+
+/// La lettre sous laquelle on range un titre.
+pub fn initial(title: &str) -> char {
+    let c = title.chars().find(|c| c.is_alphanumeric()).unwrap_or(' ');
+    match c.to_lowercase().next().unwrap_or(c) {
+        'à' | 'á' | 'â' | 'ä' => 'a',
+        'é' | 'è' | 'ê' | 'ë' => 'e',
+        'î' | 'ï' => 'i',
+        'ô' | 'ö' => 'o',
+        'ù' | 'û' | 'ü' => 'u',
+        'ç' => 'c',
+        d if d.is_ascii_digit() => '#',
+        other => other,
+    }
+}
+
 pub fn gradient(p: &Painter, rect: Rect, radius: f32, [top, bottom]: [Color32; 2]) {
     let mut mesh = Mesh::default();
     let shade = |q: Pos2| top.lerp_to_gamma(bottom, ((q.y - rect.top()) / rect.height()).clamp(0.0, 1.0));
@@ -491,4 +560,52 @@ pub fn heart(p: &Painter, c: Pos2, s: f32, color: Color32) {
     p.circle_filled(left, s * 0.52, color);
     p.circle_filled(right, s * 0.52, color);
     p.add(Shape::convex_polygon(vec![c + vec2(-0.9, 0.06) * s, c + vec2(0.9, 0.06) * s, c + vec2(0.0, 1.0) * s], color, Stroke::NONE));
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_view_moves_only_as_needed() {
+        let view = Rect::from_min_max(pos2(0.0, 100.0), pos2(500.0, 500.0));
+        let tile = |top: f32, bottom: f32| Rect::from_min_max(pos2(0.0, top), pos2(50.0, bottom));
+        assert_eq!(gap(tile(200.0, 400.0), view), 0.0);
+        assert_eq!(gap(tile(450.0, 650.0), view), -150.0);
+        assert_eq!(gap(tile(0.0, 200.0), view), 100.0);
+        assert_eq!(gap(tile(50.0, 700.0), view), 0.0); // plus haute que la vue : elle ne va pas et vient
+        assert_eq!(gap(tile(150.0, 700.0), view), -50.0);
+    }
+
+    #[test]
+    fn a_held_key_scrolls_evenly() {
+        let (mut left, mut speed, mut steps) = (0.0, 0.0, vec![]);
+        for frame in 0..240 {
+            left += if frame % 12 == 0 { 54.0 } else { 0.0 }; // une ligne tous les dixièmes de seconde
+            let step = glide(left, &mut speed, 1.0 / 120.0);
+            left -= step;
+            steps.push(step);
+        }
+        let last = &steps[200..];
+        let (low, high) = (last.iter().copied().fold(f32::MAX, f32::min), last.iter().copied().fold(0.0, f32::max));
+        assert!(low > 3.5 && high < 5.2, "{low} {high}"); // 4,5 points par image en moyenne
+        let total: f32 = (0..120).map(|_| { let s = glide(left, &mut speed, 1.0 / 120.0); left -= s; s }).sum();
+        assert!(total > 0.0 && left.abs() < 0.5);
+    }
+}
+
+#[cfg(test)]
+mod jump_tests {
+    use super::*;
+
+    #[test]
+    fn jumps_land_on_the_first_of_a_letter() {
+        let letters: Vec<char> = ["Animal", "Étrange", "Elite", "Fire", "Fox", "Zelda"].iter().map(|t| initial(t)).collect();
+        assert_eq!(letters, ['a', 'e', 'e', 'f', 'f', 'z']);
+        assert_eq!(next_letter(&letters, 0, 1), Some(1));
+        assert_eq!(next_letter(&letters, 1, 1), Some(3));
+        assert_eq!(next_letter(&letters, 4, -1), Some(1));
+        assert_eq!(next_letter(&letters, 5, 1), None);
+        assert_eq!(next_letter(&letters, 0, -1), None);
+    }
 }

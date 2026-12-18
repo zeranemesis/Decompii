@@ -103,6 +103,8 @@ pub struct Config {
     pub built: BTreeMap<String, String>,
     pub favourites: BTreeSet<String>,
     pub stats: BTreeMap<String, Stat>,
+    /// Le bouton de manette choisi pour chaque action (voir `pad::ACTIONS`).
+    pub pad: BTreeMap<String, String>,
 }
 
 impl Default for Config {
@@ -127,6 +129,7 @@ impl Default for Config {
             built: BTreeMap::new(),
             favourites: BTreeSet::new(),
             stats: BTreeMap::new(),
+            pad: BTreeMap::new(),
         }
     }
 }

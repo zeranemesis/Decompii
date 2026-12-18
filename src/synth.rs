@@ -64,6 +64,52 @@ impl Head {
     }
 }
 
+/// La réverbération du bus d'effet : quatre peignes et deux passe-tout par oreille (Freeverb), le réglage le plus courant
+/// des jeux ; la vraie est réglée par le code du jeu, que l'on n'a pas.
+pub struct Reverb {
+    combs: [[(Vec<f32>, usize, f32); 4]; 2],
+    passes: [[(Vec<f32>, usize); 2]; 2],
+}
+
+impl Default for Reverb {
+    fn default() -> Reverb {
+        // Les longueurs de Freeverb, ramenées de 44,1 à 32 kHz ; l'oreille droite un peu plus longue.
+        let combs = [0, 17].map(|spread| [810, 862, 927, 984].map(|n| (vec![0.0; n + spread], 0, 0.0)));
+        let passes = [0, 17].map(|spread| [403, 320].map(|n| (vec![0.0; n + spread], 0)));
+        Reverb { combs, passes }
+    }
+}
+
+impl Reverb {
+    const FEEDBACK: f32 = 0.84;
+    const DAMP: f32 = 0.2;
+    const WET: f32 = 0.06;
+
+    /// Ajoute à `out` l'écho de `send`, deux oreilles entrelacées.
+    pub fn add(&mut self, send: &[f32], out: &mut [f32]) {
+        for (pair, input) in out.chunks_exact_mut(2).zip(send.chunks_exact(2)) {
+            let x = (input[0] + input[1]) * Self::WET;
+            for ear in 0..2 {
+                let mut y = 0.0;
+                for (line, at, low) in &mut self.combs[ear] {
+                    let o = line[*at];
+                    *low = o * (1.0 - Self::DAMP) + *low * Self::DAMP;
+                    line[*at] = x + *low * Self::FEEDBACK;
+                    *at = (*at + 1) % line.len();
+                    y += o;
+                }
+                for (line, at) in &mut self.passes[ear] {
+                    let o = line[*at];
+                    line[*at] = y + o * 0.5;
+                    *at = (*at + 1) % line.len();
+                    y = o - y;
+                }
+                pair[ear] += y;
+            }
+        }
+    }
+}
+
 /// Fondu à partir de `fade` secondes, silence final coupé, et volume ramené juste sous le maximum.
 pub fn finish(mut samples: Vec<f32>, fade: Option<f64>) -> Option<Sound> {
     if let Some(from) = fade {
@@ -96,5 +142,18 @@ mod tests {
         assert!(!Head::default().mix(&Wave::new(&pcm, None).unwrap(), 2.0, [1.0; 2], &mut [0.0; 400]));
         assert!(Wave::new(&[], None).is_none() && Wave::new(&pcm, Some((5, 5))).unwrap().turn.is_none());
         assert!(finish(vec![0.0; 10], None).is_none());
+    }
+
+    #[test]
+    fn the_echo_follows_the_sound_and_dies_out() {
+        let mut room = Reverb::default();
+        let mut send = vec![0.0; RATE as usize * 2 * 4];
+        send[0] = 1.0;
+        let mut out = vec![0.0; send.len()];
+        room.add(&send, &mut out);
+        let energy = |s: &[f32]| s.iter().map(|v| v * v).sum::<f32>();
+        let second = RATE as usize * 2;
+        assert_eq!(out[0], 0.0); // rien avant le premier retour
+        assert!(energy(&out[..second]) > 0.0 && energy(&out[3 * second..]) < energy(&out[..second]) * 0.01);
     }
 }

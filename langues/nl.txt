@@ -225,7 +225,7 @@ Bezig
   ·  ♪ {0}
 Mijn Mii bewerken
 Decompii afsluiten
-Big Picture  ·  Select om te stoppen
+Big Picture  ·  {0} om te stoppen
 Big Picture  ·  F11 om te stoppen
 Ordenen  ·  {0}
 Enter
@@ -512,3 +512,17 @@ pakket ontbreekt
 Grootte
 ,
 Interne opslag
+{0} varianten
+Bevestigen
+Vorig tabblad
+Volgend tabblad
+Terugspringen
+Vooruitspringen
+Big Picture
+Batterij bijna leeg: {0} ({1}%)
+Geen controller verbonden. Kies hier de knop voor elke actie.
+{0}  ·  batterij {1}%
+Controller
+Knoppen
+Kies een actie en druk dan op de knop van de controller. Kruis en stick dienen altijd om te bewegen.
+Druk op een knop…

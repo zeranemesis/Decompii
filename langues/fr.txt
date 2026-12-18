@@ -225,7 +225,7 @@ En cours
   ·  ♪ {0}
 Modifier mon Mii
 Quitter Decompii
-Big Picture  ·  Select pour quitter
+Big Picture  ·  {0} pour quitter
 Big Picture  ·  F11 pour quitter
 Rangement  ·  {0}
 Entrée
@@ -512,3 +512,17 @@ paquet absent
 Taille
 ,
 Disque interne
+{0} variantes
+Valider
+Onglet précédent
+Onglet suivant
+Saut en arrière
+Saut en avant
+Big Picture
+Batterie faible : {0} ({1} %)
+Aucune manette branchée. Choisis ici le bouton de chaque action.
+{0}  ·  batterie {1} %
+Manette
+Boutons
+Choisis une action, puis appuie sur le bouton de la manette. La croix et le stick servent toujours à se déplacer.
+Appuie sur un bouton…

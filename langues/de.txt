@@ -225,7 +225,7 @@ Läuft
   ·  ♪ {0}
 Mein Mii bearbeiten
 Decompii beenden
-Big Picture  ·  Select zum Verlassen
+Big Picture  ·  {0} zum Verlassen
 Big Picture  ·  F11 zum Verlassen
 Anordnen  ·  {0}
 Eingabe
@@ -512,3 +512,17 @@ Paket fehlt
 Größe
 ,
 Interner Speicher
+{0} Varianten
+Bestätigen
+Vorheriger Tab
+Nächster Tab
+Zurückspringen
+Vorspringen
+Big Picture
+Akku schwach: {0} ({1} %)
+Kein Controller verbunden. Wähle hier die Taste für jede Aktion.
+{0}  ·  Akku {1} %
+Controller
+Tasten
+Wähle eine Aktion und drücke dann die Controller-Taste. Steuerkreuz und Stick bewegen immer.
+Drücke eine Taste…

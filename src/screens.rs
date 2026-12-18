@@ -78,7 +78,8 @@ fn consoles(games: &[Game]) -> impl Iterator<Item = Cell> {
 pub fn scroll(ui: &mut Ui, area: Rect, salt: &str, content: impl FnOnce(&mut Ui, Rect)) {
     let inner = area.shrink(8.0);
     ui.scope_builder(UiBuilder::new().max_rect(inner), |ui| {
-        ScrollArea::vertical().id_salt(salt).auto_shrink(false).show(ui, |ui| {
+        // Sans l'animation d'egui : c'est `Ux::reach` qui fait glisser la vue.
+        ScrollArea::vertical().id_salt(salt).auto_shrink(false).animated(false).show(ui, |ui| {
             let space = Rect::from_min_size(ui.cursor().min, inner.size()).shrink(16.0);
             content(ui, space);
         });
@@ -142,6 +143,8 @@ impl App {
             Tab::Settings if self.styling => scroll(ui, area, "personnaliser", |ui, space| self.style_screen(ui, space)),
             Tab::Settings if self.reading => scroll(ui, area, "messages reçus", |ui, space| self.news_screen(ui, space)),
             Tab::Settings if self.placing => scroll(ui, area, "dossiers", |ui, space| self.places_screen(ui, space)),
+            #[cfg(not(target_os = "android"))]
+            Tab::Settings if self.mapping => scroll(ui, area, "manette", |ui, space| self.pad_screen(ui, space)),
             Tab::Settings => scroll(ui, area, "réglages", |ui, space| self.settings(ui, space)),
         }
     }
@@ -285,6 +288,7 @@ impl App {
             let (mut x, mut y, mut height) = (space.left(), space.top(), 0.0);
             let parts: Vec<_> = cells.iter().filter_map(|c| if let Cell::Part(part, _) = c { Some(*part) } else { None }).collect();
             let mut seen = vec![];
+            let order: Vec<usize> = cells.iter().filter_map(|c| if let Cell::Game(i) = c { Some(*i) } else { None }).collect();
             for cell in cells {
                 let (w, h) = match &cell {
                     Cell::Game(i) | Cell::Liked(i) => (tall * self.ratio(&games[*i]), tall + self.caption()),
@@ -311,7 +315,7 @@ impl App {
                 self.cell(ui, rect, games, cell, &parts);
                 if let (Some((group, key)), Some((id, clicked, focus))) = (spot, self.touched) {
                     if self.arranging.as_ref().is_some_and(|mode| mode.follow && mode.held.as_ref().is_some_and(|h| h.id == id)) {
-                        ui::follow(ui, goal);
+                        self.ux.follow();
                     }
                     seen.push(Seen { group, key, rect: goal, id, clicked, focus });
                 }
@@ -319,6 +323,15 @@ impl App {
             if let Some(mode) = &mut self.arranging {
                 mode.follow = false;
                 self.arrange(ui, &seen);
+            }
+            let step = ui::jump(ui);
+            let focused = ui.memory(|m| m.focused());
+            let at = order.iter().position(|i| Some(Id::unique(("jeu", &games[*i].key))) == focused);
+            if let Some(at) = at.filter(|_| step != 0 && self.arranging.is_none()) {
+                let letters: Vec<char> = order.iter().map(|i| ui::initial(&games[*i].title)).collect();
+                if let Some(to) = ui::next_letter(&letters, at, step) {
+                    self.ux.refocus = Some(Id::unique(("jeu", &games[order[to]].key)));
+                }
             }
             ui.allocate_space(vec2(1.0, y + height - space.top() + GAP + 16.0));
         });
@@ -982,6 +995,51 @@ impl App {
         open
     }
 
+    /// Le bouton de chaque action : on choisit l'action, puis on appuie sur le bouton voulu.
+    #[cfg(not(target_os = "android"))]
+    fn pad_screen(&mut self, ui: &mut Ui, space: Rect) {
+        let pal = self.ux.pal;
+        let note = tr!("Choisis une action, puis appuie sur le bouton de la manette. La croix et le stick servent toujours à se déplacer.");
+        text(ui.painter(), space.min + vec2(4.0, 2.0), Align2::LEFT_TOP, note, 14.0, false, pal.muted, space.width());
+        let mut y = space.top() + 34.0;
+        for (name, battery) in self.pad.pads() {
+            let line = match battery {
+                Some(p) => tr!("{0}  ·  batterie {1} %", name, p),
+                None => name,
+            };
+            text(ui.painter(), pos2(space.left() + 4.0, y), Align2::LEFT_TOP, &line, 14.0, true, pal.text, space.width());
+            y += 26.0;
+        }
+        let width = (space.width() - 12.0) / 2.0;
+        for (i, (action, key, _)) in crate::pad::ACTIONS.iter().enumerate() {
+            let r = Rect::from_min_size(pos2(space.left() + (i % 2) as f32 * (width + 12.0), y + (i / 2) as f32 * 58.0), vec2(width, 48.0));
+            let waiting = self.pad.waiting == Some(i);
+            let button = if waiting { tr!("Appuie sur un bouton…") } else { self.pad.label(*key) };
+            let resp = self.ux.hit(ui, r, Id::unique(("bouton", i)), &format!("{}, {button}", crate::langue::t(action)));
+            gradient(ui.painter(), r, 16.0, pal.plate);
+            if waiting {
+                ui.painter().rect_filled(r, 16.0, pal.second.gamma_multiply(0.22));
+            }
+            text(ui.painter(), r.left_center() + vec2(20.0, 0.0), Align2::LEFT_CENTER, crate::langue::t(action), 15.0, true, pal.text, width - 200.0);
+            text(ui.painter(), r.right_center() - vec2(20.0, 0.0), Align2::RIGHT_CENTER, button, 15.0, true, pal.ink(pal.second), 180.0);
+            if resp.has_focus() {
+                self.ux.ring(ui, r, 16.0);
+            }
+            if resp.clicked() {
+                self.pad.waiting = if waiting { None } else { Some(i) };
+            }
+        }
+        y += crate::pad::ACTIONS.len().div_ceil(2) as f32 * 58.0 + 8.0;
+        let slot = Rect::from_min_size(pos2(space.left(), y), vec2(180.0, 42.0));
+        if self.ux.button(ui, slot, Id::unique("boutons par défaut"), tr!("Par défaut"), Kind::Plain) {
+            self.cfg.pad.clear();
+            self.pad.remap(&self.cfg.pad);
+            self.pad.waiting = None;
+            self.save();
+        }
+        ui.allocate_space(vec2(1.0, y + 58.0 - space.top()));
+    }
+
     fn settings(&mut self, ui: &mut Ui, space: Rect) {
         let pal = self.ux.pal;
         let mut y = space.top();
@@ -1064,6 +1122,17 @@ impl App {
         }
         #[cfg(not(target_os = "android"))]
         {
+            let pads = self.pad.pads();
+            let detail = match pads.first() {
+                None => tr!("Aucune manette branchée. Choisis ici le bouton de chaque action.").to_string(),
+                Some((name, Some(p))) => tr!("{0}  ·  batterie {1} %", name, p),
+                Some((name, None)) => name.clone(),
+            };
+            let slot = row(ui, tr!("Manette"), &detail);
+            if self.ux.button(ui, slot, Id::unique("manette"), tr!("Boutons"), Kind::Plain) {
+                self.switch(Tab::Settings);
+                self.mapping = true;
+            }
             let slot = row(ui, tr!("Dossier par défaut"), &self.cfg.games_dir(&self.dir).to_string_lossy());
             if self.ux.button(ui, slot, Id::unique("ouvrir jeux"), tr!("Ouvrir"), Kind::Plain) {
                 self.open_games_dir();

@@ -225,7 +225,7 @@ Em andamento
   ·  ♪ {0}
 Editar meu Mii
 Sair do Decompii
-Big Picture  ·  Select para sair
+Big Picture  ·  {0} para sair
 Big Picture  ·  F11 para sair
 Organizar  ·  {0}
 Enter
@@ -512,3 +512,17 @@ pacote ausente
 Tamanho
 ,
 Armazenamento interno
+{0} variantes
+Confirmar
+Aba anterior
+Próxima aba
+Saltar para trás
+Saltar para a frente
+Big Picture
+Bateria fraca: {0} ({1}%)
+Nenhum comando ligado. Escolhe aqui o botão de cada ação.
+{0}  ·  bateria {1}%
+Comando
+Botões
+Escolhe uma ação e carrega no botão do comando. A cruz e o stick servem sempre para mover.
+Carrega num botão…

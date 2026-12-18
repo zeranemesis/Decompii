@@ -225,7 +225,7 @@ En curso
   ·  ♪ {0}
 Editar mi Mii
 Salir de Decompii
-Big Picture  ·  Select para salir
+Big Picture  ·  {0} para salir
 Big Picture  ·  F11 para salir
 Ordenar  ·  {0}
 Intro
@@ -512,3 +512,17 @@ falta el paquete
 Tamaño
 ,
 Almacenamiento interno
+{0} variantes
+Aceptar
+Pestaña anterior
+Pestaña siguiente
+Saltar atrás
+Saltar adelante
+Big Picture
+Batería baja: {0} ({1} %)
+Ningún mando conectado. Elige aquí el botón de cada acción.
+{0}  ·  batería {1} %
+Mando
+Botones
+Elige una acción y pulsa el botón del mando. La cruceta y el stick siempre sirven para moverse.
+Pulsa un botón…

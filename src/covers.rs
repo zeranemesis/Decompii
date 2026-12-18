@@ -1,7 +1,7 @@
 //! Images en ligne (jaquettes de GameTDB, aperçus de GameBanana) : cache, sinon téléchargement.
 use crate::library::{Game, write_atomic};
 use eframe::egui::{Color32, ColorImage};
-use image::{DynamicImage, imageops::FilterType};
+use image::{DynamicImage, Rgba, RgbaImage, imageops::{self, FilterType}};
 use sha2::{Digest, Sha256};
 use std::{
     fs,
@@ -22,8 +22,16 @@ pub fn urls(game: &Game) -> Vec<String> {
     if game.engine.is_steam() {
         return vec![game.cover.clone()];
     }
-    let kind = if game.engine.id == "ctrnative" { "3ds/coverHQ" } else { "wii/coverfullHQ" };
-    addresses(game, kind, if game.engine.id == "ctrnative" { "jpg" } else { "png" })
+    if game.engine.id != "ctrnative" {
+        return addresses(game, "wii/coverfullHQ", "png");
+    }
+    // Pas toutes numérisées en grand : alors la moyenne, puis la grande d'un autre pays d'Europe.
+    let mut all = addresses(game, "3ds/coverHQ", "jpg");
+    all.extend(addresses(game, "3ds/coverM", "jpg"));
+    if all.len() == 6 {
+        all.extend(["DE", "ES", "IT", "NL", "PT", "AU"].map(|l| format!("https://art.gametdb.com/3ds/coverHQ/{l}/{}.jpg", game.cover)));
+    }
+    all
 }
 
 /// Le disque GameCube d'origine, photographié ; GameTDB n'a pas les cartouches 3DS.
@@ -60,10 +68,12 @@ pub async fn load(http: reqwest::Client, urls: Vec<String>, cache: PathBuf, onli
     let file = kept(&cache, first);
     // Scan du boîtier déplié, net : dos, tranche et face. On n'en montre que la face.
     let unfolded = first.contains("/coverfullHQ/");
-    if let Ok(bytes) = fs::read(&file) {
+    if let Some(bytes) = fs::read(&file).ok().filter(|b| !b.is_empty()) {
         return Ok(decode(bytes, unfolded).await);
     }
-    if !online {
+    // Absente de toutes ces adresses-là : une liste plus longue sera essayée.
+    let absent = kept(&cache, &urls.join(" "));
+    if !online || absent.exists() {
         return Ok(None);
     }
     for url in urls {
@@ -85,7 +95,7 @@ pub async fn load(http: reqwest::Client, urls: Vec<String>, cache: PathBuf, onli
         }
     }
     // Absente partout : un fichier vide évite de redemander à chaque démarrage.
-    save(&cache, &file, &[]);
+    save(&cache, &absent, &[]);
     Ok(None)
 }
 
@@ -98,17 +108,149 @@ async fn decode(bytes: Vec<u8>, unfolded: bool) -> Option<Art> {
     let work = move || {
         let img = image::load_from_memory(&bytes).ok()?;
         let face = (img.height() as f32 * 0.712) as u32;
-        prepare(&if unfolded && face < img.width() { img.crop_imm(img.width() - face, 0, face, img.height()) } else { img })
+        let img = if unfolded && face < img.width() { img.crop_imm(img.width() - face, 0, face, img.height()) } else { img };
+        prepare(&if generic(&img) { from_eshop(&img) } else { img })
     };
     tokio::task::spawn_blocking(work).await.ok()?
 }
 
-fn prepare(img: &DynamicImage) -> Option<Art> {
+pub fn prepare(img: &DynamicImage) -> Option<Art> {
     let pixels = |i: &DynamicImage| ColorImage::from_rgba_unmultiplied([i.width() as usize, i.height() as usize], &i.to_rgba8());
     let wide = img.resize_to_fill(96, 54, FilterType::Triangle).blur(5.0);
     // Les jaquettes font 680 points de haut : gardées entières pour un écran 4K. Jamais agrandie : des centaines de vignettes de Mii rempliraient la mémoire.
     let small = (img.width().max(img.height()) > 700).then(|| img.resize(700, 700, FilterType::Triangle));
     Some(Art { cover: pixels(small.as_ref().unwrap_or(img)), accent: accent(&wide), blur: pixels(&wide) })
+}
+
+/// La boîte que GameTDB donne aux jeux de l'eShop sans vraie jaquette : fond crème, grand sac orange, et la bannière
+/// du jeu toute petite au milieu.
+fn generic(img: &DynamicImage) -> bool {
+    let small = img.resize_exact(48, 42, FilterType::Triangle).to_rgb8();
+    let share = |xs: std::ops::Range<u32>, ys: std::ops::Range<u32>, f: &dyn Fn([u8; 3]) -> bool| {
+        let all = (xs.len() * ys.len()) as f32;
+        ys.flat_map(|y| xs.clone().map(move |x| (x, y))).filter(|&(x, y)| f(small.get_pixel(x, y).0)).count() as f32 / all
+    };
+    let orange = |[r, g, b]: [u8; 3]| r > 215 && (110..200).contains(&g) && b < 100;
+    let cream = |[r, g, b]: [u8; 3]| r > 225 && g > 215 && b > 190;
+    share(32..41, 27..35, &orange) > 0.5 && share(2..10, 22..28, &cream) > 0.8
+}
+
+/// La bannière de la boîte eShop, en grand sur une vraie face ; la tranche « NINTENDO 3DS » reste.
+fn from_eshop(img: &DynamicImage) -> DynamicImage {
+    let (w, h) = (img.width() as f32, img.height() as f32);
+    let cut = |x0: f32, y0: f32, x1: f32, y1: f32| img.crop_imm((w * x0) as u32 + 1, (h * y0) as u32 + 1, (w * (x1 - x0)) as u32 - 2, (h * (y1 - y0)) as u32 - 2);
+    let spine = cut(0.896, 0.0, 1.0, 1.0).to_rgba8();
+    dress(&cut(0.1836, 0.2485, 0.7096, 0.4706).to_rgba8(), Some(&spine)).into()
+}
+
+/// Une face de boîte 3DS autour d'une image du jeu : elle-même floutée en fond, puis posée en grand, et la tranche à droite.
+pub fn dress(art: &RgbaImage, spine: Option<&RgbaImage>) -> RgbaImage {
+    const W: u32 = 688;
+    const H: u32 = 680;
+    let mut out = RgbaImage::from_pixel(W + 80, H, Rgba([255, 255, 255, 255]));
+    let back = imageops::resize(&imageops::blur(&imageops::resize(art, W / 8, H / 8, FilterType::Triangle), 2.5), W, H, FilterType::Triangle);
+    imageops::overlay(&mut out, &back, 0, 0);
+    let width = 620;
+    let height = (width as f32 * art.height() as f32 / art.width().max(1) as f32).min(H as f32 * 0.8) as u32;
+    let mut front = imageops::resize(art, width, height, FilterType::Lanczos3);
+    round(&mut front, 22.0);
+    let (x, y) = ((W - width) as i64 / 2, (H as f32 * 0.44) as i64 - height as i64 / 2);
+    let mut shadow = RgbaImage::from_fn(width + 80, height + 80, |px, py| {
+        let inside = front.get_pixel_checked(px.wrapping_sub(40), py.wrapping_sub(40)).is_some_and(|p| p[3] > 0);
+        Rgba([0, 0, 0, if inside { 120 } else { 0 }])
+    });
+    shadow = imageops::blur(&shadow, 14.0);
+    imageops::overlay(&mut out, &shadow, x - 40, y - 40 + 10);
+    imageops::overlay(&mut out, &front, x, y);
+    match spine {
+        Some(s) => imageops::overlay(&mut out, &imageops::resize(s, 80, H, FilterType::Triangle), W as i64, 0),
+        None => (0..H).for_each(|py| out.put_pixel(W, py, Rgba([214, 214, 214, 255]))),
+    }
+    out
+}
+
+/// Arrondit les coins d'une image, bords adoucis.
+fn round(img: &mut RgbaImage, radius: f32) {
+    let (w, h) = (img.width() as f32, img.height() as f32);
+    for (x, y, p) in img.enumerate_pixels_mut() {
+        let (cx, cy) = (x as f32 + 0.5, y as f32 + 0.5);
+        let (dx, dy) = ((radius - cx).max(cx - (w - radius)).max(0.0), (radius - cy).max(cy - (h - radius)).max(0.0));
+        let cover = (radius + 0.5 - (dx * dx + dy * dy).sqrt()).clamp(0.0, 1.0);
+        p[3] = (p[3] as f32 * cover) as u8;
+    }
+}
+
+/// Photographie les bannières 3D, dans le contexte graphique de la fenêtre : pour les jeux que GameTDB n'a pas.
+#[cfg(not(target_os = "android"))]
+pub struct Camera {
+    stage: crate::stage::Stage,
+    gl: eframe::glow::Context,
+    film: eframe::glow::Framebuffer,
+}
+
+#[cfg(not(target_os = "android"))]
+impl Camera {
+    const SIZE: [i32; 2] = [1000, 600];
+
+    /// `context` : un accès neuf au contexte de la fenêtre, à chaque appel.
+    pub fn new(context: impl Fn() -> eframe::glow::Context) -> Option<Camera> {
+        use eframe::glow::{self, HasContext};
+        let (stage, gl) = (crate::stage::Stage::new(context()), context());
+        // SAFETY: le contexte de la fenêtre est actif dans ce fil, celui d'eframe.
+        unsafe {
+            let film = gl.create_framebuffer().ok()?;
+            gl.bind_framebuffer(glow::FRAMEBUFFER, Some(film));
+            for (format, at) in [(glow::RGBA8, glow::COLOR_ATTACHMENT0), (glow::DEPTH_COMPONENT24, glow::DEPTH_ATTACHMENT)] {
+                let store = gl.create_renderbuffer().ok()?;
+                gl.bind_renderbuffer(glow::RENDERBUFFER, Some(store));
+                gl.renderbuffer_storage(glow::RENDERBUFFER, format, Self::SIZE[0], Self::SIZE[1]);
+                gl.framebuffer_renderbuffer(glow::FRAMEBUFFER, at, glow::RENDERBUFFER, Some(store));
+            }
+            let ready = gl.check_framebuffer_status(glow::FRAMEBUFFER) == glow::FRAMEBUFFER_COMPLETE;
+            gl.bind_framebuffer(glow::FRAMEBUFFER, None);
+            ready.then_some(Camera { stage, gl, film })
+        }
+    }
+
+    /// La bannière à l'instant où elle montre le plus de choses ; à appeler pendant que la fenêtre se dessine.
+    pub fn shoot(&mut self, banner: crate::banner::Banner) -> RgbaImage {
+        use eframe::glow::{self, HasContext};
+        let [w, h] = Self::SIZE;
+        self.stage.show(Some(banner));
+        // SAFETY: même fil, même contexte ; egui remet tout son état avant de dessiner.
+        unsafe { self.gl.bind_framebuffer(glow::FRAMEBUFFER, Some(self.film)) };
+        let grab = |time: f32, fade: f32| {
+            self.stage.draw([w, h], time, fade, None);
+            let mut px = vec![0u8; (w * h * 4) as usize];
+            unsafe { self.gl.read_pixels(0, 0, w, h, glow::RGBA, glow::UNSIGNED_BYTE, glow::PixelPackData::Slice(Some(&mut px))) };
+            px
+        };
+        let empty = grab(0.0, 0.0);
+        let ink = |px: &Vec<u8>| px.iter().zip(&empty).map(|(a, b)| a.abs_diff(*b) as u64).sum::<u64>();
+        let best = [1.5, 3.0, 4.5, 6.0].map(|t| grab(t, 1.0)).into_iter().max_by_key(ink).unwrap_or_default();
+        self.stage.show(None);
+        unsafe { self.gl.bind_framebuffer(glow::FRAMEBUFFER, None) };
+        let (mut img, mut back) = (RgbaImage::from_raw(w as u32, h as u32, best).unwrap_or_default(), RgbaImage::from_raw(w as u32, h as u32, empty).unwrap_or_default());
+        imageops::flip_vertical_in_place(&mut img);
+        imageops::flip_vertical_in_place(&mut back);
+        framed(img, &back)
+    }
+}
+
+/// Recadrée sur ce que la bannière montre : le fond du menu HOME seul n'apprend rien.
+fn framed(img: RgbaImage, back: &RgbaImage) -> RgbaImage {
+    let drawn = |x: u32, y: u32| img.get_pixel(x, y).0.iter().zip(back.get_pixel(x, y).0).any(|(a, b)| a.abs_diff(b) > 24);
+    let (w, h) = img.dimensions();
+    let xs: Vec<u32> = (0..w).filter(|&x| (0..h).step_by(4).any(|y| drawn(x, y))).collect();
+    let ys: Vec<u32> = (0..h).filter(|&y| (0..w).step_by(4).any(|x| drawn(x, y))).collect();
+    let (Some(&x0), Some(&x1), Some(&y0), Some(&y1)) = (xs.first(), xs.last(), ys.first(), ys.last()) else { return img };
+    let margin = ((x1 - x0).max(y1 - y0) / 16).max(8);
+    let (x0, y0, x1, y1) = (x0.saturating_sub(margin), y0.saturating_sub(margin), (x1 + margin).min(w - 1), (y1 + margin).min(h - 1));
+    // Presque rien de dessiné : mieux vaut la bannière entière.
+    if x1 - x0 < 64 || y1 - y0 < 64 {
+        return img;
+    }
+    imageops::crop_imm(&img, x0, y0, x1 - x0 + 1, y1 - y0 + 1).to_image()
 }
 
 /// Moyenne pondérée par la saturation : la couleur vive l'emporte sur les gris.
@@ -141,10 +283,34 @@ mod tests {
             encrypted: false,
         };
         assert_eq!(urls(&game(0, "AREP"))[0], "https://art.gametdb.com/3ds/coverHQ/FR/AREP.jpg");
+        assert_eq!(urls(&game(0, "A3RP"))[3], "https://art.gametdb.com/3ds/coverM/FR/A3RP.jpg"); // pas numérisée en grand
+        assert_eq!((urls(&game(0, "A3RP")).len(), urls(&game(0, "A3RE")).len()), (12, 4));
         assert_eq!(urls(&game(1, "GALE01"))[0], "https://art.gametdb.com/wii/coverfullHQ/US/GALE01.png");
         assert_eq!(disc_urls(&game(1, "GM4P01"))[1], "https://art.gametdb.com/wii/disc/EN/GM4P01.png");
         assert!(disc_urls(&game(0, "AREP")).is_empty());
         assert!(urls(&game(1, "")).is_empty() && urls(&game(1, "../../x")).is_empty());
+    }
+
+    #[test]
+    fn eshop_boxes_get_a_real_face() {
+        let mut eshop = RgbaImage::from_pixel(768, 680, Rgba([245, 238, 222, 255]));
+        (520..680).for_each(|x| (450..640).for_each(|y| eshop.put_pixel(x, y, Rgba([245, 150, 30, 255]))));
+        (150..540).for_each(|x| (175..315).for_each(|y| eshop.put_pixel(x, y, Rgba([20, 90, 200, 255]))));
+        let eshop = DynamicImage::from(eshop);
+        assert!(generic(&eshop) && !generic(&DynamicImage::from(RgbaImage::from_pixel(768, 680, Rgba([40, 90, 200, 255])))));
+        let face = from_eshop(&eshop).to_rgba8();
+        assert_eq!(face.dimensions(), (768, 680));
+        assert_eq!(face.get_pixel(344, 300).0, [20, 90, 200, 255]); // la bannière, en grand au milieu
+        assert!(!generic(&face.into()));
+    }
+
+    #[test]
+    fn a_banner_photo_keeps_what_it_shows() {
+        let back = RgbaImage::from_pixel(1000, 600, Rgba([240, 240, 240, 255]));
+        let mut img = back.clone();
+        (300..700).for_each(|x| (200..400).for_each(|y| img.put_pixel(x, y, Rgba([200, 30, 30, 255]))));
+        assert_eq!(framed(img, &back).dimensions(), (448, 248)); // et une marge
+        assert_eq!(framed(back.clone(), &back).dimensions(), (1000, 600));
     }
 
     #[test]

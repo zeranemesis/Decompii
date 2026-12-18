@@ -154,9 +154,8 @@ pub struct Curve {
     start: f32,
     end: f32,
     after: u8,
-    /// 0 hermite, 1 palier, 2 linéaire.
-    shape: u8,
-    keys: Vec<[f32; 4]>,
+    /// Comment rejoindre la clé suivante (0 hermite, 1 palier, 2 linéaire), puis image, valeur, pentes d'arrivée et de départ.
+    keys: Vec<(u8, [f32; 4])>,
 }
 
 #[derive(Debug, PartialEq)]
@@ -178,13 +177,13 @@ impl Curve {
                 _ => t,
             };
         }
-        let next = self.keys.partition_point(|k| k[0] <= t);
+        let next = self.keys.partition_point(|k| k.1[0] <= t);
         if next == 0 {
-            return first[1];
+            return first.1[1];
         }
-        let (Some(a), Some(b)) = (self.keys.get(next - 1), self.keys.get(next)) else { return last[1] };
+        let (Some((shape, a)), Some((_, b))) = (self.keys.get(next - 1), self.keys.get(next)) else { return last.1[1] };
         let (gone, w) = (t - a[0], (t - a[0]) / (b[0] - a[0]));
-        match self.shape {
+        match shape {
             1 => a[1],
             2 => a[1] + (b[1] - a[1]) * w,
             _ => a[1] + (a[1] - b[1]) * (2.0 * w - 3.0) * w * w + gone * (w - 1.0) * (a[3] * (w - 1.0) + b[2] * w),
@@ -656,7 +655,7 @@ fn tracks(f: &Bytes, at: usize) -> Vec<Track> {
 }
 
 fn curve(f: &Bytes, at: usize, fixed: bool, missing: bool) -> Option<Curve> {
-    let constant = |v| Some(Curve { start: 0.0, end: 0.0, after: 0, shape: 1, keys: vec![[0.0, v, 0.0, 0.0]] });
+    let constant = |v| Some(Curve { start: 0.0, end: 0.0, after: 0, keys: vec![(1, [0.0, v, 0.0, 0.0])] });
     if missing {
         return None;
     }
@@ -670,16 +669,16 @@ fn curve(f: &Bytes, at: usize, fixed: bool, missing: bool) -> Option<Curve> {
     if f.u32(group + 12) & 2 != 0 {
         return constant(f.f32(group + 16));
     }
-    let mut out = Curve { start: f.f32(group), end: f.f32(group + 4), after: f.get::<1>(group + 9)[0], shape: 0, keys: vec![] };
+    let mut out = Curve { start: f.f32(group), end: f.f32(group + 4), after: f.get::<1>(group + 9)[0], keys: vec![] };
     for s in (0..f.count(group + 16)).map(|i| f.to(group + 20 + i * 4)).take_while(|&s| s < f.0.len()) {
         let (format, count) = (f.u32(s + 8), f.count(s + 12));
         let packing = format >> 5;
-        out.shape = match (packing, format & 4) {
+        let shape = match (packing, format & 4) {
             (6 | 7, 0) => 1,
             (6 | 7, _) => 2,
             _ => 0,
         };
-        let (scale, offset, pace, first) = if matches!(packing, 0 | 3 | 6) { (1.0, 0.0, 1.0, s + 20) } else { (f.f32(s + 20), f.f32(s + 24), f.f32(s + 28), s + 32) };
+        let (scale, offset, first) = if matches!(packing, 0 | 3 | 6) { (1.0, 0.0, s + 20) } else { (f.f32(s + 20), f.f32(s + 24), s + 28) };
         let signed = |v: u32, low: u32| ((v << (20 - low)) as i32 >> 20) as f32 / 32.0;
         let size = [16, 8, 6, 12, 6, 4, 8, 4][packing as usize & 7];
         for k in (0..count.min(f.0.len() / size)).map(|i| first + i * size) {
@@ -700,7 +699,8 @@ fn curve(f: &Bytes, at: usize, fixed: bool, missing: bool) -> Option<Curve> {
                 6 => [f.f32(k), f.f32(k + 4), 0.0, 0.0],
                 _ => [(word & 0xFFF) as f32, (word >> 12) as f32, 0.0, 0.0],
             };
-            out.keys.push([frame * pace, value * scale + offset, a, b]);
+            // Les images d'un segment se comptent depuis son début.
+            out.keys.push((shape, [f.f32(s) + frame, value * scale + offset, a, b]));
         }
     }
     Some(out)
@@ -828,12 +828,32 @@ mod tests {
 
     #[test]
     fn curves_pass_through_their_keys() {
-        let mut c = Curve { start: 0.0, end: 10.0, after: 0, shape: 0, keys: vec![[0.0, 1.0, 0.0, 0.0], [10.0, 3.0, 0.0, 0.0]] };
+        let mut c = Curve { start: 0.0, end: 10.0, after: 0, keys: vec![(0, [0.0, 1.0, 0.0, 0.0]), (0, [10.0, 3.0, 0.0, 0.0])] };
         assert_eq!([c.at(-1.0), c.at(0.0), c.at(5.0), c.at(10.0), c.at(99.0)], [1.0, 1.0, 2.0, 3.0, 3.0]);
-        c.shape = 1;
+        c.keys[0].0 = 1;
         assert_eq!(c.at(9.0), 1.0);
-        (c.shape, c.after) = (2, 1);
+        (c.keys[0].0, c.after) = (2, 1);
         assert_eq!(c.at(15.0), 2.0);
+    }
+
+    #[test]
+    fn packed_keys_count_from_their_segment() {
+        // Une courbe à un segment, des images 16 à 54, en clés de 48 bits : image sur 5 bits de fraction, valeur, pente.
+        let mut b = vec![0u8; 68];
+        let mut put = |at: usize, v: &[u8]| b[at..at + v.len()].copy_from_slice(v);
+        put(0, &4u32.to_le_bytes());
+        put(8, &54f32.to_le_bytes());
+        put(20, &1u32.to_le_bytes());
+        put(24, &4u32.to_le_bytes());
+        put(28, &16f32.to_le_bytes());
+        put(32, &54f32.to_le_bytes());
+        put(36, &0x88u32.to_le_bytes());
+        put(40, &2u32.to_le_bytes());
+        put(48, &0.5f32.to_le_bytes());
+        put(52, &1f32.to_le_bytes());
+        put(56, &[0, 0, 2, 0, 0, 0, 0xC0, 4, 6, 0, 0, 0]);
+        let c = curve(&Bytes(&b), 0, false, false).unwrap();
+        assert_eq!([c.at(0.0), c.at(16.0), c.at(35.0), c.at(54.0)], [2.0, 2.0, 3.0, 4.0]);
     }
 
     #[test]

@@ -1,6 +1,6 @@
 //! Le juke-box : trouve les musiques dans les copies du joueur et les décode. Rien n'est extrait sur le disque.
-//! Celles que la console joue note à note passent par `jaudio` et `musyx`.
-use crate::{jaudio, library::Game, musyx, storage};
+//! Celles que la console joue note à note passent par `jaudio`, `musyx` et `cseq`.
+use crate::{cseq, jaudio, library::Game, musyx, storage};
 use std::{
     fs::File,
     io::{Read, Seek, SeekFrom},
@@ -37,11 +37,22 @@ enum Format {
     Rs03,
     /// Paper Mario.
     Stm,
+    /// Metroid : Samus Returns.
+    Cwav,
+    /// Mario & Luigi : Dream Team.
+    RedSpark,
+    /// Hyrule Warriors Legends.
+    WiiBgm,
+    /// Mario Sports Superstars.
+    Idsp,
+    /// Inazuma Eleven 3, venu de la DS.
+    Sadl,
     /// Un morceau d'un recueil (Mario Party, Viewtiful Joe) : sa description est ailleurs.
     Bare { rate: u32, samples: usize, coefs: Vec<[i16; 16]> },
     /// Une partition, par son rang.
     Jaudio(usize),
     Musyx(usize),
+    Cseq(usize),
 }
 
 pub struct Sound {
@@ -56,7 +67,7 @@ pub fn be16(b: &[u8], at: usize) -> Option<u16> {
 pub fn be32(b: &[u8], at: usize) -> Option<u32> {
     Some(u32::from_be_bytes(b.get(at..at + 4)?.try_into().ok()?))
 }
-fn le32(b: &[u8], at: usize) -> Option<u32> {
+pub fn le32(b: &[u8], at: usize) -> Option<u32> {
     Some(u32::from_le_bytes(b.get(at..at + 4)?.try_into().ok()?))
 }
 
@@ -141,6 +152,22 @@ pub fn tracks(game: &Game) -> Option<Vec<Track>> {
                 }
             }
             "r" => {}
+            "nus3bank" | "dat" if *len > 1 << 20 => out.extend(nus3bank(&mut f, &path, *at).unwrap_or_default()),
+            "g1l" => out.extend(g1l(&mut f, &path, *at, *len).unwrap_or_default()),
+            "arc" if stem.ends_with("SoundData") => out.extend(red_spark(&mut f, &path, *at, *len).unwrap_or_default()),
+            "bcsar" => {
+                let songs = cseq::Set::open(&mut f, *at).map(|set| set.list(&mut f)).unwrap_or_default();
+                for (i, name, secs) in songs.into_iter().filter(|s| s.2 >= SHORTEST) {
+                    let name = match &name {
+                        Some(name) => pretty(name.split_once("BGM_").map_or(name.trim_start_matches("SEQ_"), |n| n.1)),
+                        None => tr!("Morceau {0}", i + 1),
+                    };
+                    // Un recueil par langue, avec les mêmes musiques.
+                    if !out.iter().any(|t: &Track| t.name == name && t.secs == secs) {
+                        out.push(Track { name, secs, file: path.clone(), parts: vec![(*at, *len)], format: Format::Cseq(i) });
+                    }
+                }
+            }
             ext => {
                 // Une oreille par fichier : « barin1.l » et « barin1.r », « songL.dsp » et « songR.dsp ».
                 let other = match ext {
@@ -157,7 +184,8 @@ pub fn tracks(game: &Game) -> Option<Vec<Track>> {
                 if !lone_right {
                     let name = if right.is_some() && ext == "dsp" { &stem[..stem.len() - 1] } else { stem };
                     let parts = [(*at, *len)].into_iter().chain(right.map(|r| (r.1, r.2))).collect();
-                    out.extend(track(&mut f, &path, name, ext, parts));
+                    // Inazuma Eleven 3 recopie ses musiques dans le dossier de chaque langue.
+                    out.extend(track(&mut f, &path, name, ext, parts).filter(|t| !out.iter().any(|o| o.name == t.name && o.secs == t.secs)));
                 }
             }
         }
@@ -179,6 +207,8 @@ fn track(f: &mut File, path: &Path, stem: &str, ext: &str, parts: Vec<(u64, u64)
         "adx" => Format::Adx,
         "hps" => Format::Hps,
         "stm" => Format::Stm,
+        "bcwav" => Format::Cwav,
+        "sad" => Format::Sadl,
         "dsp" | "l" => Format::Dsp,
         _ => return None,
     };
@@ -194,8 +224,11 @@ fn track(f: &mut File, path: &Path, stem: &str, ext: &str, parts: Vec<(u64, u64)
 fn pretty(stem: &str) -> String {
     let stem = stem.strip_prefix("STRM_").unwrap_or(stem);
     let stem = stem.split(".x.").next().unwrap_or(stem); // « BATTLE2_0.x.32.c4 »
+    let stem = stem.trim_end_matches(".dspadpcm").trim_start_matches("song_");
     let word = |w: &str| w[..1].to_uppercase() + &w[1..].to_lowercase();
-    let words: Vec<String> = stem.split(['_', '-', ' ']).filter(|w| !w.is_empty()).map(|w| if w.is_ascii() { word(w) } else { w.into() }).collect();
+    // « KoopaCastle2 » : chaque majuscule après une minuscule commence un mot.
+    let stem: String = stem.chars().zip(std::iter::once(' ').chain(stem.chars())).flat_map(|(c, before)| [(before.is_lowercase() && c.is_uppercase()).then_some(' '), Some(c)]).flatten().collect();
+    let words: Vec<String> = stem.split(['_', '-', ' ']).filter(|w| !w.is_empty() && !["master", "i32"].contains(&w.to_lowercase().as_str())).map(|w| if w.is_ascii() { word(w) } else { w.into() }).collect();
     words.join(" ")
 }
 
@@ -217,9 +250,44 @@ fn length(format: &Format, head: &[u8], len: u64) -> Option<(u32, u32)> {
         Format::Dsp => (be16(head, 0xE)? == 0 && be32(head, 0)? as u64 <= len / 8 * 14 && head.get(0x3F) == head.get(0x60)).then_some((be32(head, 8)?, be32(head, 0)?)),
         Format::Rs03 => Some((be32(head, 12)?, be32(head, 8)?)),
         Format::Stm => magic(&[2, 0]).and(Some((be32(head, 0x48)?, be32(head, 0x40)?))),
+        Format::Sadl => {
+            magic(b"sadl")?;
+            let (channels, codec) = (*head.get(0x32)? as u64, *head.get(0x33)?);
+            let rate = if codec & 6 == 4 { 32_728 } else { 16_364 };
+            (codec & 0xF0 == 0xB0 && channels > 0).then(|| (rate, (len.saturating_sub(0x100) / channels / 16 * 30) as u32))
+        }
+        Format::Idsp => magic(b"IDSP").and(Some((be32(head, 0x0C)?, be32(head, 0x10)?))),
+        Format::WiiBgm => magic(b"WiiBGM\0\0").and(Some((be32(head, 0x24)?, be32(head, 0x10)?))),
+        Format::RedSpark => magic(b"RedSpark").and(Some((le32(head, 0x3C)?, le32(head, 0x40)?))),
+        Format::Cwav => {
+            magic(b"CWAV\xFF\xFE")?;
+            let info = le32(head, 0x18)? as usize + 8;
+            Some((le32(head, info + 4)?, le32(head, info + 12)?))
+        }
         Format::Bare { rate, samples, .. } => Some((*rate, *samples as u32)),
-        Format::Jaudio(_) | Format::Musyx(_) => None,
+        Format::Jaudio(_) | Format::Musyx(_) | Format::Cseq(_) => None,
     }
+}
+
+/// L'ADPCM de Procyon Studio, sur DS : trente échantillons par trame de seize octets, l'en-tête au bout.
+/// Le gain exact n'est pas connu : calculé en flottant, le morceau est ramené à un niveau normal.
+fn procyon(data: &[u8], samples: usize) -> Vec<i16> {
+    const COEFS: [(f32, f32); 5] = [(0.0, 0.0), (60.0, 0.0), (115.0, -52.0), (98.0, -55.0), (122.0, -60.0)];
+    let (mut out, mut h1, mut h2) = (Vec::with_capacity(samples), 0f32, 0f32);
+    for frame in data.chunks_exact(16) {
+        let head = frame[15] ^ 0x80;
+        let (c1, c2) = COEFS.get((head >> 4) as usize).copied().unwrap_or_default();
+        let gain = 2f32.powi((head & 15) as i32 - 12);
+        for i in 0..30 {
+            let nibble = (frame[i / 2] >> (i % 2 * 4) << 4) as i8 >> 4;
+            let s = (h1 * c1 + h2 * c2) / 64.0 + nibble as f32 * gain;
+            (h2, h1) = (h1, s);
+            out.push(s);
+        }
+    }
+    out.truncate(samples);
+    let peak = out.iter().fold(1e-6f32, |m, s| m.max(s.abs()));
+    out.iter().map(|s| (s / peak * 29_000.0) as i16).collect()
 }
 
 /// Une adresse DSP, en quartets, compte deux quartets d'en-tête pour quatorze échantillons.
@@ -259,6 +327,85 @@ fn pdt(f: &mut File, path: &Path, at: u64) -> Option<Vec<Track>> {
     Some(out)
 }
 
+/// La banque de Bandai Namco : la table des sons, avec leur nom, puis les sons bout à bout.
+fn nus3bank(f: &mut File, path: &Path, at: u64) -> Option<Vec<Track>> {
+    read(f, at, 0x10).filter(|h| h.starts_with(b"NUS3") && &h[8..16] == b"BANKTOC ")?;
+    let count = le32(&read(f, at + 0x14, 4)?, 0)?.min(64) as u64;
+    let toc = read(f, at + 0x18, count * 8)?;
+    let (mut tone, mut pack, mut place) = (None, None, at + 0x18 + count * 8);
+    for e in toc.chunks_exact(8) {
+        match &e[..4] {
+            b"TONE" => tone = Some((place + 8, le32(e, 4)? as u64)),
+            b"PACK" => pack = Some(place + 8),
+            _ => {}
+        }
+        place += 8 + le32(e, 4)? as u64;
+    }
+    let ((tone, size), pack) = (tone?, pack?);
+    let table = read(f, tone, size.min(1 << 20))?;
+    let mut out = vec![];
+    for i in 0..le32(&table, 0)? as usize {
+        let (Some(e), Some(len)) = (le32(&table, 4 + i * 8).map(|e| e as usize), le32(&table, 8 + i * 8)) else { break };
+        let Some(entry) = table.get(e..e + len as usize).filter(|e| e.len() > 0x40) else { continue };
+        let named = 0xD + entry[0xC] as usize;
+        let name = String::from_utf8_lossy(entry.get(0xD..named)?).trim_end_matches('\0').to_string();
+        let place = named.next_multiple_of(4);
+        let (Some(start), Some(bytes)) = (le32(entry, place + 8), le32(entry, place + 12)) else { continue };
+        let start = pack + start as u64;
+        let Some(head) = read(f, start, 0x20).filter(|h| h.starts_with(b"IDSP")) else { continue };
+        let (Some(rate), Some(samples)) = (be32(&head, 0x0C), be32(&head, 0x10)) else { continue };
+        let secs = samples.checked_div(rate).unwrap_or(0);
+        if (6000..=50_000).contains(&rate) && (SHORTEST..=LONGEST).contains(&secs) {
+            out.push(Track { name: pretty(&name), secs, file: path.into(), parts: vec![(start, bytes as u64)], format: Format::Idsp });
+        }
+    }
+    Some(out)
+}
+
+/// Le recueil de Koei Tecmo : des musiques WiiBGM et des répliques.
+fn g1l(f: &mut File, path: &Path, at: u64, len: u64) -> Option<Vec<Track>> {
+    let head = read(f, at, 0x18).filter(|h| h.starts_with(b"_L1G"))?;
+    let count = le32(&head, 0x14)?.min(10_000) as u64;
+    let table = read(f, at + 0x18, count * 4)?;
+    let starts: Vec<u64> = table.chunks_exact(4).filter_map(|c| le32(c, 0)).map(u64::from).chain([len]).collect();
+    let mut out = vec![];
+    for pair in starts.windows(2) {
+        let (start, size) = (at + pair[0], pair[1].saturating_sub(pair[0]));
+        let Some(head) = read(f, start, size.min(0x40)).filter(|h| h.starts_with(b"WiiBGM")) else { continue };
+        let (Some(rate), Some(samples)) = (be32(&head, 0x24), be32(&head, 0x10)) else { continue };
+        let secs = samples.checked_div(rate).unwrap_or(0);
+        if (6000..=50_000).contains(&rate) && (SHORTEST..=LONGEST).contains(&secs) {
+            out.push(Track { name: tr!("Morceau {0}", out.len() + 1), secs, file: path.into(), parts: vec![(start, size)], format: Format::WiiBgm });
+        }
+    }
+    Some(out)
+}
+
+/// Mario & Luigi : Dream Team range tous ses sons dans un seul fichier, par tables : la cinquième tient les musiques.
+fn red_spark(f: &mut File, path: &Path, at: u64, len: u64) -> Option<Vec<Track>> {
+    let mut table = 0;
+    let mut out = vec![];
+    while table + 0x10 < len {
+        let head = read(f, at + table, 0x10)?;
+        let (kind, count, size) = (le32(&head, 0)?, le32(&head, 4)?.min(10_000) as u64, le32(&head, 8)? as u64);
+        if kind == 5 {
+            let entries = read(f, at + table + 0x10, count * 16)?;
+            for e in entries.chunks_exact(16) {
+                let (start, bytes) = (at + table + le32(e, 8)? as u64, le32(e, 4)? as u64);
+                let head = read(f, start, 0x200)?;
+                let samples = le32(&head, 0x40).filter(|_| head.starts_with(b"RedSpark"));
+                let (Some(samples), Some(rate)) = (samples, le32(&head, 0x3C)) else { continue };
+                let secs = samples.checked_div(rate).unwrap_or(0);
+                if (6000..=50_000).contains(&rate) && (SHORTEST..=LONGEST).contains(&secs) {
+                    out.push(Track { name: tr!("Morceau {0}", out.len() + 1), secs, file: path.into(), parts: vec![(start, bytes)], format: Format::RedSpark });
+                }
+            }
+        }
+        table = table.checked_add(size.max(0x10))?;
+    }
+    Some(out)
+}
+
 /// Viewtiful Joe : les descriptions d'un côté, les sons bout à bout de l'autre.
 fn bkr(f: &mut File, path: &Path, stem: &str, (at, len): (u64, u64), (data, size): (u64, u64)) -> Option<Vec<Track>> {
     let top = read(f, at, len.min(1 << 20))?;
@@ -274,6 +421,14 @@ fn bkr(f: &mut File, path: &Path, stem: &str, (at, len): (u64, u64), (data, size
         fair.then(|| Track { name: pretty(&format!("{stem} {}", i + 1)), secs, file: path.into(), parts, format: Format::Bare { rate, samples: samples as usize, coefs } })
     };
     Some((0..be32(&top, 0)?.min(1000) as usize).filter_map(entry).collect())
+}
+
+fn read_coefs_le(b: &[u8], at: usize) -> Option<[i16; 16]> {
+    let mut out = [0; 16];
+    for (i, c) in out.iter_mut().enumerate() {
+        *c = i16::from_le_bytes([*b.get(at + i * 2)?, *b.get(at + i * 2 + 1)?]);
+    }
+    Some(out)
 }
 
 pub fn read_coefs(b: &[u8], at: usize) -> Option<[i16; 16]> {
@@ -373,6 +528,9 @@ pub fn decode(track: &Track) -> Option<Sound> {
         let files = gamecube_files(&mut f)?;
         return musyx::Set::open(&mut f, &files)?.decode(&mut f, song);
     }
+    if let Format::Cseq(song) = track.format {
+        return cseq::Set::open(&mut f, track.parts[0].0)?.decode(&mut f, song);
+    }
     let parts: Vec<Vec<u8>> = track.parts.iter().map(|&(at, len)| read(&mut f, at, len)).collect::<Option<_>>()?;
     decode_parts(&track.format, &parts)
 }
@@ -457,9 +615,37 @@ fn decode_parts(format: &Format, parts: &[Vec<u8>]) -> Option<Sound> {
             let split = split(data.get(0x100..)?, be32(data, 4)?.clamp(1, 2) as usize, 0x8000, false);
             split.iter().enumerate().map(|(i, d)| Some(dsp(d, &read_coefs(data, 0x5C + i * 0x60)?, samples))).collect::<Option<_>>()?
         }
+        Format::Cwav => cseq::cwav(data)?.0,
+        Format::Sadl => {
+            let channels = (*data.get(0x32)?).clamp(1, 2) as usize;
+            split(data.get(0x100..)?, channels, 16, true).iter().map(|d| procyon(d, samples)).collect()
+        }
+        Format::Idsp => {
+            let channels = be32(data, 8)?.clamp(1, 2) as usize;
+            let [block, first, size, start] = [0x1C, 0x20, 0x24, 0x28].map(|p| be32(data, p).unwrap_or(0) as usize);
+            let split = split(data.get(start..)?, channels, block.max(8), true);
+            split.iter().enumerate().map(|(i, d)| Some(dsp(d, &read_coefs(data, first + i * size + 0x1C)?, samples))).collect::<Option<_>>()?
+        }
+        Format::WiiBgm => {
+            let body = data.get(be32(data, 8)? as usize..)?;
+            let ears = be32(data, 0x20)?.clamp(1, 2) as usize;
+            // À deux : chaque bloc de seize octets donne l'en-tête de trame de chaque oreille, puis un octet de l'une et de l'autre.
+            let frames: Vec<Vec<u8>> = (0..ears)
+                .map(|ear| if ears == 1 { body.to_vec() } else { body.chunks_exact(16).flat_map(|b| std::iter::once(b[ear]).chain(b[2 + ear..].iter().step_by(2).copied())).collect() })
+                .collect();
+            frames.iter().enumerate().map(|(i, d)| Some(dsp(d, &read_coefs(data, 0x5C + i * 0x60)?, samples))).collect::<Option<_>>()?
+        }
+        Format::RedSpark => {
+            let channels = (*data.get(0x4E)?).clamp(1, 2) as usize;
+            let table = 0x64 + *data.get(0x4F)? as usize * 8;
+            let body = data.get(le32(data, 0x18)? as usize..)?;
+            // Les oreilles alternent à chaque trame.
+            let split = split(body, channels, 8, true);
+            split.iter().enumerate().map(|(i, d)| Some(dsp(d, &read_coefs_le(data, table + i * 0x2A)?, samples))).collect::<Option<_>>()?
+        }
         Format::Bare { coefs, .. } if parts.len() < coefs.len() => split(data, coefs.len(), SBB as usize, false).iter().zip(coefs).map(|(d, c)| dsp(d, c, samples)).collect(),
         Format::Bare { coefs, .. } => parts.iter().zip(coefs).map(|(d, c)| dsp(d, c, samples)).collect(),
-        Format::Jaudio(_) | Format::Musyx(_) => return None,
+        Format::Jaudio(_) | Format::Musyx(_) | Format::Cseq(_) => return None,
     };
     let shortest = ears.iter().map(Vec::len).min().filter(|n| *n > 0)?.min(samples);
     ears.iter_mut().for_each(|e| e.truncate(shortest));
@@ -512,8 +698,8 @@ mod tests {
 
     #[test]
     fn damaged_files_are_refused() {
-        let formats = [Format::Bcstm, Format::Ast, Format::Afc, Format::Adx, Format::Hps, Format::Dsp, Format::Rs03, Format::Stm];
-        let heads: [&[u8]; 6] = [b"CSTM\xFF\xFE", b"STRM", b"\x80\x00", b" HALPST\0", b"RS\0\x03", &[2, 0]];
+        let formats = [Format::Bcstm, Format::Ast, Format::Afc, Format::Adx, Format::Hps, Format::Dsp, Format::Rs03, Format::Stm, Format::Cwav, Format::RedSpark, Format::WiiBgm, Format::Idsp, Format::Sadl];
+        let heads: [&[u8]; 11] = [b"sadl", b"IDSP", b"WiiBGM\0\0", b"RedSpark", b"CSTM\xFF\xFE", b"STRM", b"\x80\x00", b" HALPST\0", b"RS\0\x03", &[2, 0], b"CWAV\xFF\xFE"];
         for format in &formats {
             for head in heads {
                 for fill in [0x00, 0x03, 0x7F, 0xFF] {
@@ -532,13 +718,15 @@ mod tests {
     #[ignore]
     fn real_discs() {
         let dir = PathBuf::from(std::env::var("DECOMPII_JEUX").unwrap());
-        for game in crate::library::scan(&[dir]) {
+        let only = std::env::var("DECOMPII_SEUL").unwrap_or_default();
+        for game in crate::library::scan(&[dir]).into_iter().filter(|g| g.title.contains(&only)) {
             let Some(tracks) = tracks(&game) else {
                 println!("{} : copie compressée", game.title);
                 continue;
             };
             let mut bad = 0;
-            for t in &tracks {
+            // DECOMPII_VITE : compter seulement.
+            for t in tracks.iter().filter(|_| std::env::var("DECOMPII_VITE").is_err()) {
                 // Un mauvais décodage donne du bruit : d'un échantillon à l'autre, tout change.
                 let Some(s) = decode(t) else {
                     bad += 1;
@@ -554,13 +742,26 @@ mod tests {
                     println!("   suspect : {} ({:.2}, {clipped:.3})", t.name, jumps / energy);
                 }
             }
-            println!("{} : {} musiques, {bad} à revoir ; {:?}", game.title, tracks.len(), tracks.iter().take(4).map(|t| (&t.name, t.secs)).collect::<Vec<_>>());
+            println!("{} : {} musiques, {bad} à revoir ; {:?}", game.title, tracks.len(), tracks.iter().take(if std::env::var("DECOMPII_TOUS").is_ok() { usize::MAX } else { 4 }).map(|t| (&t.name, t.secs)).collect::<Vec<_>>());
         }
+    }
+
+    #[test]
+    fn procyon_predicts_from_the_last_two() {
+        // Coefficients 1 (60/64), échelle 2⁰ : 1, puis 1 + 60/64, etc. ; le reste est ramené au même niveau.
+        let mut frame = [0u8; 16];
+        frame[0] = 0x01;
+        frame[15] = 0x80 ^ 0x1C;
+        let out = procyon(&frame, 3);
+        assert_eq!(out.len(), 3);
+        assert!(out[0] > 0 && out[1] < out[0] && out[2] < out[1]); // 1, 0,94, 0,88 : la voix s'éteint doucement
     }
 
     #[test]
     fn names_read_well() {
         assert_eq!(pretty("STRM_BN_HONEY_STAGE_F"), "Bn Honey Stage F");
         assert_eq!(pretty("BATTLE2_0.x.32.c4"), "Battle2 0");
+        assert_eq!(pretty("song_KoopaCastle2.dspadpcm"), "Koopa Castle2");
+        assert_eq!(pretty("01_Title_master_i32.dspadpcm"), "01 Title");
     }
 }

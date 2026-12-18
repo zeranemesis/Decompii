@@ -143,6 +143,8 @@ extern "system" fn Java_fr_decompii_Ecran_touche(_: JNIEnv, _: JClass, code: jin
         100 => press(Key::R),
         102 | 92 => press(Key::PageUp),
         103 | 93 => press(Key::PageDown),
+        104 => press(Key::Home),
+        105 => press(Key::End),
         109 => press(Key::F11),
         108 => press(Key::T),
         _ => return 0,
@@ -177,7 +179,10 @@ impl Hands {
         for s in std::mem::take(&mut *lock(&INPUT)) {
             match s {
                 Signal::Key(key) => keys.push(key),
-                Signal::Arrow(key, true) => self.arrow = Some(key),
+                Signal::Arrow(key, true) => {
+                    keys.push(key);
+                    self.arrow = Some(key);
+                }
                 Signal::Arrow(key, false) => drop(self.arrow.take_if(|k| *k == key)),
                 Signal::Stick(x, y) => {
                     self.stick = match (x.abs() > 0.55, y.abs() > 0.55) {

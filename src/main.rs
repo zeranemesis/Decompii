@@ -9,11 +9,11 @@ mod langue;
 mod android;
 mod arrange;
 mod atelier;
-#[cfg(any(target_os = "android", test))]
-#[cfg_attr(test, allow(dead_code))] // dessinée sur Android seulement
+#[cfg_attr(not(target_os = "android"), allow(dead_code))] // sur le PC, seulement photographiée pour les jaquettes
 mod banner;
 mod chat;
 mod covers;
+mod cseq;
 mod engines;
 mod friends;
 mod jaudio;
@@ -31,7 +31,7 @@ mod places;
 mod screens;
 mod sheet;
 mod sounds;
-#[cfg(target_os = "android")]
+#[cfg_attr(not(target_os = "android"), allow(dead_code))] // sur le PC, seulement photographiée pour les jaquettes
 mod stage;
 mod steam;
 mod storage;
@@ -131,6 +131,9 @@ enum Event {
     Toast(String, Option<friends::Caller>),
     Scanned(Vec<Game>),
     Cover(String, Art),
+    /// Une bannière à photographier pour en faire la jaquette, et où la garder.
+    #[cfg(not(target_os = "android"))]
+    Shoot(String, banner::Banner, PathBuf),
     Release(&'static str, Result<Release, String>),
     Downloaded(&'static str, f32),
     /// Où en est la mise à jour de Decompii lui-même.
@@ -235,6 +238,10 @@ struct App {
     missing: HashMap<&'static str, Vec<&'static str>>,
     games: Arc<Vec<Game>>,
     covers: HashMap<String, Option<Cover>>,
+    #[cfg(not(target_os = "android"))]
+    camera: Option<covers::Camera>,
+    #[cfg(not(target_os = "android"))]
+    shots: Vec<(String, banner::Banner, PathBuf)>,
     /// Logo de chaque console, par moteur.
     logos: HashMap<&'static str, TextureHandle>,
     releases: HashMap<&'static str, Option<Result<Release, String>>>,
@@ -272,6 +279,8 @@ struct App {
     styling: bool,
     /// L'écran « Dossiers du disque », et le déplacement en cours.
     placing: bool,
+    /// L'écran « Manette ».
+    mapping: bool,
     moving: Option<(usize, f32)>,
     /// Le jeu dont un mod s'installe, même si sa page n'est plus ouverte.
     modding: Option<String>,
@@ -352,7 +361,7 @@ impl App {
             dialogs,
             slots: Arc::new(tokio::sync::Semaphore::new(6)),
             ctx: ctx.clone(),
-            pad: pad::Pad::new(),
+            pad: { let mut pad = pad::Pad::new(); pad.remap(&cfg.pad); pad },
             ux: Ux::new(cfg.style.pal(cfg.dark)),
             tab: Tab::Home,
             console: None,
@@ -371,6 +380,10 @@ impl App {
             missing: HashMap::new(),
             games: Arc::default(),
             covers: HashMap::new(),
+            #[cfg(not(target_os = "android"))]
+            camera: None,
+            #[cfg(not(target_os = "android"))]
+            shots: vec![],
             logos: ENGINES.iter().chain([&STEAM]).filter_map(|e| Some((e.id, logo(ctx, e)?))).collect(),
             releases: HashMap::new(),
             installs: HashMap::new(),
@@ -392,6 +405,7 @@ impl App {
             backdrop: None,
             styling: false,
             placing: false,
+            mapping: false,
             moving: None,
             modding: None,
             friend_code: String::new(),
@@ -636,14 +650,14 @@ impl App {
     fn want_cover(&mut self, game: &Game) {
         if !self.covers.contains_key(&game.key) {
             let urls = covers::urls(game);
-            self.want_picture(game.key.clone(), urls);
+            self.want_picture(game.key.clone(), urls, (game.engine.id == "ctrnative").then(|| game.rom.clone()));
         }
     }
 
     fn want_disc(&mut self, game: &Game) {
         let (key, urls) = (format!("disque:{}", game.key), covers::disc_urls(game));
         if !urls.is_empty() && !self.covers.contains_key(&key) {
-            self.want_picture(key, urls);
+            self.want_picture(key, urls, None);
         }
     }
 
@@ -663,17 +677,41 @@ impl App {
         }
     }
 
-    fn want_picture(&mut self, key: String, urls: Vec<String>) {
+    /// `rom` : une 3DS, dont la bannière fera la jaquette si GameTDB n'en a pas.
+    fn want_picture(&mut self, key: String, urls: Vec<String>, rom: Option<PathBuf>) {
         self.covers.insert(key.clone(), None);
         let (http, cache, online, slots) = (self.http.clone(), self.dir.join("images"), self.cfg.fetch_covers, self.slots.clone());
         self.background(async move {
             let slot = slots.acquire_owned().await.ok()?;
-            let found = covers::load(http, urls, cache, online).await;
+            let found = covers::load(http, urls, cache.clone(), online).await;
             drop(slot);
+            #[cfg(not(target_os = "android"))]
+            if let (Ok(None), Some(rom)) = (&found, rom) {
+                return photographed(key, rom, cache).await;
+            }
+            #[cfg(target_os = "android")]
+            let _ = rom;
             match found {
                 Ok(art) => Some(Event::Cover(key, art?)),
                 Err(covers::Offline) => Some(forget(key).await),
             }
+        });
+    }
+
+    /// Une bannière par image au plus : la photographier prend quelques centièmes de seconde.
+    #[cfg(not(target_os = "android"))]
+    fn develop(&mut self) {
+        let (Some(camera), Some((key, banner, file))) = (&mut self.camera, self.shots.pop()) else { return };
+        let shot = camera.shoot(banner);
+        self.background(async move {
+            let work = move || {
+                let face = covers::dress(&shot, None);
+                let mut png = vec![];
+                face.write_to(&mut std::io::Cursor::new(&mut png), ::image::ImageFormat::Png).ok()?;
+                let _ = std::fs::create_dir_all(file.parent()?).and_then(|()| library::write_atomic(&file, &png));
+                covers::prepare(&face.into())
+            };
+            Some(Event::Cover(key, tokio::task::spawn_blocking(work).await.ok()??))
         });
     }
 
@@ -970,6 +1008,8 @@ impl App {
                     let cover = Cover { tex: load("", art.cover), blur: load("flou:", art.blur), accent: art.accent };
                     self.covers.insert(key, Some(cover));
                 }
+                #[cfg(not(target_os = "android"))]
+                Event::Shoot(key, banner, file) => self.shots.push((key, banner, file)),
                 Event::Release(id, result) => {
                     self.releases.insert(id, Some(result));
                     let engine = ENGINES.iter().find(|e| e.id == id);
@@ -1040,7 +1080,7 @@ impl App {
                 Event::About { id, text, image } => {
                     self.about.insert(id.clone(), text);
                     if let Some(url) = image {
-                        self.want_picture(format!("mod:{id}"), vec![url]);
+                        self.want_picture(format!("mod:{id}"), vec![url], None);
                     }
                 }
                 Event::Backdrop(image) => self.backdrop_ready(image),
@@ -1075,7 +1115,8 @@ impl App {
             self.save();
         }
         (self.tab, self.console, self.sheet, self.mods) = (tab, None, None, None);
-        (self.confirm, self.chat, self.styling, self.placing, self.reading) = (None, None, false, false, false);
+        (self.confirm, self.chat, self.styling, self.placing, self.reading, self.mapping) = (None, None, false, false, false, false);
+        self.pad.waiting = None;
         if tab != Tab::Games {
             self.search.clear();
         }
@@ -1090,6 +1131,8 @@ impl App {
         }
         // Le jeu dont la bannière est restée en haut retrouve le curseur.
         self.ux.refocus = self.star_tile().filter(|_| self.dual && tab == Tab::Games);
+        // La tuile d'un jeu a le même nom dans Musique et dans Jeux : sans cet oubli, la vue ne la rejoindrait pas.
+        self.ux.last = None;
         // Sans focus, le premier élément du nouvel écran le reçoit.
         self.ctx.memory_mut(|m| m.focused().map(|id| m.surrender_focus(id)));
     }
@@ -1397,7 +1440,7 @@ impl App {
 
     fn title(&self) -> String {
         let label = match self.ux.label.as_str() {
-            _ if self.on_rail() && self.pad.used => tr!("Big Picture  ·  Select pour quitter"),
+            _ if self.on_rail() && self.pad.used => &tr!("Big Picture  ·  {0} pour quitter", self.pad.label(Key::F11)),
             _ if self.on_rail() => tr!("Big Picture  ·  F11 pour quitter"),
             "" => "Decompii",
             label => label,
@@ -1416,7 +1459,7 @@ impl App {
         let (tabs, wide) = (tabs(), if self.dual { 112.0 } else { 80.0 });
         let bar = Rect::from_center_size(pos2(screen.center().x, screen.bottom() - 49.0), vec2(tabs.len() as f32 * wide + 32.0, if self.dual { 84.0 } else { 76.0 }));
         self.ux.glass(ui.painter(), bar, 28.0);
-        let names = if self.pad.used { ["LB", "RB"] } else { ["PgUp", "PgDn"] };
+        let names = if self.pad.used { [self.pad.label(Key::PageUp), self.pad.label(Key::PageDown)] } else { ["PgUp", "PgDn"] };
         for (x, name) in [(bar.left() + 8.0, names[0]), (bar.right() - 8.0, names[1])] {
             let chip = Rect::from_center_size(pos2(x, bar.top()), vec2(if self.pad.used { 30.0 } else { 44.0 }, 20.0));
             ui.painter().rect_filled(chip, 7.0, pal.text);
@@ -1455,7 +1498,7 @@ impl App {
         if self.dual {
             return; // le reste est écrit en haut : voir marquee
         }
-        let [enter, esc, like, tidy] = if self.pad.used { ["A", "B", "X", "Y"] } else { [tr!("Entrée"), tr!("Échap"), "F", "R"] };
+        let [enter, esc, like, tidy] = if self.pad.used { [Key::Enter, Key::Escape, Key::F, Key::R].map(|k| self.pad.label(k)) } else { [tr!("Entrée"), tr!("Échap"), "F", "R"] };
         let held = self.arranging.as_ref().map(|mode| mode.held.is_some());
         let mut hints = match held {
             Some(true) => vec![(enter, tr!("Poser")), (esc, tr!("Annuler"))],
@@ -1465,7 +1508,7 @@ impl App {
             None => vec![(enter, tr!("Ouvrir")), (esc, tr!("Retour")), (like, tr!("Favori"))],
         };
         if self.toasts.iter().any(|n| n.from.is_some()) {
-            hints.insert(0, (if self.pad.used { "Start" } else { "T" }, tr!("Répondre")));
+            hints.insert(0, (if self.pad.used { self.pad.label(Key::T) } else { "T" }, tr!("Répondre")));
         }
         // Fenêtre presque carrée : il n'y a pas la place de tout écrire à côté de la barre.
         let room = screen.right() - bar.right() - 50.0;
@@ -1731,6 +1774,22 @@ impl eframe::App for App {
 
     fn ui(&mut self, ui: &mut Ui, _: &mut eframe::Frame) {
         let ctx = ui.ctx().clone();
+        #[cfg(not(target_os = "android"))]
+        self.develop();
+        for alert in std::mem::take(&mut self.pad.alerts) {
+            self.toast(alert);
+        }
+        if let Some((i, button)) = self.pad.caught.take() {
+            // Toute la table est retenue : l'échange avec l'action qui avait ce bouton aussi.
+            let mut map = pad::mapped(&self.cfg.pad);
+            if let Some(other) = map.iter().position(|b| *b == button) {
+                map[other] = map[i];
+            }
+            map[i] = button;
+            self.cfg.pad = pad::ACTIONS.iter().zip(map).map(|(a, b)| (a.0.to_string(), b.to_string())).collect();
+            self.pad.remap(&self.cfg.pad);
+            self.save();
+        }
         // Toute l'interface est dessinée pour 720 points de haut, comme sur une console.
         let size = ctx.content_rect().size() * ctx.zoom_factor();
         // L'écran du bas est petit et presque carré : moins de place en largeur, mais des textes plus gros.
@@ -1784,6 +1843,17 @@ fn logo(ctx: &Context, engine: &Engine) -> Option<TextureHandle> {
     let img = ::image::load_from_memory(engine.logo).ok()?.into_rgba8();
     let img = egui::ColorImage::from_rgba_unmultiplied([img.width() as usize, img.height() as usize], &img);
     Some(ctx.load_texture(engine.id, img, TextureOptions::LINEAR.with_mipmap_mode(Some(egui::TextureFilter::Linear))))
+}
+
+/// La jaquette faite de la bannière de ce jeu : déjà photographiée, ou à photographier.
+#[cfg(not(target_os = "android"))]
+async fn photographed(key: String, rom: PathBuf, cache: PathBuf) -> Option<Event> {
+    let file = covers::kept(&cache, &format!("bannière 2 {}", rom.display()));
+    let work = move || match std::fs::read(&file) {
+        Ok(png) => Some(Event::Cover(key, covers::prepare(&::image::load_from_memory(&png).ok()?)?)),
+        Err(_) => Some(Event::Shoot(key, banner::Banner::open(&rom, langue::code())?, file)),
+    };
+    tokio::task::spawn_blocking(work).await.ok()?
 }
 
 /// Une panne de réseau : on redemandera dans une minute, si c'est encore à l'écran.
@@ -1899,7 +1969,13 @@ fn main() -> eframe::Result {
         options,
         Box::new(move |cc| {
             std::fs::create_dir_all(&dir)?;
-            let app = App::new(&cc.egui_ctx, #[cfg(not(target_os = "android"))] rfd::AsyncFileDialog::new().set_parent(cc), dir)?;
+            #[cfg_attr(target_os = "android", allow(unused_mut))]
+            let mut app = App::new(&cc.egui_ctx, #[cfg(not(target_os = "android"))] rfd::AsyncFileDialog::new().set_parent(cc), dir)?;
+            #[cfg(not(target_os = "android"))]
+            if let Some(get) = &cc.get_proc_address {
+                // SAFETY: eframe vient de rendre le contexte de la fenêtre actif dans ce fil, et les noms finissent par zéro.
+                app.camera = covers::Camera::new(|| unsafe { eframe::glow::Context::from_loader_function_cstr(|name| get(name)) });
+            }
             #[cfg(windows)]
             {
                 let wake = app.remote();

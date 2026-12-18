@@ -8,7 +8,7 @@ use crate::{
 };
 use eframe::egui::{Align2, Id, Rect, Ui, pos2, vec2};
 use rodio::{DeviceSinkBuilder, MixerDeviceSink, Player, buffer::SamplesBuffer};
-use std::{collections::HashMap, sync::Arc};
+use std::{collections::{HashMap, HashSet}, sync::Arc};
 
 /// Le lecteur à faire taire quand Decompii quitte l'écran, et à relancer à son retour.
 #[cfg(target_os = "android")]
@@ -44,6 +44,35 @@ pub struct Jukebox {
     pub on_game: bool,
     /// Ce qui a mis la musique en pause.
     quiet: bool,
+    /// Les familles de morceaux dépliées : jeu et premier morceau.
+    unfolded: HashSet<Place>,
+}
+
+/// Une ligne de l'album : un morceau, ou une famille (premier, nombre, dépliée).
+enum Row {
+    Song(usize),
+    Family(usize, usize, bool),
+}
+
+/// Les morceaux à la suite qui ne diffèrent que par leur dernier mot, à la même durée (des variantes, des langues) :
+/// premier et nombre, à partir de trois.
+fn families(songs: &[(&str, u32)]) -> Vec<(usize, usize)> {
+    // « Morceau 1, Morceau 2 » ne sont pas des variantes : il faut un mot, pas un numéro seul.
+    let stem = |name: &str| name.rsplit_once(' ').filter(|s| !s.1.chars().all(|c| c.is_ascii_digit())).map(|s| s.0.to_string());
+    let (mut out, mut i) = (vec![], 0);
+    while i < songs.len() {
+        let mut n = 1;
+        if let Some(s) = stem(songs[i].0) {
+            while songs.get(i + n).is_some_and(|t| stem(t.0).as_ref() == Some(&s) && t.1.abs_diff(songs[i].1) <= 1) {
+                n += 1;
+            }
+        }
+        if n >= 3 {
+            out.push((i, n));
+        }
+        i += n;
+    }
+    out
 }
 
 /// Le morceau suivant dans l'ordre de la bibliothèque, ou n'importe quel autre.
@@ -291,20 +320,65 @@ impl App {
     fn album(&mut self, ui: &mut Ui, area: Rect, game: &Game) {
         let pal = self.ux.pal;
         let songs = self.songs(&game.key).to_vec();
-        let mut chosen = None;
+        let families = families(&songs.iter().map(|s| (s.name.as_str(), s.secs)).collect::<Vec<_>>());
+        let mut rows = vec![];
+        let mut i = 0;
+        while i < songs.len() {
+            match families.iter().find(|f| f.0 == i) {
+                Some(&(first, n)) => {
+                    let open = self.jukebox.unfolded.contains(&(game.key.clone(), first));
+                    rows.push(Row::Family(first, n, open));
+                    rows.extend((first..first + n).filter(|_| open).map(Row::Song));
+                    i += n;
+                }
+                None => {
+                    rows.push(Row::Song(i));
+                    i += 1;
+                }
+            }
+        }
+        let (mut chosen, mut folded, mut focused, mut ids) = (None, None, None, vec![]);
         scroll(ui, area, &format!("musiques {}", game.key), |ui, space| {
             let title = tr!("{0}  ·  {1} musique{2}", game.title, songs.len(), if songs.len() > 1 { "s" } else { "" });
             text(ui.painter(), space.min + vec2(0.0, 4.0), Align2::LEFT_TOP, &title, 22.0, true, pal.text, space.width() - 180.0);
             let back = Rect::from_min_size(space.right_top() - vec2(160.0, 0.0), vec2(160.0, 42.0));
             text(ui.painter(), space.min + vec2(0.0, 38.0), Align2::LEFT_TOP, tr!("La maison à côté d'un morceau le fait tourner dans les menus"), 13.0, false, pal.muted, space.width() - 180.0);
             let width = (space.width() - 12.0) / 2.0;
-            for (i, song) in songs.iter().enumerate() {
-                let at = space.min + vec2((i % 2) as f32 * (width + 12.0), 66.0 + (i / 2) as f32 * 54.0);
-                let r = Rect::from_min_size(at, vec2(width, 46.0));
-                let (r, home) = (r.with_max_x(r.right() - 54.0), r.with_min_x(r.right() - 46.0));
+            for (k, row) in rows.iter().enumerate() {
+                let at = space.min + vec2((k % 2) as f32 * (width + 12.0), 66.0 + (k / 2) as f32 * 54.0);
+                let whole = Rect::from_min_size(at, vec2(width, 46.0));
+                let &Row::Song(i) = row else {
+                    let &Row::Family(first, n, open) = row else { unreachable!() };
+                    let stem = songs[first].name.rsplit_once(' ').map_or("", |s| s.0);
+                    let id = Id::unique(("famille", &game.key, first));
+                    let count = tr!("{0} variantes", n);
+                    let resp = self.ux.hit(ui, whole, id, &format!("{stem}, {count}"));
+                    if ui.is_rect_visible(whole) {
+                        let p = ui.painter();
+                        gradient(p, whole, 16.0, pal.plate);
+                        let current = self.jukebox.now.as_ref().is_some_and(|(key, i)| *key == game.key && (first..first + n).contains(i));
+                        let ink = if current { pal.ink(pal.second) } else { pal.text };
+                        ui::icon(p, whole.left_center() + vec2(26.0, 0.0), 8.5, ui::Icon::Note, if current { ink } else { pal.muted });
+                        text(p, whole.left_center() + vec2(50.0, 0.0), Align2::LEFT_CENTER, stem, 15.0, true, ink, whole.width() - 220.0);
+                        let sign = if open { "−" } else { "+" };
+                        text(p, whole.right_center() - vec2(18.0, 0.0), Align2::RIGHT_CENTER, &format!("{count}  {sign}"), 14.0, false, pal.muted, 150.0);
+                    }
+                    if resp.has_focus() {
+                        self.ux.ring(ui, whole, 16.0);
+                        focused = Some(k);
+                    }
+                    if resp.clicked() {
+                        folded = Some(first);
+                    }
+                    ids.push(id);
+                    continue;
+                };
+                let song = &songs[i];
+                let (r, home) = (whole.with_max_x(whole.right() - 54.0), whole.with_min_x(whole.right() - 46.0));
                 let place = (game.key.clone(), i);
                 let current = self.jukebox.now.as_ref() == Some(&place);
-                let resp = self.ux.hit(ui, r, Id::unique(("musique", &game.key, i)), &song.name);
+                let id = Id::unique(("musique", &game.key, i));
+                let resp = self.ux.hit(ui, r, id, &song.name);
                 if ui.is_rect_visible(r) {
                     let p = ui.painter();
                     gradient(p, r, 16.0, pal.plate);
@@ -315,12 +389,14 @@ impl App {
                 }
                 if resp.has_focus() {
                     self.ux.ring(ui, r, 16.0);
+                    focused = Some(k);
                 }
                 if resp.clicked() {
                     self.jukebox.past.extend(self.jukebox.now.clone());
                     self.jukebox.menu = false;
                     self.play(place.clone());
                 }
+                ids.push(id);
                 let on = self.cfg.menu_songs.contains(&place);
                 let resp = self.ux.hit(ui, home, Id::unique(("musique de menu", &game.key, i)), if on { tr!("Retirer des menus") } else { tr!("Mettre dans les menus") });
                 if ui.is_rect_visible(home) {
@@ -341,10 +417,21 @@ impl App {
             if self.ux.button(ui, back, Id::unique("retour musiques"), tr!("Retour"), Kind::Plain) {
                 self.back();
             }
-            ui.allocate_space(vec2(1.0, 66.0 + songs.len().div_ceil(2) as f32 * 54.0 + 16.0));
+            ui.allocate_space(vec2(1.0, 66.0 + rows.len().div_ceil(2) as f32 * 54.0 + 16.0));
         });
         if let Some(place) = chosen {
             self.toggle_menu_song(place);
+        }
+        if let Some(first) = folded {
+            let family = (game.key.clone(), first);
+            if !self.jukebox.unfolded.remove(&family) {
+                self.jukebox.unfolded.insert(family);
+            }
+        }
+        // Un saut : six rangées plus loin.
+        if let (Some(k), step @ (-1 | 1)) = (focused, ui::jump(ui)) {
+            let to = (k as i32 + step * 12).clamp(0, ids.len() as i32 - 1) as usize;
+            self.ux.refocus = Some(ids[to]);
         }
         if let Some(Some(c)) = self.covers.get(&game.key) {
             self.next_wall = Some(Wall { blur: Some(c.blur.id()), accent: c.accent });
@@ -423,6 +510,12 @@ impl App {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn variants_are_gathered() {
+        let songs = [("Go A Male01", 32), ("Go A Male02", 32), ("Go A Female01", 33), ("Go Random", 240), ("Morceau 1", 60), ("Morceau 2", 60), ("Morceau 3", 60), ("X De", 5), ("X En", 5)];
+        assert_eq!(families(&songs), [(0, 3)]);
+    }
 
     #[test]
     fn songs_follow_each_other() {

@@ -139,7 +139,7 @@ python android/apk.py moteur.apk AndroidManifest.xml decompii.apk
 - **RetroAchievements** : GameCube seulement. Tu te connectes dans le menu du jeu (F1). dolnative n'annonce le décompte qu'au
   démarrage du jeu, donc un succès débloqué apparaît au lancement suivant.
 - **Juke-box** : les morceaux d'au moins 25 secondes. Ceux que la console joue note à note sont rejoués sans écho ni filtres,
-  et n'ont pas toujours de nom sur le disque (« Morceau 12 »). Une copie compressée n'est lisible qu'après un premier lancement.
+  et n'ont pas toujours de nom dans le jeu (« Morceau 12 »). Une copie compressée n'est lisible qu'après un premier lancement.
 - **Amis dans deux langues** : un même jeu peut avoir deux titres ; son Mii n'apparaît alors pas sur ta jaquette.
 - **Mii dans les jeux 3DS** : les visages sont dessinés avec les données de la console, que ctrnative remplace par des formes
   simples tant que tu n'as pas fourni les tiennes.

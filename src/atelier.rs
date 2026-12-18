@@ -124,7 +124,7 @@ impl App {
     pub fn want_mii(&mut self, look: &str, pose: &str, width: u32) -> String {
         let key = format!("mii:{pose}:{width}:{look}");
         if self.cfg.fetch_covers && !self.covers.contains_key(&key) {
-            self.want_picture(key.clone(), vec![mii::picture_url(look, pose, width)]);
+            self.want_picture(key.clone(), vec![mii::picture_url(look, pose, width)], None);
         }
         key
     }

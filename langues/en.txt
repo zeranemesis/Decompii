@@ -225,7 +225,7 @@ Running
   ·  ♪ {0}
 Edit my Mii
 Quit Decompii
-Big Picture  ·  Select to leave
+Big Picture  ·  {0} to leave
 Big Picture  ·  F11 to leave
 Arranging  ·  {0}
 Enter
@@ -512,3 +512,17 @@ missing package
 Size
 .
 Internal storage
+{0} variants
+Confirm
+Previous tab
+Next tab
+Jump back
+Jump ahead
+Big Picture
+Low battery: {0} ({1}%)
+No controller connected. Choose the button for each action here.
+{0}  ·  battery {1}%
+Controller
+Buttons
+Pick an action, then press the controller button. The D-pad and stick always move around.
+Press a button…
