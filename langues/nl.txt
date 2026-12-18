@@ -185,7 +185,6 @@ Muziek
 Opslag
 Engines en updates
 Instellingen
-Geïnstalleerd met de engine: een nieuwe versie is een nieuwe APK.
 Map van je spellen
 Je achtergrondafbeelding
 Afbeeldingen
@@ -591,3 +590,7 @@ Tekst die buiten de rand viel verbeterd in alle 12 talen
 Nieuw in Decompii {0}
 Super!
 Alle versies
+Sta Decompii toe apps te installeren en tik dan opnieuw op Installeren
+Decompii {0} is gedownload: het wordt geïnstalleerd zodra er geen game open is
+Versie {0} is gedownload: Android vraagt je toestemming om te installeren. Je games blijven.
+Geen versie gepubliceerd voor Android

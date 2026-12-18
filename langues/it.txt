@@ -185,7 +185,6 @@ Musica
 Memoria
 Motori e aggiornamenti
 Impostazioni
-Installato con il motore: una nuova versione è un nuovo APK.
 Cartella dei tuoi giochi
 La tua immagine di sfondo
 Immagini
@@ -591,3 +590,7 @@ Testi che uscivano dai bordi corretti in tutte le 12 lingue
 Novità di Decompii {0}
 Fantastico!
 Tutte le versioni
+Consenti a Decompii di installare app, poi tocca di nuovo Installa
+Decompii {0} è scaricato: si installa appena nessun gioco è aperto
+La versione {0} è scaricata: Android chiede il tuo consenso per installarla. I giochi restano.
+Nessuna versione pubblicata per Android

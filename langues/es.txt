@@ -185,7 +185,6 @@ Música
 Almacenamiento
 Motores y actualizaciones
 Ajustes
-Instalado con el motor: una versión nueva es un APK nuevo.
 Carpeta de tus juegos
 Tu imagen de fondo
 Imágenes
@@ -591,3 +590,7 @@ Textos que se salían corregidos en los 12 idiomas
 Novedades de Decompii {0}
 ¡Genial!
 Todas las versiones
+Permite que Decompii instale aplicaciones y vuelve a tocar Instalar
+Decompii {0} está descargado: se instala en cuanto no haya ningún juego abierto
+La versión {0} está descargada: Android pide tu permiso para instalarla. Tus juegos se quedan.
+Ninguna versión publicada para Android

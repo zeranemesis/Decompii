@@ -439,12 +439,15 @@ impl Release {
     }
 }
 
+/// Le paquet de cette plateforme : le zip pour Windows, l'APK pour Android.
+const PACKAGE: (&str, &str) = if cfg!(target_os = "android") { ("android", ".apk") } else { ("windows", ".zip") };
+
 fn choose(releases: Vec<GithubRelease>, from_source: bool) -> Result<Release, String> {
-    let windows = |a: &&Asset| a.name.contains("windows") && a.name.ends_with(".zip");
+    let windows = |a: &&Asset| a.name.contains(PACKAGE.0) && a.name.ends_with(PACKAGE.1);
     let usable = |r: &&GithubRelease| from_source || r.assets.iter().any(|a| windows(&a));
     // Une version stable passe avant une préversion, même plus récente.
     let found = releases.iter().filter(|r| !r.prerelease).find(usable).or_else(|| releases.iter().find(usable));
-    let release = found.ok_or(tr!("Aucune version publiée pour Windows"))?;
+    let release = found.ok_or(if cfg!(target_os = "android") { tr!("Aucune version publiée pour Android") } else { tr!("Aucune version publiée pour Windows") })?;
     let package = match release.assets.iter().find(windows) {
         Some(asset) => {
             let sha = asset.digest.as_deref().and_then(|d| d.strip_prefix("sha256:")).ok_or(tr!("Paquet sans empreinte, impossible à vérifier"))?;

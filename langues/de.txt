@@ -185,7 +185,6 @@ Musik
 Speicher
 Engines und Updates
 Einstellungen
-Mit der Engine installiert: Eine neue Version ist eine neue APK.
 Ordner deiner Spiele
 Dein Hintergrundbild
 Bilder
@@ -591,3 +590,7 @@ Lange Listen: Sprung von Buchstabe zu Buchstabe, fast gleiche Stücke zusammenge
 Neu in Decompii {0}
 Super!
 Alle Versionen
+Erlaube Decompii, Apps zu installieren, und tippe dann erneut auf Installieren
+Decompii {0} ist heruntergeladen: Es wird installiert, sobald kein Spiel offen ist
+Version {0} ist heruntergeladen: Android fragt nach deiner Zustimmung. Deine Spiele bleiben.
+Keine Version für Android veröffentlicht

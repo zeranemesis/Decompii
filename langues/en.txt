@@ -185,7 +185,6 @@ Music
 Storage
 Engines and updates
 Settings
-Installed with the engine: a new version is a new APK.
 Your games folder
 Your background picture
 Pictures
@@ -591,3 +590,7 @@ Overflowing text fixed in all 12 languages
 What's new in Decompii {0}
 Great!
 All versions
+Allow Decompii to install apps, then tap Install again
+Decompii {0} is downloaded: it installs as soon as no game is open
+Version {0} is downloaded: Android asks for your OK to install it. Your games stay.
+No version published for Android

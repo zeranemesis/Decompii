@@ -749,13 +749,20 @@ impl App {
         let (note, ready) = match &self.update {
             updating::State::Looking => (tr!("Recherche d'une nouvelle version…").into(), false),
             updating::State::Current => (tr!("À jour. Les nouvelles versions s'installent toutes seules.").into(), false),
+            updating::State::Ready(version) if cfg!(target_os = "android") => (tr!("La version {0} est téléchargée : Android demande ton accord pour l'installer. Tes jeux restent.", version), true),
             updating::State::Ready(version) => (tr!("La version {0} est installée, il ne manque qu'un redémarrage.", version), true),
-            updating::State::Failed(_) if cfg!(target_os = "android") => (tr!("Installé avec le moteur : une nouvelle version est un nouvel APK.").into(), false),
             updating::State::Failed(e) => (e.clone(), false),
         };
         let name = text(ui.painter(), r.left_top() + vec2(24.0, 10.0), Align2::LEFT_TOP, &format!("Decompii {}", updating::VERSION), 17.0, true, if ready { AMBER } else { pal.text }, 260.0);
         text(ui.painter(), name.left_bottom() + vec2(0.0, 1.0), Align2::LEFT_TOP, &note, 13.0, false, pal.muted, button.left() - name.left() - 16.0);
-        if ready {
+        if ready && cfg!(target_os = "android") {
+            if self.ux.button(ui, button, Id::unique("installer maj"), tr!("Installer"), Kind::Primary) {
+                #[cfg(target_os = "android")]
+                if let Err(e) = updating::install_apk(&self.dir) {
+                    self.toast(e);
+                }
+            }
+        } else if ready {
             if self.ux.button(ui, button, Id::unique("redémarrer"), tr!("Redémarrer"), Kind::Primary) {
                 self.restart();
             }

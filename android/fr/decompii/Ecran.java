@@ -9,6 +9,8 @@ import android.content.ClipData;
 import android.content.ClipboardManager;
 import android.content.Intent;
 import android.content.IntentFilter;
+import android.content.pm.PackageInstaller;
+import android.app.PendingIntent;
 import android.graphics.Canvas;
 import android.graphics.Color;
 import android.graphics.Paint;
@@ -709,6 +711,52 @@ public class Ecran extends NativeActivity {
             scroll.post(() -> scroll.fullScroll(View.FOCUS_DOWN));
         });
         return "";
+    }
+
+    /** Installe l'APK téléchargé par-dessus celui-ci ; Android demande l'accord de l'utilisateur. */
+    public String installer(String chemin) {
+        try {
+            if (Build.VERSION.SDK_INT >= 26 && !getPackageManager().canRequestPackageInstalls()) {
+                startActivity(new Intent(android.provider.Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:" + getPackageName())));
+                return "autoriser";
+            }
+            java.io.File apk = new java.io.File(chemin);
+            PackageInstaller pi = getPackageManager().getPackageInstaller();
+            PackageInstaller.SessionParams params = new PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL);
+            // Android 12 et plus : une appli qui s'est installée elle-même se met à jour sans demander ; la première fois, il demande.
+            if (Build.VERSION.SDK_INT >= 31) params.setRequireUserAction(PackageInstaller.SessionParams.USER_ACTION_NOT_REQUIRED);
+            int id = pi.createSession(params);
+            try (PackageInstaller.Session s = pi.openSession(id)) {
+                try (java.io.InputStream in = new java.io.FileInputStream(apk); java.io.OutputStream out = s.openWrite("decompii", 0, apk.length())) {
+                    byte[] b = new byte[1 << 16];
+                    for (int n; (n = in.read(b)) > 0; ) out.write(b, 0, n);
+                    s.fsync(out);
+                }
+                // Android rend la réponse ici (onNewIntent) : la fenêtre d'accord à montrer, ou l'échec.
+                Intent retour = new Intent(this, Ecran.class).setAction(INSTALLE);
+                int mutable = Build.VERSION.SDK_INT >= 31 ? PendingIntent.FLAG_MUTABLE : 0;
+                s.commit(PendingIntent.getActivity(this, id, retour, PendingIntent.FLAG_UPDATE_CURRENT | mutable).getIntentSender());
+            }
+            return "";
+        } catch (Exception e) {
+            return e.toString();
+        }
+    }
+
+    private static final String INSTALLE = "fr.decompii.INSTALLE";
+
+    @Override
+    protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        if (!INSTALLE.equals(intent.getAction())) return;
+        int status = intent.getIntExtra(PackageInstaller.EXTRA_STATUS, PackageInstaller.STATUS_FAILURE);
+        if (status == PackageInstaller.STATUS_PENDING_USER_ACTION) {
+            Intent accord = intent.getParcelableExtra(Intent.EXTRA_INTENT);
+            if (accord != null) startActivity(accord.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+        } else if (status != PackageInstaller.STATUS_SUCCESS) {
+            String why = intent.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE);
+            android.widget.Toast.makeText(this, why != null ? why : "Installation : " + status, android.widget.Toast.LENGTH_LONG).show();
+        }
     }
 
     public String choisir(String type) {

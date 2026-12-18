@@ -34,6 +34,39 @@ pub async fn update(http: &reqwest::Client, dir: &Path) -> State {
     }
 }
 
+/// Android : l'APK vérifié attend que l'utilisateur confirme son installation (voir `install_apk`).
+#[cfg(target_os = "android")]
+async fn install(http: &reqwest::Client, rel: &Release, dir: &Path) -> Result<(), String> {
+    let (asset, sha) = rel.package.as_ref().ok_or(tr!("paquet absent"))?;
+    let part = dir.join("decompii.part");
+    fetch(http, asset, sha, &part, |_| ()).await?;
+    fs::rename(&part, apk(dir)).map_err(|e| e.to_string())
+}
+
+/// Où attend l'APK téléchargé.
+#[cfg(target_os = "android")]
+pub fn apk(dir: &Path) -> std::path::PathBuf {
+    dir.join("decompii-maj.apk")
+}
+
+/// Montre la fenêtre d'installation d'Android ; `Err` dit pourquoi elle ne s'ouvre pas.
+#[cfg(target_os = "android")]
+pub fn install_apk(dir: &Path) -> Result<(), String> {
+    match crate::android::call("installer", &[&apk(dir).to_string_lossy()]).as_deref() {
+        Some("") => Ok(()),
+        Some("autoriser") => Err(tr!("Autorise Decompii à installer des applications, puis touche à nouveau Installer").into()),
+        Some(e) => Err(e.into()),
+        None => Err(tr!("Installation impossible : {0}", "Java")),
+    }
+}
+
+/// L'APK d'une version déjà installée n'a plus rien à faire là.
+#[cfg(target_os = "android")]
+pub fn clean_apk(dir: &Path) {
+    let _ = fs::remove_file(apk(dir));
+}
+
+#[cfg(not(target_os = "android"))]
 async fn install(http: &reqwest::Client, rel: &Release, dir: &Path) -> Result<(), String> {
     let (asset, sha) = rel.package.as_ref().ok_or(tr!("paquet absent"))?;
     let part = dir.join("decompii.part");
@@ -49,6 +82,7 @@ async fn install(http: &reqwest::Client, rel: &Release, dir: &Path) -> Result<()
 }
 
 /// Windows interdit d'écrire sur un programme ouvert, mais laisse le renommer.
+#[cfg_attr(target_os = "android", allow(dead_code))]
 fn replace(package: &Path, exe: &Path) -> Result<(), String> {
     let (fresh, old) = (exe.with_extension("neuf"), exe.with_extension("ancien"));
     let text = |e: std::io::Error| format!("{e} ({})", exe.display());

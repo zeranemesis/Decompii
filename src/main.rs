@@ -256,6 +256,9 @@ struct App {
     /// Se rouvrir une fois fermé, sur la nouvelle version.
     restart: bool,
     running: Option<Running>,
+    /// Android : l'installation de la nouvelle version a été lancée.
+    #[cfg(target_os = "android")]
+    apk_asked: bool,
     /// Le mode rangement, et la dernière tuile dessinée : cliquée, sous le curseur.
     arranging: Option<arrange::Arranging>,
     touched: Option<(Id, bool, bool)>,
@@ -450,7 +453,9 @@ impl App {
             charges: vec![],
             charged: None,
             warned: Default::default(),
-            update: if cfg!(target_os = "android") { updating::State::Failed(String::new()) } else { updating::State::Looking },
+            update: updating::State::Looking,
+            #[cfg(target_os = "android")]
+            apk_asked: false,
             restart: false,
             stirred: Instant::now(),
             seen: 0.0,
@@ -761,10 +766,12 @@ impl App {
 
     /// Decompii reste ouvert des jours près de l'horloge : il regarde toutes les six heures, pas seulement au démarrage.
     fn follow_updates(&self) {
-        if cfg!(debug_assertions) || cfg!(not(windows)) {
-            return; // un programme en cours d'écriture ne se remplace pas, et les paquets sont pour Windows
+        if cfg!(debug_assertions) || cfg!(not(any(windows, target_os = "android"))) {
+            return; // un programme en cours d'écriture ne se remplace pas, et les paquets sont pour Windows et Android
         }
         updating::clean();
+        #[cfg(target_os = "android")]
+        updating::clean_apk(&self.dir);
         let (http, dir, send) = (self.http.clone(), self.dir.clone(), self.remote());
         self.rt.spawn(async move {
             loop {
@@ -1051,7 +1058,11 @@ impl App {
                 }
                 Event::Updated(state) => {
                     if let updating::State::Ready(version) = &state {
-                        self.toast(tr!("Decompii {0} est installé : il s'ouvrira au prochain démarrage", version));
+                        if cfg!(target_os = "android") {
+                            self.toast(tr!("Decompii {0} est téléchargé : il s'installe dès qu'aucun jeu n'est ouvert", version));
+                        } else {
+                            self.toast(tr!("Decompii {0} est installé : il s'ouvrira au prochain démarrage", version));
+                        }
                     }
                     self.update = state;
                 }
@@ -1820,6 +1831,14 @@ impl eframe::App for App {
     fn logic(&mut self, ctx: &Context, _: &mut eframe::Frame) {
         self.receive();
         self.keep_playing();
+        // Android : la nouvelle version s'installe d'elle-même, jamais pendant une partie (l'installation ferme l'appli).
+        #[cfg(target_os = "android")]
+        if matches!(self.update, updating::State::Ready(_)) && !self.apk_asked && self.running.is_none() {
+            self.apk_asked = true;
+            if let Err(e) = updating::install_apk(&self.dir) {
+                self.toast(e);
+            }
+        }
         if ctx.input(|i| i.viewport().close_requested()) {
             // Sans icône près de l'horloge, fermer la fenêtre, c'est quitter.
             self.quit |= self.tray.is_none();
