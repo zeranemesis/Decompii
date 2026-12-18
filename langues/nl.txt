@@ -527,3 +527,4 @@ Knoppen
 Kies een actie en druk dan op de knop van de controller. Kruis en stick dienen altijd om te bewegen.
 Druk op een knop…
 Batterij bijna leeg ({0}%)
+S{0}

@@ -446,6 +446,7 @@ extern "system" fn Java_fr_decompii_Ecran_banniere(_: JNIEnv, _: JClass, width: 
 pub fn dress(pal: &Pal) {
     let hex = |c: egui::Color32| format!("#{:02x}{:02x}{:02x}", c.r(), c.g(), c.b());
     call("teintes", &[&[pal.plate[1], pal.edge.blend(pal.muted.gamma_multiply(0.4)), pal.bg[0], pal.text, pal.muted, pal.accent, INK].map(hex).join(" ")]);
+    call("joueur", &[crate::langue::t("J{0}")]);
 }
 
 /// Ouvre la saisie d'Android, avec son clavier ; `typed` rendra le texte.

@@ -527,3 +527,4 @@ Tasti
 Scegli un'azione, poi premi il tasto del controller. Croce e stick servono sempre a muoversi.
 Premi un tasto…
 Batteria scarica ({0}%)
+G{0}

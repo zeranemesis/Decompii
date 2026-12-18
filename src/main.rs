@@ -1396,7 +1396,7 @@ impl App {
         }
         let open = self.sheet.as_ref().and_then(|key| self.games.iter().find(|g| g.key == *key));
         // Les jauges, dessinées par Android à côté de l'heure : mêmes lignes que `battery::parse`.
-        let charges = self.charges.iter().map(|c| format!("{}|{}|{}\n", c.name, c.percent, c.charging as u8)).collect();
+        let charges = self.charges.iter().map(|c| format!("{}|{}|{}|{}\n", c.name, c.player, c.percent, c.charging as u8)).collect();
         let now = [status, open.map_or_else(|| self.title(), |g| g.title.clone()), format!("{}   {}", self.cfg.name, chrono::Local::now().format("%H:%M   %d/%m")), charges];
         if now != self.shown {
             android::call("bandeau", &now.each_ref().map(String::as_str));
@@ -1416,10 +1416,11 @@ impl App {
         #[cfg(not(target_os = "android"))]
         let found: Vec<_> = battery::device().into_iter().chain(self.pad.pads().into_iter().filter_map(|p| p.1)).collect();
         for c in &found {
+            let who = if c.player == 0 { String::new() } else { format!("{} {}", battery::player(c.player), c.name) };
             if c.charging || c.percent > battery::LOW + 5 {
-                self.warned.remove(&c.name);
-            } else if c.percent <= battery::LOW && self.warned.insert(c.name.clone()) {
-                self.toast(if c.name.is_empty() { tr!("Batterie faible ({0} %)", c.percent) } else { tr!("Batterie faible : {0} ({1} %)", c.name, c.percent) });
+                self.warned.remove(&who);
+            } else if c.percent <= battery::LOW && self.warned.insert(who.clone()) {
+                self.toast(if c.player == 0 { tr!("Batterie faible ({0} %)", c.percent) } else { tr!("Batterie faible : {0} ({1} %)", who, c.percent) });
             }
         }
         self.charges = found;
@@ -1484,7 +1485,7 @@ impl App {
 
     /// La place que prennent les jauges de batterie, à droite.
     fn gauges(&self) -> f32 {
-        self.charges.iter().map(|c| if c.name.is_empty() { 39.0 } else { 59.0 }).sum()
+        self.charges.iter().map(|c| if c.player == 0 { 39.0 } else { 59.0 }).sum()
     }
 
     fn title_pill(&self, ui: &Ui, screen: Rect) {

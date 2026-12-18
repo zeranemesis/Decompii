@@ -527,3 +527,4 @@ Boutons
 Choisis une action, puis appuie sur le bouton de la manette. La croix et le stick servent toujours à se déplacer.
 Appuie sur un bouton…
 Batterie faible ({0} %)
+J{0}

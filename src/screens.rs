@@ -1002,7 +1002,8 @@ impl App {
         let note = tr!("Choisis une action, puis appuie sur le bouton de la manette. La croix et le stick servent toujours à se déplacer.");
         text(ui.painter(), space.min + vec2(4.0, 2.0), Align2::LEFT_TOP, note, 14.0, false, pal.muted, space.width());
         let mut y = space.top() + 34.0;
-        for (name, battery) in self.pad.pads() {
+        for (i, (name, battery)) in self.pad.pads().into_iter().enumerate() {
+            let name = format!("{} {name}", crate::battery::player(i as u8 + 1));
             let line = match battery {
                 Some(c) => tr!("{0}  ·  batterie {1} %", name, c.percent),
                 None => name,
@@ -1123,10 +1124,10 @@ impl App {
         #[cfg(not(target_os = "android"))]
         {
             let pads = self.pad.pads();
-            let detail = match pads.first() {
-                None => tr!("Aucune manette branchée. Choisis ici le bouton de chaque action.").to_string(),
-                Some((name, Some(c))) => tr!("{0}  ·  batterie {1} %", name, c.percent),
-                Some((name, None)) => name.clone(),
+            let detail = if pads.is_empty() {
+                tr!("Aucune manette branchée. Choisis ici le bouton de chaque action.").to_string()
+            } else {
+                pads.iter().enumerate().map(|(i, (name, _))| format!("{} {name}", crate::battery::player(i as u8 + 1))).collect::<Vec<_>>().join("  ·  ")
             };
             let slot = row(ui, tr!("Manette"), &detail);
             if self.ux.button(ui, slot, Id::unique("manette"), tr!("Boutons"), Kind::Plain) {

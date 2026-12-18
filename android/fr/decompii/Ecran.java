@@ -101,7 +101,7 @@ public class Ecran extends NativeActivity {
         return "";
     }
 
-    /** Une ligne par batterie, « nom|pour cent|1 si elle charge » : l'appareil (sans nom), puis les manettes qui le disent. */
+    /** Une ligne par batterie, « nom|joueur|pour cent|1 si elle charge » : l'appareil (sans nom, joueur 0), puis les manettes qui le disent. */
     public String batteries() {
         StringBuilder out = new StringBuilder();
         Intent state = registerReceiver(null, new IntentFilter(Intent.ACTION_BATTERY_CHANGED));
@@ -109,23 +109,35 @@ public class Ecran extends NativeActivity {
             int level = state.getIntExtra(BatteryManager.EXTRA_LEVEL, -1), scale = state.getIntExtra(BatteryManager.EXTRA_SCALE, 100);
             int status = state.getIntExtra(BatteryManager.EXTRA_STATUS, -1);
             boolean charging = status == BatteryManager.BATTERY_STATUS_CHARGING || status == BatteryManager.BATTERY_STATUS_FULL;
-            if (level >= 0 && scale > 0) out.append('|').append(level * 100 / scale).append('|').append(charging ? 1 : 0).append('\n');
+            if (level >= 0 && scale > 0) out.append("|0|").append(level * 100 / scale).append('|').append(charging ? 1 : 0).append('\n');
         }
         if (Build.VERSION.SDK_INT >= 31) {
+            int order = 0;
             for (int id : InputDevice.getDeviceIds()) {
                 InputDevice device = InputDevice.getDevice(id);
                 if (device == null || device.isVirtual() || (device.getSources() & InputDevice.SOURCE_GAMEPAD) != InputDevice.SOURCE_GAMEPAD) continue;
+                order++;
+                // Le numéro qu'Android donne à la manette (sa diode), sinon l'ordre de branchement.
+                int player = device.getControllerNumber() > 0 ? device.getControllerNumber() : order;
                 BatteryState battery = device.getBatteryState();
                 float level = battery.getCapacity();
                 if (!battery.isPresent() || Float.isNaN(level)) continue;
                 boolean charging = battery.getStatus() == BatteryState.STATUS_CHARGING || battery.getStatus() == BatteryState.STATUS_FULL;
-                out.append(device.getName().replace('\n', ' ')).append('|').append(Math.round(level * 100)).append('|').append(charging ? 1 : 0).append('\n');
+                out.append(device.getName().replace('\n', ' ')).append('|').append(player).append('|').append(Math.round(level * 100)).append('|').append(charging ? 1 : 0).append('\n');
             }
         }
         return out.toString();
     }
 
     /** Les jauges, dessinées comme dans l'interface native (battery.rs) : vert, orange sous la moitié, rouge sous un cinquième. */
+    /** « J{0} », dans la langue de l'interface : voir `joueur`. */
+    private String joueur = "J{0}";
+
+    public String joueur(String format) {
+        joueur = format;
+        return "";
+    }
+
     private class Jauges extends View {
         private String[][] lignes = new String[0][];
         private final Paint pinceau = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -138,8 +150,8 @@ public class Ecran extends NativeActivity {
             String[] rows = batteries.isEmpty() ? new String[0] : batteries.split("\n");
             String[][] found = new String[rows.length][];
             for (int i = 0; i < rows.length; i++) {
-                int b = rows[i].lastIndexOf('|'), a = rows[i].lastIndexOf('|', b - 1);
-                found[i] = a < 0 ? new String[] {"", "0", "0"} : new String[] {rows[i].substring(0, a), rows[i].substring(a + 1, b), rows[i].substring(b + 1)};
+                int c = rows[i].lastIndexOf('|'), b = rows[i].lastIndexOf('|', c - 1), a = b < 0 ? -1 : rows[i].lastIndexOf('|', b - 1);
+                found[i] = a < 0 ? new String[] {"", "0", "0", "0"} : new String[] {rows[i].substring(0, a), rows[i].substring(a + 1, b), rows[i].substring(b + 1, c), rows[i].substring(c + 1)};
             }
             lignes = found;
             setVisibility(found.length == 0 ? GONE : VISIBLE);
@@ -148,7 +160,7 @@ public class Ecran extends NativeActivity {
         }
 
         private float large(String[] l) {
-            return points(l[0].isEmpty() ? 39 : 59);
+            return points(l[1].trim().equals("0") ? 39 : 59);
         }
 
         @Override
@@ -163,18 +175,23 @@ public class Ecran extends NativeActivity {
             float x = 0, mid = getHeight() / 2f, u = points(1);
             int ink = 0xFF2B2B33;
             for (String[] l : lignes) {
-                int percent = Math.max(0, Math.min(100, Integer.parseInt(l[1].trim().isEmpty() ? "0" : l[1].trim())));
-                boolean charging = l[2].trim().equals("1");
+                int percent, player;
+                try {
+                    player = Integer.parseInt(l[1].trim());
+                    percent = Math.max(0, Math.min(100, Integer.parseInt(l[2].trim())));
+                } catch (NumberFormatException e) {
+                    continue;
+                }
+                boolean charging = l[3].trim().equals("1");
                 pinceau.setColor(ink);
-                if (!l[0].isEmpty()) {
-                    // Une petite manette, devant sa jauge.
-                    pinceau.setStyle(Paint.Style.STROKE);
-                    pinceau.setStrokeWidth(1.2f * u);
-                    canvas.drawRoundRect(new RectF(x + 2 * u, mid - 4.5f * u, x + 16 * u, mid + 4.5f * u), 4 * u, 4 * u, pinceau);
+                if (player > 0) {
+                    // Le joueur de la manette, devant sa jauge : « J1 », traduit côté natif.
                     pinceau.setStyle(Paint.Style.FILL);
-                    canvas.drawCircle(x + 12 * u, mid, 1.2f * u, pinceau);
-                    canvas.drawRect(x + 4.5f * u, mid - 0.6f * u, x + 8.5f * u, mid + 0.6f * u, pinceau);
-                    x += 20 * u;
+                    pinceau.setTextSize(12 * u);
+                    pinceau.setTypeface(Typeface.createFromAsset(getAssets(), "rounded_extrabold.ttf"));
+                    String label = joueur.replace("{0}", String.valueOf(player));
+                    canvas.drawText(label, x, mid + 4 * u, pinceau);
+                    x += pinceau.measureText(label) + 4 * u;
                 }
                 RectF body = new RectF(x, mid - 6.5f * u, x + 23 * u, mid + 6.5f * u);
                 pinceau.setStyle(Paint.Style.FILL);

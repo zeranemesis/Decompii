@@ -128,11 +128,14 @@ impl Pad {
     #[cfg(not(target_os = "android"))]
     pub fn pads(&self) -> Vec<(String, Option<crate::battery::Charge>)> {
         let Some(gilrs) = &self.gilrs else { return vec![] };
+        // Le joueur suit l'ordre de branchement, comme sur une console.
         gilrs
             .gamepads()
-            .map(|(_, g)| {
+            .enumerate()
+            .map(|(i, (_, g))| {
                 let name = g.name().to_string();
-                let charge = |percent: u8, charging| Some(crate::battery::Charge { name: name.clone(), percent: percent.min(100), charging });
+                let player = (i + 1).min(255) as u8;
+                let charge = |percent: u8, charging| Some(crate::battery::Charge { name: name.clone(), player, percent: percent.min(100), charging });
                 let battery = match g.power_info() {
                     PowerInfo::Discharging(p) => charge(p, false),
                     PowerInfo::Charging(p) => charge(p, true),
