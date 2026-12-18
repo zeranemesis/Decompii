@@ -50,13 +50,13 @@ pub struct Style {
     pub sounds: bool,
     /// Les musiques choisies tournent dans les menus.
     pub music: bool,
-    /// Les widgets montrés sur l'accueil (voir `widgets::WIDGETS`).
+    /// Les widgets montrés sur l'accueil (voir `widgets::WIDGETS`) ; aucun tant que le joueur n'en choisit pas.
     pub widgets: Vec<String>,
 }
 
 impl Default for Style {
     fn default() -> Style {
-        Style { follow: false, colors: 0, back: Back::Cover, waves: true, covers: 6, consoles: true, big_picture: true, recent: true, favourites: true, order: vec![], case: true, sounds: true, music: true, widgets: crate::widgets::default() }
+        Style { follow: false, colors: 0, back: Back::Cover, waves: true, covers: 6, consoles: true, big_picture: true, recent: true, favourites: true, order: vec![], case: true, sounds: true, music: true, widgets: vec![] }
     }
 }
 

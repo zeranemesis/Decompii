@@ -18,11 +18,6 @@ pub const WIDGETS: [(&str, &str); 7] = [
     ("stockage", later!("Stockage")),
 ];
 
-/// Ceux d'un premier démarrage.
-pub fn default() -> Vec<String> {
-    ["horloge", "batteries", "musique", "temps"].map(String::from).to_vec()
-}
-
 const DAYS: [&str; 7] = [later!("lundi"), later!("mardi"), later!("mercredi"), later!("jeudi"), later!("vendredi"), later!("samedi"), later!("dimanche")];
 
 /// Le temps de tous les jeux, et le rang du plus joué avec le sien.
@@ -269,6 +264,5 @@ mod tests {
         let stats = [("a", 60), ("b", 3600)].map(|(k, secs)| (k.to_string(), crate::library::Stat { secs, ..Default::default() })).into();
         assert_eq!(playtime(["a", "b", "c"].into_iter(), &stats), (3660, Some((1, 3600))));
         assert_eq!(playtime(["c"].into_iter(), &stats), (0, None));
-        assert!(default().iter().all(|d| WIDGETS.iter().any(|w| w.0 == d)));
     }
 }
