@@ -609,3 +609,5 @@ Su
 Giù
 Sinistra
 Destra
+Android: Decompii si aggiorna da solo da GitHub appena nessun gioco è aperto; la prima volta Android chiede il tuo consenso
+Prova dei tasti in Impostazioni → Controller: il tuo controller disegnato secondo la marca, ogni tasto, stick e grilletto si illumina

@@ -609,3 +609,5 @@ Oben
 Unten
 Links
 Rechts
+Android: Decompii aktualisiert sich selbst über GitHub, sobald kein Spiel offen ist; beim ersten Mal fragt Android nach deiner Zustimmung
+Tastentest unter Einstellungen → Controller: dein Controller passend zur Marke gezeichnet, jede Taste, jeder Stick und Trigger leuchtet auf

@@ -609,3 +609,5 @@ Arriba
 Abajo
 Izquierda
 Derecha
+Android: Decompii se actualiza solo desde GitHub en cuanto no hay ningún juego abierto; Android pide tu permiso la primera vez
+Prueba de botones en Ajustes → Mando: tu mando dibujado según su marca, cada botón, stick y gatillo se ilumina

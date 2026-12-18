@@ -609,3 +609,5 @@ Omhoog
 Omlaag
 Links
 Rechts
+Android: Decompii werkt zichzelf bij via GitHub zodra er geen game open is; de eerste keer vraagt Android om toestemming
+Knoppentest bij Instellingen → Controller: je controller getekend naar merk, elke knop, stick en trigger licht op

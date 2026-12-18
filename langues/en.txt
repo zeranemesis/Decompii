@@ -609,3 +609,5 @@ Up
 Down
 Left
 Right
+Android: Decompii now updates itself from GitHub as soon as no game is open; Android asks for your OK the first time
+Button test in Settings → Controller: your controller drawn by brand, every button, stick and trigger lights up

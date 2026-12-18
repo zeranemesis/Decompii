@@ -609,3 +609,5 @@ Haut
 Bas
 Gauche
 Droite
+Android : Decompii se met à jour tout seul depuis GitHub, dès qu'aucun jeu n'est ouvert ; Android demande ton accord la première fois
+Test des boutons dans Réglages → Manette : ta manette dessinée selon sa marque, chaque bouton, stick et gâchette s'allume

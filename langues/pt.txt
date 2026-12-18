@@ -609,3 +609,5 @@ Cima
 Baixo
 Esquerda
 Direita
+Android: o Decompii atualiza-se sozinho a partir do GitHub assim que nenhum jogo estiver aberto; da primeira vez o Android pede autorização
+Teste dos botões em Definições → Comando: o teu comando desenhado conforme a marca, cada botão, analógico e gatilho acende

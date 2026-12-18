@@ -3,7 +3,15 @@
 use crate::{App, ui, updating};
 use eframe::egui::{Align2, Context, Id, OpenUrl, Rect, pos2, vec2};
 
-pub const NOTES: &[(&str, &[&str])] = &[(
+pub const NOTES: &[(&str, &[&str])] = &[
+    (
+        "0.5.1",
+        &[
+            later!("Android : Decompii se met à jour tout seul depuis GitHub, dès qu'aucun jeu n'est ouvert ; Android demande ton accord la première fois"),
+            later!("Test des boutons dans Réglages → Manette : ta manette dessinée selon sa marque, chaque bouton, stick et gâchette s'allume"),
+        ],
+    ),
+    (
     "0.5.0",
     &[
         later!("Installation sur le PC : menu Démarrer, raccourci, désinstallation par Windows, et lancement au démarrage si tu le veux"),
@@ -16,7 +24,8 @@ pub const NOTES: &[(&str, &[&str])] = &[(
         later!("Longues listes : saut d'une lettre à l'autre, et morceaux presque identiques regroupés"),
         later!("Textes qui dépassaient corrigés dans les 12 langues"),
     ],
-)];
+    ),
+];
 
 /// Les nouveautés de cette version-ci.
 fn current() -> &'static [&'static str] {
