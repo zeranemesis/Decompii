@@ -59,7 +59,9 @@ pub fn kept(cache: &Path, url: &str) -> PathBuf {
 }
 
 /// La première de ces adresses qui existe ; `None` : il n'y a pas d'image.
-pub async fn load(http: reqwest::Client, urls: Vec<String>, cache: PathBuf, online: bool) -> Result<Option<Art>, Offline> {
+/// `queue` : la file des téléchargements ; seul le réseau l'attend, une image déjà sur le disque arrive tout de suite.
+/// Sans file, la demande passe devant (l'aperçu du Mii qu'on est en train de retoucher).
+pub async fn load(http: reqwest::Client, urls: Vec<String>, cache: PathBuf, online: bool, queue: Option<std::sync::Arc<tokio::sync::Semaphore>>) -> Result<Option<Art>, Offline> {
     let Some(first) = urls.first() else { return Ok(None) };
     // Steam garde ses jaquettes sur le disque.
     if !first.starts_with("https://") {
@@ -76,6 +78,10 @@ pub async fn load(http: reqwest::Client, urls: Vec<String>, cache: PathBuf, onli
     if !online || absent.exists() {
         return Ok(None);
     }
+    let _turn = match queue {
+        Some(q) => Some(q.acquire_owned().await.map_err(|_| Offline)?),
+        None => None,
+    };
     for url in urls {
         let mut resp = http.get(url).send().await.map_err(|_| Offline)?;
         match resp.status().as_u16() {

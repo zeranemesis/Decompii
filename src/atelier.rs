@@ -107,6 +107,8 @@ pub struct Atelier {
     known: bool,
     /// Dernier portrait dessiné, gardé à l'écran pendant que le suivant arrive.
     shown: String,
+    /// Celui d'avant, qui s'efface sous le nouveau, et depuis quand.
+    fading: Option<(String, Instant)>,
     asked: (String, Instant),
 }
 
@@ -122,9 +124,14 @@ fn uv([x0, y0, x1, y1]: [f32; 4]) -> Rect {
 impl App {
     /// La clé de l'image d'un Mii, demandée au besoin.
     pub fn want_mii(&mut self, look: &str, pose: &str, width: u32) -> String {
+        self.ask_mii(look, pose, width, true)
+    }
+
+    /// `queued` faux : le grand aperçu passe devant les vignettes, qui peuvent être plus de cent.
+    fn ask_mii(&mut self, look: &str, pose: &str, width: u32, queued: bool) -> String {
         let key = format!("mii:{pose}:{width}:{look}");
         if self.cfg.fetch_covers && !self.covers.contains_key(&key) {
-            self.want_picture(key.clone(), vec![mii::picture_url(look, pose, width)], None);
+            self.fetch_picture(key.clone(), vec![mii::picture_url(look, pose, width)], None, queued);
         }
         key
     }
@@ -146,7 +153,7 @@ impl App {
         };
         let mii = self.mii.clone().unwrap_or_else(Mii::generic);
         let asked = (String::new(), Instant::now());
-        self.atelier = Some(Atelier { name, step: usize::from(!guided), guided, known: self.mii.is_some(), shown: String::new(), asked, mii });
+        self.atelier = Some(Atelier { name, step: usize::from(!guided), guided, known: self.mii.is_some(), shown: String::new(), fading: None, asked, mii });
         self.ux.refocus = None;
         self.ctx.memory_mut(|m| m.focused().map(|id| m.surrender_focus(id)));
     }
@@ -239,19 +246,40 @@ impl App {
         if a.asked.0 != key {
             a.asked = (key.clone(), Instant::now());
         }
-        if a.asked.1.elapsed() > Duration::from_millis(220) {
-            self.want_mii(&a.mii.look(), pose, 512);
+        // Une courte pause : une liste parcourue vite n'envoie pas une demande par cran, mais un choix se voit presque aussitôt.
+        if a.asked.1.elapsed() > Duration::from_millis(80) {
+            self.ask_mii(&a.mii.look(), pose, 512, false);
         }
         if matches!(self.covers.get(&key), Some(Some(_))) && a.shown != key {
             let old = std::mem::replace(&mut a.shown, key.clone());
-            self.covers.remove(&old);
+            if let Some((older, _)) = a.fading.replace((old, Instant::now())) {
+                self.covers.remove(&older);
+            }
+        }
+        // Le nouveau Mii apparaît en fondu sur l'ancien, avec un petit rebond.
+        const FADE: f32 = 0.22;
+        let t = a.fading.as_ref().map_or(1.0, |(_, since)| (since.elapsed().as_secs_f32() / FADE).min(1.0));
+        if t >= 1.0 {
+            if let Some((old, _)) = a.fading.take() {
+                self.covers.remove(&old);
+            }
+        } else {
+            p.ctx().request_repaint();
+        }
+        let side = r.width().min(r.height());
+        let crop = |key: &str| if key.contains("body") { uv(BODY) } else { ui::FULL };
+        if let Some((old, _)) = &a.fading
+            && let Some(Some(image)) = self.covers.get(old)
+        {
+            ui::picture(p, Rect::from_center_size(r.center(), vec2(side, side)), 0.0, image.tex.id(), crop(old), Color32::WHITE.gamma_multiply(1.0 - t));
         }
         match self.covers.get(&a.shown) {
             Some(Some(image)) => {
-                let side = r.width().min(r.height());
-                ui::picture(p, Rect::from_center_size(r.center(), vec2(side, side)), 0.0, image.tex.id(), if a.shown.contains("body") { uv(BODY) } else { ui::FULL }, Color32::WHITE);
+                let pop = 1.0 + 0.035 * (t * std::f32::consts::PI).sin();
+                let ease = 1.0 - (1.0 - t).powi(3);
+                ui::picture(p, Rect::from_center_size(r.center(), vec2(side, side) * pop), 0.0, image.tex.id(), crop(&a.shown), Color32::WHITE.gamma_multiply(ease));
             }
-            _ => ui::avatar(p, r.center(), r.width().min(r.height()) * 0.3, self.social.id().as_bytes(), true),
+            _ => ui::avatar(p, r.center(), side * 0.3, self.social.id().as_bytes(), true),
         }
         let note = if !self.cfg.fetch_covers {
             tr!("Aperçu coupé : active « Images en ligne » dans les réglages")
@@ -450,6 +478,15 @@ impl App {
         true
     }
 
+    /// Le Mii qu'un choix donnerait, demandé dès que le curseur ou la souris s'y pose : au clic, il est souvent déjà là.
+    fn foresee(&mut self, a: &Atelier, change: impl FnOnce(&mut Mii)) {
+        let mut next = a.mii.clone();
+        change(&mut next);
+        if next.look() != a.mii.look() {
+            self.ask_mii(&next.look(), if a.step == 1 { "all_body" } else { "face" }, 512, false);
+        }
+    }
+
     /// Nom, couleurs, réglages fins puis formes. Rend le bas du contenu.
     fn options(&mut self, ui: &mut Ui, space: Rect, a: &mut Atelier, step: &Step) -> f32 {
         let pal = self.ux.pal;
@@ -478,6 +515,9 @@ impl App {
                 if resp.has_focus() {
                     self.ux.ring(ui, r, 18.0);
                 }
+                if resp.has_focus() || resp.hovered() {
+                    self.foresee(a, |m| m.set(*field, i as u32));
+                }
                 if resp.clicked() {
                     a.mii.set(*field, i as u32);
                 }
@@ -498,7 +538,11 @@ impl App {
             text(&p, r.center(), Align2::CENTER_CENTER, &label, 17.0, true, pal.text, r.width() - 100.0);
             for (more, sign, at) in [(false, "−", r.left() + 24.0), (true, "+", r.right() - 24.0)] {
                 let b = Rect::from_center_size(pos2(at, r.center().y), vec2(44.0, 44.0));
-                if self.ux.button(ui, b, Id::unique(("réglage mii", field.label, i, more)), sign, Kind::Plain) {
+                let id = Id::unique(("réglage mii", field.label, i, more));
+                if ui.memory(|m| m.has_focus(id)) || ui.rect_contains_pointer(b) {
+                    self.foresee(a, |m| m.nudge(*field, more));
+                }
+                if self.ux.button(ui, b, id, sign, Kind::Plain) {
                     a.mii.nudge(*field, more);
                 }
             }
@@ -533,6 +577,9 @@ impl App {
                     if resp.has_focus() {
                         self.ux.ring(ui, r, 18.0);
                     }
+                }
+                if resp.has_focus() || resp.hovered() {
+                    self.foresee(a, |m| m.set(*field, i));
                 }
                 if resp.clicked() {
                     a.mii.set(*field, i);

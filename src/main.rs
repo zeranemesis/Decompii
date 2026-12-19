@@ -718,12 +718,16 @@ impl App {
 
     /// `rom` : une 3DS, dont la bannière fera la jaquette si GameTDB n'en a pas.
     fn want_picture(&mut self, key: String, urls: Vec<String>, rom: Option<PathBuf>) {
+        self.fetch_picture(key, urls, rom, true);
+    }
+
+    /// `queued` faux : la demande passe devant les autres (voir `covers::load`).
+    pub fn fetch_picture(&mut self, key: String, urls: Vec<String>, rom: Option<PathBuf>, queued: bool) {
         self.covers.insert(key.clone(), None);
-        let (http, cache, online, slots) = (self.http.clone(), self.dir.join("images"), self.cfg.fetch_covers, self.slots.clone());
+        let (http, cache, online) = (self.http.clone(), self.dir.join("images"), self.cfg.fetch_covers);
+        let queue = queued.then(|| self.slots.clone());
         self.background(async move {
-            let slot = slots.acquire_owned().await.ok()?;
-            let found = covers::load(http, urls, cache.clone(), online).await;
-            drop(slot);
+            let found = covers::load(http, urls, cache.clone(), online, queue).await;
             #[cfg(not(target_os = "android"))]
             if let (Ok(None), Some(rom)) = (&found, rom) {
                 return photographed(key, rom, cache).await;
