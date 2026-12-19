@@ -126,7 +126,9 @@ Ton code ami est une clé publique, créée sur ton PC. Les échanges vont direc
 ## Sur Android (AYN Thor)
 
 Installe `Decompii-android-arm64.apk`, sur la page des versions : il contient aussi ctrnative, et aucun jeu. Il remplace l'application
-ctrnative et garde ses jeux. Pour le fabriquer toi-même depuis un APK du moteur :
+ctrnative et garde ses jeux. Depuis la 0.5.1, il se met ensuite à jour tout seul depuis GitHub, dès qu'aucun jeu n'est ouvert :
+Android demande ton accord la première fois (et d'autoriser Decompii à installer des applications), puis, à partir
+d'Android 12, plus rien. Pour le fabriquer toi-même depuis un APK du moteur :
 
 ```
 python android/apk.py moteur.apk AndroidManifest.xml decompii.apk
