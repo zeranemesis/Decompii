@@ -711,3 +711,4 @@ Nombre del tema
 Para {0}
 En PC, el banner anima el del juego de 3DS elegido, con su melodía, como la consola; los discos de GameCube muestran su banner en la cuadrícula
 Tus temas se renombran, se borran y se regalan a un amigo conectado; una carpeta abierta muestra su propio fondo
+GameCube: el banner del disco en grande, con la editora y su descripción, incluso en .rvz o .gcz; los .gcz recuperan su portada

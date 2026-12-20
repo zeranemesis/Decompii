@@ -12,9 +12,9 @@ pub const NOTES: &[(&str, &[&str])] = &[
             later!("Thèmes : cinq fournis, et les tiens avec ton image et tes musiques ; quatre jeux de sons pour l'interface"),
             later!("Tout au choix dans Réglages → Personnaliser : grille ou rubriques, icônes ou jaquettes, bandeau, raccourcis"),
             later!("Sur PC, le bandeau anime la bannière du jeu 3DS choisi, avec son jingle, comme la console ; les disques GameCube montrent leur bannière dans la grille"),
+            later!("GameCube : la bannière du disque en grand dans le bandeau, avec l'éditeur et sa description, même en .rvz ou .gcz ; les .gcz retrouvent leur jaquette"),
             later!("Tes thèmes se renomment, se suppriment et s'offrent à un ami en ligne ; un dossier ouvert montre son propre fond"),
             later!("Manettes PlayStation et Switch lues directement pour Select + Start, et Decompii caché sollicite deux fois moins le processeur"),
-            later!("Le moteur 3DS travaille en coulisses : plus de tuile ni d'étape pour te le présenter"),
         ],
     ),
     (

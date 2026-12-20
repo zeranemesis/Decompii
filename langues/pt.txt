@@ -711,3 +711,4 @@ Nome do tema
 Para {0}
 No PC, a faixa anima a do jogo 3DS escolhido, com o seu jingle, como a consola; os discos GameCube mostram a sua faixa na grelha
 Os teus temas podem ser renomeados, apagados e oferecidos a um amigo online; uma pasta aberta mostra o seu próprio fundo
+GameCube: a faixa do disco em grande, com a editora e a descrição, mesmo em .rvz ou .gcz; os .gcz recuperam a capa

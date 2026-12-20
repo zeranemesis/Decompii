@@ -711,3 +711,4 @@ Name des Designs
 An {0}
 Auf dem PC zeigt der Banner die animierte Banner-Grafik des gewählten 3DS-Spiels mit Jingle, wie die Konsole; GameCube-Discs zeigen ihr Banner im Raster
 Eigene Designs lassen sich umbenennen, löschen und einem Freund online schenken; ein geöffneter Ordner zeigt seinen eigenen Hintergrund
+GameCube: das Disc-Banner groß im Banner, mit Hersteller und Beschreibung, auch aus .rvz oder .gcz; .gcz-Spiele bekommen ihr Cover zurück

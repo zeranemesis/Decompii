@@ -711,3 +711,4 @@ Naam van het thema
 Aan {0}
 Op de pc toont de banner de geanimeerde banner van de gekozen 3DS-game met jingle, zoals de console; GameCube-schijven tonen hun banner in het raster
 Je thema's kun je hernoemen, verwijderen en aan een online vriend geven; een geopende map toont zijn eigen achtergrond
+GameCube: de schijfbanner groot in de banner, met uitgever en beschrijving, ook uit .rvz of .gcz; .gcz-games krijgen hun hoesje terug

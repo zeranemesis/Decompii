@@ -277,6 +277,8 @@ struct App {
     live_wanted: Option<String>,
     /// Le thème à soi choisi dans Personnaliser, qu'on peut renommer, offrir ou retirer.
     theme_open: Option<usize>,
+    /// Les textes de la bannière des disques GameCube : nom, éditeur, description.
+    gc_texts: HashMap<String, [String; 3]>,
     #[cfg(not(target_os = "android"))]
     shots: Vec<(String, banner::Banner, PathBuf)>,
     /// Logo de chaque console, par moteur.
@@ -463,6 +465,7 @@ impl App {
             #[cfg(not(target_os = "android"))]
             live_wanted: None,
             theme_open: None,
+            gc_texts: HashMap::new(),
             #[cfg(not(target_os = "android"))]
             shots: vec![],
             logos: ENGINES.iter().chain([&STEAM]).filter_map(|e| Some((e.id, logo(ctx, e)?))).collect(),
@@ -1187,6 +1190,9 @@ impl App {
                 }
                 Event::Quit => self.leave(),
                 Event::Scanned(games) => {
+                    if library::follow_keys(&mut self.cfg, &games) {
+                        self.save();
+                    }
                     library::keep_list(&self.dir, &games);
                     self.games = Arc::new(games);
                     self.tell_friends();

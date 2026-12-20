@@ -305,30 +305,207 @@ pub fn icon_3ds(rom: &Path) -> Option<[u8; 48 * 48 * 4]> {
 
 /// L'icône d'un jeu pour la grille : celle de la 3DS, ou la bannière d'un disque GameCube.
 /// Steam ne garde de grande icône que pour les jeux qui ont un raccourci : les siens gardent leur jaquette.
-pub fn icon(game: &Game) -> Option<image::RgbaImage> {
+/// Pour un disque GameCube, aussi les textes de sa bannière : nom, éditeur, description.
+pub fn icon(game: &Game) -> (Option<image::RgbaImage>, Option<[String; 3]>) {
     use image::imageops::{FilterType, resize};
-    let kind = game.key.split(':').next().unwrap_or_default();
-    match kind {
-        // Agrandie une fois en bicubique, l'icône de 48 pixels reste nette au grand zoom.
-        "3ds" => Some(resize(&image::RgbaImage::from_raw(48, 48, icon_3ds(&game.rom)?.to_vec())?, 192, 192, FilterType::CatmullRom)),
-        _ if game.inner.is_empty() && matches!(game.rom.extension().and_then(|e| e.to_str()).map(str::to_lowercase).as_deref(), Some("iso" | "gcm")) => {
-            Some(resize(&image::RgbaImage::from_raw(96, 32, banner_gc(&mut File::open(&game.rom).ok()?)?)?, 288, 96, FilterType::CatmullRom))
-        }
-        _ => None,
+    // Agrandie une fois en bicubique, l'icône reste nette au grand zoom.
+    if game.key.starts_with("3ds:") {
+        let px = icon_3ds(&game.rom);
+        return (px.and_then(|px| image::RgbaImage::from_raw(48, 48, px.to_vec())).map(|i| resize(&i, 192, 192, FilterType::CatmullRom)), None);
+    }
+    match gc_banner(game) {
+        Some(b) => (image::RgbaImage::from_raw(96, 32, b.pixels).map(|i| resize(&i, 288, 96, FilterType::CatmullRom)), Some([b.name, b.maker, b.description])),
+        None => (None, None),
     }
 }
 
-/// L'image de `opening.bnr` à la racine d'un disque GameCube non compressé : 96 × 32, en RGB5A3.
-fn banner_gc(f: &mut (impl Read + Seek)) -> Option<Vec<u8>> {
+/// La bannière d'un disque GameCube (`opening.bnr`) : son image de 96 × 32, et ses textes dans la langue la plus proche.
+pub struct GcBanner {
+    pub pixels: Vec<u8>,
+    pub name: String,
+    pub maker: String,
+    pub description: String,
+}
+
+/// Lit `len` octets du disque à `at`, quel que soit son conteneur.
+type Disc = Box<dyn FnMut(u64, usize) -> Option<Vec<u8>>>;
+
+/// Un disque GameCube ouvert : image brute (`.iso`, `.gcm`), ou compressée (`.ciso`, `.gcz`, `.rvz` en zstd ou sans compression).
+fn open_disc(path: &Path) -> Option<Disc> {
+    let mut f = File::open(path).ok()?;
+    let magic: [u8; 4] = read_at(&mut f, 0)?;
+    let at = |f: &mut File, at: u64, len: usize| -> Option<Vec<u8>> {
+        let mut out = vec![0; len];
+        f.seek(SeekFrom::Start(at)).ok()?;
+        f.read_exact(&mut out).ok()?;
+        Some(out)
+    };
+    match &magic {
+        b"CISO" => {
+            let head = at(&mut f, 0, 0x8000)?;
+            let block = le32(&head, 4).max(1);
+            // Les blocs présents sont rangés à la suite : le rang d'un bloc compte ceux d'avant.
+            let mut rank = vec![None; 0x8000 - 8];
+            let mut n = 0;
+            for (k, &present) in head[8..].iter().enumerate() {
+                if present == 1 {
+                    rank[k] = Some(n);
+                    n += 1;
+                }
+            }
+            Some(Box::new(move |pos, len| {
+                blocks(pos, len, block, &mut |k| match rank.get(k as usize)? {
+                    Some(r) => at(&mut f, 0x8000 + r * block, block as usize),
+                    None => Some(vec![0; block as usize]),
+                })
+            }))
+        }
+        [0x01, 0xC0, 0x0B, 0xB1] => {
+            let head = at(&mut f, 0, 32)?;
+            let le64 = |b: &[u8], i: usize| u64::from_le_bytes(b[i..i + 8].try_into().unwrap());
+            let (packed, block, count) = (le64(&head, 8), le32(&head, 24), le32(&head, 28) as usize);
+            if count > 1 << 24 || block == 0 {
+                return None;
+            }
+            let table = at(&mut f, 32, count * 8)?;
+            let start = 32 + count as u64 * 12;
+            let pointer = move |k: usize| le64(&table, k * 8);
+            Some(Box::new(move |pos, len| {
+                blocks(pos, len, block, &mut |k| {
+                    let k = k as usize;
+                    let here = pointer(k);
+                    let off = here & !(1 << 63);
+                    let end = if k + 1 < count { pointer(k + 1) & !(1 << 63) } else { packed };
+                    let raw = at(&mut f, start + off, end.checked_sub(off)? as usize)?;
+                    if here >> 63 == 1 {
+                        return Some(raw);
+                    }
+                    let mut out = Vec::with_capacity(block as usize);
+                    flate2::read::ZlibDecoder::new(&raw[..]).read_to_end(&mut out).ok()?;
+                    Some(out)
+                })
+            }))
+        }
+        b"RVZ\x01" => rvz(f),
+        _ => Some(Box::new(move |pos, len| at(&mut f, pos, len))),
+    }
+}
+
+/// Une lecture qui traverse des blocs de taille fixe, chacun rendu entier par `get`.
+fn blocks(pos: u64, len: usize, block: u64, get: &mut dyn FnMut(u64) -> Option<Vec<u8>>) -> Option<Vec<u8>> {
+    let mut out = Vec::with_capacity(len);
+    let mut at = pos;
+    while out.len() < len {
+        let data = get(at / block)?;
+        let skip = (at % block) as usize;
+        let take = (len - out.len()).min(data.len().checked_sub(skip).filter(|&n| n > 0)?);
+        out.extend_from_slice(&data[skip..skip + take]);
+        at += take as u64;
+    }
+    Some(out)
+}
+
+fn zstd(data: &[u8]) -> Option<Vec<u8>> {
+    let mut out = vec![];
+    ruzstd::decoding::StreamingDecoder::new(data).ok()?.read_to_end(&mut out).ok()?;
+    Some(out)
+}
+
+/// RVZ, le format de Dolphin : des groupes de `chunk` octets, compressés en zstd (ou pas), où les données de remplissage
+/// ne sont qu'une graine. Seules les données d'un disque GameCube (sans partition) sont lues.
+fn rvz(mut f: File) -> Option<Disc> {
+    let be32 = |b: &[u8], i: usize| u32::from_be_bytes(b[i..i + 4].try_into().unwrap()) as u64;
+    let be64 = |b: &[u8], i: usize| u64::from_be_bytes(b[i..i + 8].try_into().unwrap());
+    let mut read = move |at: u64, len: usize| -> Option<Vec<u8>> {
+        let mut out = vec![0; len];
+        f.seek(SeekFrom::Start(at)).ok()?;
+        f.read_exact(&mut out).ok()?;
+        Some(out)
+    };
+    let h1 = read(0, 0x48)?;
+    let h2 = read(0x48, (be32(&h1, 0xC) as usize).clamp(0xDC, 0x1000))?;
+    let (kind, method, chunk) = (be32(&h2, 0), be32(&h2, 4), be32(&h2, 12));
+    if kind != 1 || !matches!(method, 0 | 5) || chunk == 0 {
+        return None;
+    }
+    let unpack = move |data: Vec<u8>, compressed: bool| if compressed && method == 5 { zstd(&data) } else { Some(data) };
+    let dhead = h2[16..16 + 0x80].to_vec();
+    let raw_entries = unpack(read(be64(&h2, 0xB8), be32(&h2, 0xC0) as usize)?, true)?;
+    let groups = unpack(read(be64(&h2, 0xC8), be32(&h2, 0xD0) as usize)?, true)?;
+    // Début aligné sur 0x8000, nombre de groupes, premier groupe.
+    let entries: Vec<(u64, u64, usize, usize)> = raw_entries
+        .chunks_exact(24)
+        .map(|e| {
+            let (offset, size) = (be64(e, 0), be64(e, 8));
+            let skipped = offset % 0x8000;
+            (offset - skipped, size + skipped, be32(e, 16) as usize, be32(e, 20) as usize)
+        })
+        .collect();
+    let mut group = move |g: usize| -> Option<Vec<u8>> {
+        let e = groups.get(g * 12..g * 12 + 12)?;
+        let (offset, size, packed) = (be32(e, 0) * 4, be32(e, 4), be32(e, 8));
+        let real = (size & 0x7FFF_FFFF) as usize;
+        if real == 0 {
+            return Some(vec![0; chunk as usize]);
+        }
+        let data = unpack(read(offset, real)?, size >> 31 == 1)?;
+        if packed == 0 {
+            return Some(data);
+        }
+        // Des morceaux : une taille (le bit haut marque du remplissage, décrit par une graine de 68 octets), puis les données.
+        let mut out = Vec::with_capacity(chunk as usize);
+        let mut k = 0;
+        while k + 4 <= data.len() {
+            let n = be32(&data, k);
+            k += 4;
+            let len = (n & 0x7FFF_FFFF) as usize;
+            if n >> 31 == 1 {
+                // shortcut: le remplissage devient des zéros ; il ne contient jamais de fichier du disque.
+                out.resize(out.len() + len, 0);
+                k += 68;
+            } else {
+                out.extend_from_slice(data.get(k..k + len)?);
+                k += len;
+            }
+        }
+        Some(out)
+    };
+    Some(Box::new(move |pos, len| {
+        let mut out = Vec::with_capacity(len);
+        let mut at = pos;
+        while out.len() < len {
+            if at < 0x80 {
+                let take = (len - out.len()).min(0x80 - at as usize);
+                out.extend_from_slice(&dhead[at as usize..at as usize + take]);
+                at += take as u64;
+                continue;
+            }
+            let &(start, size, first, count) = entries.iter().find(|e| at >= e.0 && at < e.0 + e.1)?;
+            let k = ((at - start) / chunk) as usize;
+            if k >= count {
+                return None;
+            }
+            let data = group(first + k)?;
+            let skip = ((at - start) % chunk) as usize;
+            let end = (size - k as u64 * chunk).min(chunk) as usize;
+            let take = (len - out.len()).min(end.min(data.len()).checked_sub(skip).filter(|&n| n > 0)?);
+            out.extend_from_slice(&data[skip..skip + take]);
+            at += take as u64;
+        }
+        Some(out)
+    }))
+}
+
+/// `opening.bnr` à la racine du disque : 96 × 32 en RGB5A3, puis les textes (un jeu, ou six langues pour BNR2).
+fn banner_gc(read: &mut dyn FnMut(u64, usize) -> Option<Vec<u8>>) -> Option<GcBanner> {
     let be = |b: &[u8], at: usize| u32::from_be_bytes(b[at..at + 4].try_into().unwrap()) as u64;
-    let head: [u8; 8] = read_at(f, 0x424)?;
-    let (at, size) = (be(&head, 0), be(&head, 4));
+    let head = read(0x420, 0x10)?;
+    let (at, size) = (be(&head, 4), be(&head, 8));
     if size > 4 << 20 || size < 12 {
         return None;
     }
-    let mut fst = vec![0; size as usize];
-    f.seek(SeekFrom::Start(at)).ok()?;
-    f.read_exact(&mut fst).ok()?;
+    let japanese = read(0, 4)?.get(3) == Some(&b'J');
+    let fst = read(at, size as usize)?;
     let count = be(&fst, 8) as usize;
     let names = count.checked_mul(12).filter(|&n| n <= fst.len())?;
     // Les fichiers de la racine seulement : un dossier saute tout ce qu'il contient.
@@ -349,11 +526,12 @@ fn banner_gc(f: &mut (impl Read + Seek)) -> Option<Vec<u8>> {
         }
         i += 1;
     };
-    let data: [u8; 0x20 + 96 * 32 * 2] = read_at(f, be(entry, 4))?;
+    let length = (be(entry, 8) as usize).clamp(0x1820, 0x1820 + 6 * 0x140);
+    let data = read(be(entry, 4), length)?;
     if &data[..3] != b"BNR" {
         return None;
     }
-    let mut out = vec![0; 96 * 32 * 4];
+    let mut pixels = vec![0; 96 * 32 * 4];
     let mut k = 0x20;
     for ty in (0..32).step_by(4) {
         for tx in (0..96).step_by(4) {
@@ -367,12 +545,26 @@ fn banner_gc(f: &mut (impl Read + Seek)) -> Option<Vec<u8>> {
                         [(v >> 8 & 15) * 17, (v >> 4 & 15) * 17, (v & 15) * 17, (v >> 12 & 7) * 255 / 7]
                     };
                     let o = (y * 96 + x) * 4;
-                    out[o..o + 4].copy_from_slice(&px.map(|c| c as u8));
+                    pixels[o..o + 4].copy_from_slice(&px.map(|c| c as u8));
                 }
             }
         }
     }
-    Some(out)
+    // BNR2 : anglais, allemand, français, espagnol, italien, néerlandais.
+    let langs = (data.len() - 0x1820) / 0x140;
+    let wanted = ["en", "de", "fr", "es", "it", "nl"].iter().position(|l| crate::langue::code().starts_with(l)).unwrap_or(0);
+    let meta = &data[0x1820 + if wanted < langs { wanted } else { 0 } * 0x140..][..0x140];
+    // Latin-1 hors du Japon ; le Shift-JIS n'est pas lu, ces disques gardent leur titre.
+    let text = |a: usize, n: usize| if japanese { String::new() } else { meta[a..a + n].iter().take_while(|&&b| b != 0).map(|&b| b as char).collect::<String>().split_whitespace().collect::<Vec<_>>().join(" ") };
+    Some(GcBanner { pixels, name: text(0x40, 0x40), maker: text(0x80, 0x40), description: text(0xC0, 0x80) })
+}
+
+/// La bannière d'un disque GameCube, lue dans son fichier quel que soit le conteneur (pas dans une archive).
+pub fn gc_banner(game: &Game) -> Option<GcBanner> {
+    if !game.inner.is_empty() || !game.key.starts_with("gc:") {
+        return None;
+    }
+    banner_gc(&mut open_disc(&game.rom)?)
 }
 
 /// RGB565 en tuiles de 8 × 8, dans l'ordre de Morton, comme le GPU de la 3DS.
@@ -455,6 +647,33 @@ fn read_gc(engine: &'static Engine, rom: &Path, inner: &str, f: &mut impl Read) 
     })
 }
 
+/// Les disques `.gcz` et `.ciso` étaient nommés par leur chemin avant d'être lus : leur temps de jeu, leur place et leurs
+/// favoris suivent leur nouveau nom. Vrai si quelque chose a changé.
+pub fn follow_keys(cfg: &mut Config, games: &[Game]) -> bool {
+    let Ok(mut text) = serde_json::to_string(&*cfg) else { return false };
+    let mut moved = false;
+    let compressed = |g: &&Game| matches!(g.rom.extension().and_then(|e| e.to_str()).map(str::to_lowercase).as_deref(), Some("gcz" | "ciso"));
+    for g in games.iter().filter(compressed).filter(|g| !g.code.is_empty()) {
+        // Le nom seul, ou derrière « jeu: » dans la grille : jusqu'au guillemet qui le ferme.
+        let quoted = |k: String| serde_json::to_string(&k).map(|q| q[1..].to_string()).unwrap_or_default();
+        let (old, new) = (quoted(format!("gc:{}", g.rom.display())), quoted(g.key.clone()));
+        if text.contains(&old) {
+            text = text.replace(&old, &new);
+            moved = true;
+        }
+    }
+    if !moved {
+        return false;
+    }
+    match serde_json::from_str(&text) {
+        Ok(moved) => {
+            *cfg = moved;
+            true
+        }
+        Err(_) => false,
+    }
+}
+
 fn identify(path: &Path) -> Option<Game> {
     let ext = path.extension()?.to_str()?.to_lowercase();
     let engine = ENGINES.iter().find(|e| e.exts.contains(&ext.as_str()))?;
@@ -468,7 +687,8 @@ fn identify(path: &Path) -> Option<Game> {
             read_gc(engine, path, &name, &mut zip.by_name(&name).ok()?)
         }
         "iso" | "gcm" | "rvz" | "wia" => read_gc(engine, path, "", &mut file),
-        // shortcut: .gcz et .7z sans jaquette ni identité ; les décoder ici si quelqu'un en a beaucoup.
+        "gcz" | "ciso" if let Some(head) = open_disc(path).and_then(|mut d| d(0, 0xD8)) => read_gc(engine, path, "", &mut &head[..]),
+        // shortcut: .7z sans jaquette ni identité ; le décoder ici si quelqu'un en a beaucoup.
         _ => {
             let title = clean_title(&path.file_stem()?.to_string_lossy());
             Some(Game {
@@ -553,11 +773,11 @@ mod tests {
     #[test]
     fn gamecube_banner_is_found_past_a_folder() {
         // Racine, un dossier « d » qui contient « x », puis opening.bnr ; la bannière à 0x1000.
-        let mut disc = vec![0u8; 0x1000 + 0x20 + 96 * 32 * 2];
+        let mut disc = vec![0u8; 0x1000 + 0x1820 + 0x140];
         let fst = 0x500;
         disc[0x424..0x428].copy_from_slice(&(fst as u32).to_be_bytes());
         let names = b"d\0x\0opening.bnr\0";
-        let entries: [[u32; 3]; 4] = [[0x0100_0000, 0, 4], [0x0100_0000, 0, 3], [2, 0x900, 4], [4, 0x1000, 0x1820]];
+        let entries: [[u32; 3]; 4] = [[0x0100_0000, 0, 4], [0x0100_0000, 0, 3], [2, 0x900, 4], [4, 0x1000, 0x1960]];
         let mut table: Vec<u8> = entries.iter().flatten().flat_map(|v| v.to_be_bytes()).collect();
         table.extend(names);
         disc[0x428..0x42C].copy_from_slice(&(table.len() as u32).to_be_bytes());
@@ -565,8 +785,37 @@ mod tests {
         disc[0x1000..0x1004].copy_from_slice(b"BNR1");
         // Premier pixel : rouge opaque (RGB555).
         disc[0x1020..0x1022].copy_from_slice(&0xFC00u16.to_be_bytes());
-        let px = super::banner_gc(&mut std::io::Cursor::new(disc)).unwrap();
-        assert_eq!(&px[..4], &[255, 0, 0, 255]);
+        disc[0x2860..0x2865].copy_from_slice(b"Zelda");
+        let banner = super::banner_gc(&mut |at, len| disc.get(at as usize..at as usize + len).map(<[u8]>::to_vec)).unwrap();
+        assert_eq!(&banner.pixels[..4], &[255, 0, 0, 255]);
+        assert_eq!(banner.name, "Zelda");
+    }
+
+    /// `DISQUES="a.rvz;b.gcz" cargo test vrais_disques -- --ignored --nocapture` : la bannière de vrais disques.
+    #[test]
+    #[ignore]
+    fn vrais_disques() {
+        for path in std::env::var("DISQUES").unwrap_or_default().split(';').filter(|p| !p.is_empty()) {
+            let banner = super::open_disc(std::path::Path::new(path)).and_then(|mut d| super::banner_gc(&mut d));
+            let b = banner.unwrap_or_else(|| panic!("{path} : pas de bannière"));
+            println!("{path} : {} | {} | {}", b.name, b.maker, b.description);
+            assert!(b.pixels.chunks(4).any(|p| p[3] > 0 && p[..3] != [0, 0, 0]), "{path} : image vide");
+        }
+    }
+
+    #[test]
+    fn compressed_discs_keep_their_place_once_named() {
+        let gc = &crate::engines::ENGINES[1];
+        let rom = std::path::PathBuf::from("D:/jeux\\Mario Golf.gcz");
+        let old = format!("gc:{}", rom.display());
+        let mut cfg = super::Config::default();
+        cfg.favourites.insert(old.clone());
+        cfg.style.grid = vec![format!("jeu:{old}"), "jeu:gc:GALE01:0".into()];
+        let game = super::Game { engine: gc, key: "gc:GFTE01:0".into(), title: String::new(), rom, inner: String::new(), code: "GFTE01".into(), cover: String::new(), english: String::new(), encrypted: false };
+        assert!(super::follow_keys(&mut cfg, std::slice::from_ref(&game)));
+        assert_eq!(cfg.favourites.iter().collect::<Vec<_>>(), ["gc:GFTE01:0"]);
+        assert_eq!(cfg.style.grid, ["jeu:gc:GFTE01:0", "jeu:gc:GALE01:0"]);
+        assert!(!super::follow_keys(&mut cfg, &[game]), "une seule fois");
     }
 
     #[test]

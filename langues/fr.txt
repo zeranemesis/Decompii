@@ -711,3 +711,4 @@ Nom du thème
 À {0}
 Sur PC, le bandeau anime la bannière du jeu 3DS choisi, avec son jingle, comme la console ; les disques GameCube montrent leur bannière dans la grille
 Tes thèmes se renomment, se suppriment et s'offrent à un ami en ligne ; un dossier ouvert montre son propre fond
+GameCube : la bannière du disque en grand dans le bandeau, avec l'éditeur et sa description, même en .rvz ou .gcz ; les .gcz retrouvent leur jaquette

@@ -430,7 +430,11 @@ impl App {
             if !read_now {
                 ui.ctx().request_repaint();
             } else {
-                let tex = crate::library::icon(game).map(|img| {
+                let (img, texts) = crate::library::icon(game);
+                if let Some(texts) = texts {
+                    self.gc_texts.insert(game.key.clone(), texts);
+                }
+                let tex = img.map(|img| {
                     let image = eframe::egui::ColorImage::from_rgba_unmultiplied([img.width() as usize, img.height() as usize], img.as_raw());
                     ui.ctx().load_texture(format!("icône {}", game.key), image, eframe::egui::TextureOptions::LINEAR.with_mipmap_mode(Some(eframe::egui::TextureFilter::Linear)))
                 });
@@ -591,15 +595,30 @@ impl App {
                 width = at.left() - x - 16.0;
             }
         }
+        // Un disque GameCube : sa bannière en grand, comme dans le menu des cartes mémoire de la console. Elle ne bouge pas.
+        if let Some(g) = game.filter(|g| self.gc_texts.contains_key(&g.key))
+            && let Some(Some(tex)) = self.icons.get(&g.key).filter(|_| self.cfg.style.grid_icons)
+        {
+            let h = (r.height() - 40.0).min((r.width() - side - 320.0) / 3.0);
+            if h > 40.0 {
+                let at = Rect::from_min_size(pos2(r.right() - 20.0 - h * 3.0, r.center().y - h / 2.0), vec2(h * 3.0, h));
+                p.rect_filled(at.expand(6.0), 12.0, Color32::from_white_alpha(235));
+                ui::picture(&p, at, 6.0, tex.id(), ui::FULL, Color32::WHITE);
+                width = at.left() - x - 22.0;
+            }
+        }
         let (title, line) = match (game, cells.get(key)) {
             (Some(g), _) => {
                 p.rect_filled(pic, radius(side), Color32::from_white_alpha(235));
                 self.emblem(ui, &p, pic.shrink(5.0), radius(side) * 0.7, g);
                 let stat = self.cfg.stats.get(&g.key).filter(|s| s.secs > 0);
-                let line = match stat {
-                    Some(s) => format!("{}  ·  {}", g.engine.console, tr!("{0} de jeu", crate::screens::duration(s.secs))),
-                    None => g.engine.console.to_string(),
-                };
+                let mut line = g.engine.console.to_string();
+                if let Some([_, maker, _]) = self.gc_texts.get(&g.key).filter(|t| !t[1].is_empty()) {
+                    line += &format!("  ·  {maker}");
+                }
+                if let Some(s) = stat {
+                    line += &format!("  ·  {}", tr!("{0} de jeu", crate::screens::duration(s.secs)));
+                }
                 (g.title.clone(), line)
             }
             (None, Some(Cell::Folder(n))) => {
@@ -613,9 +632,15 @@ impl App {
             (None, Some(_)) => (self.tile_name(key), String::new()),
             _ => (tr!("Accueil").to_string(), tr!("Choisis un jeu ; Modifier pour tout ranger.").to_string()),
         };
-        let at = text(&p, pos2(x, r.center().y - if line.is_empty() { 0.0 } else { 12.0 }), Align2::LEFT_CENTER, &title, 24.0, true, ink, width);
+        // Et la petite phrase que l'éditeur a mise sur le disque.
+        let about = game.and_then(|g| self.gc_texts.get(&g.key)).map(|t| t[2].clone()).filter(|d| !d.is_empty());
+        let lift = if about.is_some() { 24.0 } else if line.is_empty() { 0.0 } else { 12.0 };
+        let at = text(&p, pos2(x, r.center().y - lift), Align2::LEFT_CENTER, &title, 24.0, true, ink, width);
         if !line.is_empty() {
-            text(&p, pos2(x, at.bottom() + 14.0), Align2::LEFT_CENTER, &line, 15.0, false, soft, width);
+            let below = text(&p, pos2(x, at.bottom() + 14.0), Align2::LEFT_CENTER, &line, 15.0, false, soft, width);
+            if let Some(about) = about {
+                text(&p, pos2(x, below.bottom() + 14.0), Align2::LEFT_CENTER, &about, 14.0, false, soft, width);
+            }
         }
     }
 

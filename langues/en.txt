@@ -711,3 +711,4 @@ Theme name
 To {0}
 On PC, the banner area animates the selected 3DS game's banner with its jingle, like the console; GameCube discs show their banner in the grid
 Your themes can be renamed, deleted and given to an online friend; an open folder shows its own background
+GameCube: the disc banner shown large in the banner area, with publisher and description, even from .rvz or .gcz; .gcz games get their box art back
