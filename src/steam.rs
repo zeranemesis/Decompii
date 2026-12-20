@@ -131,6 +131,15 @@ fn root() -> Option<PathBuf> {
     Some(String::from_utf16_lossy(&text).into()).filter(|p: &PathBuf| p.is_dir())
 }
 
+/// La grande image large du jeu et son logo détouré, que Steam a déjà téléchargés : sa « bannière » dans le bandeau.
+pub fn wide_art(id: &str) -> (Option<PathBuf>, Option<PathBuf>) {
+    let Some(dir) = root().map(|r| r.join("appcache/librarycache").join(id)) else { return (None, None) };
+    let inside = |d: &Path| fs::read_dir(d).into_iter().flatten().flatten().map(|e| e.path()).collect::<Vec<_>>();
+    let files: Vec<PathBuf> = inside(&dir).into_iter().flat_map(|p| if p.is_dir() { inside(&p) } else { vec![p] }).collect();
+    let find = |name: &str| files.iter().find(|f| f.file_name().is_some_and(|n| n == name)).cloned();
+    (find("library_hero.jpg"), find("logo.png"))
+}
+
 fn running(id: &str) -> bool {
     registry(&format!("\\Apps\\{id}"), "Running").is_some_and(|v| v.iter().any(|&b| b != 0))
 }

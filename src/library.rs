@@ -499,12 +499,13 @@ fn rvz(mut f: File) -> Option<Disc> {
 /// `opening.bnr` à la racine du disque : 96 × 32 en RGB5A3, puis les textes (un jeu, ou six langues pour BNR2).
 fn banner_gc(read: &mut dyn FnMut(u64, usize) -> Option<Vec<u8>>) -> Option<GcBanner> {
     let be = |b: &[u8], at: usize| u32::from_be_bytes(b[at..at + 4].try_into().unwrap()) as u64;
+    // Dans l'ordre du disque : une archive zip se lit sans retour en arrière.
+    let japanese = read(0, 4)?.get(3) == Some(&b'J');
     let head = read(0x420, 0x10)?;
     let (at, size) = (be(&head, 4), be(&head, 8));
     if size > 4 << 20 || size < 12 {
         return None;
     }
-    let japanese = read(0, 4)?.get(3) == Some(&b'J');
     let fst = read(at, size as usize)?;
     let count = be(&fst, 8) as usize;
     let names = count.checked_mul(12).filter(|&n| n <= fst.len())?;
@@ -557,6 +558,26 @@ fn banner_gc(read: &mut dyn FnMut(u64, usize) -> Option<Vec<u8>>) -> Option<GcBa
     // Latin-1 hors du Japon ; le Shift-JIS n'est pas lu, ces disques gardent leur titre.
     let text = |a: usize, n: usize| if japanese { String::new() } else { meta[a..a + n].iter().take_while(|&&b| b != 0).map(|&b| b as char).collect::<String>().split_whitespace().collect::<Vec<_>>().join(" ") };
     Some(GcBanner { pixels, name: text(0x40, 0x40), maker: text(0x80, 0x40), description: text(0xC0, 0x80) })
+}
+
+/// Un disque brut dans une archive zip : décompressé dans l'ordre jusqu'à sa bannière, ce qui prend quelques secondes.
+/// À lire hors de l'interface, une fois ; le résultat se garde (voir `App::emblem`).
+pub fn gc_banner_zip(game: &Game) -> Option<GcBanner> {
+    let inner = game.inner.to_lowercase();
+    if !game.key.starts_with("gc:") || !(inner.ends_with(".iso") || inner.ends_with(".gcm")) {
+        return None;
+    }
+    let mut zip = zip::ZipArchive::new(File::open(&game.rom).ok()?).ok()?;
+    let mut entry = zip.by_name(&game.inner).ok()?;
+    let mut pos = 0u64;
+    banner_gc(&mut |at, len| {
+        let skip = at.checked_sub(pos)?;
+        io::copy(&mut (&mut entry).take(skip), &mut io::sink()).ok()?;
+        let mut out = vec![0; len];
+        entry.read_exact(&mut out).ok()?;
+        pos = at + len as u64;
+        Some(out)
+    })
 }
 
 /// La bannière d'un disque GameCube, lue dans son fichier quel que soit le conteneur (pas dans une archive).
@@ -796,7 +817,11 @@ mod tests {
     #[ignore]
     fn vrais_disques() {
         for path in std::env::var("DISQUES").unwrap_or_default().split(';').filter(|p| !p.is_empty()) {
-            let banner = super::open_disc(std::path::Path::new(path)).and_then(|mut d| super::banner_gc(&mut d));
+            let banner = if path.ends_with(".zip") {
+                super::identify(std::path::Path::new(path)).and_then(|g| super::gc_banner_zip(&g))
+            } else {
+                super::open_disc(std::path::Path::new(path)).and_then(|mut d| super::banner_gc(&mut d))
+            };
             let b = banner.unwrap_or_else(|| panic!("{path} : pas de bannière"));
             println!("{path} : {} | {} | {}", b.name, b.maker, b.description);
             assert!(b.pixels.chunks(4).any(|p| p[3] > 0 && p[..3] != [0, 0, 0]), "{path} : image vide");

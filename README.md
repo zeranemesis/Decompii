@@ -77,7 +77,8 @@ L'accueil est une grille d'icônes qui défile de côté, comme sur une console 
 passent de une à six rangées. Chaque jeu 3DS a sa vraie icône, lue dans sa ROM ; à une ou deux rangées, c'est la boîte
 entière. Le bandeau du haut montre le jeu choisi et, pour un jeu 3DS, sa bannière animée avec son jingle (sur la Thor, l'écran du
 haut s'en charge) ; les widgets choisis sont à sa droite. Les disques GameCube (`.iso`, `.gcm`, `.rvz`, `.gcz`) montrent
-leur bannière dans la grille, et en grand dans le bandeau avec l'éditeur et la description du disque.
+leur bannière dans la grille, et en grand dans le bandeau avec l'éditeur et la description du disque ; un disque dans
+un zip est lu une fois, en arrière-plan. Un jeu Steam y montre son image large et son logo.
 **Réglages → Personnaliser → Grille** : icônes ou jaquettes, bandeau, raccourcis (consoles, Big Picture, ajouter un
 dossier) parmi les jeux.
 

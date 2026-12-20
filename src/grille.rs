@@ -427,7 +427,10 @@ impl App {
                 n.1 += 1;
                 n.1 <= 4
             });
-            if !read_now {
+            if !game.inner.is_empty() {
+                self.icons.insert(game.key.clone(), None);
+                self.zip_icon(game);
+            } else if !read_now {
                 ui.ctx().request_repaint();
             } else {
                 let (img, texts) = crate::library::icon(game);
@@ -532,6 +535,57 @@ impl App {
         }
     }
 
+    /// La bannière d'un disque dans une archive : lue une fois hors de l'interface, puis gardée dans `icones/`.
+    fn zip_icon(&self, game: &Game) {
+        let (key, game, dir) = (game.key.clone(), game.clone(), self.dir.join("icones"));
+        self.background(async move {
+            let work = move || {
+                let name: String = key.chars().map(|c| if c.is_ascii_alphanumeric() { c } else { '_' }).collect();
+                let (png, txt) = (dir.join(format!("{name}.png")), dir.join(format!("{name}.txt")));
+                let kept = image::open(&png).ok().map(|i| i.to_rgba8()).zip(std::fs::read_to_string(&txt).ok());
+                let (img, texts) = match kept {
+                    Some((img, txt)) => {
+                        let mut lines = txt.lines().map(str::to_string);
+                        (img, [(); 3].map(|_| lines.next().unwrap_or_default()))
+                    }
+                    None => {
+                        let b = crate::library::gc_banner_zip(&game)?;
+                        let img = image::imageops::resize(&image::RgbaImage::from_raw(96, 32, b.pixels)?, 288, 96, image::imageops::FilterType::CatmullRom);
+                        let texts = [b.name, b.maker, b.description];
+                        let _ = std::fs::create_dir_all(&dir);
+                        let _ = img.save(&png).and_then(|()| std::fs::write(&txt, texts.join("\n")).map_err(image::ImageError::IoError));
+                        (img, texts)
+                    }
+                };
+                let image = eframe::egui::ColorImage::from_rgba_unmultiplied([img.width() as usize, img.height() as usize], img.as_raw());
+                Some(crate::Event::Icon(key, Some(image), Some(texts)))
+            };
+            tokio::task::spawn_blocking(work).await.ok().flatten()
+        });
+    }
+
+    /// L'image large et le logo d'un jeu Steam, lus une fois hors de l'interface.
+    fn want_wide(&mut self, game: &Game) {
+        let Some(id) = game.key.strip_prefix("steam:").map(str::to_string) else { return };
+        if self.wides.contains_key(&game.key) {
+            return;
+        }
+        self.wides.insert(game.key.clone(), None);
+        let key = game.key.clone();
+        self.background(async move {
+            let work = move || {
+                let (hero, logo) = crate::steam::wide_art(&id);
+                let load = |p: Option<std::path::PathBuf>, w: u32| {
+                    let img = image::open(p?).ok()?;
+                    let img = if img.width() > w { img.resize(w, w, image::imageops::FilterType::Triangle) } else { img }.to_rgba8();
+                    Some(eframe::egui::ColorImage::from_rgba_unmultiplied([img.width() as usize, img.height() as usize], img.as_raw()))
+                };
+                crate::Event::Wide(key, load(hero, 1280), load(logo, 640))
+            };
+            tokio::task::spawn_blocking(work).await.ok()
+        });
+    }
+
     /// La bannière animée d'un jeu 3DS dans `at` ; elle est lue à part la première fois. Vrai si elle est montrée.
     #[cfg(not(target_os = "android"))]
     fn live_banner(&mut self, ui: &Ui, at: Rect, game: &Game) -> bool {
@@ -573,14 +627,25 @@ impl App {
             _ => None,
         });
         let round = 22.0;
+        // Un jeu Steam : sa grande image large en fond, son logo à droite, comme sa page dans Steam.
+        let wide = game.and_then(|g| {
+            self.want_wide(g);
+            self.wides.get(&g.key).cloned().flatten()
+        });
+        let hero = wide.as_ref().and_then(|w| w.0.clone());
+        let logo = wide.and_then(|w| w.1);
         match blur {
+            _ if let Some(hero) = &hero => {
+                ui::picture(&p, r, round, hero.id(), style::fill(hero.resolution_vec2(), r.size()), Color32::WHITE);
+                p.rect_filled(r, round, Color32::from_black_alpha(if self.cfg.dark { 120 } else { 80 }));
+            }
             Some(blur) => {
                 ui::picture(&p, r, round, blur, style::fill(vec2(16.0, 9.0), r.size()), Color32::WHITE);
                 p.rect_filled(r, round, Color32::from_black_alpha(if self.cfg.dark { 120 } else { 70 }));
             }
             None => ui::gradient(&p, r, round, self.ux.pal.plate),
         }
-        let ink = if blur.is_some() { Color32::WHITE } else { pal.text };
+        let ink = if blur.is_some() || hero.is_some() { Color32::WHITE } else { pal.text };
         let soft = ink.gamma_multiply(0.75);
         let side = r.height() - 28.0;
         let pic = Rect::from_min_size(r.min + vec2(14.0, 14.0), vec2(side, side));
@@ -593,6 +658,16 @@ impl App {
             let at = Rect::from_min_size(pos2(r.right() - 8.0 - h * 5.0 / 3.0, r.top() + 8.0), vec2(h * 5.0 / 3.0, h));
             if at.left() > x + 240.0 && self.live_banner(ui, at, g) {
                 width = at.left() - x - 16.0;
+            }
+        }
+        if let Some(logo) = &logo {
+            let size = logo.resolution_vec2();
+            let room = vec2((r.width() - side - 360.0).min(r.height() * 2.6), r.height() - 32.0);
+            let scale = (room.x / size.x).min(room.y / size.y);
+            if scale > 0.0 && room.x > 120.0 {
+                let at = Rect::from_min_size(pos2(r.right() - 24.0 - size.x * scale, r.center().y - size.y * scale / 2.0), size * scale);
+                ui::picture(&p, at, 0.0, logo.id(), ui::FULL, Color32::WHITE);
+                width = at.left() - x - 22.0;
             }
         }
         // Un disque GameCube : sa bannière en grand, comme dans le menu des cartes mémoire de la console. Elle ne bouge pas.

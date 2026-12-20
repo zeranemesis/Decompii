@@ -155,6 +155,10 @@ enum Event {
     Toast(String, Option<friends::Caller>),
     Scanned(Vec<Game>),
     Cover(String, Art),
+    /// L'icône d'un jeu lue hors de l'interface (un disque dans une archive), et les textes de sa bannière.
+    Icon(String, Option<egui::ColorImage>, Option<[String; 3]>),
+    /// L'image large et le logo d'un jeu Steam, pour le bandeau.
+    Wide(String, Option<egui::ColorImage>, Option<egui::ColorImage>),
     /// Une bannière à photographier pour en faire la jaquette, et où la garder.
     #[cfg(not(target_os = "android"))]
     Shoot(String, banner::Banner, PathBuf),
@@ -279,6 +283,8 @@ struct App {
     theme_open: Option<usize>,
     /// Les textes de la bannière des disques GameCube : nom, éditeur, description.
     gc_texts: HashMap<String, [String; 3]>,
+    /// L'image large et le logo des jeux Steam ; `None` le temps de les lire.
+    wides: HashMap<String, Option<(Option<egui::TextureHandle>, Option<egui::TextureHandle>)>>,
     #[cfg(not(target_os = "android"))]
     shots: Vec<(String, banner::Banner, PathBuf)>,
     /// Logo de chaque console, par moteur.
@@ -466,6 +472,7 @@ impl App {
             live_wanted: None,
             theme_open: None,
             gc_texts: HashMap::new(),
+            wides: HashMap::new(),
             #[cfg(not(target_os = "android"))]
             shots: vec![],
             logos: ENGINES.iter().chain([&STEAM]).filter_map(|e| Some((e.id, logo(ctx, e)?))).collect(),
@@ -1197,6 +1204,19 @@ impl App {
                     self.games = Arc::new(games);
                     self.tell_friends();
                     self.measure();
+                }
+                Event::Icon(key, image, texts) => {
+                    if let Some(texts) = texts {
+                        self.gc_texts.insert(key.clone(), texts);
+                    }
+                    let tex = image.map(|i| self.ctx.load_texture(format!("icône {key}"), i, TextureOptions::LINEAR.with_mipmap_mode(Some(egui::TextureFilter::Linear))));
+                    self.icons.insert(key, tex);
+                }
+                Event::Wide(key, hero, logo) => {
+                    let load = |name: &str, i| self.ctx.load_texture(format!("{name}{key}"), i, TextureOptions::LINEAR);
+                    let hero = hero.map(|i| load("large:", i));
+                    let logo = logo.map(|i| load("logo:", i));
+                    self.wides.insert(key, Some((hero, logo)));
                 }
                 Event::Cover(key, art) => {
                     // Les anciens visages des amis, relus du disque au besoin.

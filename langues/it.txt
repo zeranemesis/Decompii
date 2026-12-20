@@ -711,4 +711,4 @@ Nome del tema
 A {0}
 Su PC, il banner anima quello del gioco 3DS scelto, con il suo jingle, come la console; i dischi GameCube mostrano il loro banner nella griglia
 I tuoi temi si rinominano, si eliminano e si regalano a un amico online; una cartella aperta mostra il suo sfondo
-GameCube: il banner del disco in grande, con editore e descrizione, anche da .rvz o .gcz; i .gcz ritrovano la copertina
+Banner: quello dei dischi GameCube in grande con editore e descrizione, anche da .rvz, .gcz o zip; l'immagine larga e il logo dei giochi Steam
