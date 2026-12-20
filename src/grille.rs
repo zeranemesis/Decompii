@@ -420,7 +420,7 @@ impl App {
             }
             if editing {
                 let hint = tr!("Choisis une icône, puis sa nouvelle case ; sur un dossier, un jeu y entre.");
-                text(ui.painter(), pos2(x + 6.0, bar.center().y), Align2::LEFT_CENTER, hint, 13.0, false, pal.muted, bar.width() - x + bar.left() - 640.0);
+                text(ui.painter(), pos2(x + 6.0, bar.center().y), Align2::LEFT_CENTER, hint, 13.0, false, pal.muted, bar.width() - x + bar.left() - 780.0);
             }
         }
         let mut right = bar.right();
@@ -441,6 +441,10 @@ impl App {
                     }
                     if button(self, "jeux", tr!("Jeux et tuiles"), Kind::Plain, 170.0) {
                         self.open_part(PICK);
+                    }
+                    // Facultatifs : aucun par défaut, on en coche autant qu'on veut, ou aucun.
+                    if button(self, "widgets", tr!("Widgets"), Kind::Plain, 130.0) {
+                        self.open_part(crate::arrange::PARTS[3]);
                     }
                 }
             }
