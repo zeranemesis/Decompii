@@ -52,11 +52,71 @@ pub struct Style {
     pub music: bool,
     /// Les widgets montrés sur l'accueil (voir `widgets::WIDGETS`) ; aucun tant que le joueur n'en choisit pas.
     pub widgets: Vec<String>,
+    /// Les rubriques créées par le joueur, avec leurs jeux.
+    pub sections: Vec<Section>,
+    /// Taille d'un widget ou d'un jeu sur l'accueil (« widget:horloge », « jeu:… ») : 0 petit, 1 moyen, 2 grand.
+    pub sizes: std::collections::BTreeMap<String, u8>,
+    /// L'allure de chaque rubrique de l'accueil, par sa clé.
+    pub looks: std::collections::BTreeMap<String, Look>,
+    /// Les tuiles de l'accueil retirées par le joueur, par leur clé de rangement.
+    pub hidden: Vec<String>,
+}
+
+/// Une rubrique de l'accueil faite par le joueur.
+#[derive(Serialize, Deserialize, Clone, PartialEq, Debug, Default)]
+#[serde(default)]
+pub struct Section {
+    /// « rubrique:<n> », qui ne change pas quand on la renomme.
+    pub id: String,
+    pub name: String,
+    pub games: Vec<String>,
+}
+
+#[derive(Serialize, Deserialize, Clone, PartialEq, Debug, Default)]
+#[serde(default)]
+pub struct Look {
+    /// 0 : sans fond ; sinon une des couleurs de `tint`.
+    pub tint: usize,
+    /// Une image à soi derrière la rubrique (voir `art_file`).
+    pub picture: bool,
+    /// Le titre n'est montré qu'en mode édition.
+    pub untitled: bool,
+}
+
+/// Les couleurs de fond d'une rubrique : celles des thèmes.
+pub const TINTS: usize = DUOS.len();
+
+pub fn tint(i: usize) -> Option<Color32> {
+    DUOS.get(i.checked_sub(1)?).map(|d| d.1)
+}
+
+/// Où est gardée l'image de fond d'une rubrique.
+pub fn art_file(dir: &Path, part: &str) -> PathBuf {
+    let name: String = part.chars().map(|c| if c.is_ascii_alphanumeric() { c } else { '-' }).collect();
+    dir.join("fonds").join(format!("{name}.jpg"))
+}
+
+/// Lit l'image choisie et en garde une copie à `dest`, comme le fond de l'accueil.
+pub fn import_art(path: &Path, dest: &Path) -> Result<ColorImage, String> {
+    let img = open(path).ok_or(tr!("Cette image ne se lit pas : il faut un PNG, un JPEG ou un WebP"))?;
+    let img = if img.width().max(img.height()) > 1600 { img.resize(1600, 1600, FilterType::Triangle) } else { img };
+    let rgb = DynamicImage::ImageRgb8(img.to_rgb8());
+    let mut out = vec![];
+    rgb.write_with_encoder(JpegEncoder::new_with_quality(&mut out, 88)).map_err(|e| e.to_string())?;
+    if let Some(parent) = dest.parent() {
+        let _ = std::fs::create_dir_all(parent);
+    }
+    write_atomic(dest, &out).map_err(|e| tr!("Fond non enregistré : {0}", e))?;
+    Ok(pixels(&rgb))
+}
+
+pub fn read_art(dest: &Path) -> Option<ColorImage> {
+    open(dest).map(|i| pixels(&i))
 }
 
 impl Default for Style {
     fn default() -> Style {
-        Style { follow: false, colors: 0, back: Back::Cover, waves: true, covers: 6, consoles: true, big_picture: true, recent: true, favourites: true, order: vec![], case: true, sounds: true, music: true, widgets: vec![] }
+        Style { follow: false, colors: 0, back: Back::Cover, waves: true, covers: 6, consoles: true, big_picture: true, recent: true, favourites: true, order: vec![], case: true, sounds: true, music: true, widgets: vec![], sections: vec![], sizes: Default::default(), looks: Default::default(), hidden: vec![] }
     }
 }
 

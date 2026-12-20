@@ -645,10 +645,27 @@ Vloeiender Mii maken: hij verandert bijna meteen, met een overgang
 Thor: het scherm aanraken laat de selectie niet meer verspringen
 Volume −
 Volume +
-Jouw startscherm
-Kies wat er verschijnt. Druk daarna op R of Y op het startscherm om alles in de gewenste volgorde te zetten.
-Onderdelen
-Games op het startscherm  ·  {0} van {1}
-Druk op een game om hem in Favorieten op het startscherm te zetten; nog eens om hem te verwijderen.
 Nog geen games gevonden
 Startscherm aanpassen
+Nieuw onderdeel
+Onderdeel ‘{0}’ verwijderd
+Bewerken
+Bewerkmodus
+Pak een tegel op om hem te verplaatsen; het kruis verwijdert hem, de balkjes veranderen de grootte.
+Achtergrondafbeelding van onderdeel niet gevonden
+Kies de achtergrond, de titel en wat het toont. Esc om terug te gaan.
+Naam
+Naam van het onderdeel
+Geen achtergrond
+Kleur {0}
+Afbeelding verwijderen
+Afbeelding…
+Titel
+Zichtbaar
+Verborgen
+Tonen
+Verwijderd
+De laatst gestarte games verschijnen hier vanzelf.
+Games in dit onderdeel  ·  {0} van {1}
+Druk op een game om hem toe te voegen; nog eens om hem te verwijderen.
+Bewerken  ·  {0}

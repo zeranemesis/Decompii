@@ -297,7 +297,7 @@ impl Ux {
 /// Cette tuile avec le titre du dessus et le haut de la rangée suivante : sinon « bas » trouverait la barre de l'écran plus
 /// proche que cette rangée encore cachée.
 fn around(rect: Rect) -> Rect {
-    Rect::from_min_max(rect.min - vec2(26.0, 60.0), rect.max + vec2(26.0, 140.0))
+    Rect::from_min_max(rect.min - vec2(26.0, 60.0), rect.max + vec2(26.0, 240.0))
 }
 
 /// De combien avancer en `dt` secondes vers un but à `left` points : un ressort sans rebond, dont l'élan survit quand le but recule.

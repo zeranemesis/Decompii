@@ -645,10 +645,27 @@ Smoother Mii creation: it changes almost instantly, with a fade
 Thor: touching the screen no longer makes the selection jump
 Volume −
 Volume +
-Your home screen
-Choose what it shows. Then press R or Y on the home screen to put everything in the order you want.
-Sections
-Games on the home screen  ·  {0} of {1}
-Press a game to put it in Favourites on the home screen; press again to remove it.
 No games found yet
 Customize home
+New section
+Section “{0}” deleted
+Edit
+Edit mode
+Pick up a tile to move it; the cross removes it, the bars change its size.
+Section background image not found
+Choose its background, its title and what it shows. Esc to go back home.
+Name
+Section name
+No background
+Colour {0}
+Remove image
+Image…
+Title
+Shown
+Hidden
+Show
+Removed
+The last games you launched show up here by themselves.
+Games in this section  ·  {0} of {1}
+Press a game to add it; press again to remove it.
+Editing  ·  {0}

@@ -46,7 +46,11 @@ impl Cell {
             Cell::AddFolder => (0, "dossier".into()),
             Cell::BigPicture => (0, "big".into()),
             Cell::ToEngines => (0, "moteurs".into()),
+            Cell::Customize => (0, "perso".into()),
             Cell::Liked(i) => (1, format!("jeu:{}", games[*i].key)),
+            Cell::Widget(id) => (3, format!("widget:{id}")),
+            // Chaque rubrique du joueur range ses jeux à part : le même jeu peut être ailleurs à une autre place.
+            Cell::Pinned(i, n, part) => (10u8.saturating_add(*n), format!("{part}|jeu:{}", games[*i].key)),
             Cell::Game(i) if tab == Tab::Games => (2, format!("jeu:{}", games[*i].key)),
             _ => return None,
         })
@@ -82,7 +86,7 @@ fn shift(group: &mut Vec<String>, from: &str, to: &str) {
 
 impl App {
     pub fn can_arrange(&self) -> bool {
-        matches!(self.tab, Tab::Home | Tab::Games) && !self.on_rail() && self.sheet.is_none() && self.mods.is_none()
+        matches!(self.tab, Tab::Home | Tab::Games) && !self.on_rail() && self.sheet.is_none() && self.mods.is_none() && self.home_editing.is_none()
     }
 
     pub fn toggle_arranging(&mut self) {
@@ -150,9 +154,9 @@ impl App {
     }
 
     /// Échange une rubrique avec celle du dessus ; la première, avec celle du dessous.
-    pub fn raise(&mut self, part: &str, shown: &[&'static str]) {
-        let at = shown.iter().position(|p| *p == part).unwrap_or(0);
-        let mut parts: Vec<String> = shown.iter().map(|p| p.to_string()).collect();
+    pub fn raise(&mut self, part: &str, shown: &[String]) {
+        let at = shown.iter().position(|p| p == part).unwrap_or(0);
+        let mut parts: Vec<String> = shown.to_vec();
         if parts.len() > 1 {
             parts.swap(at, if at == 0 { 1 } else { at - 1 });
             rearrange(&mut self.cfg.style.order, &parts);

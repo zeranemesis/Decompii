@@ -88,7 +88,10 @@ impl App {
     pub fn widget_tile(&mut self, ui: &Ui, rect: Rect, games: &[Game], id: &'static str) {
         let name = WIDGETS.iter().find(|w| w.0 == id).map_or(id, |w| crate::langue::t(w.1));
         let (r, clicked, focus) = self.tile(ui, rect, Id::unique(("widget", id)), name);
-        let (p, pal) = (ui.painter().clone(), self.ux.pal);
+        // Petit widget : les chiffres seuls, le dessin d'à côté est poussé hors de la tuile, que la peinture coupe.
+        let narrow = r.width() < 260.0;
+        let aside = if narrow { 0.0 } else { 110.0 };
+        let (p, pal) = (ui.painter().with_clip_rect(ui.clip_rect().intersect(r)), self.ux.pal);
         let color = hue(id);
         let ink = pal.ink(color);
         gradient(&p, r, 22.0, [pal.plate[0].lerp_to_gamma(color, 0.22), pal.plate[1].lerp_to_gamma(color, 0.06)]);
@@ -98,9 +101,9 @@ impl App {
         text(&p, chip + vec2(24.0, 0.0), Align2::LEFT_CENTER, &name.to_uppercase(), 12.0, true, ink, r.width() - 90.0);
         // Sous le titre : les chiffres à gauche, le dessin à droite.
         let body = Rect::from_min_max(pos2(r.left() + 20.0, r.top() + 56.0), r.max - vec2(20.0, 16.0));
-        let side = pos2(r.right() - 20.0 - body.height() / 2.0, body.center().y - 10.0);
+        let side = pos2(r.right() - 20.0 - body.height() / 2.0 + if narrow { 1000.0 } else { 0.0 }, body.center().y - 10.0);
         let track = pal.text.gamma_multiply(0.12);
-        let big = |s: &str, c: Color32| text(&p, body.left_top(), Align2::LEFT_TOP, s, 34.0, true, c, body.width() - 110.0);
+        let big = |s: &str, c: Color32| text(&p, body.left_top(), Align2::LEFT_TOP, s, 34.0, true, c, body.width() - aside);
         let small = |y: f32, s: &str, width: f32| text(&p, pos2(body.left(), y), Align2::LEFT_TOP, s, 14.0, false, pal.muted, width);
         let round = body.height() / 2.0 - 4.0;
         match id {
@@ -109,7 +112,7 @@ impl App {
                 let now = chrono::Local::now();
                 let day = crate::langue::t(DAYS[now.weekday().num_days_from_monday() as usize]);
                 big(&now.format("%H:%M").to_string(), pal.text);
-                small(body.top() + 46.0, &format!("{day} {}", now.format("%d/%m/%Y")), body.width() - 110.0);
+                small(body.top() + 46.0, &format!("{day} {}", now.format("%d/%m/%Y")), body.width() - aside);
                 // Le cadran : les heures, puis les deux aiguilles.
                 let face = side + vec2(0.0, 10.0);
                 p.circle_filled(face, round, pal.text.gamma_multiply(0.06));
@@ -181,7 +184,7 @@ impl App {
                     Some((i, secs)) => {
                         let art = Rect::from_center_size(side + vec2(0.0, 10.0), vec2(round * 2.0, round * 2.0) * 0.95);
                         self.artwork(&p, art, 10.0, &games[i]);
-                        small(body.top() + 46.0, &tr!("Le plus joué : {0} ({1})", games[i].title, crate::screens::duration(secs)), body.width() - art.width() - 16.0);
+                        small(body.top() + 46.0, &tr!("Le plus joué : {0} ({1})", games[i].title, crate::screens::duration(secs)), if narrow { body.width() } else { body.width() - art.width() - 16.0 });
                     }
                     None => {
                         small(body.top() + 46.0, tr!("Aucune partie pour l'instant"), body.width());
@@ -191,7 +194,7 @@ impl App {
             "succes" => {
                 let (done, all) = games.iter().filter_map(|g| self.cfg.stats.get(&g.key)).fold((0, 0), |(d, a), s| (d + s.done, a + s.total));
                 big(&done.to_string(), pal.text);
-                small(body.top() + 46.0, &tr!("sur {0}  ·  RetroAchievements", all), body.width() - 110.0);
+                small(body.top() + 46.0, &tr!("sur {0}  ·  RetroAchievements", all), body.width() - aside);
                 let part = if all > 0 { done as f32 / all as f32 } else { 0.0 };
                 let at = side + vec2(0.0, 10.0);
                 gauge(&p, at, round - 4.0, part, 8.0, color, track);
@@ -201,9 +204,9 @@ impl App {
                 let friends = self.social.friends();
                 let online: Vec<_> = friends.iter().filter(|(_, f)| f.online()).collect();
                 big(&online.len().to_string(), if online.is_empty() { pal.muted } else { pal.text });
-                small(body.top() + 46.0, if online.is_empty() { tr!("Personne en ligne") } else { tr!("en ligne") }, body.width() - 110.0);
+                small(body.top() + 46.0, if online.is_empty() { tr!("Personne en ligne") } else { tr!("en ligne") }, body.width() - aside);
                 // Les Mii qui se chevauchent, chacun avec sa pastille verte.
-                for (i, (id, f)) in online.iter().take(4).enumerate() {
+                for (i, (id, f)) in online.iter().take(if narrow { 0 } else { 4 }).enumerate() {
                     let at = pos2(body.right() - 26.0 - i as f32 * 30.0, side.y + 10.0);
                     p.circle_filled(at, 24.0, pal.plate[0]);
                     self.portrait(&p, at, 22.0, id.as_bytes(), f.mii.as_deref(), false);
@@ -236,14 +239,15 @@ impl App {
     #[cfg(not(target_os = "android"))]
     fn storage_widget(&self, p: &Painter, body: Rect, at: Pos2, r: f32, color: Color32, track: Color32) {
         let pal = self.ux.pal;
+        let aside = if at.x > body.right() { 0.0 } else { 110.0 };
         let dir = self.cfg.games_dir(&self.dir);
         let Some(disk) = crate::storage::disks(std::iter::once(dir.as_path())).into_iter().next() else {
             text(p, body.left_top(), Align2::LEFT_TOP, tr!("Espace libre inconnu"), 14.0, false, pal.muted, body.width());
             return;
         };
         let used = 1.0 - disk.free as f32 / disk.total.max(1) as f32;
-        text(p, body.left_top(), Align2::LEFT_TOP, &tr!("{0} Go libres", disk.free >> 30), 34.0, true, pal.text, body.width() - 110.0);
-        text(p, body.left_top() + vec2(0.0, 46.0), Align2::LEFT_TOP, &tr!("sur {0} Go, disque {1}", disk.total >> 30, disk.name), 14.0, false, pal.muted, body.width() - 110.0);
+        text(p, body.left_top(), Align2::LEFT_TOP, &tr!("{0} Go libres", disk.free >> 30), 34.0, true, pal.text, body.width() - aside);
+        text(p, body.left_top() + vec2(0.0, 46.0), Align2::LEFT_TOP, &tr!("sur {0} Go, disque {1}", disk.total >> 30, disk.name), 14.0, false, pal.muted, body.width() - aside);
         gauge(p, at, r, used, 8.0, if used > 0.9 { CORAL } else { color }, track);
         text(p, at, Align2::CENTER_CENTER, &format!("{} %", (used * 100.0).round()), 16.0, true, pal.text, r * 2.0);
     }

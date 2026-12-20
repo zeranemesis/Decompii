@@ -645,10 +645,27 @@ Flüssigere Mii-Erstellung: er ändert sich fast sofort, mit Überblendung
 Thor: das Berühren des Bildschirms lässt die Auswahl nicht mehr springen
 Lautstärke −
 Lautstärke +
-Dein Startbildschirm
-Wähle, was er zeigt. Danach R oder Y auf dem Startbildschirm, um alles in die gewünschte Reihenfolge zu bringen.
-Bereiche
-Spiele auf dem Startbildschirm  ·  {0} von {1}
-Drücke auf ein Spiel, um es in die Favoriten auf dem Startbildschirm zu legen; noch einmal, um es zu entfernen.
 Noch keine Spiele gefunden
 Startbildschirm anpassen
+Neuer Bereich
+Bereich „{0}“ gelöscht
+Bearbeiten
+Bearbeitungsmodus
+Nimm eine Kachel, um sie zu verschieben; das Kreuz entfernt sie, die Balken ändern ihre Größe.
+Hintergrundbild des Bereichs nicht gefunden
+Wähle Hintergrund, Titel und Inhalt. Esc für zurück zum Startbildschirm.
+Name
+Name des Bereichs
+Kein Hintergrund
+Farbe {0}
+Bild entfernen
+Bild…
+Titel
+Angezeigt
+Ausgeblendet
+Zeigen
+Entfernt
+Die zuletzt gestarteten Spiele erscheinen hier von selbst.
+Spiele im Bereich  ·  {0} von {1}
+Drücke auf ein Spiel, um es hinzuzufügen; noch einmal, um es zu entfernen.
+Bearbeiten  ·  {0}

@@ -125,6 +125,8 @@ enum Pick {
     SavesOut,
     /// Une copie de sauvegardes à remettre.
     SavesIn,
+    /// L'image de fond d'une rubrique de l'accueil (voir `App::art_for`).
+    PartArt,
 }
 
 enum Event {
@@ -174,6 +176,7 @@ enum Event {
     About { id: String, text: String, image: Option<String> },
     Albums(Albums),
     Backdrop(Result<egui::ColorImage, String>),
+    PartArt(String, Result<egui::ColorImage, String>),
     Decoded(Place, Option<music::Sound>),
     Measured(HashMap<String, Usage>, Vec<Disk>),
     Freed { key: String, done: Result<String, String> },
@@ -313,8 +316,11 @@ struct App {
     /// L'image de fond du joueur, et l'écran « Personnaliser » ouvert dans les réglages.
     backdrop: Option<TextureHandle>,
     styling: bool,
-    /// La page « Personnaliser l'accueil » est ouverte.
-    home_editing: bool,
+    /// La page d'une rubrique de l'accueil ouverte, par sa clé (voir `home.rs`).
+    home_editing: Option<String>,
+    /// Les images de fond des rubriques, et celle pour qui une image est en train d'être choisie.
+    part_art: HashMap<String, egui::TextureHandle>,
+    art_for: Option<String>,
     /// L'écran « Dossiers du disque », et le déplacement en cours.
     placing: bool,
     /// L'écran « Manette ».
@@ -455,7 +461,9 @@ impl App {
             next_wall: None,
             backdrop: None,
             styling: false,
-            home_editing: false,
+            home_editing: None,
+            part_art: HashMap::new(),
+            art_for: None,
             placing: false,
             mapping: false,
             moving: None,
@@ -503,6 +511,7 @@ impl App {
         app.games = Arc::new(library::kept_list(&app.dir));
         app.rescan();
         app.load_backdrop();
+        app.load_part_art();
         app.go_online();
         ENGINES.iter().for_each(|e| app.want_release(e));
         app.follow_updates();
@@ -513,6 +522,17 @@ impl App {
         }
         if !app.cfg.welcomed {
             app.tour = Some(guide::Tour::new());
+        }
+        // Pour `outils/captures.ps1` : une fenêtre ouverte dès le départ, à photographier.
+        match std::env::var("DECOMPII_MONTRER").as_deref() {
+            Ok("quitter") => app.leaving = true,
+            Ok("notes") => app.notes_open = true,
+            Ok("accueil") => app.open_part(arrange::PARTS[2]),
+            Ok("edition") => app.arranging = Some(Default::default()),
+            Ok("atelier") => app.open_atelier(false),
+            #[cfg(windows)]
+            Ok("menu") => app.quick_menu = true,
+            _ => {}
         }
         #[cfg(windows)]
         if install::running_installed() {
@@ -609,7 +629,7 @@ impl App {
         let found: std::pin::Pin<Box<dyn Future<Output = Option<rfd::FileHandle>> + Send>> = match what {
             Pick::Games => Box::pin(dialog.set_title(tr!("Dossier de tes jeux")).pick_folder()),
             Pick::Place(_, name) => Box::pin(dialog.set_title(name).pick_folder()),
-            Pick::Backdrop => Box::pin(dialog.set_title(tr!("Ton image de fond")).add_filter(tr!("Images"), &["png", "jpg", "jpeg", "webp"]).pick_file()),
+            Pick::Backdrop | Pick::PartArt => Box::pin(dialog.set_title(tr!("Ton image de fond")).add_filter(tr!("Images"), &["png", "jpg", "jpeg", "webp"]).pick_file()),
             Pick::Mii => Box::pin(dialog.set_title(tr!("Un Mii de ta 3DS, ou son CFL_DB.dat")).pick_file()),
             Pick::SavesOut => Box::pin(dialog.set_title(tr!("Où ranger la copie de tes sauvegardes")).set_file_name("sauvegardes-decompii.zip").add_filter("zip", &["zip"]).save_file()),
             Pick::SavesIn => Box::pin(dialog.set_title(tr!("Une copie de sauvegardes faite par Decompii")).add_filter("zip", &["zip"]).pick_file()),
@@ -1062,6 +1082,7 @@ impl App {
                     Pick::Games => self.add_folder(path),
                     Pick::Place(i, _) => self.change_place(i, Some(path)),
                     Pick::Backdrop => self.take_backdrop(path),
+                    Pick::PartArt => self.take_part_art(path),
                     Pick::Mii => self.import_mii(&path),
                     Pick::SavesOut => self.export_saves(Some(path)),
                     Pick::SavesIn => self.import_saves(path),
@@ -1219,6 +1240,7 @@ impl App {
                     }
                 }
                 Event::Backdrop(image) => self.backdrop_ready(image),
+                Event::PartArt(part, image) => self.part_art_ready(part, image),
                 Event::Albums(albums) => self.music_found(albums),
                 Event::Decoded(place, sound) => self.decoded(place, sound),
                 Event::ModsMine { key, mine } => self.my_mods(&key, mine),
@@ -1251,7 +1273,7 @@ impl App {
         }
         (self.tab, self.console, self.sheet, self.mods) = (tab, None, None, None);
         (self.confirm, self.chat, self.styling, self.placing, self.reading, self.mapping) = (None, None, false, false, false, false);
-        self.home_editing = false;
+        self.home_editing = None;
         self.pad.testing = false;
         self.pad.waiting = None;
         if tab != Tab::Games {
@@ -1447,6 +1469,7 @@ impl App {
             } else if prev != next {
                 self.turn_atelier(next);
             }
+        } else if esc && self.close_home_edit() {
         } else if esc && self.arranging.is_some() {
             self.leave_arranging();
         } else if esc {
@@ -1645,7 +1668,7 @@ impl App {
             "" => "Decompii",
             label => label,
         };
-        if self.arranging.is_some() { tr!("Rangement  ·  {0}", label) } else { label.into() }
+        if self.arranging.is_some() { tr!("Édition  ·  {0}", label) } else { label.into() }
     }
 
     /// La place que prennent les jauges de batterie, à droite.
@@ -1716,8 +1739,12 @@ impl App {
         let held = self.arranging.as_ref().map(|mode| mode.held.is_some());
         let mut hints = match held {
             Some(true) => vec![(enter, tr!("Poser")), (esc, tr!("Annuler"))],
+            Some(false) if self.tab == Tab::Home => {
+                let size = if self.pad.used { self.pad.label(Key::T) } else { "T" };
+                vec![(enter, tr!("Prendre")), (like, tr!("Retirer")), (size, tr!("Taille")), (esc, tr!("Terminer"))]
+            }
             Some(false) => vec![(enter, tr!("Prendre")), (esc, tr!("Terminer"))],
-            None if self.can_arrange() && self.tab == Tab::Home => vec![(enter, tr!("Ouvrir")), (tidy, tr!("Ranger")), (like, tr!("Favori"))],
+            None if self.can_arrange() && self.tab == Tab::Home => vec![(enter, tr!("Ouvrir")), (tidy, tr!("Modifier")), (like, tr!("Favori"))],
             None if self.can_arrange() => vec![(enter, tr!("Ouvrir")), (esc, tr!("Retour")), (tidy, tr!("Ranger"))],
             None => vec![(enter, tr!("Ouvrir")), (esc, tr!("Retour")), (like, tr!("Favori"))],
         };

@@ -1,10 +1,10 @@
-# Photographie chaque onglet de Decompii dans les 12 langues, relève les textes coupés faute de place,
+﻿# Photographie chaque onglet de Decompii dans les 12 langues, relève les textes coupés faute de place,
 # et compare les images à celles de la version précédente.
 #
 #   powershell -ExecutionPolicy Bypass -File outils\captures.ps1 -Modele <dossier de données>
 #
 # -Modele : un dossier de données de Decompii (config.json, jeux…), copié pour chaque langue et jamais modifié.
-# Résultat : target\captures\<version>\<langue>\<n>.png, debords-<langue>.txt et rapport.txt.
+# Résultat : target\captures\<version>\<langue>\<n>.png (bp-<n> en Big Picture, f-<nom> pour les fenêtres), debords-<langue>.txt et rapport.txt.
 param(
     [Parameter(Mandatory)][string]$Modele,
     [string]$Exe = "",
@@ -59,19 +59,43 @@ foreach ($langue in $langues) {
     $debords = Join-Path $sortie "debords-$langue.txt"
     if (Test-Path $debords) { Remove-Item $debords }
     $env:DECOMPII_DATA = $donnees; $env:DECOMPII_LANGUE = $langue; $env:DECOMPII_DEBORDS = $debords
-    $p = Start-Process $Exe -PassThru
+    $config = Join-Path $donnees 'config.json'
     try {
-        Start-Sleep $Attente; $p.Refresh(); $h = $p.MainWindowHandle
-        for ($n = 0; $n -lt 8; $n++) {
-            Photographier $h (Join-Path $dossier "$n.png")
-            Envoyer-Touche $h 0x22 0x51
+        # Fenêtre ordinaire, puis Big Picture : les 8 onglets, et le bas des Réglages.
+        foreach ($grand in $false, $true) {
+            $c = Get-Content $config -Raw -Encoding UTF8 | ConvertFrom-Json
+            $c | Add-Member -Force big_picture $grand
+            [IO.File]::WriteAllText($config, ($c | ConvertTo-Json -Depth 32))
+            $prefixe = if ($grand) { 'bp-' } else { '' }
+            $p = Start-Process $Exe -PassThru
+            try {
+                Start-Sleep $Attente; $p.Refresh(); $h = $p.MainWindowHandle
+                for ($n = 0; $n -lt 8; $n++) {
+                    Photographier $h (Join-Path $dossier "$prefixe$n.png")
+                    Envoyer-Touche $h 0x22 0x51
+                }
+                Envoyer-Touche $h 0x21 0x49   # retour aux Réglages, le dernier onglet
+                for ($i = 0; $i -lt 30; $i++) { Envoyer-Touche $h 0x28 0x50 }   # flèche bas : la vue suit le curseur
+                Photographier $h (Join-Path $dossier "${prefixe}8.png")
+            } finally {
+                Stop-Process -Id $p.Id -ErrorAction SilentlyContinue
+                Start-Sleep -Milliseconds 500
+            }
         }
-        Envoyer-Touche $h 0x21 0x49   # retour aux Réglages, le dernier onglet
-        for ($i = 0; $i -lt 30; $i++) { Envoyer-Touche $h 0x28 0x50 }   # flèche bas : la vue suit le curseur
-        Photographier $h (Join-Path $dossier "8.png")
+        # Les fenêtres par-dessus, ouvertes dès le départ (voir DECOMPII_MONTRER dans main.rs).
+        foreach ($fenetre in 'quitter', 'notes', 'accueil', 'edition', 'atelier', 'menu') {
+            $env:DECOMPII_MONTRER = $fenetre
+            $p = Start-Process $Exe -PassThru
+            try {
+                Start-Sleep $Attente; $p.Refresh()
+                Photographier $p.MainWindowHandle (Join-Path $dossier "f-$fenetre.png")
+            } finally {
+                Stop-Process -Id $p.Id -ErrorAction SilentlyContinue
+                Start-Sleep -Milliseconds 500
+            }
+        }
     } finally {
-        Stop-Process -Id $p.Id -ErrorAction SilentlyContinue
-        Start-Sleep -Milliseconds 500
+        Remove-Item Env:DECOMPII_MONTRER -ErrorAction SilentlyContinue
         Remove-Item -Recurse -Force $donnees -ErrorAction SilentlyContinue
     }
     Write-Host "$langue : fait"

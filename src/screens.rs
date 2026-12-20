@@ -39,8 +39,14 @@ pub enum Cell {
     /// Un favori de l'accueil, qui peut aussi être dans les récents.
     Liked(usize),
     Title(String),
-    /// Titre d'une rubrique de l'accueil, qu'on peut monter en mode rangement.
-    Part(&'static str, &'static str),
+    /// Titre d'une rubrique de l'accueil (clé, nom, montré), qu'on peut monter en mode édition ; il ouvre aussi son fond.
+    Part(String, String, bool),
+    /// Un jeu d'une rubrique du joueur : le jeu, le rang de la rubrique, sa clé.
+    Pinned(usize, u8, String),
+    /// En mode édition, au bout d'une rubrique : de quoi y ajouter.
+    Fill(String),
+    /// En haut, en mode édition : Terminer, Nouvelle rubrique.
+    EditBar,
     /// Titre de la liste, tri et recherche ; puis le premier jeu trouvé.
     Tools(String, Option<Id>),
 }
@@ -101,7 +107,7 @@ impl App {
         }
         let games = self.games.clone();
         match self.tab {
-            Tab::Home if self.home_editing => scroll(ui, area, "accueil perso", |ui, space| self.home_editor(ui, space)),
+            Tab::Home if self.home_editing.is_some() => scroll(ui, area, "rubrique", |ui, space| self.part_editor(ui, space)),
             Tab::Home => self.grid(ui, area, "accueil", &games, self.home_cells(&games)),
             Tab::Games => {
                 let console = self.console;
@@ -218,6 +224,8 @@ impl App {
         recent.sort_by_key(|&i| std::cmp::Reverse(last(i)));
         recent.truncate(7);
 
+        let editing = self.arranging.is_some() && self.tab == Tab::Home;
+        let style = &self.cfg.style;
         let mut cells = vec![];
         match recent.first() {
             Some(&i) => cells.push(Cell::Resume(i)),
@@ -229,22 +237,56 @@ impl App {
             }
         }
         cells.extend(ENGINES.iter().filter_map(|e| Some(Cell::Update(e, self.update_of(e)?.tag.clone()))));
-        let style = &self.cfg.style;
         cells.extend(consoles(games).filter(|_| style.consoles));
         cells.extend(style.big_picture.then_some(Cell::BigPicture));
         cells.push(Cell::Customize);
+        // Les tuiles retirées par le joueur ; une mise à jour à installer se montre toujours.
+        cells.retain(|c| matches!(c, Cell::Update(..)) || c.spot(games, self.tab).is_none_or(|(_, key)| !style.hidden.contains(&key)));
         let cells = self.tidy(cells, games);
         let others = recent.into_iter().skip(1).filter(|_| style.recent).map(Cell::Game).collect();
         let liked = (0..games.len()).filter(|&i| style.favourites && self.cfg.favourites.contains(&games[i].key)).map(Cell::Liked).collect();
         let [tiles, recents, favourites, widgets] = arrange::PARTS;
         let chosen = crate::widgets::WIDGETS.iter().filter(|w| style.widgets.iter().any(|c| c == w.0)).map(|w| Cell::Widget(w.0)).collect();
-        let mut parts = [(tiles, tr!("Consoles et raccourcis"), cells), (widgets, tr!("Widgets"), self.tidy(chosen, games)), (recents, tr!("Joués récemment"), others), (favourites, tr!("Favoris"), self.tidy(liked, games))];
+        let mut parts: Vec<(String, String, Vec<Cell>)> = vec![
+            (tiles.into(), tr!("Consoles et raccourcis").into(), cells),
+            (widgets.into(), tr!("Widgets").into(), self.tidy(chosen, games)),
+            (recents.into(), tr!("Joués récemment").into(), others),
+            (favourites.into(), tr!("Favoris").into(), self.tidy(liked, games)),
+        ];
+        let at = |key: &str| games.iter().position(|g| g.key == key);
+        for (n, section) in style.sections.iter().enumerate() {
+            let list = section.games.iter().filter_map(|k| at(k)).map(|i| Cell::Pinned(i, n as u8, section.id.clone())).collect();
+            let name = if section.name.trim().is_empty() { tr!("Nouvelle rubrique").to_string() } else { section.name.clone() };
+            parts.push((section.id.clone(), name, self.tidy(list, games)));
+        }
         let rank = ranks(&style.order);
         parts.sort_by_key(|(part, ..)| rank(part));
-        // Les tuiles n'ont besoin d'un titre que pour être déplacées.
-        let titled = |part: &str| part != tiles || self.arranging.is_some();
-        let full = parts.into_iter().filter(|(.., list)| !list.is_empty());
-        full.flat_map(|(part, title, list)| titled(part).then_some(Cell::Part(part, title)).into_iter().chain(list)).collect()
+        // En mode édition, chaque rubrique montrée garde sa place, même vide, avec de quoi la remplir.
+        let shown = |part: &str| match part {
+            p if p == recents => style.recent,
+            p if p == favourites => style.favourites,
+            p if p == widgets => !style.widgets.is_empty() || editing,
+            _ => true,
+        };
+        let mut out = vec![];
+        if editing {
+            out.push(Cell::EditBar);
+        }
+        for (part, title, list) in parts {
+            if !shown(&part) || list.is_empty() && !editing {
+                continue;
+            }
+            let look = style.looks.get(&part).cloned().unwrap_or_default();
+            // Les tuiles n'ont besoin d'un titre que pour être déplacées.
+            let titled = editing || part != tiles && !look.untitled;
+            let fillable = editing && part != recents;
+            out.push(Cell::Part(part.clone(), title, titled));
+            out.extend(list);
+            if fillable {
+                out.push(Cell::Fill(part));
+            }
+        }
+        out
     }
 
     /// Les mêmes tuiles, dans l'ordre choisi par le joueur.
@@ -293,21 +335,48 @@ impl App {
                 tall = part(cols as usize) / wide;
             }
             let (mut x, mut y, mut height) = (space.left(), space.top(), 0.0);
-            let parts: Vec<_> = cells.iter().filter_map(|c| if let Cell::Part(part, _) = c { Some(*part) } else { None }).collect();
+            let parts: Vec<String> = cells.iter().filter_map(|c| if let Cell::Part(part, ..) = c { Some(part.clone()) } else { None }).collect();
             let mut seen = vec![];
             let order: Vec<usize> = cells.iter().filter_map(|c| if let Cell::Game(i) = c { Some(*i) } else { None }).collect();
+            let home = self.tab == Tab::Home;
+            let editing = home && self.arranging.is_some();
+            // La taille choisie pour un widget ou un jeu ; ailleurs que sur l'accueil, tout est moyen.
+            let sizes = if home { self.cfg.style.sizes.clone() } else { Default::default() };
+            let size = |key: &str| sizes.get(key).copied().unwrap_or(1).min(2) as usize;
+            // Le fond de la rubrique en cours, peint sous ses tuiles une fois sa hauteur connue.
+            let mut band: Option<(eframe::egui::layers::ShapeIdx, String, f32)> = None;
+            let mut tile_height = SHORT;
             for cell in cells {
                 let (w, h) = match &cell {
-                    Cell::Game(i) | Cell::Liked(i) => (tall * self.ratio(&games[*i]), tall + self.caption()),
-                    Cell::Title(_) | Cell::Part(..) => (space.width(), 24.0),
+                    Cell::Game(i) | Cell::Liked(i) | Cell::Pinned(i, ..) => {
+                        let k = [0.75, 1.0, 1.3][size(&format!("jeu:{}", games[*i].key))];
+                        (tall * k * self.ratio(&games[*i]), tall * k + self.caption())
+                    }
+                    Cell::Title(_) => (space.width(), 24.0),
+                    Cell::Part(.., titled) => (space.width(), if *titled { 30.0 } else { 0.0 }),
+                    Cell::EditBar => (space.width(), 64.0),
                     Cell::Tools(..) => (space.width(), 42.0),
+                    Cell::Widget(id) => ((side + GAP) * (1 + size(&format!("widget:{id}"))) as f32 - GAP, SHORT),
+                    // À la hauteur des tuiles de sa rubrique, pour rester sur leur rangée.
+                    Cell::Fill(_) => (side * 0.62, tile_height),
                     _ => ((side + GAP) * cell.span() as f32 - GAP, SHORT),
                 };
+                if !matches!(cell, Cell::Part(..) | Cell::Fill(_)) {
+                    tile_height = h;
+                }
                 // Une rangée ne mélange pas les hauteurs : jaquettes et tuiles d'action restent alignées.
                 if x > space.left() && (x + w > space.right() + 1.0 || h != height) {
                     (x, y) = (space.left(), y + height + GAP);
                 }
                 height = h;
+                if let Cell::Part(part, ..) = &cell {
+                    // La rubrique d'avant s'arrête au-dessus de celle-ci.
+                    if let Some((idx, key, top)) = band.take() {
+                        self.paint_band(ui, idx, &key, Rect::from_x_y_ranges(space.x_range(), top..=y - GAP));
+                    }
+                    tile_height = SHORT;
+                    band = Some((ui.painter().add(eframe::egui::Shape::Noop), part.clone(), y));
+                }
                 let mut rect = Rect::from_min_size(pos2(x, y), vec2(w, h));
                 x += w + GAP;
                 let goal = rect;
@@ -324,7 +393,30 @@ impl App {
                     if self.arranging.as_ref().is_some_and(|mode| mode.follow && mode.held.as_ref().is_some_and(|h| h.id == id)) {
                         self.ux.follow();
                     }
+                    if editing {
+                        self.badges(ui, rect, &key);
+                    }
                     seen.push(Seen { group, key, rect: goal, id, clicked, focus });
+                }
+            }
+            if let Some((idx, key, top)) = band.take() {
+                self.paint_band(ui, idx, &key, Rect::from_x_y_ranges(space.x_range(), top..=y + height));
+            }
+            // À la manette : X retire la tuile visée, Start change sa taille.
+            if editing && self.arranging.as_ref().is_some_and(|m| m.held.is_none())
+                && let Some(s) = seen.iter().find(|s| s.focus)
+            {
+                let key = s.key.clone();
+                // Le curseur passe à la voisine, dans le même groupe : sans elle, il repartirait tout en haut.
+                let mates: Vec<_> = seen.iter().filter(|o| o.group == s.group).collect();
+                let at = mates.iter().position(|o| o.key == key).unwrap_or(0);
+                let next = mates.get(at + 1).or(at.checked_sub(1).and_then(|i| mates.get(i))).map(|o| o.id);
+                let (gone, grow) = ui.input(|i| (i.key_pressed(Key::F), i.key_pressed(Key::T)));
+                if gone {
+                    self.unpin(&key);
+                    self.ux.refocus = next;
+                } else if grow {
+                    self.resize(&key);
                 }
             }
             if let Some(mode) = &mut self.arranging {
@@ -344,21 +436,18 @@ impl App {
         });
     }
 
-    fn cell(&mut self, ui: &mut Ui, rect: Rect, games: &[Game], cell: Cell, parts: &[&'static str]) {
+    fn cell(&mut self, ui: &mut Ui, rect: Rect, games: &[Game], cell: Cell, parts: &[String]) {
         match cell {
             Cell::Game(i) => self.game_tile(ui, rect, &games[i], "jeu"),
             Cell::Liked(i) => self.game_tile(ui, rect, &games[i], "favori"),
-            Cell::Part(part, title) => {
-                text(ui.painter(), rect.left_center() + vec2(4.0, 0.0), Align2::LEFT_CENTER, title, 17.0, true, self.ux.pal.text, rect.width() - 160.0);
-                let slot = Rect::from_min_size(rect.right_center() - vec2(140.0, 15.0), vec2(140.0, 30.0));
-                let first = self.ux.first;
-                let free = self.arranging.as_ref().is_some_and(|mode| mode.held.is_none()) && parts.len() > 1;
-                if free && self.ux.button(ui, slot, Id::unique(("monter", part)), if parts[0] == part { tr!("Descendre") } else { tr!("Monter") }, Kind::Plain) {
-                    self.raise(part, parts);
+            Cell::Part(part, title, titled) => {
+                if titled {
+                    self.part_title(ui, rect, &part, &title, parts);
                 }
-                // Le curseur arrive sur une tuile, pas sur ce bouton.
-                self.ux.first = first;
             }
+            Cell::Pinned(i, _, part) => self.game_tile(ui, rect, &games[i], &part),
+            Cell::Fill(part) => self.fill_tile(ui, rect, &part),
+            Cell::EditBar => self.edit_bar(ui, rect),
             Cell::Resume(i) => self.resume_tile(ui, rect, &games[i]),
             Cell::Widget(id) => self.widget_tile(ui, rect, games, id),
             Cell::Title(title) => {
@@ -425,7 +514,7 @@ impl App {
             }
             Cell::Customize => {
                 if self.action_tile(ui, rect, crate::langue::t(crate::home::EDIT), ui::GREEN, "*") {
-                    self.open_home_edit();
+                    self.toggle_arranging();
                 }
             }
             Cell::ToEngines => {
@@ -463,6 +552,12 @@ impl App {
         let press = if resp.is_pointer_button_down_on() { 4.0 } else { 0.0 };
         let mut r = rect.expand(grow - press);
         self.touched = Some((id, resp.clicked(), resp.has_focus()));
+        // En mode édition, les tuiles de l'accueil frémissent, chacune à son rythme.
+        if self.tab == Tab::Home && self.arranging.as_ref().is_some_and(|m| m.held.as_ref().is_none_or(|h| h.id != id)) {
+            let phase = (id.value() % 628) as f64 / 100.0;
+            let t = ui.input(|i| i.time);
+            r = r.translate(vec2((t * 7.0 + phase).sin() as f32 * 1.2, (t * 9.0 + phase).cos() as f32 * 1.2));
+        }
         // Tenue, la tuile flotte au-dessus des autres.
         if self.arranging.as_ref().and_then(|mode| mode.held.as_ref()).is_some_and(|h| h.id == id) {
             let sway = ui.input(|i| (i.time * 7.0).sin()) as f32;
@@ -616,7 +711,8 @@ impl App {
         if focus {
             self.next_wall = Some(wall);
             self.ux.ring(ui, r, 14.0);
-            if ui.input(|i| i.key_pressed(Key::F)) {
+            // En mode édition, X retire le jeu de sa rubrique (voir `grid`).
+            if self.arranging.is_none() && ui.input(|i| i.key_pressed(Key::F)) {
                 self.toggle_favourite(&game.key);
             }
         }

@@ -645,10 +645,27 @@ Criação do Mii mais fluida: muda quase de imediato, com transição
 Thor: tocar no ecrã já não faz saltar a seleção
 Volume −
 Volume +
-O teu início
-Escolhe o que aparece. Depois, R ou Y no início para pôr tudo na ordem que quiseres.
-Secções
-Jogos no início  ·  {0} de {1}
-Carrega num jogo para o pôr nos Favoritos, no início; outra vez para o retirar.
 Ainda não foi encontrado nenhum jogo
 Personalizar o início
+Nova secção
+Secção «{0}» eliminada
+Editar
+Modo de edição
+Pega num mosaico para o mover; a cruz retira-o, as barras mudam o tamanho.
+Imagem de fundo da secção não encontrada
+Escolhe o fundo, o título e o que mostra. Esc para voltar ao início.
+Nome
+Nome da secção
+Sem fundo
+Cor {0}
+Retirar a imagem
+Imagem…
+Título
+Visível
+Oculto
+Mostrar
+Retiradas
+Os últimos jogos abertos aparecem aqui sozinhos.
+Jogos da secção  ·  {0} de {1}
+Carrega num jogo para o adicionar; outra vez para o retirar.
+Edição  ·  {0}

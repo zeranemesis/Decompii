@@ -645,10 +645,27 @@ Creazione del Mii più fluida: cambia quasi subito, in dissolvenza
 Thor: toccare lo schermo non fa più saltare la selezione
 Volume −
 Volume +
-La tua home
-Scegli cosa mostra. Poi R o Y nella home per mettere tutto nell'ordine che vuoi.
-Sezioni
-Giochi nella home  ·  {0} su {1}
-Premi un gioco per metterlo nei Preferiti della home; di nuovo per toglierlo.
 Nessun gioco trovato per ora
 Personalizza la home
+Nuova sezione
+Sezione «{0}» eliminata
+Modifica
+Modalità modifica
+Prendi un riquadro per spostarlo; la croce lo toglie, le barre ne cambiano la dimensione.
+Immagine di sfondo della sezione non trovata
+Scegli sfondo, titolo e contenuto. Esc per tornare alla home.
+Nome
+Nome della sezione
+Nessuno sfondo
+Colore {0}
+Togli l'immagine
+Immagine…
+Titolo
+Visibile
+Nascosto
+Mostra
+Tolte
+Gli ultimi giochi avviati compaiono qui da soli.
+Giochi della sezione  ·  {0} su {1}
+Premi un gioco per aggiungerlo; di nuovo per toglierlo.
+Modifica  ·  {0}

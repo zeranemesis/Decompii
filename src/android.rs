@@ -493,7 +493,7 @@ extern "system" fn Java_fr_decompii_Ecran_texte(mut env: JNIEnv, _: JClass, id: 
 
 pub fn pick(what: Pick) {
     *lock(&PICKED) = Some(what);
-    call("choisir", &[if matches!(what, Pick::Backdrop) { "image/*" } else { "*/*" }]);
+    call("choisir", &[if matches!(what, Pick::Backdrop | Pick::PartArt) { "image/*" } else { "*/*" }]);
 }
 
 #[unsafe(no_mangle)]

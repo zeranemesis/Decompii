@@ -645,10 +645,27 @@ Création du Mii plus fluide : il change presque aussitôt, en fondu
 Thor : toucher l'écran ne fait plus sauter la sélection
 Volume −
 Volume +
-Ton accueil
-Choisis ce qui s'y affiche. Ensuite, R ou Y sur l'accueil pour tout ranger dans l'ordre voulu.
-Rubriques
-Jeux sur l'accueil  ·  {0} sur {1}
-Appuie sur un jeu pour le mettre dans Favoris, sur l'accueil ; encore une fois pour l'en retirer.
 Aucun jeu trouvé pour l'instant
 Personnaliser l'accueil
+Nouvelle rubrique
+Rubrique « {0} » supprimée
+Modifier
+Mode édition
+Prends une tuile pour la déplacer ; la croix la retire, les barres changent sa taille.
+Image de fond de rubrique introuvable
+Choisis son fond, son titre et ce qu'elle montre. Échap pour revenir à l'accueil.
+Nom
+Nom de la rubrique
+Sans fond
+Couleur {0}
+Retirer l'image
+Image…
+Titre
+Affiché
+Masqué
+Montrer
+Retirées
+Les derniers jeux lancés viennent ici d'eux-mêmes.
+Jeux de la rubrique  ·  {0} sur {1}
+Appuie sur un jeu pour l'ajouter ; encore une fois pour le retirer.
+Édition  ·  {0}
