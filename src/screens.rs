@@ -29,6 +29,8 @@ pub enum Cell {
     Welcome,
     AddFolder,
     BigPicture,
+    /// Ouvre « Personnaliser l'accueil ».
+    Customize,
     ToEngines,
     Update(&'static Engine, String),
     Widget(&'static str),
@@ -99,6 +101,7 @@ impl App {
         }
         let games = self.games.clone();
         match self.tab {
+            Tab::Home if self.home_editing => scroll(ui, area, "accueil perso", |ui, space| self.home_editor(ui, space)),
             Tab::Home => self.grid(ui, area, "accueil", &games, self.home_cells(&games)),
             Tab::Games => {
                 let console = self.console;
@@ -229,6 +232,7 @@ impl App {
         let style = &self.cfg.style;
         cells.extend(consoles(games).filter(|_| style.consoles));
         cells.extend(style.big_picture.then_some(Cell::BigPicture));
+        cells.push(Cell::Customize);
         let cells = self.tidy(cells, games);
         let others = recent.into_iter().skip(1).filter(|_| style.recent).map(Cell::Game).collect();
         let liked = (0..games.len()).filter(|&i| style.favourites && self.cfg.favourites.contains(&games[i].key)).map(Cell::Liked).collect();
@@ -419,6 +423,11 @@ impl App {
                     self.toggle_big();
                 }
             }
+            Cell::Customize => {
+                if self.action_tile(ui, rect, crate::langue::t(crate::home::EDIT), ui::GREEN, "*") {
+                    self.open_home_edit();
+                }
+            }
             Cell::ToEngines => {
                 if self.action_tile(ui, rect, tr!("Installer les moteurs"), CORAL, ">") {
                     self.switch(Tab::Engines);
@@ -507,7 +516,7 @@ impl App {
 
     /// Jaquette entière, centrée dans la place donnée, ou tuile typographique à défaut.
     /// Les cases prennent la forme de la jaquette.
-    fn ratio(&self, game: &Game) -> f32 {
+    pub fn ratio(&self, game: &Game) -> f32 {
         let loaded = self.covers.get(&game.key).and_then(Option::as_ref).map(|c| c.tex.resolution_vec2());
         loaded.map_or(game.engine.box_ratio, |size| (size.x / size.y).clamp(0.6, 1.5))
     }
@@ -535,7 +544,7 @@ impl App {
     }
 
     /// Le nom d'un jeu, et des amis qui y jouent : l'anneau et les lecteurs d'écran le disent.
-    fn called(&self, game: &Game) -> String {
+    pub fn called(&self, game: &Game) -> String {
         let names: Vec<&str> = self.on(game).map(|(_, f)| f.name.as_str()).collect();
         if names.is_empty() { game.title.clone() } else { tr!("{0}  ·  {1} y joue{2}", game.title, names.join(", "), if names.len() > 1 { "nt" } else { "" }) }
     }

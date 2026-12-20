@@ -645,3 +645,10 @@ Flüssigere Mii-Erstellung: er ändert sich fast sofort, mit Überblendung
 Thor: das Berühren des Bildschirms lässt die Auswahl nicht mehr springen
 Lautstärke −
 Lautstärke +
+Dein Startbildschirm
+Wähle, was er zeigt. Danach R oder Y auf dem Startbildschirm, um alles in die gewünschte Reihenfolge zu bringen.
+Bereiche
+Spiele auf dem Startbildschirm  ·  {0} von {1}
+Drücke auf ein Spiel, um es in die Favoriten auf dem Startbildschirm zu legen; noch einmal, um es zu entfernen.
+Noch keine Spiele gefunden
+Startbildschirm anpassen

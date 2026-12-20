@@ -46,7 +46,10 @@ mod ui;
 mod updating;
 mod widgets;
 mod guide;
+mod home;
 mod notes;
+#[cfg(windows)]
+mod hidpads;
 #[cfg(windows)]
 mod install;
 #[cfg(windows)]
@@ -310,6 +313,8 @@ struct App {
     /// L'image de fond du joueur, et l'écran « Personnaliser » ouvert dans les réglages.
     backdrop: Option<TextureHandle>,
     styling: bool,
+    /// La page « Personnaliser l'accueil » est ouverte.
+    home_editing: bool,
     /// L'écran « Dossiers du disque », et le déplacement en cours.
     placing: bool,
     /// L'écran « Manette ».
@@ -450,6 +455,7 @@ impl App {
             next_wall: None,
             backdrop: None,
             styling: false,
+            home_editing: false,
             placing: false,
             mapping: false,
             moving: None,
@@ -1245,6 +1251,7 @@ impl App {
         }
         (self.tab, self.console, self.sheet, self.mods) = (tab, None, None, None);
         (self.confirm, self.chat, self.styling, self.placing, self.reading, self.mapping) = (None, None, false, false, false, false);
+        self.home_editing = false;
         self.pad.testing = false;
         self.pad.waiting = None;
         if tab != Tab::Games {
@@ -1306,7 +1313,7 @@ impl App {
             } else {
                 self.ux.refocus = Some(Id::unique(("jeu", &page.game.key)));
             }
-        } else if self.close_quick() || std::mem::take(&mut self.pad.testing) || self.close_album() || self.close_chat() || self.close_style() || self.close_places() || self.close_news() || self.close_notes() {
+        } else if self.close_home_edit() || self.close_quick() || std::mem::take(&mut self.pad.testing) || self.close_album() || self.close_chat() || self.close_style() || self.close_places() || self.close_news() || self.close_notes() {
         } else if self.tab == Tab::Games && !self.search.is_empty() {
             self.search.clear();
         } else if let Some(console) = self.console.take() {
@@ -1970,7 +1977,9 @@ impl eframe::App for App {
             }
         }
         if self.hidden || ctx.input(|i| i.viewport().minimized == Some(true)) {
-            ctx.request_repaint_after(Duration::from_secs(1));
+            // Rien à suivre : un coup d'œil toutes les cinq secondes. Messages, clics sur l'icône et Select + Start réveillent tout de suite.
+            let idle = self.running.is_none() && !self.quit && !self.busy();
+            ctx.request_repaint_after(Duration::from_secs(if idle { 5 } else { 1 }));
         }
     }
 

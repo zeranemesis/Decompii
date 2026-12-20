@@ -645,3 +645,10 @@ Création du Mii plus fluide : il change presque aussitôt, en fondu
 Thor : toucher l'écran ne fait plus sauter la sélection
 Volume −
 Volume +
+Ton accueil
+Choisis ce qui s'y affiche. Ensuite, R ou Y sur l'accueil pour tout ranger dans l'ordre voulu.
+Rubriques
+Jeux sur l'accueil  ·  {0} sur {1}
+Appuie sur un jeu pour le mettre dans Favoris, sur l'accueil ; encore une fois pour l'en retirer.
+Aucun jeu trouvé pour l'instant
+Personnaliser l'accueil

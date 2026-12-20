@@ -645,3 +645,10 @@ Smoother Mii creation: it changes almost instantly, with a fade
 Thor: touching the screen no longer makes the selection jump
 Volume −
 Volume +
+Your home screen
+Choose what it shows. Then press R or Y on the home screen to put everything in the order you want.
+Sections
+Games on the home screen  ·  {0} of {1}
+Press a game to put it in Favourites on the home screen; press again to remove it.
+No games found yet
+Customize home

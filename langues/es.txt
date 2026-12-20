@@ -645,3 +645,10 @@ Creación del Mii más fluida: cambia casi al instante, con un fundido
 Thor: tocar la pantalla ya no hace saltar la selección
 Volumen −
 Volumen +
+Tu inicio
+Elige lo que muestra. Luego, R o Y en el inicio para ordenarlo todo como quieras.
+Secciones
+Juegos en el inicio  ·  {0} de {1}
+Pulsa un juego para ponerlo en Favoritos, en el inicio; otra vez para quitarlo.
+Aún no se ha encontrado ningún juego
+Personalizar el inicio

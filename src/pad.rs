@@ -25,6 +25,11 @@ pub struct Pad {
     /// La dernière manette touchée : c'est elle que le test montre.
     #[cfg(not(target_os = "android"))]
     last: Option<GamepadId>,
+    /// Depuis quand Decompii est derrière, sans manette ; gilrs a été fermé pour cela (voir `rest`).
+    #[cfg(not(target_os = "android"))]
+    idle: Option<Instant>,
+    #[cfg(not(target_os = "android"))]
+    closed: bool,
 }
 
 /// La famille de la manette, pour la dessiner avec ses boutons à elle.
@@ -155,6 +160,10 @@ impl Pad {
             testing: false,
             #[cfg(not(target_os = "android"))]
             last: None,
+            #[cfg(not(target_os = "android"))]
+            idle: None,
+            #[cfg(not(target_os = "android"))]
+            closed: false,
         }
     }
 
@@ -232,6 +241,22 @@ impl Pad {
         Some((keys, direction))
     }
 
+    /// gilrs interroge Windows toutes les 8 ms, même sans manette : derrière un jeu ou caché, sans manette branchée
+    /// depuis cinq secondes, il est fermé, puis rouvert au retour au premier plan ou quand le guet en voit une.
+    #[cfg(not(target_os = "android"))]
+    fn rest(&mut self, focused: bool) {
+        let near = cfg!(windows) && PADS_NEAR.load(std::sync::atomic::Ordering::Relaxed);
+        let pads = self.gilrs.as_ref().is_some_and(|g| g.gamepads().next().is_some());
+        if focused || near || pads {
+            self.idle = None;
+            if std::mem::take(&mut self.closed) {
+                self.gilrs = Gilrs::new().ok();
+            }
+        } else if self.gilrs.is_some() && self.idle.get_or_insert_with(Instant::now).elapsed() > Duration::from_secs(5) {
+            (self.gilrs, self.closed) = (None, true);
+        }
+    }
+
     /// La manette à montrer dans le test : la dernière touchée, sinon la première branchée.
     #[cfg(not(target_os = "android"))]
     pub fn live(&self) -> Option<Live> {
@@ -259,6 +284,8 @@ impl Pad {
     pub fn feed(&mut self, raw: &mut RawInput, scale: f32) {
         #[cfg(target_os = "android")]
         let found = Some(self.hands.read(raw, scale));
+        #[cfg(not(target_os = "android"))]
+        self.rest(raw.focused);
         #[cfg(not(target_os = "android"))]
         let found = self.read();
         let typed = raw.events.iter().any(|e| matches!(e, Event::Key { .. } | Event::PointerMoved(_)));
@@ -297,38 +324,41 @@ fn chord(both: bool, since: &mut Option<Instant>, fired: &mut bool, now: Instant
     now_fired
 }
 
-/// Select + Start tenus : Decompii revient, même derrière un jeu qui a la manette. Lu à part, dans son fil :
-/// la boucle de l'interface ne tourne presque plus quand un jeu est devant. XInput pour les manettes Xbox,
-/// gilrs pour les autres (PlayStation, Nintendo…).
+/// Une manette est branchée, d'après le guet ci-dessous : l'interface rouvre alors gilrs (voir `Pad::rest`).
+pub static PADS_NEAR: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+/// Select + Start tenus : Decompii revient, même derrière un jeu qui a la manette. Lu à part, dans son fil, car la
+/// boucle de l'interface ne tourne presque plus quand un jeu est devant : XInput pour les manettes Xbox, HID pour
+/// PlayStation et Switch (voir `hidpads`). Pas de gilrs ici : chaque copie interroge Windows toutes les 8 ms.
 #[cfg(windows)]
 pub fn watch_chord(wake: impl Fn() + Send + 'static) {
     use windows_sys::Win32::UI::Input::XboxController::{XINPUT_GAMEPAD_BACK, XINPUT_GAMEPAD_START, XINPUT_STATE, XInputGetState};
+    crate::hidpads::watch();
     std::thread::spawn(move || {
         let (mut since, mut fired) = (None, false);
-        // Le sien : celui de l'interface ne se partage pas entre fils.
-        let mut gilrs = Gilrs::new().ok();
+        let mut plugged = [false; 4];
+        let mut tick = 0u32;
         loop {
-            let (mut any, mut both) = (false, false);
-            if let Some(g) = &mut gilrs {
-                while g.next_event().is_some() {}
-                for (_, pad) in g.gamepads() {
-                    any = true;
-                    both |= pad.is_pressed(Button::Start) && pad.is_pressed(Button::Select);
-                }
-            }
+            // Demander une place vide coûte cher à XInput : seulement toutes les deux secondes.
+            let probe = tick % 20 == 0;
+            tick = tick.wrapping_add(1);
+            let mut both = false;
             for slot in 0..4 {
+                if !plugged[slot] && !probe {
+                    continue;
+                }
                 let mut state = XINPUT_STATE::default();
                 // SAFETY: `state` est une structure à remplir, de la taille attendue.
-                if unsafe { XInputGetState(slot, &mut state) } == 0 {
-                    any = true;
-                    both |= state.Gamepad.wButtons & (XINPUT_GAMEPAD_BACK | XINPUT_GAMEPAD_START) == (XINPUT_GAMEPAD_BACK | XINPUT_GAMEPAD_START);
-                }
+                plugged[slot] = unsafe { XInputGetState(slot as u32, &mut state) } == 0;
+                both |= plugged[slot] && state.Gamepad.wButtons & (XINPUT_GAMEPAD_BACK | XINPUT_GAMEPAD_START) == (XINPUT_GAMEPAD_BACK | XINPUT_GAMEPAD_START);
             }
-            if chord(both, &mut since, &mut fired, Instant::now()) {
+            let (hid, hid_both) = crate::hidpads::state();
+            let any = hid || plugged.contains(&true);
+            PADS_NEAR.store(any, std::sync::atomic::Ordering::Relaxed);
+            if chord(both || hid_both, &mut since, &mut fired, Instant::now()) {
                 wake();
             }
-            // Sans manette, un coup d'œil par seconde suffit : la batterie d'un portable compte.
-            std::thread::sleep(Duration::from_millis(if any { 100 } else { 1000 }));
+            std::thread::sleep(Duration::from_millis(100));
         }
     });
 }

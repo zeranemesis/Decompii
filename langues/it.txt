@@ -645,3 +645,10 @@ Creazione del Mii più fluida: cambia quasi subito, in dissolvenza
 Thor: toccare lo schermo non fa più saltare la selezione
 Volume −
 Volume +
+La tua home
+Scegli cosa mostra. Poi R o Y nella home per mettere tutto nell'ordine che vuoi.
+Sezioni
+Giochi nella home  ·  {0} su {1}
+Premi un gioco per metterlo nei Preferiti della home; di nuovo per toglierlo.
+Nessun gioco trovato per ora
+Personalizza la home
