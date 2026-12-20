@@ -41,8 +41,17 @@ impl App {
             }
         };
         ENGINES.iter().filter_map(|e| Some(Cell::Update(e, self.update_of(e)?.tag.clone()))).for_each(&mut tile);
-        // Des icônes de jeux seulement : consoles, Big Picture et dossiers à ajouter ont leur place ailleurs
-        // (Mes jeux, la barre du haut, Moteurs) ; une mise à jour ou un moteur manquant restent en vue.
+        // Par défaut, des jeux seulement : consoles, Big Picture et dossiers à ajouter ont leur place ailleurs ;
+        // le joueur peut les remettre (Raccourcis). Une mise à jour reste toujours en vue.
+        if style.grid_tiles {
+            if style.consoles {
+                crate::screens::consoles(games).for_each(&mut tile);
+            }
+            if style.big_picture {
+                tile(Cell::BigPicture);
+            }
+            tile(Cell::AddFolder);
+        }
         for (n, s) in style.sections.iter().enumerate() {
             known.push((s.id.clone(), Cell::Folder(n)));
         }
@@ -172,8 +181,12 @@ impl App {
         self.ux.first = first;
         let banner = Rect::from_min_max(pos2(area.left() + 16.0, top), pos2(right, top + band));
         let shown = self.grid_focus.and_then(|i| list.get(i)).cloned().unwrap_or_default();
-        self.banner(ui, banner, &shown, &cells, games);
-        top += band + 16.0;
+        if self.cfg.style.grid_banner || right < area.right() - 16.0 {
+            if self.cfg.style.grid_banner {
+                self.banner(ui, banner, &shown, &cells, games);
+            }
+            top += band + 16.0;
+        }
 
         let view = Rect::from_min_max(pos2(area.left() + 16.0, top), area.max - vec2(16.0, 12.0));
         let rows = self.cfg.style.rows.clamp(1, 6) as usize;
@@ -336,7 +349,8 @@ impl App {
 
     /// L'image d'un jeu en carré : l'icône de la ROM pour un jeu 3DS, sinon sa jaquette sans la tranche.
     fn emblem(&mut self, ui: &Ui, p: &eframe::egui::Painter, r: Rect, radius: f32, game: &Game) {
-        if game.key.starts_with("3ds:") && !game.encrypted && !self.icons.contains_key(&game.key) {
+        let icons = self.cfg.style.grid_icons;
+        if icons && game.key.starts_with("3ds:") && !game.encrypted && !self.icons.contains_key(&game.key) {
             // Quelques lectures par image : un disque lent ne fige pas l'accueil.
             let frame = ui.ctx().cumulative_frame_nr();
             let read_now = ui.ctx().data_mut(|d| {
@@ -357,7 +371,7 @@ impl App {
                 self.icons.insert(game.key.clone(), tex);
             }
         }
-        if let Some(Some(tex)) = self.icons.get(&game.key) {
+        if let Some(Some(tex)) = self.icons.get(&game.key).filter(|_| icons) {
             p.rect_filled(r, radius, Color32::WHITE);
             return ui::picture(p, r, radius, tex.id(), ui::FULL, Color32::WHITE);
         }

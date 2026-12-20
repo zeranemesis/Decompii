@@ -680,3 +680,7 @@ Onderdelen
 {0} gespeeld
 {0} game(s)
 Kies een game; Bewerken om alles te ordenen.
+Raster
+Game-pictogrammen
+Banner
+Snelkoppelingen

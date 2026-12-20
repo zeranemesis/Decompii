@@ -680,3 +680,7 @@ Secções
 {0} de jogo
 {0} jogo(s)
 Escolhe um jogo; Editar para arrumar tudo.
+Grelha
+Ícones dos jogos
+Faixa
+Atalhos

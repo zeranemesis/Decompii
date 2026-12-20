@@ -680,3 +680,7 @@ Sections
 {0} played
 {0} game(s)
 Pick a game; Edit to arrange everything.
+Grid
+Game icons
+Banner
+Shortcuts

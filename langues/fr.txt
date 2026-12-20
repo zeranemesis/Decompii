@@ -680,3 +680,7 @@ Rubriques
 {0} de jeu
 {0} jeu(x)
 Choisis un jeu ; Modifier pour tout ranger.
+Grille
+Icônes des jeux
+Bandeau
+Raccourcis

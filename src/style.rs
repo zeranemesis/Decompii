@@ -66,6 +66,11 @@ pub struct Style {
     pub grid: Vec<String>,
     /// Rangées d'icônes, de 1 (grandes) à 6 (petites).
     pub rows: u8,
+    /// Dans la grille : l'icône de la ROM plutôt que la jaquette, le bandeau du haut, et les raccourcis
+    /// (consoles, Big Picture, ajouter un dossier) parmi les jeux.
+    pub grid_icons: bool,
+    pub grid_banner: bool,
+    pub grid_tiles: bool,
 }
 
 /// Une rubrique de l'accueil faite par le joueur.
@@ -122,7 +127,7 @@ pub fn read_art(dest: &Path) -> Option<ColorImage> {
 
 impl Default for Style {
     fn default() -> Style {
-        Style { follow: false, colors: 0, back: Back::Cover, waves: true, covers: 6, consoles: true, big_picture: true, recent: true, favourites: true, order: vec![], case: true, sounds: true, music: true, widgets: vec![], sections: vec![], sizes: Default::default(), looks: Default::default(), hidden: vec![], classic: false, grid: vec![], rows: 3 }
+        Style { follow: false, colors: 0, back: Back::Cover, waves: true, covers: 6, consoles: true, big_picture: true, recent: true, favourites: true, order: vec![], case: true, sounds: true, music: true, widgets: vec![], sections: vec![], sizes: Default::default(), looks: Default::default(), hidden: vec![], classic: false, grid: vec![], rows: 3, grid_icons: true, grid_banner: true, grid_tiles: false }
     }
 }
 
@@ -287,6 +292,14 @@ impl App {
         for (i, (name, classic)) in [(tr!("Grille d'icônes"), false), (tr!("Rubriques"), true)].into_iter().enumerate() {
             if self.ux.button(ui, slot(at, i), Id::unique(("disposition", i)), name, kind(self.cfg.style.classic == classic)) {
                 self.cfg.style.classic = classic;
+            }
+        }
+        if !self.cfg.style.classic {
+            let at = row(ui, tr!("Grille"));
+            let style = &mut self.cfg.style;
+            let parts = [(tr!("Icônes des jeux"), &mut style.grid_icons), (tr!("Bandeau"), &mut style.grid_banner), (tr!("Raccourcis"), &mut style.grid_tiles)];
+            for (i, (name, on)) in parts.into_iter().enumerate() {
+                *on ^= self.ux.button(ui, slot(at, i), Id::unique(("grille", i)), name, kind(*on));
             }
         }
 

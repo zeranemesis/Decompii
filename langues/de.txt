@@ -680,3 +680,7 @@ Bereiche
 {0} gespielt
 {0} Spiel(e)
 Wähle ein Spiel; Bearbeiten, um alles anzuordnen.
+Raster
+Spielsymbole
+Banner
+Verknüpfungen

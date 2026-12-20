@@ -680,3 +680,7 @@ Sezioni
 {0} di gioco
 {0} gioco/i
 Scegli un gioco; Modifica per sistemare tutto.
+Griglia
+Icone dei giochi
+Banner
+Scorciatoie

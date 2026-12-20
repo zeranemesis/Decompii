@@ -680,3 +680,7 @@ Secciones
 {0} de juego
 {0} juego(s)
 Elige un juego; Editar para ordenarlo todo.
+Cuadrícula
+Iconos de juegos
+Banner
+Accesos directos
