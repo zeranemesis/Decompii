@@ -704,3 +704,10 @@ Themes: five built in, and your own with your picture and music; four sound sets
 All up to you in Settings → Customize: grid or sections, icons or box art, banner, shortcuts
 PlayStation and Switch controllers read directly for Select + Start, and hidden Decompii uses half as much processor
 The 3DS engine works behind the scenes: no more tile or tour step presenting it
+Theme sent to {0}
+{0} gave you a theme
+This theme
+Theme name
+To {0}
+On PC, the banner area animates the selected 3DS game's banner with its jingle, like the console; GameCube discs show their banner in the grid
+Your themes can be renamed, deleted and given to an online friend; an open folder shows its own background

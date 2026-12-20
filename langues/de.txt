@@ -704,3 +704,10 @@ Designs: fünf mitgeliefert und eigene mit deinem Bild und deiner Musik; vier Kl
 Alles nach Wahl unter Einstellungen → Anpassen: Raster oder Bereiche, Symbole oder Cover, Banner, Verknüpfungen
 PlayStation- und Switch-Controller werden für Select + Start direkt gelesen, und das versteckte Decompii braucht nur halb so viel Prozessor
 Die 3DS-Engine arbeitet im Hintergrund: keine Kachel und kein Rundgang-Schritt mehr, der sie vorstellt
+Design an {0} gesendet
+{0} schenkt dir ein Design
+Dieses Design
+Name des Designs
+An {0}
+Auf dem PC zeigt der Banner die animierte Banner-Grafik des gewählten 3DS-Spiels mit Jingle, wie die Konsole; GameCube-Discs zeigen ihr Banner im Raster
+Eigene Designs lassen sich umbenennen, löschen und einem Freund online schenken; ein geöffneter Ordner zeigt seinen eigenen Hintergrund

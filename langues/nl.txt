@@ -704,3 +704,10 @@ Thema's: vijf ingebouwd, en je eigen met je afbeelding en muziek; vier geluidsse
 Alles naar keuze in Instellingen → Aanpassen: raster of onderdelen, pictogrammen of hoesjes, banner, snelkoppelingen
 PlayStation- en Switch-controllers direct gelezen voor Select + Start, en verborgen Decompii gebruikt half zoveel processor
 De 3DS-engine werkt achter de schermen: geen tegel of rondleidingsstap meer die hem voorstelt
+Thema verstuurd naar {0}
+{0} geeft je een thema
+Dit thema
+Naam van het thema
+Aan {0}
+Op de pc toont de banner de geanimeerde banner van de gekozen 3DS-game met jingle, zoals de console; GameCube-schijven tonen hun banner in het raster
+Je thema's kun je hernoemen, verwijderen en aan een online vriend geven; een geopende map toont zijn eigen achtergrond

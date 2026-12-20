@@ -69,6 +69,8 @@ enum Msg {
     /// Le numéro, propre à l'expéditeur, écarte un message remis deux fois.
     Chat { number: i64, text: String },
     Received,
+    /// Un thème offert : couleurs, fond, vagues, sons ; ni image ni musiques, qui restent chez l'expéditeur.
+    Theme { theme: crate::style::Theme },
 }
 
 /// Ce qu'un contact attend du joueur.
@@ -203,6 +205,8 @@ struct Shared {
     /// Une annonce, et le contact à qui répondre s'il y en a un.
     notify: Box<dyn Fn(String, Option<Caller>) + Send + Sync>,
     wake: Notify,
+    /// Les thèmes reçus, que l'interface range parmi « Les miens ».
+    themes: Mutex<Vec<crate::style::Theme>>,
 }
 
 pub struct Social {
@@ -273,6 +277,7 @@ impl Social {
             strangers: Mutex::default(),
             notify: Box::new(notify),
             wake: Notify::new(),
+            themes: Mutex::default(),
         };
         Ok(Social { key: load_key(&dir.join("identite.key"))?, shared: Arc::new(shared), stop: None })
     }
@@ -285,6 +290,22 @@ impl Social {
     }
     pub fn friends(&self) -> Vec<(EndpointId, Friend)> {
         lock(&self.shared.friends).iter().filter(|(_, f)| f.state != State::Refused).map(|(k, v)| (*k, v.clone())).collect()
+    }
+    pub fn take_themes(&self) -> Vec<crate::style::Theme> {
+        std::mem::take(&mut lock(&self.shared.themes))
+    }
+    /// Comme une invitation : le résultat revient par une notification.
+    pub fn send_theme(&self, id: EndpointId, theme: crate::style::Theme, rt: &tokio::runtime::Handle) {
+        let sh = self.shared.clone();
+        rt.spawn(async move {
+            let name = lock(&sh.friends).get(&id).map_or(String::new(), |f| f.name.clone());
+            let conn = lock(&sh.conns).get(&id).cloned();
+            let sent = match conn {
+                Some(c) => ask(&c, &Msg::Theme { theme: theme.shared() }).await.is_some(),
+                None => false,
+            };
+            (sh.notify)(if sent { tr!("Thème envoyé à {0}", name) } else { tr!("{0} n'est pas joignable", name) }, None);
+        });
     }
     pub fn net(&self) -> Net {
         lock(&self.shared.net).clone()
@@ -657,6 +678,19 @@ impl Shared {
                 }
                 Some(Msg::Received)
             }
+            Msg::Theme { theme } => {
+                let name = self.heard(id)?;
+                let mut themes = lock(&self.themes);
+                // Quelques-uns au plus attendent : un ami bavard ne remplit pas la mémoire.
+                if themes.len() < 4 {
+                    let mut theme = theme.shared();
+                    theme.name = clean(&theme.name, 24);
+                    themes.push(theme);
+                    drop(themes);
+                    (self.notify)(tr!("{0} t'offre un thème", name), None);
+                }
+                Some(Msg::Received)
+            }
             Msg::Received => None,
         }
     }
@@ -771,7 +805,7 @@ mod tests {
         assert!(tom.social.unread().is_empty() && !tom.got("Lea : un"));
 
         // Une inconnue qui connaît le code ne reçoit ni présence, ni droit d'inviter ou d'écrire.
-        for msg in [eve.social.shared.presence(), Msg::Invite { game: "x".into() }, Msg::Chat { number: 1, text: "x".into() }] {
+        for msg in [eve.social.shared.presence(), Msg::Invite { game: "x".into() }, Msg::Chat { number: 1, text: "x".into() }, Msg::Theme { theme: Default::default() }] {
             let conn = eve.ep.connect(tom.social.id(), ALPN).await.unwrap();
             assert!(ask(&conn, &msg).await.is_none());
         }

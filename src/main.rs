@@ -275,6 +275,8 @@ struct App {
     live: Option<covers::Live>,
     #[cfg(not(target_os = "android"))]
     live_wanted: Option<String>,
+    /// Le thème à soi choisi dans Personnaliser, qu'on peut renommer, offrir ou retirer.
+    theme_open: Option<usize>,
     #[cfg(not(target_os = "android"))]
     shots: Vec<(String, banner::Banner, PathBuf)>,
     /// Logo de chaque console, par moteur.
@@ -460,6 +462,7 @@ impl App {
             live: None,
             #[cfg(not(target_os = "android"))]
             live_wanted: None,
+            theme_open: None,
             #[cfg(not(target_os = "android"))]
             shots: vec![],
             logos: ENGINES.iter().chain([&STEAM]).filter_map(|e| Some((e.id, logo(ctx, e)?))).collect(),
@@ -2092,6 +2095,7 @@ impl eframe::App for App {
         }
         #[cfg(target_os = "android")]
         let _ = frame;
+        self.receive_themes();
         let ctx = ui.ctx().clone();
         #[cfg(not(target_os = "android"))]
         self.develop();

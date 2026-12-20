@@ -191,6 +191,11 @@ impl App {
         }
 
         let view = Rect::from_min_max(pos2(area.left() + 16.0, top), area.max - vec2(16.0, 12.0));
+        // Un dossier ouvert montre son fond à lui (couleur ou image), choisi dans sa page.
+        if let Some(id) = &folder {
+            let idx = ui.painter().add(eframe::egui::Shape::Noop);
+            self.paint_band(ui, idx, id, view.shrink(6.0));
+        }
         let rows = self.cfg.style.rows.clamp(1, 6) as usize;
         let side = ((view.height() - GAP * (rows - 1) as f32) / rows as f32).min(view.width()).max(40.0);
         let step = side + GAP;
@@ -434,7 +439,7 @@ impl App {
         }
         if let Some(Some(tex)) = self.icons.get(&game.key).filter(|_| icons) {
             p.rect_filled(r, radius, Color32::WHITE);
-            let size = tex.size_vec2();
+            let size = tex.resolution_vec2();
             // Une bannière de disque, plus large que haute : au milieu, sur toute la largeur.
             let at = if size.x > size.y * 1.2 { Rect::from_center_size(r.center(), vec2(r.width(), r.width() * size.y / size.x)) } else { r };
             return ui::picture(p, at, if at == r { radius } else { radius * 0.4 }, tex.id(), ui::FULL, Color32::WHITE);

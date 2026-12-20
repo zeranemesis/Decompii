@@ -704,3 +704,10 @@ Thèmes : cinq fournis, et les tiens avec ton image et tes musiques ; quatre jeu
 Tout au choix dans Réglages → Personnaliser : grille ou rubriques, icônes ou jaquettes, bandeau, raccourcis
 Manettes PlayStation et Switch lues directement pour Select + Start, et Decompii caché sollicite deux fois moins le processeur
 Le moteur 3DS travaille en coulisses : plus de tuile ni d'étape pour te le présenter
+Thème envoyé à {0}
+{0} t'offre un thème
+Ce thème
+Nom du thème
+À {0}
+Sur PC, le bandeau anime la bannière du jeu 3DS choisi, avec son jingle, comme la console ; les disques GameCube montrent leur bannière dans la grille
+Tes thèmes se renomment, se suppriment et s'offrent à un ami en ligne ; un dossier ouvert montre son propre fond

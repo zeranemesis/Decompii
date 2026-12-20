@@ -92,6 +92,19 @@ pub struct Theme {
     pub songs: Vec<(String, usize)>,
 }
 
+impl Theme {
+    /// Ce qui peut partir chez un ami, ou en venir : sans image ni musiques, et dans les bornes.
+    pub fn shared(mut self) -> Theme {
+        self.colors = self.colors.min(DUOS.len() - 1);
+        self.chime = self.chime.min(3);
+        if self.back == Back::Picture {
+            self.back = Back::Colors;
+        }
+        self.songs.clear();
+        self
+    }
+}
+
 /// Les thèmes fournis : nom, couleurs (rang dans `DUOS`), fond, vagues, sombre, sons.
 const THEMES: [(&str, usize, Back, bool, bool, u8); 5] = [
     (later!("Nuit"), 4, Back::Cover, true, true, 0),
@@ -269,12 +282,7 @@ impl App {
     fn save_theme(&mut self) {
         let n = (1..).find(|n| !self.cfg.style.themes.iter().any(|t| t.name == tr!("Mon thème {0}", n))).unwrap_or(1);
         if self.cfg.style.themes.len() >= 4 {
-            self.cfg.style.themes.remove(0);
-            // L'image du plus ancien part, les suivantes prennent son rang (certains thèmes n'ont pas d'image).
-            let _ = std::fs::remove_file(theme_file(&self.dir, 0));
-            for k in 0..4 {
-                let _ = std::fs::rename(theme_file(&self.dir, k + 1), theme_file(&self.dir, k));
-            }
+            self.remove_theme(0);
         }
         let at = self.cfg.style.themes.len();
         let style = &self.cfg.style;
@@ -285,6 +293,31 @@ impl App {
         let theme = Theme { name: tr!("Mon thème {0}", n).into(), colors: style.colors, back, waves: style.waves, dark: self.cfg.dark, chime: style.chime, songs: self.cfg.menu_songs.clone() };
         self.toast(tr!("Thème enregistré : {0}", theme.name));
         self.cfg.style.themes.push(theme);
+    }
+
+    /// Retire un thème à soi, et son image ; les suivants prennent son rang (certains n'ont pas d'image).
+    fn remove_theme(&mut self, i: usize) {
+        if i >= self.cfg.style.themes.len() {
+            return;
+        }
+        self.cfg.style.themes.remove(i);
+        let _ = std::fs::remove_file(theme_file(&self.dir, i));
+        for k in i..4 {
+            let _ = std::fs::rename(theme_file(&self.dir, k + 1), theme_file(&self.dir, k));
+        }
+        self.theme_open = None;
+    }
+
+    /// Un thème reçu d'un ami rejoint « Les miens » ; au-delà de quatre, le plus ancien laisse sa place.
+    pub fn receive_themes(&mut self) {
+        let got = self.social.take_themes();
+        for theme in got {
+            if self.cfg.style.themes.len() >= 4 {
+                self.remove_theme(0);
+            }
+            self.cfg.style.themes.push(theme);
+            self.save();
+        }
     }
 
     pub fn close_style(&mut self) -> bool {
@@ -321,13 +354,31 @@ impl App {
         }
         let at = row(ui, tr!("Les miens"));
         for (i, theme) in self.cfg.style.themes.clone().into_iter().enumerate() {
-            if self.ux.button(ui, slot(at, i), Id::unique(("mes thèmes", i)), &theme.name, Kind::Plain) {
+            if self.ux.button(ui, slot(at, i), Id::unique(("mes thèmes", i)), &theme.name, kind(self.theme_open == Some(i))) {
                 let picture = theme_file(&self.dir, i);
                 self.apply_theme(theme, Some(picture));
+                self.theme_open = Some(i);
             }
         }
         if self.ux.button(ui, slot(at, 4), Id::unique("enregistrer thème"), tr!("Enregistrer"), Kind::Primary) {
             self.save_theme();
+            self.theme_open = Some(self.cfg.style.themes.len() - 1);
+        }
+        // Le thème à soi choisi : son nom, l'offrir à un ami en ligne, le retirer.
+        if let Some(i) = self.theme_open.filter(|&i| i < self.cfg.style.themes.len()) {
+            let at = row(ui, tr!("Ce thème"));
+            let mut name = self.cfg.style.themes[i].name.clone();
+            self.ux.field(ui, slot(at, 0).union(slot(at, 1)), Id::unique(("nom thème", i)), &mut name, tr!("Nom du thème"), 24);
+            self.cfg.style.themes[i].name = name;
+            // shortcut: deux amis en ligne au plus tiennent sur la ligne ; passer à une liste si cela gêne.
+            for (k, (id, friend)) in self.social.friends().into_iter().filter(|(_, f)| f.online()).take(2).enumerate() {
+                if self.ux.button(ui, slot(at, 2 + k), Id::unique(("offrir thème", k)), &tr!("À {0}", friend.name), Kind::Plain) {
+                    self.social.send_theme(id, self.cfg.style.themes[i].clone(), self.rt.handle());
+                }
+            }
+            if self.ux.button(ui, slot(at, 4), Id::unique(("retirer thème", i)), tr!("Supprimer"), Kind::Plain) {
+                self.remove_theme(i);
+            }
         }
 
         let at = row(ui, tr!("Lumière"));

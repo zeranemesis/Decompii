@@ -704,3 +704,10 @@ Temas: cinco incluídos e os teus com a tua imagem e as tuas músicas; quatro co
 Tudo à escolha em Definições → Personalizar: grelha ou secções, ícones ou capas, faixa, atalhos
 Comandos PlayStation e Switch lidos diretamente para Select + Start, e o Decompii escondido usa metade do processador
 O motor 3DS trabalha nos bastidores: já não há mosaico nem passo da visita a apresentá-lo
+Tema enviado a {0}
+{0} oferece-te um tema
+Este tema
+Nome do tema
+Para {0}
+No PC, a faixa anima a do jogo 3DS escolhido, com o seu jingle, como a consola; os discos GameCube mostram a sua faixa na grelha
+Os teus temas podem ser renomeados, apagados e oferecidos a um amigo online; uma pasta aberta mostra o seu próprio fundo

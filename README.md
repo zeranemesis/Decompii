@@ -65,7 +65,8 @@ les a. Une traduction à corriger : `langues/<code>.txt`, une ligne par texte, d
 ## Personnaliser
 
 **Réglages → Personnaliser** : thèmes (Nuit, Plage, Sous-bois, Arcade, Matin, ou les tiens avec **Enregistrer**, qui
-gardent aussi ton image et tes musiques de menu), clair, sombre ou comme Windows, huit couples de couleurs, fond (jaquette
+gardent aussi ton image et tes musiques de menu ; choisis-en un pour le renommer, le supprimer ou l'offrir à un ami en
+ligne, sans image ni musiques), clair, sombre ou comme Windows, huit couples de couleurs, fond (jaquette
 floutée, couleurs ou ta propre image), vagues, sons de l'interface (clochette, bulle, bois, rétro), taille des jaquettes,
 contenu de l'accueil, animation du boîtier. Chaque choix s'applique aussitôt. Ton image est copiée dans le dossier de
 Decompii (`fond.jpg`, `fonds/`) et ne part nulle part.
@@ -74,7 +75,8 @@ Decompii (`fond.jpg`, `fonds/`) et ne part nulle part.
 
 L'accueil est une grille d'icônes qui défile de côté, comme sur une console portable : **−** et **+** (ou Début et Fin)
 passent de une à six rangées. Chaque jeu 3DS a sa vraie icône, lue dans sa ROM ; à une ou deux rangées, c'est la boîte
-entière. Le bandeau du haut montre le jeu choisi (sur la Thor, l'écran du haut s'en charge), les widgets choisis à sa droite.
+entière. Le bandeau du haut montre le jeu choisi et, pour un jeu 3DS, sa bannière animée avec son jingle (sur la Thor, l'écran du
+haut s'en charge) ; les widgets choisis sont à sa droite. Les disques GameCube (`.iso`, `.gcm`) montrent leur bannière.
 **Réglages → Personnaliser → Grille** : icônes ou jaquettes, bandeau, raccourcis (consoles, Big Picture, ajouter un
 dossier) parmi les jeux.
 

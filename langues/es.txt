@@ -704,3 +704,10 @@ Temas: cinco incluidos y los tuyos con tu imagen y tu música; cuatro juegos de 
 Todo a tu gusto en Ajustes → Personalizar: cuadrícula o secciones, iconos o portadas, banner, accesos directos
 Mandos de PlayStation y Switch leídos directamente para Select + Start, y Decompii oculto usa la mitad de procesador
 El motor de 3DS trabaja entre bastidores: ya no hay casilla ni paso de la visita que lo presente
+Tema enviado a {0}
+{0} te regala un tema
+Este tema
+Nombre del tema
+Para {0}
+En PC, el banner anima el del juego de 3DS elegido, con su melodía, como la consola; los discos de GameCube muestran su banner en la cuadrícula
+Tus temas se renombran, se borran y se regalan a un amigo conectado; una carpeta abierta muestra su propio fondo

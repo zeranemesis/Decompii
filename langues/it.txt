@@ -704,3 +704,10 @@ Temi: cinque inclusi e i tuoi con la tua immagine e la tua musica; quattro set d
 Tutto a scelta in Impostazioni → Personalizza: griglia o sezioni, icone o copertine, banner, scorciatoie
 Controller PlayStation e Switch letti direttamente per Select + Start, e Decompii nascosto usa metà del processore
 Il motore 3DS lavora dietro le quinte: niente più riquadro né passo della visita per presentarlo
+Tema inviato a {0}
+{0} ti regala un tema
+Questo tema
+Nome del tema
+A {0}
+Su PC, il banner anima quello del gioco 3DS scelto, con il suo jingle, come la console; i dischi GameCube mostrano il loro banner nella griglia
+I tuoi temi si rinominano, si eliminano e si regalano a un amico online; una cartella aperta mostra il suo sfondo
