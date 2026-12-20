@@ -243,6 +243,69 @@ impl Camera {
     }
 }
 
+/// La bannière du jeu choisi, animée en direct dans le bandeau de l'accueil : dessinée dans une image à part, qu'egui pose.
+#[cfg(not(target_os = "android"))]
+pub struct Live {
+    stage: crate::stage::Stage,
+    gl: eframe::glow::Context,
+    film: eframe::glow::Framebuffer,
+    pub tex: eframe::glow::Texture,
+    /// L'image vue par egui, une fois enregistrée (il faut pour cela le `Frame` d'eframe).
+    pub id: Option<eframe::egui::TextureId>,
+    /// Le jeu montré, et depuis quand.
+    pub key: Option<String>,
+    since: std::time::Instant,
+}
+
+#[cfg(not(target_os = "android"))]
+impl Live {
+    /// L'écran du haut de la 3DS, 400 × 240, deux fois.
+    pub const SIZE: [i32; 2] = [800, 480];
+
+    pub fn new(context: impl Fn() -> eframe::glow::Context) -> Option<Live> {
+        use eframe::glow::{self, HasContext};
+        let (stage, gl) = (crate::stage::Stage::new(context()), context());
+        let [w, h] = Self::SIZE;
+        // SAFETY: le contexte de la fenêtre est actif dans ce fil, celui d'eframe.
+        unsafe {
+            let tex = gl.create_texture().ok()?;
+            gl.bind_texture(glow::TEXTURE_2D, Some(tex));
+            gl.tex_image_2d(glow::TEXTURE_2D, 0, glow::RGBA8 as i32, w, h, 0, glow::RGBA, glow::UNSIGNED_BYTE, glow::PixelUnpackData::Slice(None));
+            for (name, value) in [(glow::TEXTURE_MIN_FILTER, glow::LINEAR), (glow::TEXTURE_MAG_FILTER, glow::LINEAR), (glow::TEXTURE_WRAP_S, glow::CLAMP_TO_EDGE), (glow::TEXTURE_WRAP_T, glow::CLAMP_TO_EDGE)] {
+                gl.tex_parameter_i32(glow::TEXTURE_2D, name, value as i32);
+            }
+            gl.bind_texture(glow::TEXTURE_2D, None);
+            let film = gl.create_framebuffer().ok()?;
+            gl.bind_framebuffer(glow::FRAMEBUFFER, Some(film));
+            gl.framebuffer_texture_2d(glow::FRAMEBUFFER, glow::COLOR_ATTACHMENT0, glow::TEXTURE_2D, Some(tex), 0);
+            let depth = gl.create_renderbuffer().ok()?;
+            gl.bind_renderbuffer(glow::RENDERBUFFER, Some(depth));
+            gl.renderbuffer_storage(glow::RENDERBUFFER, glow::DEPTH_COMPONENT24, w, h);
+            gl.framebuffer_renderbuffer(glow::FRAMEBUFFER, glow::DEPTH_ATTACHMENT, glow::RENDERBUFFER, Some(depth));
+            let ready = gl.check_framebuffer_status(glow::FRAMEBUFFER) == glow::FRAMEBUFFER_COMPLETE;
+            gl.bind_framebuffer(glow::FRAMEBUFFER, None);
+            ready.then(|| Live { stage, gl, film, tex, id: None, key: None, since: std::time::Instant::now() })
+        }
+    }
+
+    pub fn show(&mut self, key: Option<String>, banner: Option<crate::banner::Banner>) {
+        self.stage.show(banner);
+        self.key = key;
+        self.since = std::time::Instant::now();
+    }
+
+    /// Dessine l'instant présent ; vrai tant que l'image bouge. À appeler pendant que la fenêtre se dessine.
+    pub fn render(&mut self) -> bool {
+        use eframe::glow::{self, HasContext};
+        let time = self.since.elapsed().as_secs_f32();
+        // SAFETY: même fil, même contexte ; egui remet tout son état avant de dessiner.
+        unsafe { self.gl.bind_framebuffer(glow::FRAMEBUFFER, Some(self.film)) };
+        self.stage.draw(Self::SIZE, time, (time / 0.3).min(1.0), None);
+        unsafe { self.gl.bind_framebuffer(glow::FRAMEBUFFER, None) };
+        time < 0.3 || self.stage.moves()
+    }
+}
+
 /// Recadrée sur ce que la bannière montre : le fond du menu HOME seul n'apprend rien.
 fn framed(img: RgbaImage, back: &RgbaImage) -> RgbaImage {
     let drawn = |x: u32, y: u32| img.get_pixel(x, y).0.iter().zip(back.get_pixel(x, y).0).any(|(a, b)| a.abs_diff(b) > 24);

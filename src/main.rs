@@ -158,6 +158,9 @@ enum Event {
     /// Une bannière à photographier pour en faire la jaquette, et où la garder.
     #[cfg(not(target_os = "android"))]
     Shoot(String, banner::Banner, PathBuf),
+    /// La bannière animée du jeu choisi est lue (voir `covers::Live`).
+    #[cfg(not(target_os = "android"))]
+    Live(String, Option<banner::Banner>),
     Release(&'static str, Result<Release, String>),
     Downloaded(&'static str, f32),
     /// Où en est la mise à jour de Decompii lui-même.
@@ -267,6 +270,11 @@ struct App {
     covers: HashMap<String, Option<Cover>>,
     #[cfg(not(target_os = "android"))]
     camera: Option<covers::Camera>,
+    /// La bannière animée du bandeau de l'accueil, et le jeu dont on la lit.
+    #[cfg(not(target_os = "android"))]
+    live: Option<covers::Live>,
+    #[cfg(not(target_os = "android"))]
+    live_wanted: Option<String>,
     #[cfg(not(target_os = "android"))]
     shots: Vec<(String, banner::Banner, PathBuf)>,
     /// Logo de chaque console, par moteur.
@@ -448,6 +456,10 @@ impl App {
             covers: HashMap::new(),
             #[cfg(not(target_os = "android"))]
             camera: None,
+            #[cfg(not(target_os = "android"))]
+            live: None,
+            #[cfg(not(target_os = "android"))]
+            live_wanted: None,
             #[cfg(not(target_os = "android"))]
             shots: vec![],
             logos: ENGINES.iter().chain([&STEAM]).filter_map(|e| Some((e.id, logo(ctx, e)?))).collect(),
@@ -1188,6 +1200,21 @@ impl App {
                 }
                 #[cfg(not(target_os = "android"))]
                 Event::Shoot(key, banner, file) => self.shots.push((key, banner, file)),
+                #[cfg(not(target_os = "android"))]
+                Event::Live(key, banner) => {
+                    if self.live_wanted.as_deref() == Some(key.as_str())
+                        && let Some(live) = &mut self.live
+                    {
+                        let mut banner = banner;
+                        let tune = banner.as_mut().and_then(|b| b.sound.take());
+                        live.show(Some(key), banner);
+                        // Le jingle, comme sur la Thor : sauf si une musique choisie joue déjà.
+                        let quiet = self.now_playing().is_some() && !self.jukebox.menu;
+                        if let (Some(tune), true) = (tune, self.cfg.style.sounds && !quiet && self.ctx.input(|i| i.focused)) {
+                            let _ = self.speaker.send(sounds::Cue::Tune(std::sync::Arc::new(tune)));
+                        }
+                    }
+                }
                 Event::Release(id, result) => {
                     self.releases.insert(id, Some(result));
                     let engine = ENGINES.iter().find(|e| e.id == id);
@@ -2058,7 +2085,13 @@ impl eframe::App for App {
         self.pad.feed(raw, ctx.pixels_per_point());
     }
 
-    fn ui(&mut self, ui: &mut Ui, _: &mut eframe::Frame) {
+    fn ui(&mut self, ui: &mut Ui, frame: &mut eframe::Frame) {
+        #[cfg(not(target_os = "android"))]
+        if let Some(live) = self.live.as_mut().filter(|l| l.id.is_none()) {
+            live.id = Some(frame.register_native_glow_texture(live.tex));
+        }
+        #[cfg(target_os = "android")]
+        let _ = frame;
         let ctx = ui.ctx().clone();
         #[cfg(not(target_os = "android"))]
         self.develop();
@@ -2290,6 +2323,7 @@ fn main() -> eframe::Result {
             if let Some(get) = &cc.get_proc_address {
                 // SAFETY: eframe vient de rendre le contexte de la fenêtre actif dans ce fil, et les noms finissent par zéro.
                 app.camera = covers::Camera::new(|| unsafe { eframe::glow::Context::from_loader_function_cstr(|name| get(name)) });
+                app.live = covers::Live::new(|| unsafe { eframe::glow::Context::from_loader_function_cstr(|name| get(name)) });
             }
             // Un PC console : ouvert en grand dès l'allumage.
             let console = hidden && app.cfg.console;

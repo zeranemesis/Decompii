@@ -411,7 +411,7 @@ impl App {
     /// L'image d'un jeu en carré : l'icône de la ROM pour un jeu 3DS, sinon sa jaquette sans la tranche.
     fn emblem(&mut self, ui: &Ui, p: &eframe::egui::Painter, r: Rect, radius: f32, game: &Game) {
         let icons = self.cfg.style.grid_icons;
-        if icons && game.key.starts_with("3ds:") && !self.icons.contains_key(&game.key) {
+        if icons && !self.icons.contains_key(&game.key) {
             // Quelques lectures par image : un disque lent ne fige pas l'accueil.
             let frame = ui.ctx().cumulative_frame_nr();
             let read_now = ui.ctx().data_mut(|d| {
@@ -425,11 +425,8 @@ impl App {
             if !read_now {
                 ui.ctx().request_repaint();
             } else {
-                let tex = crate::library::icon_3ds(&game.rom).map(|px| {
-                    // Agrandie une fois en bicubique, l'icône de 48 pixels reste nette au grand zoom.
-                    let small = image::RgbaImage::from_raw(48, 48, px.to_vec()).expect("48 × 48 × 4");
-                    let big = image::imageops::resize(&small, 192, 192, image::imageops::FilterType::CatmullRom);
-                    let image = eframe::egui::ColorImage::from_rgba_unmultiplied([192, 192], big.as_raw());
+                let tex = crate::library::icon(game).map(|img| {
+                    let image = eframe::egui::ColorImage::from_rgba_unmultiplied([img.width() as usize, img.height() as usize], img.as_raw());
                     ui.ctx().load_texture(format!("icône {}", game.key), image, eframe::egui::TextureOptions::LINEAR.with_mipmap_mode(Some(eframe::egui::TextureFilter::Linear)))
                 });
                 self.icons.insert(game.key.clone(), tex);
@@ -437,7 +434,10 @@ impl App {
         }
         if let Some(Some(tex)) = self.icons.get(&game.key).filter(|_| icons) {
             p.rect_filled(r, radius, Color32::WHITE);
-            return ui::picture(p, r, radius, tex.id(), ui::FULL, Color32::WHITE);
+            let size = tex.size_vec2();
+            // Une bannière de disque, plus large que haute : au milieu, sur toute la largeur.
+            let at = if size.x > size.y * 1.2 { Rect::from_center_size(r.center(), vec2(r.width(), r.width() * size.y / size.x)) } else { r };
+            return ui::picture(p, at, if at == r { radius } else { radius * 0.4 }, tex.id(), ui::FULL, Color32::WHITE);
         }
         self.want_cover(game);
         match self.covers.get(&game.key) {
@@ -523,6 +523,34 @@ impl App {
         }
     }
 
+    /// La bannière animée d'un jeu 3DS dans `at` ; elle est lue à part la première fois. Vrai si elle est montrée.
+    #[cfg(not(target_os = "android"))]
+    fn live_banner(&mut self, ui: &Ui, at: Rect, game: &Game) -> bool {
+        if !game.key.starts_with("3ds:") || self.live.is_none() {
+            return false;
+        }
+        if self.live_wanted.as_deref() != Some(game.key.as_str()) {
+            self.live_wanted = Some(game.key.clone());
+            let (key, rom) = (game.key.clone(), game.rom.clone());
+            self.background(async move {
+                // Le curseur file peut-être vers un autre jeu : un instant d'attente, et l'arrivée d'un autre l'emporte.
+                tokio::time::sleep(std::time::Duration::from_millis(120)).await;
+                let banner = tokio::task::spawn_blocking(move || crate::banner::Banner::open(&rom, crate::langue::code())).await.ok().flatten();
+                Some(crate::Event::Live(key, banner))
+            });
+        }
+        let Some(live) = self.live.as_mut().filter(|l| l.key.as_deref() == Some(game.key.as_str())) else { return false };
+        let Some(id) = live.id else { return false };
+        if live.render() && ui.ctx().input(|i| i.focused) {
+            ui.ctx().request_repaint();
+        }
+        // L'image est dessinée de bas en haut.
+        let p = ui.painter();
+        p.rect_filled(at.expand(2.0), 14.0, Color32::from_black_alpha(60));
+        ui::picture(p, at, 12.0, id, Rect::from_min_max(pos2(0.0, 1.0), pos2(1.0, 0.0)), Color32::WHITE);
+        true
+    }
+
     /// Le bandeau du haut : l'icône, le nom et quelques mots sur ce que montre le curseur, sur sa jaquette floutée.
     fn banner(&mut self, ui: &Ui, r: Rect, key: &str, cells: &HashMap<String, Cell>, games: &[Game]) {
         let pal = self.ux.pal;
@@ -548,7 +576,16 @@ impl App {
         let side = r.height() - 28.0;
         let pic = Rect::from_min_size(r.min + vec2(14.0, 14.0), vec2(side, side));
         let x = pic.right() + 20.0;
-        let width = r.right() - x - 20.0;
+        let mut width = r.right() - x - 20.0;
+        // À droite, la bannière animée du jeu 3DS, comme sur l'écran du haut de la console.
+        #[cfg(not(target_os = "android"))]
+        if let Some(g) = game {
+            let h = r.height() - 16.0;
+            let at = Rect::from_min_size(pos2(r.right() - 8.0 - h * 5.0 / 3.0, r.top() + 8.0), vec2(h * 5.0 / 3.0, h));
+            if at.left() > x + 240.0 && self.live_banner(ui, at, g) {
+                width = at.left() - x - 16.0;
+            }
+        }
         let (title, line) = match (game, cells.get(key)) {
             (Some(g), _) => {
                 p.rect_filled(pic, radius(side), Color32::from_white_alpha(235));

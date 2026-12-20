@@ -303,6 +303,78 @@ pub fn icon_3ds(rom: &Path) -> Option<[u8; 48 * 48 * 4]> {
     (&smdh[..4] == b"SMDH").then(|| untile_565(&smdh[0x24C0..]))
 }
 
+/// L'icône d'un jeu pour la grille : celle de la 3DS, ou la bannière d'un disque GameCube.
+/// Steam ne garde de grande icône que pour les jeux qui ont un raccourci : les siens gardent leur jaquette.
+pub fn icon(game: &Game) -> Option<image::RgbaImage> {
+    use image::imageops::{FilterType, resize};
+    let kind = game.key.split(':').next().unwrap_or_default();
+    match kind {
+        // Agrandie une fois en bicubique, l'icône de 48 pixels reste nette au grand zoom.
+        "3ds" => Some(resize(&image::RgbaImage::from_raw(48, 48, icon_3ds(&game.rom)?.to_vec())?, 192, 192, FilterType::CatmullRom)),
+        _ if game.inner.is_empty() && matches!(game.rom.extension().and_then(|e| e.to_str()).map(str::to_lowercase).as_deref(), Some("iso" | "gcm")) => {
+            Some(resize(&image::RgbaImage::from_raw(96, 32, banner_gc(&mut File::open(&game.rom).ok()?)?)?, 288, 96, FilterType::CatmullRom))
+        }
+        _ => None,
+    }
+}
+
+/// L'image de `opening.bnr` à la racine d'un disque GameCube non compressé : 96 × 32, en RGB5A3.
+fn banner_gc(f: &mut (impl Read + Seek)) -> Option<Vec<u8>> {
+    let be = |b: &[u8], at: usize| u32::from_be_bytes(b[at..at + 4].try_into().unwrap()) as u64;
+    let head: [u8; 8] = read_at(f, 0x424)?;
+    let (at, size) = (be(&head, 0), be(&head, 4));
+    if size > 4 << 20 || size < 12 {
+        return None;
+    }
+    let mut fst = vec![0; size as usize];
+    f.seek(SeekFrom::Start(at)).ok()?;
+    f.read_exact(&mut fst).ok()?;
+    let count = be(&fst, 8) as usize;
+    let names = count.checked_mul(12).filter(|&n| n <= fst.len())?;
+    // Les fichiers de la racine seulement : un dossier saute tout ce qu'il contient.
+    let mut i = 1;
+    let entry = loop {
+        if i >= count {
+            return None;
+        }
+        let e = &fst[i * 12..i * 12 + 12];
+        let name_at = names + (be(e, 0) & 0xFF_FFFF) as usize;
+        let name = fst.get(name_at..)?.split(|&b| b == 0).next()?;
+        if e[0] != 0 {
+            i = (be(e, 8) as usize).max(i + 1);
+            continue;
+        }
+        if name.eq_ignore_ascii_case(b"opening.bnr") {
+            break e;
+        }
+        i += 1;
+    };
+    let data: [u8; 0x20 + 96 * 32 * 2] = read_at(f, be(entry, 4))?;
+    if &data[..3] != b"BNR" {
+        return None;
+    }
+    let mut out = vec![0; 96 * 32 * 4];
+    let mut k = 0x20;
+    for ty in (0..32).step_by(4) {
+        for tx in (0..96).step_by(4) {
+            for y in ty..ty + 4 {
+                for x in tx..tx + 4 {
+                    let v = u16::from_be_bytes([data[k], data[k + 1]]) as u32;
+                    k += 2;
+                    let px = if v & 0x8000 != 0 {
+                        [(v >> 10 & 31) * 255 / 31, (v >> 5 & 31) * 255 / 31, (v & 31) * 255 / 31, 255]
+                    } else {
+                        [(v >> 8 & 15) * 17, (v >> 4 & 15) * 17, (v & 15) * 17, (v >> 12 & 7) * 255 / 7]
+                    };
+                    let o = (y * 96 + x) * 4;
+                    out[o..o + 4].copy_from_slice(&px.map(|c| c as u8));
+                }
+            }
+        }
+    }
+    Some(out)
+}
+
 /// RGB565 en tuiles de 8 × 8, dans l'ordre de Morton, comme le GPU de la 3DS.
 fn untile_565(data: &[u8]) -> [u8; 48 * 48 * 4] {
     let mut out = [255; 48 * 48 * 4];
@@ -478,6 +550,25 @@ pub fn scan(dirs: &[PathBuf]) -> Vec<Game> {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn gamecube_banner_is_found_past_a_folder() {
+        // Racine, un dossier « d » qui contient « x », puis opening.bnr ; la bannière à 0x1000.
+        let mut disc = vec![0u8; 0x1000 + 0x20 + 96 * 32 * 2];
+        let fst = 0x500;
+        disc[0x424..0x428].copy_from_slice(&(fst as u32).to_be_bytes());
+        let names = b"d\0x\0opening.bnr\0";
+        let entries: [[u32; 3]; 4] = [[0x0100_0000, 0, 4], [0x0100_0000, 0, 3], [2, 0x900, 4], [4, 0x1000, 0x1820]];
+        let mut table: Vec<u8> = entries.iter().flatten().flat_map(|v| v.to_be_bytes()).collect();
+        table.extend(names);
+        disc[0x428..0x42C].copy_from_slice(&(table.len() as u32).to_be_bytes());
+        disc[fst..fst + table.len()].copy_from_slice(&table);
+        disc[0x1000..0x1004].copy_from_slice(b"BNR1");
+        // Premier pixel : rouge opaque (RGB555).
+        disc[0x1020..0x1022].copy_from_slice(&0xFC00u16.to_be_bytes());
+        let px = super::banner_gc(&mut std::io::Cursor::new(disc)).unwrap();
+        assert_eq!(&px[..4], &[255, 0, 0, 255]);
+    }
+
     #[test]
     fn icon_tiles_are_put_back_in_place() {
         // Le 3e pixel d'une tuile (k = 2) est en (0, 1) ; la 2e tuile commence en x = 8.

@@ -1,5 +1,4 @@
 //! Les petits sons de l'interface. Tous sont calculés ici : aucun fichier, aucun son repris d'une console.
-#[cfg(target_os = "android")]
 use crate::banner::Sound;
 use crate::opening::{CLICK, FALL, LIFT, OPEN};
 use rodio::{DeviceSinkBuilder, Player, buffer::SamplesBuffer};
@@ -31,7 +30,6 @@ pub enum Cue {
     /// Le boîtier s'ouvre, puis la carte s'enclenche (`card`) ou le disque descend et se met à tourner.
     Case { card: bool },
     /// L'air que la bannière d'un jeu joue ; il remplace le précédent.
-    #[cfg(target_os = "android")]
     Tune(std::sync::Arc<Sound>),
 }
 
@@ -49,7 +47,6 @@ pub fn speaker() -> Sender<Cue> {
                     if out.is_none() {
                         out = DeviceSinkBuilder::open_default_sink().ok().map(|mut o| (o.log_on_drop(false), o).1);
                     }
-                    #[cfg(target_os = "android")]
                     if let (Cue::Tune(s), Some(out)) = (&cue, &out) {
                         let samples: Vec<f32> = (0..s.channels[0].len()).flat_map(|i| s.channels.iter().map(move |c| c[i] as f32 / 32768.0)).collect();
                         if let (Some(channels), Some(rate)) = (NonZero::new(s.channels.len() as u16), NonZero::new(s.rate)) {
@@ -140,7 +137,6 @@ fn slide(out: &mut Vec<f32>, from: f32, to: f32, bright: f32, gain: f32) {
 fn render(cue: Cue) -> Vec<f32> {
     let mut out = vec![];
     match cue {
-        #[cfg(target_os = "android")]
         Cue::Tune(_) => {}
         Cue::Move => note(&mut out, 0.0, 1180.0, 0.016, 0.07),
         Cue::Press => [(0.0, 784.0), (0.055, 1175.0)].iter().for_each(|&(t, f)| note(&mut out, t, f, 0.05, 0.13)),
