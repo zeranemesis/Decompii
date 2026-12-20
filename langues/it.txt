@@ -684,3 +684,17 @@ Griglia
 Icone dei giochi
 Banner
 Scorciatoie
+Campanella
+Bolla
+Legno
+Retrò
+Notte
+Spiaggia
+Sottobosco
+Arcade
+Mattino
+Il mio tema {0}
+Tema salvato: {0}
+Temi
+I miei
+Luce

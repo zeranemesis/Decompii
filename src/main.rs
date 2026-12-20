@@ -332,6 +332,8 @@ struct App {
     grid_snap: bool,
     /// L'icône qui doit reprendre le curseur une fois posée.
     grid_follow: Option<String>,
+    /// L'icône que la souris ou le doigt fait glisser en mode édition.
+    grid_drag: Option<String>,
     /// Les icônes 3DS lues dans les ROM, une fois chacune (`None` : illisible, la jaquette sert).
     icons: HashMap<String, Option<egui::TextureHandle>>,
     /// L'écran « Dossiers du disque », et le déplacement en cours.
@@ -484,6 +486,7 @@ impl App {
             grid_focus: None,
             grid_snap: false,
             grid_follow: None,
+            grid_drag: None,
             icons: HashMap::new(),
             placing: false,
             mapping: false,
@@ -551,6 +554,7 @@ impl App {
             Ok("accueil") => app.open_part(arrange::PARTS[2]),
             Ok("edition") => app.arranging = Some(Default::default()),
             Ok("atelier") => app.open_atelier(false),
+            Ok("perso") => (app.tab, app.styling) = (Tab::Settings, true),
             #[cfg(windows)]
             Ok("menu") => app.quick_menu = true,
             _ => {}
@@ -659,6 +663,7 @@ impl App {
     }
 
     fn sound(&mut self, cue: sounds::Cue) {
+        sounds::CHIME.store(self.cfg.style.chime, std::sync::atomic::Ordering::Relaxed);
         if self.cfg.style.sounds {
             // Le curseur peut filer : chaque case s'entend.
             if cue != sounds::Cue::Move {

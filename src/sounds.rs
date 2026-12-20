@@ -12,6 +12,10 @@ use std::{
 
 const RATE: u32 = 44_100;
 
+/// Le jeu de sons choisi dans Personnaliser (0 clochette, 1 bulle, 2 bois, 3 rétro), lu à chaque note.
+pub static CHIME: std::sync::atomic::AtomicU8 = std::sync::atomic::AtomicU8::new(0);
+pub const CHIMES: [&str; 4] = [later!("Clochette"), later!("Bulle"), later!("Bois"), later!("Rétro")];
+
 #[derive(Clone, Debug, PartialEq)]
 pub enum Cue {
     Move,
@@ -81,10 +85,27 @@ fn mix(out: &mut Vec<f32>, from: f32, long: f32, mut f: impl FnMut(f32) -> f32) 
 
 /// Une note douce, entre marimba et clochette. `fade` : temps pour perdre les deux tiers de sa force.
 fn note(out: &mut Vec<f32>, from: f32, freq: f32, fade: f32, gain: f32) {
-    mix(out, from, fade * 5.0, |t| {
-        let wave = |k: f32| (t * freq * k * TAU).sin();
-        gain * (wave(1.0) * (-t / fade).exp() + 0.3 * wave(3.93) * (-t * 5.0 / fade).exp())
-    });
+    match CHIME.load(std::sync::atomic::Ordering::Relaxed) {
+        // Bulle : une note ronde qui glisse un peu vers le haut.
+        1 => {
+            let mut phase = 0.0;
+            mix(out, from, fade * 4.0, |t| {
+                phase += freq * 0.6 * (1.0 + 0.5 * (1.0 - (-t / 0.02).exp())) / RATE as f32;
+                gain * 1.2 * (phase * TAU).sin() * (-t / (fade * 1.3)).exp()
+            });
+        }
+        // Bois : plus grave, sec, avec la résonance d'une lame de xylophone.
+        2 => mix(out, from, fade * 3.0, |t| {
+            let wave = |k: f32| (t * freq * 0.5 * k * TAU).sin();
+            gain * 1.3 * (wave(1.0) + 0.5 * wave(4.0) * (-t * 6.0 / fade).exp()) * (-t / (fade * 0.7)).exp()
+        }),
+        // Rétro : une onde carrée de vieille console, courte.
+        3 => mix(out, from, fade * 3.0, |t| gain * 0.45 * (t * freq * TAU).sin().signum() * (-t / fade).exp()),
+        _ => mix(out, from, fade * 5.0, |t| {
+            let wave = |k: f32| (t * freq * k * TAU).sin();
+            gain * (wave(1.0) * (-t / fade).exp() + 0.3 * wave(3.93) * (-t * 5.0 / fade).exp())
+        }),
+    }
 }
 
 fn noise() -> impl FnMut() -> f32 {

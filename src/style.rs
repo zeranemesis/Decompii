@@ -21,9 +21,10 @@ const DUOS: [(&str, Color32, Color32); 8] = [
     (later!("Ardoise"), Color32::from_rgb(176, 184, 204), Color32::from_rgb(150, 188, 228)),
 ];
 
-#[derive(Serialize, Deserialize, Clone, Copy, PartialEq, Debug)]
+#[derive(Serialize, Deserialize, Clone, Copy, PartialEq, Debug, Default)]
 pub enum Back {
     /// La jaquette du jeu choisi, floutée.
+    #[default]
     Cover,
     Colors,
     Picture,
@@ -71,6 +72,38 @@ pub struct Style {
     pub grid_icons: bool,
     pub grid_banner: bool,
     pub grid_tiles: bool,
+    /// Le jeu de sons de l'interface (voir `sounds::CHIMES`).
+    pub chime: u8,
+    /// Les thèmes enregistrés par le joueur.
+    pub themes: Vec<Theme>,
+}
+
+/// Un thème : couleurs, fond, vagues, clair ou sombre, sons ; ceux du joueur gardent aussi leur image et leurs musiques.
+#[derive(Serialize, Deserialize, Clone, PartialEq, Debug, Default)]
+#[serde(default)]
+pub struct Theme {
+    pub name: String,
+    pub colors: usize,
+    pub back: Back,
+    pub waves: bool,
+    pub dark: bool,
+    pub chime: u8,
+    /// Les musiques des menus, comme `Config::menu_songs` ; vide : celles du moment restent.
+    pub songs: Vec<(String, usize)>,
+}
+
+/// Les thèmes fournis : nom, couleurs (rang dans `DUOS`), fond, vagues, sombre, sons.
+const THEMES: [(&str, usize, Back, bool, bool, u8); 5] = [
+    (later!("Nuit"), 4, Back::Cover, true, true, 0),
+    (later!("Plage"), 1, Back::Colors, true, false, 1),
+    (later!("Sous-bois"), 2, Back::Colors, false, true, 2),
+    (later!("Arcade"), 5, Back::Colors, false, true, 3),
+    (later!("Matin"), 3, Back::Cover, true, false, 0),
+];
+
+/// Où l'image de fond d'un thème du joueur est gardée.
+fn theme_file(dir: &Path, n: usize) -> PathBuf {
+    dir.join("fonds").join(format!("theme-{n}.jpg"))
 }
 
 /// Une rubrique de l'accueil faite par le joueur.
@@ -127,7 +160,7 @@ pub fn read_art(dest: &Path) -> Option<ColorImage> {
 
 impl Default for Style {
     fn default() -> Style {
-        Style { follow: false, colors: 0, back: Back::Cover, waves: true, covers: 6, consoles: true, big_picture: true, recent: true, favourites: true, order: vec![], case: true, sounds: true, music: true, widgets: vec![], sections: vec![], sizes: Default::default(), looks: Default::default(), hidden: vec![], classic: false, grid: vec![], rows: 3, grid_icons: true, grid_banner: true, grid_tiles: false }
+        Style { follow: false, colors: 0, back: Back::Cover, waves: true, covers: 6, consoles: true, big_picture: true, recent: true, favourites: true, order: vec![], case: true, sounds: true, music: true, widgets: vec![], sections: vec![], sizes: Default::default(), looks: Default::default(), hidden: vec![], classic: false, grid: vec![], rows: 3, grid_icons: true, grid_banner: true, grid_tiles: false, chime: 0, themes: vec![] }
     }
 }
 
@@ -216,6 +249,44 @@ impl App {
         self.background(async move { tokio::task::spawn_blocking(move || Event::Backdrop(import(&path, &dir))).await.ok() });
     }
 
+    fn apply_theme(&mut self, t: Theme, picture: Option<PathBuf>) {
+        let style = &mut self.cfg.style;
+        (style.colors, style.waves, style.chime, style.follow) = (t.colors.min(DUOS.len() - 1), t.waves, t.chime.min(3), false);
+        self.cfg.dark = t.dark;
+        style.back = match (t.back, picture) {
+            (Back::Picture, Some(from)) if std::fs::copy(&from, file(&self.dir)).is_ok() => Back::Picture,
+            (Back::Picture, _) => Back::Colors,
+            (back, _) => back,
+        };
+        if !t.songs.is_empty() {
+            self.cfg.menu_songs = t.songs;
+        }
+        self.load_backdrop();
+        self.sound(crate::sounds::Cue::Press);
+    }
+
+    /// Le réglage du moment devient un thème du joueur ; au-delà de quatre, le plus ancien laisse sa place.
+    fn save_theme(&mut self) {
+        let n = (1..).find(|n| !self.cfg.style.themes.iter().any(|t| t.name == tr!("Mon thème {0}", n))).unwrap_or(1);
+        if self.cfg.style.themes.len() >= 4 {
+            self.cfg.style.themes.remove(0);
+            // L'image du plus ancien part, les suivantes prennent son rang (certains thèmes n'ont pas d'image).
+            let _ = std::fs::remove_file(theme_file(&self.dir, 0));
+            for k in 0..4 {
+                let _ = std::fs::rename(theme_file(&self.dir, k + 1), theme_file(&self.dir, k));
+            }
+        }
+        let at = self.cfg.style.themes.len();
+        let style = &self.cfg.style;
+        let mut back = style.back;
+        if back == Back::Picture && (std::fs::create_dir_all(self.dir.join("fonds")).is_err() || std::fs::copy(file(&self.dir), theme_file(&self.dir, at)).is_err()) {
+            back = Back::Colors;
+        }
+        let theme = Theme { name: tr!("Mon thème {0}", n).into(), colors: style.colors, back, waves: style.waves, dark: self.cfg.dark, chime: style.chime, songs: self.cfg.menu_songs.clone() };
+        self.toast(tr!("Thème enregistré : {0}", theme.name));
+        self.cfg.style.themes.push(theme);
+    }
+
     pub fn close_style(&mut self) -> bool {
         let open = std::mem::take(&mut self.styling);
         if open {
@@ -238,7 +309,28 @@ impl App {
         let slot = |start: eframe::egui::Pos2, i: usize| Rect::from_min_size(start + vec2(i as f32 * step, -19.0), vec2(step - 10.0, 38.0));
         let kind = |on| if on { Kind::Primary } else { Kind::Plain };
 
-        let at = row(ui, tr!("Thème"));
+        let at = row(ui, tr!("Thèmes"));
+        for (i, (name, colors, back, waves, dark, chime)) in THEMES.into_iter().enumerate() {
+            let on = {
+                let s = &self.cfg.style;
+                s.colors == colors && s.back == back && s.waves == waves && s.chime == chime && !s.follow && self.cfg.dark == dark
+            };
+            if self.ux.button(ui, slot(at, i), Id::unique(("thèmes", i)), crate::langue::t(name), kind(on)) {
+                self.apply_theme(Theme { name: name.into(), colors, back, waves, dark, chime, songs: vec![] }, None);
+            }
+        }
+        let at = row(ui, tr!("Les miens"));
+        for (i, theme) in self.cfg.style.themes.clone().into_iter().enumerate() {
+            if self.ux.button(ui, slot(at, i), Id::unique(("mes thèmes", i)), &theme.name, Kind::Plain) {
+                let picture = theme_file(&self.dir, i);
+                self.apply_theme(theme, Some(picture));
+            }
+        }
+        if self.ux.button(ui, slot(at, 4), Id::unique("enregistrer thème"), tr!("Enregistrer"), Kind::Primary) {
+            self.save_theme();
+        }
+
+        let at = row(ui, tr!("Lumière"));
         let follow = self.cfg.style.follow;
         for (i, (name, on)) in [(tr!("Sombre"), !follow && self.cfg.dark), (tr!("Clair"), !follow && !self.cfg.dark), (if cfg!(target_os = "android") { tr!("Système") } else { tr!("Comme Windows") }, follow)].into_iter().enumerate() {
             if self.ux.button(ui, slot(at, i), Id::unique(("thème", i)), name, kind(on)) {
@@ -279,6 +371,14 @@ impl App {
         }
         if self.ux.button(ui, slot(at, 4), Id::unique("vagues"), tr!("Vagues"), kind(self.cfg.style.waves)) {
             self.cfg.style.waves ^= true;
+        }
+
+        let at = row(ui, tr!("Sons"));
+        for (i, name) in crate::sounds::CHIMES.into_iter().enumerate() {
+            if self.ux.button(ui, slot(at, i), Id::unique(("sons", i)), crate::langue::t(name), kind(self.cfg.style.chime as usize == i)) {
+                self.cfg.style.chime = i as u8;
+                self.sound(crate::sounds::Cue::Press);
+            }
         }
 
         let at = row(ui, tr!("Jaquettes"));

@@ -684,3 +684,17 @@ Raster
 Game-pictogrammen
 Banner
 Snelkoppelingen
+Belletje
+Bubbel
+Hout
+Retro
+Nacht
+Strand
+Bos
+Arcade
+Ochtend
+Mijn thema {0}
+Thema opgeslagen: {0}
+Thema's
+Van mij
+Licht

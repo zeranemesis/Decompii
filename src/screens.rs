@@ -568,11 +568,16 @@ impl App {
     fn action_tile(&mut self, ui: &Ui, rect: Rect, label: &str, color: Color32, sign: &str) -> bool {
         let (r, clicked, focus) = self.tile(ui, rect, Id::unique(("action", label)), label);
         let p = ui.painter();
-        gradient(p, r, RADIUS, self.ux.pal.plate);
-        let c = r.center_top() + vec2(0.0, r.height() * 0.34);
-        p.circle_filled(c, 23.0, color);
-        text(p, c, Align2::CENTER_CENTER, sign, 27.0, true, DARK_INK, 40.0);
-        paragraph(p, pos2(r.left() + 14.0, r.top() + r.height() * 0.62), label, 14.0, true, self.ux.pal.text, r.width() - 24.0, 2);
+        gradient(p, r, RADIUS.min(r.width() * 0.16), self.ux.pal.plate);
+        // Petite (grille zoomée), la tuile ne garde que son signe : son nom est dans le bandeau et le titre du haut.
+        let small = r.width() < 150.0;
+        let c = if small { r.center() } else { r.center_top() + vec2(0.0, r.height() * 0.34) };
+        let size = if small { (r.width() * 0.22).clamp(12.0, 23.0) } else { 23.0 };
+        p.circle_filled(c, size, color);
+        text(p, c, Align2::CENTER_CENTER, sign, size * 1.17, true, DARK_INK, 40.0);
+        if !small {
+            paragraph(p, pos2(r.left() + 14.0, r.top() + r.height() * 0.62), label, 14.0, true, self.ux.pal.text, r.width() - 24.0, 2);
+        }
         if focus {
             self.ux.ring(ui, r, RADIUS);
         }
@@ -593,8 +598,12 @@ impl App {
         let (r, clicked, focus) = self.tile(ui, rect, Id::unique(("console", console.id)), &tr!("{0}  ·  {1} jeu{2}", console.console, count, plural));
         let (p, color) = (ui.painter(), rgb(console.color));
         gradient(p, r, RADIUS, [color.lerp_to_gamma(Color32::WHITE, 0.22), color.lerp_to_gamma(Color32::BLACK, 0.16)]);
-        self.logo(p, Rect::from_min_max(r.min + vec2(26.0, 18.0), r.max - vec2(26.0, 42.0)), console);
-        text(p, r.center_bottom() - vec2(0.0, 15.0), Align2::CENTER_BOTTOM, console.console, 12.0, true, Color32::from_white_alpha(225), r.width() - 20.0);
+        if r.width() < 150.0 {
+            self.logo(p, r.shrink(r.width() * 0.18), console);
+        } else {
+            self.logo(p, Rect::from_min_max(r.min + vec2(26.0, 18.0), r.max - vec2(26.0, 42.0)), console);
+            text(p, r.center_bottom() - vec2(0.0, 15.0), Align2::CENTER_BOTTOM, console.console, 12.0, true, Color32::from_white_alpha(225), r.width() - 20.0);
+        }
         if focus {
             self.next_wall = Some(Wall { blur: None, accent: color });
             self.ux.ring(ui, r, RADIUS);

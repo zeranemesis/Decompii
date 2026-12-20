@@ -684,3 +684,17 @@ Cuadrícula
 Iconos de juegos
 Banner
 Accesos directos
+Campanilla
+Burbuja
+Madera
+Retro
+Noche
+Playa
+Bosque
+Arcade
+Mañana
+Mi tema {0}
+Tema guardado: {0}
+Temas
+Los míos
+Luz

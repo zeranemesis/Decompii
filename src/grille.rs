@@ -294,6 +294,65 @@ impl App {
         if focused.is_some() {
             self.grid_focus = focused.as_ref().map(|f| f.0);
         }
+
+        // En mode édition, une icône se fait aussi glisser à la souris ou au doigt jusqu'à sa nouvelle case.
+        let scrolled = self.grid_x;
+        let slot_at = move |pos: eframe::egui::Pos2| -> Option<usize> {
+            if !view.contains(pos) {
+                return None;
+            }
+            let col = ((pos.x - view.left() + scrolled) / step).floor() as usize;
+            let row = ((pos.y - view.top()) / step).floor() as usize;
+            (row < rows).then_some(col * rows + row)
+        };
+        if editing {
+            let (pressed_at, pos, down, released) = ui.input(|i| (i.pointer.press_origin(), i.pointer.interact_pos(), i.pointer.primary_down(), i.pointer.primary_released()));
+            if self.grid_drag.is_none() && down && dragging {
+                if let Some(key) = pressed_at.and_then(slot_at).and_then(|i| list.get(i)).filter(|k| !k.is_empty()) {
+                    self.grid_drag = Some(key.clone());
+                    self.grid_held = None;
+                }
+            }
+            if let (Some(key), Some(pos)) = (self.grid_drag.clone(), pos) {
+                // Près d'un bord, la grille défile pour aller poser plus loin.
+                let edge = 60.0;
+                if pos.x > view.right() - edge {
+                    self.grid_goal += 9.0;
+                } else if pos.x < view.left() + edge {
+                    self.grid_goal -= 9.0;
+                }
+                let p = ui.ctx().layer_painter(eframe::egui::LayerId::new(eframe::egui::Order::Tooltip, Id::unique("icône glissée")));
+                let r = Rect::from_center_size(pos, vec2(side, side) * 1.08);
+                self.ux.shadow(&p, r, radius(side), 26);
+                if let Some(slot) = slot_at(pos) {
+                    let col = (slot / rows) as f32;
+                    let at = Rect::from_min_size(pos2(view.left() + col * step - scrolled, view.top() + (slot % rows) as f32 * step), vec2(side, side));
+                    ui.painter().rect_stroke(at.expand(4.0), radius(side) + 4.0, Stroke::new(3.0, pal.second), StrokeKind::Outside);
+                }
+                match key.strip_prefix("jeu:").and_then(|k| games.iter().find(|g| g.key == k)) {
+                    Some(game) => {
+                        p.rect_filled(r, radius(side), Color32::from_white_alpha(235));
+                        self.emblem(ui, &p, r.shrink((side * 0.06).max(3.0)), radius(side) * 0.7, game);
+                    }
+                    None => {
+                        let name = if key.starts_with("rubrique:") { self.part_name(&key) } else { self.tile_name(&key) };
+                        p.rect_filled(r, radius(side), pal.accent.gamma_multiply(0.85));
+                        text(&p, r.center(), Align2::CENTER_CENTER, &name, 14.0, true, Color32::WHITE, side - 12.0);
+                    }
+                }
+                ui.ctx().request_repaint();
+                if released || !down {
+                    if let Some(slot) = slot_at(pos) {
+                        self.place(&key, slot, &list);
+                        self.grid_follow = Some(key);
+                        self.grid_focus = Some(slot);
+                    }
+                    self.grid_drag = None;
+                }
+            }
+        } else {
+            self.grid_drag = None;
+        }
         // La vue suit le curseur ; elle glisse jusqu'à sa place.
         if let Some((i, _)) = &focused {
             let left = (i / rows) as f32 * step;
@@ -350,7 +409,7 @@ impl App {
     /// L'image d'un jeu en carré : l'icône de la ROM pour un jeu 3DS, sinon sa jaquette sans la tranche.
     fn emblem(&mut self, ui: &Ui, p: &eframe::egui::Painter, r: Rect, radius: f32, game: &Game) {
         let icons = self.cfg.style.grid_icons;
-        if icons && game.key.starts_with("3ds:") && !game.encrypted && !self.icons.contains_key(&game.key) {
+        if icons && game.key.starts_with("3ds:") && !self.icons.contains_key(&game.key) {
             // Quelques lectures par image : un disque lent ne fige pas l'accueil.
             let frame = ui.ctx().cumulative_frame_nr();
             let read_now = ui.ctx().data_mut(|d| {
@@ -365,8 +424,11 @@ impl App {
                 ui.ctx().request_repaint();
             } else {
                 let tex = crate::library::icon_3ds(&game.rom).map(|px| {
-                    let image = eframe::egui::ColorImage::from_rgba_unmultiplied([48, 48], &px);
-                    ui.ctx().load_texture(format!("icône {}", game.key), image, eframe::egui::TextureOptions::LINEAR)
+                    // Agrandie une fois en bicubique, l'icône de 48 pixels reste nette au grand zoom.
+                    let small = image::RgbaImage::from_raw(48, 48, px.to_vec()).expect("48 × 48 × 4");
+                    let big = image::imageops::resize(&small, 192, 192, image::imageops::FilterType::CatmullRom);
+                    let image = eframe::egui::ColorImage::from_rgba_unmultiplied([192, 192], big.as_raw());
+                    ui.ctx().load_texture(format!("icône {}", game.key), image, eframe::egui::TextureOptions::LINEAR.with_mipmap_mode(Some(eframe::egui::TextureFilter::Linear)))
                 });
                 self.icons.insert(game.key.clone(), tex);
             }
@@ -398,6 +460,14 @@ impl App {
         }
         let p = ui.painter().clone();
         let round = radius(r.width());
+        // Grandes (une ou deux rangées), les cases montrent la boîte entière : l'icône de 48 pixels y serait floue.
+        if self.cfg.style.rows <= 2 {
+            drop(self.artwork(&p, r, 12.0, game));
+            if focus {
+                self.ux.ring(ui, r, 12.0);
+            }
+            return;
+        }
         p.rect_filled(r, round, Color32::from_white_alpha(235));
         let inner = r.shrink((r.width() * 0.06).max(3.0));
         self.emblem(ui, &p, inner, round * 0.7, game);
@@ -418,6 +488,14 @@ impl App {
         let Some(section) = self.cfg.style.sections.get(n).cloned() else { return };
         let name = if section.name.trim().is_empty() { tr!("Nouveau dossier").to_string() } else { section.name.clone() };
         let (r, _, focus) = self.tile(ui, rect, Id::unique(("dossier", &section.id)), &name);
+        self.paint_folder(ui, r, &section, games);
+        if focus {
+            self.ux.ring(ui, r, radius(r.width()));
+        }
+    }
+
+    /// Le dessin d'un dossier : sa couleur et ses quatre premiers jeux, sur la grille comme dans le bandeau.
+    fn paint_folder(&mut self, ui: &Ui, r: Rect, section: &style::Section, games: &[Game]) {
         let pal = self.ux.pal;
         let tint = self.cfg.style.looks.get(&section.id).and_then(|l| style::tint(l.tint)).unwrap_or(pal.accent);
         let p = ui.painter().clone();
@@ -440,9 +518,6 @@ impl App {
         for k in shown..4 {
             let at = Rect::from_min_size(inner.min + vec2((k % 2) as f32 * (cell + gap), (k / 2) as f32 * (cell + gap)), vec2(cell, cell));
             p.rect_filled(at, round * 0.45, Color32::from_white_alpha(40));
-        }
-        if focus {
-            self.ux.ring(ui, r, round);
         }
     }
 
@@ -485,8 +560,9 @@ impl App {
             }
             (None, Some(Cell::Folder(n))) => {
                 let n = *n;
-                let tint = self.cfg.style.looks.get(key).and_then(|l| style::tint(l.tint)).unwrap_or(pal.accent);
-                ui::gradient(&p, pic, radius(side), [tint.lerp_to_gamma(Color32::WHITE, 0.25), tint.lerp_to_gamma(Color32::BLACK, 0.15)]);
+                if let Some(section) = self.cfg.style.sections.get(n).cloned() {
+                    self.paint_folder(ui, pic, &section, games);
+                }
                 let count = self.cfg.style.sections.get(n).map_or(0, |s| s.games.len());
                 (self.part_name(key), tr!("{0} jeu(x)", count).to_string())
             }

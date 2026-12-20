@@ -684,3 +684,17 @@ Raster
 Spielsymbole
 Banner
 Verknüpfungen
+Glöckchen
+Blase
+Holz
+Retro
+Nacht
+Strand
+Unterholz
+Arcade
+Morgen
+Mein Design {0}
+Design gespeichert: {0}
+Designs
+Meine
+Licht

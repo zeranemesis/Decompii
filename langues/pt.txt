@@ -684,3 +684,17 @@ Grelha
 Ícones dos jogos
 Faixa
 Atalhos
+Sininho
+Bolha
+Madeira
+Retro
+Noite
+Praia
+Bosque
+Arcada
+Manhã
+O meu tema {0}
+Tema guardado: {0}
+Temas
+Os meus
+Luz

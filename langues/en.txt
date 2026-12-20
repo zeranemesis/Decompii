@@ -684,3 +684,17 @@ Grid
 Game icons
 Banner
 Shortcuts
+Bell
+Bubble
+Wood
+Retro
+Night
+Beach
+Woodland
+Arcade
+Morning
+My theme {0}
+Theme saved: {0}
+Themes
+Mine
+Light

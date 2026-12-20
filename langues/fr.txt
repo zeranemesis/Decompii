@@ -684,3 +684,17 @@ Grille
 Icônes des jeux
 Bandeau
 Raccourcis
+Clochette
+Bulle
+Bois
+Rétro
+Nuit
+Plage
+Sous-bois
+Arcade
+Matin
+Mon thème {0}
+Thème enregistré : {0}
+Thèmes
+Les miens
+Lumière
