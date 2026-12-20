@@ -11,7 +11,12 @@ use crate::{
 use eframe::egui::{Align2, Color32, Id, Rect, Stroke, StrokeKind, Ui, UiBuilder, pos2, vec2};
 use std::collections::{HashMap, HashSet};
 
-const GAP: f32 = 12.0;
+const GAP: f32 = 14.0;
+
+/// L'arrondi d'une icône, à sa taille.
+fn radius(side: f32) -> f32 {
+    (side * 0.16).clamp(6.0, 26.0)
+}
 /// La page qui choisit les jeux et les tuiles de la grille (voir `part_editor`).
 pub const PICK: &str = "partie:grille";
 
@@ -36,17 +41,8 @@ impl App {
             }
         };
         ENGINES.iter().filter_map(|e| Some(Cell::Update(e, self.update_of(e)?.tag.clone()))).for_each(&mut tile);
-        if style.consoles {
-            crate::screens::consoles(games).for_each(&mut tile);
-        }
-        if style.big_picture {
-            tile(Cell::BigPicture);
-        }
-        // Modifier est au-dessus de la grille : la tuile Personnaliser y ferait doublon.
-        tile(Cell::AddFolder);
-        if self.cfg.engines.len() < ENGINES.len() {
-            tile(Cell::ToEngines);
-        }
+        // Des icônes de jeux seulement : consoles, Big Picture et dossiers à ajouter ont leur place ailleurs
+        // (Mes jeux, la barre du haut, Moteurs) ; une mise à jour ou un moteur manquant restent en vue.
         for (n, s) in style.sections.iter().enumerate() {
             known.push((s.id.clone(), Cell::Folder(n)));
         }
@@ -56,7 +52,8 @@ impl App {
         }
         known.retain(|(k, c)| matches!(c, Cell::Update(..)) || !style.hidden.contains(k));
         let mut seen = HashSet::new();
-        let mut slots: Vec<String> = style.grid.iter().map(|k| if known.iter().any(|(x, _)| x == k) && seen.insert(k.clone()) { k.clone() } else { String::new() }).collect();
+        // Une case laissée vide par le joueur le reste ; celle d'une icône qui n'existe plus disparaît.
+        let mut slots: Vec<String> = style.grid.iter().filter(|k| k.is_empty() || known.iter().any(|(x, _)| x == *k) && seen.insert((*k).clone())).cloned().collect();
         for (k, _) in &known {
             if !seen.contains(k) {
                 slots.push(k.clone());
@@ -150,28 +147,33 @@ impl App {
         self.grid_bar(ui, bar, folder.as_deref());
         let mut top = bar.bottom() + 14.0;
 
-        // Les widgets choisis, en bandeau au-dessus des icônes ; le curseur arrive pourtant sur la première icône.
+        // En haut, comme l'écran du haut d'une console : ce que le curseur montre ; les widgets choisis à sa droite.
+        // Le curseur arrive pourtant sur la première icône.
         let first = self.ux.first;
+        let band = 120.0;
+        let mut right = area.right() - 16.0;
         if folder.is_none() && !self.cfg.style.widgets.is_empty() {
             let unit = (area.width() - 32.0 - 5.0 * GAP) / 6.0;
-            let mut x = area.left() + 16.0;
             let chosen: Vec<&'static str> = crate::widgets::WIDGETS.iter().filter(|w| self.cfg.style.widgets.iter().any(|c| c == w.0)).map(|w| w.0).collect();
-            for id in chosen {
+            for id in chosen.into_iter().rev() {
                 let span = 1 + self.cfg.style.sizes.get(&format!("widget:{id}")).copied().unwrap_or(1).min(2) as usize;
                 let w = unit * span as f32 + GAP * (span - 1) as f32;
-                if x + w > area.right() - 16.0 + 1.0 {
-                    break; // une seule rangée : le reste attend un widget plus petit
+                if right - w < area.left() + 16.0 + 320.0 {
+                    break; // une seule rangée, et la place du bandeau : le reste attend un widget plus petit
                 }
-                let r = Rect::from_min_size(pos2(x, top), vec2(w, 132.0));
+                let r = Rect::from_min_max(pos2(right - w, top), pos2(right, top + band));
                 self.widget_tile(ui, r, games, id);
                 if editing {
                     self.badges(ui, r, &format!("widget:{id}"), true);
                 }
-                x += w + GAP;
+                right -= w + GAP;
             }
-            top += 132.0 + 16.0;
         }
         self.ux.first = first;
+        let banner = Rect::from_min_max(pos2(area.left() + 16.0, top), pos2(right, top + band));
+        let shown = self.grid_focus.and_then(|i| list.get(i)).cloned().unwrap_or_default();
+        self.banner(ui, banner, &shown, &cells, games);
+        top += band + 16.0;
 
         let view = Rect::from_min_max(pos2(area.left() + 16.0, top), area.max - vec2(16.0, 12.0));
         let rows = self.cfg.style.rows.clamp(1, 6) as usize;
@@ -216,11 +218,12 @@ impl App {
                 let key = list.get(i).cloned().unwrap_or_default();
                 let p = ui.painter().clone();
                 if key.is_empty() {
-                    p.rect_filled(r, 18.0, pal.text.gamma_multiply(0.035));
                     if editing {
+                        // Les cases libres ne se voient qu'en mode édition, là où l'on peut y poser une icône.
+                        p.rect_stroke(r.shrink(3.0), radius(side), Stroke::new(1.5, pal.text.gamma_multiply(0.12)), StrokeKind::Inside);
                         let resp = self.ux.hit(ui, r, Id::unique(("case", i)), tr!("Case libre"));
                         if resp.has_focus() {
-                            self.ux.ring(ui, r, 18.0);
+                            self.ux.ring(ui, r, radius(side));
                             focused = Some((i, key.clone()));
                         }
                         if resp.clicked() {
@@ -240,7 +243,6 @@ impl App {
                             Cell::Update(e, t) => Cell::Update(e, t.clone()),
                             Cell::BigPicture => Cell::BigPicture,
                             Cell::AddFolder => Cell::AddFolder,
-                            Cell::ToEngines => Cell::ToEngines,
                             _ => Cell::Customize,
                         };
                         self.cell(ui, r, games, cell, &[]);
@@ -253,7 +255,7 @@ impl App {
                     }
                 }
                 if held {
-                    p.rect_stroke(r.expand(5.0), 22.0, Stroke::new(3.0, pal.second), StrokeKind::Outside);
+                    p.rect_stroke(r.expand(5.0), radius(side) + 4.0, Stroke::new(3.0, pal.second), StrokeKind::Outside);
                 }
                 if self.grid_follow.as_deref() == Some(key.as_str())
                     && let Some((id, ..)) = self.touched
@@ -332,30 +334,72 @@ impl App {
         }
     }
 
-    /// Un jeu dans sa case : sa jaquette recadrée au carré.
+    /// L'image d'un jeu en carré : l'icône de la ROM pour un jeu 3DS, sinon sa jaquette sans la tranche.
+    fn emblem(&mut self, ui: &Ui, p: &eframe::egui::Painter, r: Rect, radius: f32, game: &Game) {
+        if game.key.starts_with("3ds:") && !game.encrypted && !self.icons.contains_key(&game.key) {
+            // Quelques lectures par image : un disque lent ne fige pas l'accueil.
+            let frame = ui.ctx().cumulative_frame_nr();
+            let read_now = ui.ctx().data_mut(|d| {
+                let n = d.get_temp_mut_or_insert_with(Id::unique("icônes lues"), || (0u64, 0u32));
+                if n.0 != frame {
+                    *n = (frame, 0);
+                }
+                n.1 += 1;
+                n.1 <= 4
+            });
+            if !read_now {
+                ui.ctx().request_repaint();
+            } else {
+                let tex = crate::library::icon_3ds(&game.rom).map(|px| {
+                    let image = eframe::egui::ColorImage::from_rgba_unmultiplied([48, 48], &px);
+                    ui.ctx().load_texture(format!("icône {}", game.key), image, eframe::egui::TextureOptions::LINEAR)
+                });
+                self.icons.insert(game.key.clone(), tex);
+            }
+        }
+        if let Some(Some(tex)) = self.icons.get(&game.key) {
+            p.rect_filled(r, radius, Color32::WHITE);
+            return ui::picture(p, r, radius, tex.id(), ui::FULL, Color32::WHITE);
+        }
+        self.want_cover(game);
+        match self.covers.get(&game.key) {
+            Some(Some(c)) => {
+                let size = c.tex.resolution_vec2();
+                // Les jaquettes 3DS gardent leur tranche blanche à droite : on la laisse hors du carré.
+                let keep = if game.key.starts_with("3ds:") && size.x > size.y * 0.8 { 0.87 } else { 1.0 };
+                let uv = style::fill(vec2(size.x * keep, size.y), r.size());
+                let uv = Rect::from_min_max(pos2(uv.min.x * keep, uv.min.y), pos2(uv.max.x * keep, uv.max.y));
+                ui::picture(p, r, radius, c.tex.id(), uv, Color32::WHITE);
+            }
+            _ => drop(self.artwork(p, r, radius, game)),
+        }
+    }
+
+    /// Un jeu dans sa case : son icône dans un cadre clair, comme sur une console portable.
     fn icon_tile(&mut self, ui: &Ui, rect: Rect, game: &Game) {
         let id = Id::unique(("jeu", &game.key));
         let (r, _, focus) = self.tile(ui, rect, id, &self.called(game));
         if !ui.is_rect_visible(r) {
             return;
         }
-        let p = ui.painter();
-        self.want_cover(game);
-        match self.covers.get(&game.key) {
-            Some(Some(c)) => ui::picture(p, r, 18.0, c.tex.id(), style::fill(c.tex.resolution_vec2(), r.size()), Color32::WHITE),
-            _ => drop(self.artwork(p, r, 18.0, game)),
-        }
+        let p = ui.painter().clone();
+        let round = radius(r.width());
+        p.rect_filled(r, round, Color32::from_white_alpha(235));
+        let inner = r.shrink((r.width() * 0.06).max(3.0));
+        self.emblem(ui, &p, inner, round * 0.7, game);
+        // Un reflet en haut, léger, pour le cadre.
+        p.rect_filled(Rect::from_min_max(r.min, pos2(r.right(), r.top() + r.height() * 0.45)), eframe::egui::CornerRadius { nw: round as u8, ne: round as u8, sw: 0, se: 0 }, Color32::from_white_alpha(18));
         if self.cfg.favourites.contains(&game.key) && r.width() > 70.0 {
-            let c = r.right_bottom() - vec2(16.0, 16.0);
-            p.circle_filled(c, 11.0, Color32::from_black_alpha(150));
-            ui::heart(p, c, 5.5, ui::CORAL);
+            let c = r.right_bottom() - vec2(15.0, 15.0);
+            p.circle_filled(c, 10.0, Color32::from_black_alpha(150));
+            ui::heart(&p, c, 5.0, ui::CORAL);
         }
         if focus {
-            self.ux.ring(ui, r, 18.0);
+            self.ux.ring(ui, r, round);
         }
     }
 
-    /// Un dossier : sa couleur, ses quatre premiers jeux en vignettes, son nom.
+    /// Un dossier : sa couleur, ses quatre premiers jeux en petites icônes, son nom.
     fn folder_tile(&mut self, ui: &Ui, rect: Rect, n: usize, games: &[Game]) {
         let Some(section) = self.cfg.style.sections.get(n).cloned() else { return };
         let name = if section.name.trim().is_empty() { tr!("Nouveau dossier").to_string() } else { section.name.clone() };
@@ -363,33 +407,81 @@ impl App {
         let pal = self.ux.pal;
         let tint = self.cfg.style.looks.get(&section.id).and_then(|l| style::tint(l.tint)).unwrap_or(pal.accent);
         let p = ui.painter().clone();
-        ui::gradient(&p, r, 18.0, [tint.gamma_multiply(0.55), tint.gamma_multiply(0.3)]);
-        // L'onglet du dossier, en haut à gauche.
-        p.rect_filled(Rect::from_min_size(r.min + vec2(14.0, -6.0), vec2(r.width() * 0.36, 12.0)), 5.0, tint.gamma_multiply(0.7));
-        let inner = r.shrink(r.width() * 0.12);
-        let cell = (inner.width() - 6.0) / 2.0;
+        let round = radius(r.width());
+        ui::gradient(&p, r, round, [tint.lerp_to_gamma(Color32::WHITE, 0.25), tint.lerp_to_gamma(Color32::BLACK, 0.15)]);
+        let inner = r.shrink(r.width() * 0.13);
+        let cell = (inner.width() - r.width() * 0.06) / 2.0;
+        let gap = r.width() * 0.06;
         let mut shown = 0;
         for key in &section.games {
             let Some(game) = games.iter().find(|g| g.key == *key) else { continue };
-            let at = Rect::from_min_size(inner.min + vec2((shown % 2) as f32 * (cell + 6.0), (shown / 2) as f32 * (cell + 6.0) - r.height() * 0.04), vec2(cell, cell));
-            self.want_cover(game);
-            if let Some(Some(c)) = self.covers.get(&game.key) {
-                ui::picture(&p, at, 8.0, c.tex.id(), style::fill(c.tex.resolution_vec2(), at.size()), Color32::WHITE);
-            } else {
-                p.rect_filled(at, 8.0, Color32::from_white_alpha(30));
-            }
+            let at = Rect::from_min_size(inner.min + vec2((shown % 2) as f32 * (cell + gap), (shown / 2) as f32 * (cell + gap)), vec2(cell, cell));
+            p.rect_filled(at, round * 0.45, Color32::from_white_alpha(230));
+            self.emblem(ui, &p, at.shrink(2.0), round * 0.35, game);
             shown += 1;
             if shown == 4 {
                 break;
             }
         }
-        if r.width() > 80.0 {
-            let band = Rect::from_min_max(pos2(r.left(), r.bottom() - 26.0), r.max);
-            p.rect_filled(band, eframe::egui::CornerRadius { nw: 0, ne: 0, sw: 18, se: 18 }, Color32::from_black_alpha(120));
-            text(&p, band.center(), Align2::CENTER_CENTER, &name, 13.0, true, Color32::WHITE, r.width() - 12.0);
+        for k in shown..4 {
+            let at = Rect::from_min_size(inner.min + vec2((k % 2) as f32 * (cell + gap), (k / 2) as f32 * (cell + gap)), vec2(cell, cell));
+            p.rect_filled(at, round * 0.45, Color32::from_white_alpha(40));
         }
         if focus {
-            self.ux.ring(ui, r, 18.0);
+            self.ux.ring(ui, r, round);
+        }
+    }
+
+    /// Le bandeau du haut : l'icône, le nom et quelques mots sur ce que montre le curseur, sur sa jaquette floutée.
+    fn banner(&mut self, ui: &Ui, r: Rect, key: &str, cells: &HashMap<String, Cell>, games: &[Game]) {
+        let pal = self.ux.pal;
+        let p = ui.painter().clone();
+        let game = key.strip_prefix("jeu:").and_then(|k| games.iter().find(|g| g.key == k));
+        if let Some(g) = game {
+            self.want_cover(g);
+        }
+        let blur = game.and_then(|g| match self.covers.get(&g.key) {
+            Some(Some(c)) => Some(c.blur.id()),
+            _ => None,
+        });
+        let round = 22.0;
+        match blur {
+            Some(blur) => {
+                ui::picture(&p, r, round, blur, style::fill(vec2(16.0, 9.0), r.size()), Color32::WHITE);
+                p.rect_filled(r, round, Color32::from_black_alpha(if self.cfg.dark { 120 } else { 70 }));
+            }
+            None => ui::gradient(&p, r, round, self.ux.pal.plate),
+        }
+        let ink = if blur.is_some() { Color32::WHITE } else { pal.text };
+        let soft = ink.gamma_multiply(0.75);
+        let side = r.height() - 28.0;
+        let pic = Rect::from_min_size(r.min + vec2(14.0, 14.0), vec2(side, side));
+        let x = pic.right() + 20.0;
+        let width = r.right() - x - 20.0;
+        let (title, line) = match (game, cells.get(key)) {
+            (Some(g), _) => {
+                p.rect_filled(pic, radius(side), Color32::from_white_alpha(235));
+                self.emblem(ui, &p, pic.shrink(5.0), radius(side) * 0.7, g);
+                let stat = self.cfg.stats.get(&g.key).filter(|s| s.secs > 0);
+                let line = match stat {
+                    Some(s) => format!("{}  ·  {}", g.engine.console, tr!("{0} de jeu", crate::screens::duration(s.secs))),
+                    None => g.engine.console.to_string(),
+                };
+                (g.title.clone(), line)
+            }
+            (None, Some(Cell::Folder(n))) => {
+                let n = *n;
+                let tint = self.cfg.style.looks.get(key).and_then(|l| style::tint(l.tint)).unwrap_or(pal.accent);
+                ui::gradient(&p, pic, radius(side), [tint.lerp_to_gamma(Color32::WHITE, 0.25), tint.lerp_to_gamma(Color32::BLACK, 0.15)]);
+                let count = self.cfg.style.sections.get(n).map_or(0, |s| s.games.len());
+                (self.part_name(key), tr!("{0} jeu(x)", count).to_string())
+            }
+            (None, Some(_)) => (self.tile_name(key), String::new()),
+            _ => (tr!("Accueil").to_string(), tr!("Choisis un jeu ; Modifier pour tout ranger.").to_string()),
+        };
+        let at = text(&p, pos2(x, r.center().y - if line.is_empty() { 0.0 } else { 12.0 }), Align2::LEFT_CENTER, &title, 24.0, true, ink, width);
+        if !line.is_empty() {
+            text(&p, pos2(x, at.bottom() + 14.0), Align2::LEFT_CENTER, &line, 15.0, false, soft, width);
         }
     }
 

@@ -39,11 +39,11 @@ Preview unavailable: no answer from Mii Studio
 D-pad: move  ·  A: choose  ·  B: back  ·  LB / RB: step
 Mouse, or arrows and Enter  ·  Esc: back  ·  PgUp / PgDn: step
 Welcome to Decompii
-Your ctrnative Mii is already here! It is your face in Decompii, with your friends and in your 3DS games.
+Your Mii is already here! It is your face in Decompii, with your friends and in your 3DS games.
 Before you play, create your Mii. It will be your face in Decompii, with your friends and in your 3DS games.
 Follow the nine steps: face, hair, eyes… The Mii changes with every choice.
 Give it your name, ten letters at most.
-That's it: ctrnative gives it to your 3DS games, nothing to set up.
+That's it: your 3DS games get it, nothing to set up.
 Edit it
 Create my Mii
 Import from my 3DS
@@ -76,7 +76,7 @@ I'm done
 Next
 Finish
 Save
-Mii saved: ctrnative will show it the next time a game starts
+Mii saved: it will show the next time a game starts
 Your name
 Ten letters at most
 Male
@@ -415,7 +415,7 @@ Latest messages
 The notices and errors shown at the top of the screen, in full
 Read again
 My games and the engine
-Add games, set the picture, the language and the cheats: ctrnative's menu
+Add games, set the picture, the language and the cheats: the 3DS games menu
 Default folder
 Other game folders
 Your copies: decrypted .3ds and .cci, GameCube discs .iso, .rvz, .zip…
@@ -677,3 +677,6 @@ Home games and tiles
 Layout
 Icon grid
 Sections
+{0} played
+{0} game(s)
+Pick a game; Edit to arrange everything.

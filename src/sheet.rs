@@ -96,7 +96,7 @@ impl App {
         let x = art.right() + 30.0;
         let width = rect.right() - x - 28.0;
         let title = paragraph(&painter, pos2(x, rect.top() + 30.0), &game.title, 28.0, true, pal.text, width, 2);
-        let line = if engine.is_steam() { engine.console.into() } else { format!("{}  ·  {}", engine.console, engine.id) };
+        let line = if engine.is_steam() { engine.console.into() } else { engine.console.to_string() };
         let line = text(&painter, title.left_bottom() + vec2(0.0, 6.0), Align2::LEFT_TOP, &line, 16.0, true, pal.ink(pal.second), width);
         let stat = self.cfg.stats.get(&game.key).copied().unwrap_or_default();
         let played = match chrono::DateTime::from_timestamp(stat.last, 0).filter(|_| stat.last > 0) {

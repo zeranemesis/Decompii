@@ -310,7 +310,7 @@ impl App {
         let (x, width) = (left.right() + 24.0, r.right() - left.right() - 64.0);
         let title = text(&p, pos2(x, r.top() + 28.0), Align2::LEFT_TOP, tr!("Bienvenue dans Decompii"), 34.0, true, pal.text, width);
         let intro = if a.known {
-            tr!("Ton Mii de ctrnative est déjà là ! C'est ton visage dans Decompii, auprès de tes amis et dans tes jeux 3DS.")
+            tr!("Ton Mii est déjà là ! C'est ton visage dans Decompii, auprès de tes amis et dans tes jeux 3DS.")
         } else {
             tr!("Avant de jouer, crée ton Mii. Ce sera ton visage dans Decompii, auprès de tes amis et dans tes jeux 3DS.")
         };
@@ -319,7 +319,7 @@ impl App {
         for (n, words) in [
             tr!("Suis les neuf étapes : visage, cheveux, yeux… Le Mii change à chaque choix."),
             tr!("Donne-lui ton nom, en dix lettres au plus."),
-            tr!("C'est tout : ctrnative le donne à tes jeux 3DS, sans rien régler."),
+            tr!("C'est tout : tes jeux 3DS le reçoivent, sans rien régler."),
         ]
         .into_iter()
         .enumerate()
@@ -369,7 +369,6 @@ impl App {
         ];
         #[cfg(not(target_os = "android"))]
         let tour = [
-            (ui::Icon::Box, ui::AMBER, tr!("Moteurs"), tr!("Installe ctrnative pour la 3DS et dolnative pour la GameCube. Une seule fois.")),
             (ui::Icon::Pad, ui::IRIS, tr!("Mes jeux"), tr!("Dépose tes copies dans le dossier Jeux, ou ajoute le tien.")),
             (ui::Icon::Smile, TEAL, tr!("Amis"), tr!("Échangez vos codes pour vous voir, vous écrire et vous inviter.")),
             (ui::Icon::Power, CORAL, tr!("Près de l'horloge"), tr!("Fermer la fenêtre laisse Decompii ouvert en bas à droite de Windows. Le bouton rond en haut à droite le quitte.")),
@@ -475,7 +474,7 @@ impl App {
             }
         } else if self.ux.button(ui, end(1.0), Id::unique("suite mii"), if a.guided { tr!("Terminer") } else { tr!("Enregistrer") }, Kind::Primary) && self.keep_mii(a) {
             if !a.guided {
-                self.toast(tr!("Mii enregistré : ctrnative le montrera au prochain lancement d'un jeu"));
+                self.toast(tr!("Mii enregistré : il apparaîtra au prochain lancement d'un jeu"));
                 return false;
             }
             a.step = DONE;

@@ -55,7 +55,7 @@ impl App {
         }
     }
 
-    fn tile_name(&self, key: &str) -> String {
+    pub fn tile_name(&self, key: &str) -> String {
         match key {
             "reprendre" => tr!("Reprendre").into(),
             "dossier" => tr!("Ajouter un dossier de jeux").into(),

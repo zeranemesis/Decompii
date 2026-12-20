@@ -332,6 +332,8 @@ struct App {
     grid_snap: bool,
     /// L'icône qui doit reprendre le curseur une fois posée.
     grid_follow: Option<String>,
+    /// Les icônes 3DS lues dans les ROM, une fois chacune (`None` : illisible, la jaquette sert).
+    icons: HashMap<String, Option<egui::TextureHandle>>,
     /// L'écran « Dossiers du disque », et le déplacement en cours.
     placing: bool,
     /// L'écran « Manette ».
@@ -482,6 +484,7 @@ impl App {
             grid_focus: None,
             grid_snap: false,
             grid_follow: None,
+            icons: HashMap::new(),
             placing: false,
             mapping: false,
             moving: None,
@@ -942,7 +945,7 @@ impl App {
             return; // il va s'ouvrir
         }
         if self.installs.contains_key(game.engine.id) {
-            return self.toast(tr!("{0} est en cours d'installation", game.engine.id));
+            return self.toast(tr!("{0} est en cours d'installation", game.engine.console));
         }
         if self.moving_files() {
             return;

@@ -39,11 +39,11 @@ Voorbeeld niet beschikbaar: geen antwoord van Mii Studio
 D-pad: bewegen  ·  A: kiezen  ·  B: terug  ·  LB / RB: stap
 Muis, of pijlen en Enter  ·  Esc: terug  ·  PgUp / PgDn: stap
 Welkom bij Decompii
-Je Mii van ctrnative is er al! Het is je gezicht in Decompii, bij je vrienden en in je 3DS-spellen.
+Je Mii is er al! Het is je gezicht in Decompii, bij je vrienden en in je 3DS-games.
 Maak eerst je Mii voor je gaat spelen. Het wordt je gezicht in Decompii, bij je vrienden en in je 3DS-spellen.
 Volg de negen stappen: gezicht, haar, ogen… De Mii verandert bij elke keuze.
 Geef hem je naam, hooguit tien letters.
-Dat is alles: ctrnative geeft hem door aan je 3DS-spellen, zonder instellingen.
+Dat is alles: je 3DS-games krijgen hem, zonder iets in te stellen.
 Aanpassen
 Mijn Mii maken
 Importeren van mijn 3DS
@@ -76,7 +76,7 @@ Ik ben klaar
 Volgende
 Afronden
 Opslaan
-Mii opgeslagen: ctrnative toont hem bij de volgende start van een spel
+Mii opgeslagen: hij verschijnt bij de volgende start van een game
 Je naam
 Hooguit tien letters
 Man
@@ -415,7 +415,7 @@ Laatste berichten
 De meldingen en fouten van boven in het scherm, volledig
 Teruglezen
 Mijn spellen en de engine
-Spellen toevoegen, beeld, taal en cheats instellen: het menu van ctrnative
+Games toevoegen, beeld, taal en cheats instellen: het menu van de 3DS-games
 Standaardmap
 Andere spellenmappen
 Je kopieën: ontsleutelde .3ds en .cci, GameCube-schijven .iso, .rvz, .zip…
@@ -677,3 +677,6 @@ Games en tegels van het startscherm
 Indeling
 Pictogrammenraster
 Onderdelen
+{0} gespeeld
+{0} game(s)
+Kies een game; Bewerken om alles te ordenen.

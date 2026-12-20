@@ -39,11 +39,11 @@ Aperçu indisponible : pas de réponse de Mii Studio
 Croix : se déplacer  ·  A : choisir  ·  B : revenir  ·  LB / RB : étape
 Souris, ou flèches et Entrée  ·  Échap : revenir  ·  PgUp / PgDn : étape
 Bienvenue dans Decompii
-Ton Mii de ctrnative est déjà là ! C'est ton visage dans Decompii, auprès de tes amis et dans tes jeux 3DS.
+Ton Mii est déjà là ! C'est ton visage dans Decompii, auprès de tes amis et dans tes jeux 3DS.
 Avant de jouer, crée ton Mii. Ce sera ton visage dans Decompii, auprès de tes amis et dans tes jeux 3DS.
 Suis les neuf étapes : visage, cheveux, yeux… Le Mii change à chaque choix.
 Donne-lui ton nom, en dix lettres au plus.
-C'est tout : ctrnative le donne à tes jeux 3DS, sans rien régler.
+C'est tout : tes jeux 3DS le reçoivent, sans rien régler.
 Le retoucher
 Créer mon Mii
 Importer de ma 3DS
@@ -76,7 +76,7 @@ J'ai fini
 Suivant
 Terminer
 Enregistrer
-Mii enregistré : ctrnative le montrera au prochain lancement d'un jeu
+Mii enregistré : il apparaîtra au prochain lancement d'un jeu
 Ton nom
 Dix lettres au plus
 Homme
@@ -415,7 +415,7 @@ Derniers messages
 Les annonces et les erreurs passées en haut de l'écran, en entier
 Relire
 Mes jeux et le moteur
-Ajouter des jeux, régler l'image, la langue et les codes : le menu de ctrnative
+Ajouter des jeux, régler l'image, la langue et les codes : le menu des jeux 3DS
 Dossier par défaut
 Autres dossiers de jeux
 Tes copies : .3ds et .cci déchiffrés, disques GameCube .iso, .rvz, .zip…
@@ -677,3 +677,6 @@ Jeux et tuiles de l'accueil
 Disposition
 Grille d'icônes
 Rubriques
+{0} de jeu
+{0} jeu(x)
+Choisis un jeu ; Modifier pour tout ranger.

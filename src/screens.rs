@@ -31,7 +31,6 @@ pub enum Cell {
     BigPicture,
     /// Ouvre « Personnaliser l'accueil ».
     Customize,
-    ToEngines,
     Update(&'static Engine, String),
     Widget(&'static str),
     Console(&'static Engine, usize),
@@ -233,10 +232,8 @@ impl App {
         match recent.first() {
             Some(&i) => cells.push(Cell::Resume(i)),
             None => {
+                // Pas de tuile pour installer les moteurs : les jeux 3DS sont tous là, et la page Moteurs reste.
                 cells.extend([Cell::Welcome, Cell::AddFolder]);
-                if self.cfg.engines.len() < ENGINES.len() {
-                    cells.push(Cell::ToEngines);
-                }
             }
         }
         cells.extend(ENGINES.iter().filter_map(|e| Some(Cell::Update(e, self.update_of(e)?.tag.clone()))));
@@ -309,7 +306,7 @@ impl App {
         cells.extend(shown.into_iter().map(Cell::Game));
         for e in ENGINES.iter().filter(|e| !able(e) && games.iter().any(|g| g.engine.id == e.id)) {
             let why = if self.cfg.engines.contains_key(e.id) { tr!("la version installée ne gère pas encore les mods") } else { tr!("moteur à installer d'abord") };
-            cells.push(Cell::Title(format!("{}  ·  {} : {why}", e.console, e.id)));
+            cells.push(Cell::Title(format!("{} : {why}", e.console)));
         }
         cells
     }
@@ -521,13 +518,8 @@ impl App {
                     self.toggle_arranging();
                 }
             }
-            Cell::ToEngines => {
-                if self.action_tile(ui, rect, tr!("Installer les moteurs"), CORAL, ">") {
-                    self.switch(Tab::Engines);
-                }
-            }
             Cell::Update(engine, tag) => {
-                if self.action_tile(ui, rect, &tr!("Mise à jour {0} {1}", engine.id, tag), AMBER, "!") {
+                if self.action_tile(ui, rect, &tr!("Mise à jour {0} {1}", engine.short, tag), AMBER, "!") {
                     self.switch(Tab::Engines);
                 }
             }
@@ -889,8 +881,8 @@ impl App {
         gradient(&p, badge, 22.0, [color.lerp_to_gamma(Color32::WHITE, 0.22), color.lerp_to_gamma(Color32::BLACK, 0.16)]);
         self.logo(&p, badge.shrink(14.0), engine);
         let (x, width) = (badge.right() + 18.0, r.right() - badge.right() - 42.0);
-        let name = text(&p, pos2(x, badge.top() + 2.0), Align2::LEFT_TOP, engine.id, 25.0, true, pal.text, width);
-        let console = text(&p, name.left_bottom(), Align2::LEFT_TOP, engine.console, 15.0, true, pal.ink(pal.second), width);
+        let name = text(&p, pos2(x, badge.top() + 2.0), Align2::LEFT_TOP, engine.console, 25.0, true, pal.text, width);
+        let console = name;
         paragraph(&p, console.left_bottom() + vec2(0.0, 4.0), t(engine.about), 13.0, false, pal.muted, width, 2);
 
         let (left, width) = (r.left() + 24.0, r.width() - 48.0);
@@ -1303,7 +1295,7 @@ impl App {
             self.reading = true;
         }
         #[cfg(target_os = "android")]
-        if self.ux.button(ui, row(ui, tr!("Mes jeux et le moteur"), tr!("Ajouter des jeux, régler l'image, la langue et les codes : le menu de ctrnative")), Id::unique("menu moteur"), tr!("Ouvrir"), Kind::Primary) {
+        if self.ux.button(ui, row(ui, tr!("Mes jeux et le moteur"), tr!("Ajouter des jeux, régler l'image, la langue et les codes : le menu des jeux 3DS")), Id::unique("menu moteur"), tr!("Ouvrir"), Kind::Primary) {
             self.open_engine();
         }
         // Copiées seules avant chaque mise à jour d'un moteur ; ici, pour les emporter sur une autre machine.

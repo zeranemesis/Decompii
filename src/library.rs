@@ -284,6 +284,46 @@ fn utf16(b: &[u8]) -> String {
     String::from_utf16_lossy(&units).replace('\n', " ").trim().to_string()
 }
 
+/// La grande icône d'une ROM 3DS (48 × 48, celle du menu de la console), si elle est lisible en clair.
+pub fn icon_3ds(rom: &Path) -> Option<[u8; 48 * 48 * 4]> {
+    let f = &mut File::open(rom).ok()?;
+    let mut head: [u8; 0x200] = read_at(f, 0)?;
+    let mut base = 0;
+    if &head[0x100..0x104] == b"NCSD" {
+        base = le32(&head, 0x120) * 0x200;
+        head = read_at(f, base)?;
+    }
+    if &head[0x100..0x104] != b"NCCH" {
+        return None;
+    }
+    let exefs = base + le32(&head, 0x1A0) * 0x200;
+    let table: [u8; 0xA0] = read_at(f, exefs)?;
+    let at = table.chunks_exact(16).find(|e| &e[..8] == b"icon\0\0\0\0").map(|e| exefs + 0x200 + le32(e, 8))?;
+    let smdh: [u8; 0x36C0] = read_at(f, at)?;
+    (&smdh[..4] == b"SMDH").then(|| untile_565(&smdh[0x24C0..]))
+}
+
+/// RGB565 en tuiles de 8 × 8, dans l'ordre de Morton, comme le GPU de la 3DS.
+fn untile_565(data: &[u8]) -> [u8; 48 * 48 * 4] {
+    let mut out = [255; 48 * 48 * 4];
+    let mut i = 0;
+    for ty in (0..48).step_by(8) {
+        for tx in (0..48).step_by(8) {
+            for k in 0..64usize {
+                let x = tx + ((k & 1) | ((k >> 1) & 2) | ((k >> 2) & 4));
+                let y = ty + (((k >> 1) & 1) | ((k >> 2) & 2) | ((k >> 3) & 4));
+                let v = u16::from_le_bytes([data[i * 2], data[i * 2 + 1]]) as u32;
+                i += 1;
+                let o = (y * 48 + x) * 4;
+                out[o] = ((v >> 11) * 255 / 31) as u8;
+                out[o + 1] = (((v >> 5) & 63) * 255 / 63) as u8;
+                out[o + 2] = ((v & 31) * 255 / 31) as u8;
+            }
+        }
+    }
+    out
+}
+
 /// Une ROM 3DS (NCSD, ou NCCH seul) : identifiant, code produit, et titres de son icône (SMDH).
 fn read_3ds(engine: &'static Engine, rom: &Path, f: &mut (impl Read + Seek)) -> Option<Game> {
     let mut head: [u8; 0x200] = read_at(f, 0)?;
@@ -438,6 +478,17 @@ pub fn scan(dirs: &[PathBuf]) -> Vec<Game> {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn icon_tiles_are_put_back_in_place() {
+        // Le 3e pixel d'une tuile (k = 2) est en (0, 1) ; la 2e tuile commence en x = 8.
+        let mut data = vec![0u8; 48 * 48 * 2];
+        data[2 * 2..2 * 2 + 2].copy_from_slice(&0xF800u16.to_le_bytes());
+        data[64 * 2..64 * 2 + 2].copy_from_slice(&0x001Fu16.to_le_bytes());
+        let out = super::untile_565(&data);
+        assert_eq!(&out[48 * 4..48 * 4 + 3], &[255, 0, 0]);
+        assert_eq!(&out[8 * 4..8 * 4 + 3], &[0, 0, 255]);
+    }
+
     use super::*;
 
     fn disc(id: &[u8; 6], title: &str) -> Vec<u8> {
