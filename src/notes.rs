@@ -5,6 +5,17 @@ use eframe::egui::{Align2, Context, Id, OpenUrl, Rect, pos2, vec2};
 
 pub const NOTES: &[(&str, &[&str])] = &[
     (
+        "0.6.0",
+        &[
+            later!("Accueil façon console : une grille d'icônes qui défile de côté, de une à six rangées, avec les vraies icônes des jeux 3DS et le bandeau du jeu choisi"),
+            later!("Mode édition : prends une icône ou fais-la glisser où tu veux, crée des dossiers, choisis tes jeux, tes widgets et tes raccourcis"),
+            later!("Thèmes : cinq fournis, et les tiens avec ton image et tes musiques ; quatre jeux de sons pour l'interface"),
+            later!("Tout au choix dans Réglages → Personnaliser : grille ou rubriques, icônes ou jaquettes, bandeau, raccourcis"),
+            later!("Manettes PlayStation et Switch lues directement pour Select + Start, et Decompii caché sollicite deux fois moins le processeur"),
+            later!("Le moteur 3DS travaille en coulisses : plus de tuile ni d'étape pour te le présenter"),
+        ],
+    ),
+    (
         "0.5.1",
         &[
             later!("Android : Decompii se met à jour tout seul depuis GitHub, dès qu'aucun jeu n'est ouvert ; Android demande ton accord la première fois"),

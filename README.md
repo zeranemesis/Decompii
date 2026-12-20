@@ -64,23 +64,28 @@ les a. Une traduction à corriger : `langues/<code>.txt`, une ligne par texte, d
 
 ## Personnaliser
 
-**Réglages → Personnaliser** : thème sombre, clair ou celui de Windows, huit couples de couleurs, fond (jaquette floutée,
-couleurs ou ta propre image), vagues, taille des jaquettes, contenu de l'accueil, animation du boîtier et sons. Chaque choix
-s'applique aussitôt. Ton image est copiée dans le dossier de Decompii (`fond.jpg`) et ne part nulle part.
+**Réglages → Personnaliser** : thèmes (Nuit, Plage, Sous-bois, Arcade, Matin, ou les tiens avec **Enregistrer**, qui
+gardent aussi ton image et tes musiques de menu), clair, sombre ou comme Windows, huit couples de couleurs, fond (jaquette
+floutée, couleurs ou ta propre image), vagues, sons de l'interface (clochette, bulle, bois, rétro), taille des jaquettes,
+contenu de l'accueil, animation du boîtier. Chaque choix s'applique aussitôt. Ton image est copiée dans le dossier de
+Decompii (`fond.jpg`, `fonds/`) et ne part nulle part.
 
 ### Ton accueil, à ta façon
 
 L'accueil est une grille d'icônes qui défile de côté, comme sur une console portable : **−** et **+** (ou Début et Fin)
-passent de une à six rangées. Les widgets choisis sont en bandeau au-dessus.
+passent de une à six rangées. Chaque jeu 3DS a sa vraie icône, lue dans sa ROM ; à une ou deux rangées, c'est la boîte
+entière. Le bandeau du haut montre le jeu choisi (sur la Thor, l'écran du haut s'en charge), les widgets choisis à sa droite.
+**Réglages → Personnaliser → Grille** : icônes ou jaquettes, bandeau, raccourcis (consoles, Big Picture, ajouter un
+dossier) parmi les jeux.
 
-En mode édition (**Modifier**, ou R / Y à la manette), choisis une icône puis sa nouvelle case : n'importe laquelle, même
-vide ou plus loin. Posé sur un dossier, un jeu y entre. **Nouveau dossier** en crée un, que l'on nomme et colore ;
+En mode édition (**Modifier**, ou R / Y à la manette), choisis une icône puis sa nouvelle case, ou fais-la glisser à la
+souris ou au doigt : n'importe quelle case, même vide ou plus loin. Posé sur un dossier, un jeu y entre. **Nouveau dossier** en crée un, que l'on nomme et colore ;
 **Jeux et tuiles** choisit ce qui apparaît dans la grille. La croix (ou F / X) retire une icône ; un dossier défait rend
 ses jeux.
 
 **Réglages → Personnaliser → Disposition** revient à l'accueil en rubriques :
 
-**R** (Y à la manette), la tuile **Personnaliser l'accueil**, ou **Réglages → Personnaliser → Ranger**, ouvre le mode
+**R** (Y à la manette), ou **Réglages → Personnaliser → Ranger**, ouvre le mode
 édition. Les tuiles frémissent :
 
 - **déplacer** : prends une tuile avec Entrée ou en la faisant glisser, pose-la ailleurs ; Échap annule, puis termine ;

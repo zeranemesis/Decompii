@@ -698,3 +698,9 @@ Design gespeichert: {0}
 Designs
 Meine
 Licht
+Startbildschirm wie auf einer Konsole: ein seitlich scrollendes Symbolraster mit einer bis sechs Reihen, den echten Symbolen der 3DS-Spiele und einem Banner zum gewählten Spiel
+Bearbeitungsmodus: Symbole aufnehmen oder beliebig ziehen, Ordner anlegen, Spiele, Widgets und Verknüpfungen auswählen
+Designs: fünf mitgeliefert und eigene mit deinem Bild und deiner Musik; vier Klangsets für die Oberfläche
+Alles nach Wahl unter Einstellungen → Anpassen: Raster oder Bereiche, Symbole oder Cover, Banner, Verknüpfungen
+PlayStation- und Switch-Controller werden für Select + Start direkt gelesen, und das versteckte Decompii braucht nur halb so viel Prozessor
+Die 3DS-Engine arbeitet im Hintergrund: keine Kachel und kein Rundgang-Schritt mehr, der sie vorstellt

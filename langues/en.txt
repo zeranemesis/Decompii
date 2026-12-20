@@ -698,3 +698,9 @@ Theme saved: {0}
 Themes
 Mine
 Light
+Console-style home: an icon grid that scrolls sideways, one to six rows, with the 3DS games' real icons and a banner for the selected game
+Edit mode: pick up an icon or drag it anywhere, make folders, choose your games, widgets and shortcuts
+Themes: five built in, and your own with your picture and music; four sound sets for the interface
+All up to you in Settings → Customize: grid or sections, icons or box art, banner, shortcuts
+PlayStation and Switch controllers read directly for Select + Start, and hidden Decompii uses half as much processor
+The 3DS engine works behind the scenes: no more tile or tour step presenting it

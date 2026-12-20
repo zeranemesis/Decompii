@@ -698,3 +698,9 @@ Thema opgeslagen: {0}
 Thema's
 Van mij
 Licht
+Startscherm als op een console: een pictogrammenraster dat zijwaarts schuift, één tot zes rijen, met de echte pictogrammen van 3DS-games en een banner van de gekozen game
+Bewerkmodus: pak een pictogram op of sleep het waar je wilt, maak mappen, kies je games, widgets en snelkoppelingen
+Thema's: vijf ingebouwd, en je eigen met je afbeelding en muziek; vier geluidssets voor de interface
+Alles naar keuze in Instellingen → Aanpassen: raster of onderdelen, pictogrammen of hoesjes, banner, snelkoppelingen
+PlayStation- en Switch-controllers direct gelezen voor Select + Start, en verborgen Decompii gebruikt half zoveel processor
+De 3DS-engine werkt achter de schermen: geen tegel of rondleidingsstap meer die hem voorstelt

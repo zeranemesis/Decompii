@@ -181,8 +181,10 @@ impl App {
         self.ux.first = first;
         let banner = Rect::from_min_max(pos2(area.left() + 16.0, top), pos2(right, top + band));
         let shown = self.grid_focus.and_then(|i| list.get(i)).cloned().unwrap_or_default();
-        if self.cfg.style.grid_banner || right < area.right() - 16.0 {
-            if self.cfg.style.grid_banner {
+        // Sur une console à deux écrans, l'écran du haut montre déjà la bannière du jeu choisi, comme une 3DS.
+        let banner_here = self.cfg.style.grid_banner && self.upper.is_none();
+        if banner_here || right < area.right() - 16.0 {
+            if banner_here {
                 self.banner(ui, banner, &shown, &cells, games);
             }
             top += band + 16.0;

@@ -698,3 +698,9 @@ Thème enregistré : {0}
 Thèmes
 Les miens
 Lumière
+Accueil façon console : une grille d'icônes qui défile de côté, de une à six rangées, avec les vraies icônes des jeux 3DS et le bandeau du jeu choisi
+Mode édition : prends une icône ou fais-la glisser où tu veux, crée des dossiers, choisis tes jeux, tes widgets et tes raccourcis
+Thèmes : cinq fournis, et les tiens avec ton image et tes musiques ; quatre jeux de sons pour l'interface
+Tout au choix dans Réglages → Personnaliser : grille ou rubriques, icônes ou jaquettes, bandeau, raccourcis
+Manettes PlayStation et Switch lues directement pour Select + Start, et Decompii caché sollicite deux fois moins le processeur
+Le moteur 3DS travaille en coulisses : plus de tuile ni d'étape pour te le présenter

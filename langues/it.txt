@@ -698,3 +698,9 @@ Tema salvato: {0}
 Temi
 I miei
 Luce
+Home in stile console: una griglia di icone che scorre di lato, da una a sei righe, con le vere icone dei giochi 3DS e un banner del gioco scelto
+Modalità modifica: prendi un'icona o trascinala dove vuoi, crea cartelle, scegli giochi, widget e scorciatoie
+Temi: cinque inclusi e i tuoi con la tua immagine e la tua musica; quattro set di suoni per l'interfaccia
+Tutto a scelta in Impostazioni → Personalizza: griglia o sezioni, icone o copertine, banner, scorciatoie
+Controller PlayStation e Switch letti direttamente per Select + Start, e Decompii nascosto usa metà del processore
+Il motore 3DS lavora dietro le quinte: niente più riquadro né passo della visita per presentarlo

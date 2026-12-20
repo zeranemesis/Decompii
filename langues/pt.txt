@@ -698,3 +698,9 @@ Tema guardado: {0}
 Temas
 Os meus
 Luz
+Início ao estilo de consola: uma grelha de ícones que desliza para o lado, de uma a seis filas, com os ícones reais dos jogos 3DS e uma faixa do jogo escolhido
+Modo de edição: pega num ícone ou arrasta-o para onde quiseres, cria pastas, escolhe os teus jogos, widgets e atalhos
+Temas: cinco incluídos e os teus com a tua imagem e as tuas músicas; quatro conjuntos de sons para a interface
+Tudo à escolha em Definições → Personalizar: grelha ou secções, ícones ou capas, faixa, atalhos
+Comandos PlayStation e Switch lidos diretamente para Select + Start, e o Decompii escondido usa metade do processador
+O motor 3DS trabalha nos bastidores: já não há mosaico nem passo da visita a apresentá-lo
