@@ -11,6 +11,15 @@ use eframe::egui::{Align2, Color32, CornerRadius, Id, Rect, Sense, Shape, Stroke
 /// Le nom de la tuile qui ouvre le mode édition, aussi son identifiant (voir `action_tile`).
 pub const EDIT: &str = later!("Personnaliser l'accueil");
 
+/// À quoi la grille de jeux d'une page ajoute ou retire.
+#[derive(Clone, Copy)]
+enum Member {
+    Favourites,
+    Section(usize),
+    /// La grille de l'accueil : un jeu y est tant qu'il n'est pas retiré.
+    Home,
+}
+
 /// La clé de taille d'une tuile : « jeu:… » ou « widget:… », même dans une rubrique du joueur.
 fn size_key(key: &str) -> Option<&str> {
     let k = key.rsplit('|').next()?;
@@ -31,13 +40,14 @@ impl App {
         true
     }
 
-    fn part_name(&self, part: &str) -> String {
+    pub fn part_name(&self, part: &str) -> String {
         let [tiles, recents, favourites, widgets] = PARTS;
         match part {
             p if p == tiles => tr!("Consoles et raccourcis").into(),
             p if p == recents => tr!("Joués récemment").into(),
             p if p == favourites => tr!("Favoris").into(),
             p if p == widgets => tr!("Widgets").into(),
+            crate::grille::PICK => tr!("Jeux et tuiles de l'accueil").into(),
             _ => match self.cfg.style.sections.iter().find(|s| s.id == part) {
                 Some(s) if !s.name.trim().is_empty() => s.name.clone(),
                 _ => tr!("Nouvelle rubrique").into(),
@@ -83,7 +93,7 @@ impl App {
         self.save();
     }
 
-    fn remove_part(&mut self, part: &str) {
+    pub fn remove_part(&mut self, part: &str) {
         let [_, recents, favourites, widgets] = PARTS;
         let style = &mut self.cfg.style;
         match part {
@@ -130,7 +140,7 @@ impl App {
     }
 
     /// En mode édition, sur une tuile : la croix qui la retire et, pour un jeu ou un widget, sa taille.
-    pub fn badges(&mut self, ui: &Ui, rect: Rect, key: &str) {
+    pub fn badges(&mut self, ui: &Ui, rect: Rect, key: &str, sizable: bool) {
         let (p, pal) = (ui.painter().clone(), self.ux.pal);
         let close = Rect::from_center_size(rect.left_top() + vec2(8.0, 8.0), vec2(30.0, 30.0));
         let resp = ui.interact(close, Id::unique(("retirer", key)), Sense::CLICK);
@@ -142,7 +152,7 @@ impl App {
         if resp.clicked() {
             return self.unpin(key);
         }
-        let Some(k) = size_key(key) else { return };
+        let Some(k) = size_key(key).filter(|_| sizable) else { return };
         let now = self.cfg.style.sizes.get(k).copied().unwrap_or(1).min(2);
         let grow = Rect::from_center_size(rect.right_top() + vec2(-8.0, 8.0), vec2(30.0, 30.0));
         let resp = ui.interact(grow, Id::unique(("taille", key)), Sense::CLICK);
@@ -227,6 +237,10 @@ impl App {
             self.cfg.style.recent = true;
             self.save();
         }
+        if button(self, "grille", tr!("Grille d'icônes"), Kind::Plain, 190.0) {
+            self.cfg.style.classic = false;
+            self.toggle_arranging();
+        }
         let width = x - rect.left() - 30.0;
         text(&p, rect.left_center() + vec2(20.0, -10.0), Align2::LEFT_CENTER, tr!("Mode édition"), 19.0, true, pal.text, width);
         let hint = tr!("Prends une tuile pour la déplacer ; la croix la retire, les barres changent sa taille.");
@@ -296,6 +310,23 @@ impl App {
         }
 
         let look = self.cfg.style.looks.get(&part).cloned().unwrap_or_default();
+        if part == crate::grille::PICK {
+            let hidden: Vec<String> = self.cfg.style.hidden.iter().filter(|k| !k.starts_with("jeu:")).cloned().collect();
+            for (line, chunk) in hidden.chunks(5).enumerate() {
+                let (_, slot) = row(ui, if line == 0 { tr!("Retirées") } else { "" });
+                for (i, key) in chunk.iter().enumerate() {
+                    if self.ux.button(ui, slot(i), Id::unique(("remettre", key)), &format!("+ {}", self.tile_name(key)), Kind::Plain) {
+                        self.cfg.style.hidden.retain(|k| k != key);
+                    }
+                }
+            }
+            y = self.games_picker(ui, space, y, &part, Member::Home);
+            ui.allocate_space(vec2(1.0, y + 20.0 - space.top()));
+            if before != (self.cfg.style.clone(), self.cfg.favourites.clone()) {
+                self.save();
+            }
+            return;
+        }
         let (r, slot) = row(ui, tr!("Fond"));
         // Sans fond, puis les couleurs des thèmes en pastilles.
         for i in 0..=TINTS {
@@ -366,7 +397,7 @@ impl App {
                 }
             }
         } else if part == favourites || custom.is_some() {
-            y = self.games_picker(ui, space, y, &part, custom);
+            y = self.games_picker(ui, space, y, &part, custom.map_or(Member::Favourites, Member::Section));
         } else if part == recents {
             text(&p, pos2(space.left() + 4.0, y), Align2::LEFT_TOP, tr!("Les derniers jeux lancés viennent ici d'eux-mêmes."), 15.0, false, pal.muted, space.width());
             y += 30.0;
@@ -378,12 +409,13 @@ impl App {
     }
 
     /// Les jeux, un appui pour les mettre dans la rubrique ou les en retirer. Rend le bas de la grille.
-    fn games_picker(&mut self, ui: &Ui, space: Rect, mut y: f32, part: &str, custom: Option<usize>) -> f32 {
+    fn games_picker(&mut self, ui: &Ui, space: Rect, mut y: f32, part: &str, member: Member) -> f32 {
         let (pal, p) = (self.ux.pal, ui.painter().clone());
         let games = self.games.clone();
-        let has = |app: &App, key: &String| match custom {
-            Some(n) => app.cfg.style.sections[n].games.contains(key),
-            None => app.cfg.favourites.contains(key),
+        let has = |app: &App, key: &String| match member {
+            Member::Section(n) => app.cfg.style.sections[n].games.contains(key),
+            Member::Favourites => app.cfg.favourites.contains(key),
+            Member::Home => !app.cfg.style.hidden.contains(&format!("jeu:{key}")),
         };
         let chosen = games.iter().filter(|g| has(self, &g.key)).count();
         y += 8.0;
@@ -405,12 +437,17 @@ impl App {
             let on = has(self, &game.key);
             let resp = self.ux.hit(ui, r, Id::unique(("choix rubrique", part, &game.key)), &self.called(game));
             if resp.clicked() {
-                match custom {
-                    Some(n) => {
+                match member {
+                    Member::Section(n) => {
                         let list = &mut self.cfg.style.sections[n].games;
                         if on { list.retain(|k| *k != game.key) } else { list.push(game.key.clone()) }
                     }
-                    None => self.toggle_favourite(&game.key),
+                    Member::Favourites => self.toggle_favourite(&game.key),
+                    Member::Home => {
+                        let key = format!("jeu:{}", game.key);
+                        let hidden = &mut self.cfg.style.hidden;
+                        if on { hidden.push(key) } else { hidden.retain(|k| *k != key) }
+                    }
                 }
             }
             if !ui.is_rect_visible(r.expand(30.0)) {

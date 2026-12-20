@@ -669,3 +669,11 @@ Les derniers jeux lancés viennent ici d'eux-mêmes.
 Jeux de la rubrique  ·  {0} sur {1}
 Appuie sur un jeu pour l'ajouter ; encore une fois pour le retirer.
 Édition  ·  {0}
+Case libre
+Nouveau dossier
+Choisis une icône, puis sa nouvelle case ; sur un dossier, un jeu y entre.
+Jeux et tuiles
+Jeux et tuiles de l'accueil
+Disposition
+Grille d'icônes
+Rubriques

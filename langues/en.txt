@@ -669,3 +669,11 @@ The last games you launched show up here by themselves.
 Games in this section  ·  {0} of {1}
 Press a game to add it; press again to remove it.
 Editing  ·  {0}
+Empty slot
+New folder
+Pick an icon, then its new slot; dropped on a folder, a game goes inside.
+Games and tiles
+Home games and tiles
+Layout
+Icon grid
+Sections

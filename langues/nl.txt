@@ -669,3 +669,11 @@ De laatst gestarte games verschijnen hier vanzelf.
 Games in dit onderdeel  ·  {0} van {1}
 Druk op een game om hem toe te voegen; nog eens om hem te verwijderen.
 Bewerken  ·  {0}
+Leeg vak
+Nieuwe map
+Kies een pictogram en dan het nieuwe vak; op een map gaat de game erin.
+Games en tegels
+Games en tegels van het startscherm
+Indeling
+Pictogrammenraster
+Onderdelen

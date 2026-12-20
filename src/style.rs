@@ -60,6 +60,12 @@ pub struct Style {
     pub looks: std::collections::BTreeMap<String, Look>,
     /// Les tuiles de l'accueil retirées par le joueur, par leur clé de rangement.
     pub hidden: Vec<String>,
+    /// L'accueil en rubriques, au lieu de la grille d'icônes (voir `grille.rs`).
+    pub classic: bool,
+    /// Les cases de la grille, colonne après colonne ; une chaîne vide est une case libre.
+    pub grid: Vec<String>,
+    /// Rangées d'icônes, de 1 (grandes) à 6 (petites).
+    pub rows: u8,
 }
 
 /// Une rubrique de l'accueil faite par le joueur.
@@ -116,7 +122,7 @@ pub fn read_art(dest: &Path) -> Option<ColorImage> {
 
 impl Default for Style {
     fn default() -> Style {
-        Style { follow: false, colors: 0, back: Back::Cover, waves: true, covers: 6, consoles: true, big_picture: true, recent: true, favourites: true, order: vec![], case: true, sounds: true, music: true, widgets: vec![], sections: vec![], sizes: Default::default(), looks: Default::default(), hidden: vec![] }
+        Style { follow: false, colors: 0, back: Back::Cover, waves: true, covers: 6, consoles: true, big_picture: true, recent: true, favourites: true, order: vec![], case: true, sounds: true, music: true, widgets: vec![], sections: vec![], sizes: Default::default(), looks: Default::default(), hidden: vec![], classic: false, grid: vec![], rows: 3 }
     }
 }
 
@@ -274,6 +280,13 @@ impl App {
         for (i, (name, covers)) in [(tr!("Petites"), 8), (tr!("Moyennes"), 6), (tr!("Grandes"), 5)].into_iter().enumerate() {
             if self.ux.button(ui, slot(at, i), Id::unique(("taille", i)), name, kind(self.cfg.style.covers == covers)) {
                 self.cfg.style.covers = covers;
+            }
+        }
+
+        let at = row(ui, tr!("Disposition"));
+        for (i, (name, classic)) in [(tr!("Grille d'icônes"), false), (tr!("Rubriques"), true)].into_iter().enumerate() {
+            if self.ux.button(ui, slot(at, i), Id::unique(("disposition", i)), name, kind(self.cfg.style.classic == classic)) {
+                self.cfg.style.classic = classic;
             }
         }
 

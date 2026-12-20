@@ -91,6 +91,7 @@ impl App {
 
     pub fn toggle_arranging(&mut self) {
         if self.arranging.take().is_some() {
+            self.grid_held = None;
             self.save();
         } else {
             self.arranging = Some(Arranging::default());
@@ -99,6 +100,10 @@ impl App {
 
     /// Échap : repose la tuile là où elle était ; sans tuile en main, termine.
     pub fn leave_arranging(&mut self) {
+        // Dans la grille : Échap repose d'abord l'icône tenue.
+        if self.grid_held.take().is_some() {
+            return;
+        }
         match self.arranging.as_mut().and_then(|m| m.held.take()) {
             Some(held) => {
                 (self.cfg.style.order, self.cfg.sort) = held.before;

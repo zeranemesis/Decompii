@@ -669,3 +669,11 @@ Los últimos juegos iniciados aparecen aquí solos.
 Juegos de la sección  ·  {0} de {1}
 Pulsa un juego para añadirlo; otra vez para quitarlo.
 Edición  ·  {0}
+Casilla libre
+Nueva carpeta
+Elige un icono y luego su nueva casilla; sobre una carpeta, el juego entra en ella.
+Juegos y casillas
+Juegos y casillas del inicio
+Disposición
+Cuadrícula de iconos
+Secciones

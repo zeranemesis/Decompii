@@ -669,3 +669,11 @@ Os últimos jogos abertos aparecem aqui sozinhos.
 Jogos da secção  ·  {0} de {1}
 Carrega num jogo para o adicionar; outra vez para o retirar.
 Edição  ·  {0}
+Espaço livre
+Nova pasta
+Escolhe um ícone e depois o novo espaço; numa pasta, o jogo entra nela.
+Jogos e mosaicos
+Jogos e mosaicos do início
+Disposição
+Grelha de ícones
+Secções

@@ -47,6 +47,8 @@ pub enum Cell {
     Fill(String),
     /// En haut, en mode édition : Terminer, Nouvelle rubrique.
     EditBar,
+    /// Un dossier de la grille : le rang de la rubrique du joueur (voir `grille.rs`).
+    Folder(usize),
     /// Titre de la liste, tri et recherche ; puis le premier jeu trouvé.
     Tools(String, Option<Id>),
 }
@@ -79,7 +81,7 @@ pub fn record(secs: u64, done: u32, total: u32) -> String {
     if total > 0 { tr!("{0}  ·  {1}/{2} succès", time, done, total) } else { time }
 }
 
-fn consoles(games: &[Game]) -> impl Iterator<Item = Cell> {
+pub fn consoles(games: &[Game]) -> impl Iterator<Item = Cell> {
     let count = |e: &Engine| games.iter().filter(|g| g.engine.id == e.id).count();
     ENGINES.iter().chain([&STEAM]).map(move |e| (e, count(e))).filter(|(_, n)| *n > 0).map(|(e, n)| Cell::Console(e, n))
 }
@@ -108,6 +110,7 @@ impl App {
         let games = self.games.clone();
         match self.tab {
             Tab::Home if self.home_editing.is_some() => scroll(ui, area, "rubrique", |ui, space| self.part_editor(ui, space)),
+            Tab::Home if !self.cfg.style.classic && !games.is_empty() => self.home_grid(ui, area, &games),
             Tab::Home => self.grid(ui, area, "accueil", &games, self.home_cells(&games)),
             Tab::Games => {
                 let console = self.console;
@@ -394,7 +397,7 @@ impl App {
                         self.ux.follow();
                     }
                     if editing {
-                        self.badges(ui, rect, &key);
+                        self.badges(ui, rect, &key, true);
                     }
                     seen.push(Seen { group, key, rect: goal, id, clicked, focus });
                 }
@@ -436,7 +439,7 @@ impl App {
         });
     }
 
-    fn cell(&mut self, ui: &mut Ui, rect: Rect, games: &[Game], cell: Cell, parts: &[String]) {
+    pub fn cell(&mut self, ui: &mut Ui, rect: Rect, games: &[Game], cell: Cell, parts: &[String]) {
         match cell {
             Cell::Game(i) => self.game_tile(ui, rect, &games[i], "jeu"),
             Cell::Liked(i) => self.game_tile(ui, rect, &games[i], "favori"),
@@ -448,6 +451,7 @@ impl App {
             Cell::Pinned(i, _, part) => self.game_tile(ui, rect, &games[i], &part),
             Cell::Fill(part) => self.fill_tile(ui, rect, &part),
             Cell::EditBar => self.edit_bar(ui, rect),
+            Cell::Folder(_) => {}
             Cell::Resume(i) => self.resume_tile(ui, rect, &games[i]),
             Cell::Widget(id) => self.widget_tile(ui, rect, games, id),
             Cell::Title(title) => {

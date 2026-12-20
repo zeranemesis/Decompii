@@ -45,6 +45,7 @@ mod tray;
 mod ui;
 mod updating;
 mod widgets;
+mod grille;
 mod guide;
 mod home;
 mod notes;
@@ -321,6 +322,16 @@ struct App {
     /// Les images de fond des rubriques, et celle pour qui une image est en train d'être choisie.
     part_art: HashMap<String, egui::TextureHandle>,
     art_for: Option<String>,
+    /// La grille de l'accueil : où elle est, où elle va, l'icône tenue, le dossier ouvert (voir `grille.rs`).
+    grid_x: f32,
+    grid_goal: f32,
+    grid_held: Option<String>,
+    folder_open: Option<String>,
+    /// La case du curseur, et la vue à replacer d'un coup après un zoom pour qu'il la garde.
+    grid_focus: Option<usize>,
+    grid_snap: bool,
+    /// L'icône qui doit reprendre le curseur une fois posée.
+    grid_follow: Option<String>,
     /// L'écran « Dossiers du disque », et le déplacement en cours.
     placing: bool,
     /// L'écran « Manette ».
@@ -464,6 +475,13 @@ impl App {
             home_editing: None,
             part_art: HashMap::new(),
             art_for: None,
+            grid_x: 0.0,
+            grid_goal: 0.0,
+            grid_held: None,
+            folder_open: None,
+            grid_focus: None,
+            grid_snap: false,
+            grid_follow: None,
             placing: false,
             mapping: false,
             moving: None,
@@ -1335,7 +1353,7 @@ impl App {
             } else {
                 self.ux.refocus = Some(Id::unique(("jeu", &page.game.key)));
             }
-        } else if self.close_home_edit() || self.close_quick() || std::mem::take(&mut self.pad.testing) || self.close_album() || self.close_chat() || self.close_style() || self.close_places() || self.close_news() || self.close_notes() {
+        } else if self.close_home_edit() || self.close_folder() || self.close_quick() || std::mem::take(&mut self.pad.testing) || self.close_album() || self.close_chat() || self.close_style() || self.close_places() || self.close_news() || self.close_notes() {
         } else if self.tab == Tab::Games && !self.search.is_empty() {
             self.search.clear();
         } else if let Some(console) = self.console.take() {

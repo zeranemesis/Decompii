@@ -669,3 +669,11 @@ Die zuletzt gestarteten Spiele erscheinen hier von selbst.
 Spiele im Bereich  ·  {0} von {1}
 Drücke auf ein Spiel, um es hinzuzufügen; noch einmal, um es zu entfernen.
 Bearbeiten  ·  {0}
+Freies Feld
+Neuer Ordner
+Wähle ein Symbol, dann sein neues Feld; auf einem Ordner landet ein Spiel darin.
+Spiele und Kacheln
+Spiele und Kacheln des Startbildschirms
+Anordnung
+Symbolraster
+Bereiche

@@ -68,12 +68,30 @@ les a. Une traduction à corriger : `langues/<code>.txt`, une ligne par texte, d
 couleurs ou ta propre image), vagues, taille des jaquettes, contenu de l'accueil, animation du boîtier et sons. Chaque choix
 s'applique aussitôt. Ton image est copiée dans le dossier de Decompii (`fond.jpg`) et ne part nulle part.
 
-### Ranger les tuiles
+### Ton accueil, à ta façon
 
-**R** (Y à la manette), ou **Réglages → Personnaliser → Ranger**, ouvre le mode rangement sur l'accueil et dans Mes jeux. Prends
-une tuile avec Entrée ou en la faisant glisser, déplace-la, pose-la ; Échap annule, puis termine. Les rubriques de l'accueil
-montent et descendent avec leur bouton. « Joués récemment » suit tes parties et ne se range pas. Dans Mes jeux, ton ordre
-devient le tri « mon rangement », que Big Picture reprend.
+L'accueil est une grille d'icônes qui défile de côté, comme sur une console portable : **−** et **+** (ou Début et Fin)
+passent de une à six rangées. Les widgets choisis sont en bandeau au-dessus.
+
+En mode édition (**Modifier**, ou R / Y à la manette), choisis une icône puis sa nouvelle case : n'importe laquelle, même
+vide ou plus loin. Posé sur un dossier, un jeu y entre. **Nouveau dossier** en crée un, que l'on nomme et colore ;
+**Jeux et tuiles** choisit ce qui apparaît dans la grille. La croix (ou F / X) retire une icône ; un dossier défait rend
+ses jeux.
+
+**Réglages → Personnaliser → Disposition** revient à l'accueil en rubriques :
+
+**R** (Y à la manette), la tuile **Personnaliser l'accueil**, ou **Réglages → Personnaliser → Ranger**, ouvre le mode
+édition. Les tuiles frémissent :
+
+- **déplacer** : prends une tuile avec Entrée ou en la faisant glisser, pose-la ailleurs ; Échap annule, puis termine ;
+- **retirer** : la croix sur la tuile, ou F (X à la manette) ;
+- **taille** : les barres sur un jeu ou un widget, ou T (Start à la manette) : petit, moyen, grand ;
+- **ajouter** : la tuile + au bout de chaque rubrique ouvre sa page, où l'on coche les jeux ou les widgets à montrer ;
+- **Nouvelle rubrique** : une rubrique à toi, nommée, avec les jeux que tu veux.
+
+Chaque rubrique a son bouton **Modifier** : nom, fond (une couleur ou ta propre image, copiée dans `fonds/`), titre affiché
+ou masqué. Les rubriques montent et descendent avec leur bouton. « Joués récemment » suit tes parties. Dans Mes jeux, ton
+ordre devient le tri « mon rangement », que Big Picture reprend.
 
 ### Mettre les gros dossiers ailleurs
 

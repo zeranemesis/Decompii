@@ -669,3 +669,11 @@ Gli ultimi giochi avviati compaiono qui da soli.
 Giochi della sezione  ·  {0} su {1}
 Premi un gioco per aggiungerlo; di nuovo per toglierlo.
 Modifica  ·  {0}
+Casella libera
+Nuova cartella
+Scegli un'icona, poi la nuova casella; su una cartella, il gioco ci entra.
+Giochi e riquadri
+Giochi e riquadri della home
+Disposizione
+Griglia di icone
+Sezioni
