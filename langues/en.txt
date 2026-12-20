@@ -611,3 +611,35 @@ Left
 Right
 Android: Decompii now updates itself from GitHub as soon as no game is open; Android asks for your OK the first time
 Button test in Settings → Controller: your controller drawn by brand, every button, stick and trigger lights up
+Decompii {0} crashed on startup: the previous version is back
+Where to put the copy of your saves
+A copy of saves made by Decompii
+saves not copied, update cancelled: {0}
+no saves to copy
+Choose where to put the copy
+Saves copied to {0}
+{0} save files put back in place
+Saves: {0}
+Battery
+Hold Select + Start: this menu, from anywhere
+The game window can't be found
+Quit the game
+Sleep
+Shut down the PC
+Couldn't do it: {0}
+this file isn't a copy of saves
+no saves in this file
+Game saves
+Copied before every engine update. Export them to pick them up on another device.
+Export
+Bring back saves
+A copy exported by Decompii; the ones here are copied before being replaced.
+Import
+Console mode
+When the PC starts, Decompii opens full screen. Hold Select + Start: quick menu and sleep.
+Console mode on PC: Decompii opens full screen at startup; hold Select + Start for a quick menu (resume, quit the game, sleep, shut down)
+Game saves are copied before every engine update, and can be exported or imported in Settings to move between devices
+If a new Decompii version crashes on startup on PC, the previous one comes back by itself
+Faster: the game list shows right away, a selected game is prepared before you launch it, covers and the Mii arrive sooner
+Smoother Mii creation: it changes almost instantly, with a fade
+Thor: touching the screen no longer makes the selection jump

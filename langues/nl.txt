@@ -611,3 +611,35 @@ Links
 Rechts
 Android: Decompii werkt zichzelf bij via GitHub zodra er geen game open is; de eerste keer vraagt Android om toestemming
 Knoppentest bij Instellingen → Controller: je controller getekend naar merk, elke knop, stick en trigger licht op
+Decompii {0} crashte bij het starten: de vorige versie is terug
+Waar de kopie van je opslagbestanden komt
+Een kopie van opslagbestanden gemaakt door Decompii
+opslagbestanden niet gekopieerd, update geannuleerd: {0}
+geen opslagbestanden om te kopiëren
+Kies waar de kopie komt
+Opslagbestanden gekopieerd naar {0}
+{0} opslagbestanden teruggezet
+Opslagbestanden: {0}
+Batterij
+Houd Select + Start ingedrukt: dit menu, overal
+Het gamevenster is niet te vinden
+Game afsluiten
+Slaapstand
+Pc afsluiten
+Niet gelukt: {0}
+dit bestand is geen kopie van opslagbestanden
+geen opslagbestanden in dit bestand
+Game-opslagbestanden
+Gekopieerd vóór elke engine-update. Exporteer ze om verder te gaan op een ander apparaat.
+Exporteren
+Opslagbestanden terugzetten
+Een kopie geëxporteerd door Decompii; die van hier worden eerst gekopieerd.
+Importeren
+Consolemodus
+Bij het opstarten van de pc opent Decompii schermvullend. Houd Select + Start ingedrukt: snelmenu en slaapstand.
+Consolemodus op pc: Decompii opent schermvullend bij het opstarten; houd Select + Start ingedrukt voor een snelmenu (hervatten, game afsluiten, slaapstand, uitschakelen)
+Opslagbestanden worden vóór elke engine-update gekopieerd en kunnen in Instellingen geëxporteerd of geïmporteerd worden om van apparaat te wisselen
+Crasht een nieuwe Decompii-versie bij het starten op pc, dan komt de vorige vanzelf terug
+Sneller: de gamelijst verschijnt meteen, een geselecteerde game wordt vóór het starten voorbereid, hoezen en de Mii komen sneller
+Vloeiender Mii maken: hij verandert bijna meteen, met een overgang
+Thor: het scherm aanraken laat de selectie niet meer verspringen

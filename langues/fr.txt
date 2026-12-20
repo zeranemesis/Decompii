@@ -611,3 +611,35 @@ Gauche
 Droite
 Android : Decompii se met à jour tout seul depuis GitHub, dès qu'aucun jeu n'est ouvert ; Android demande ton accord la première fois
 Test des boutons dans Réglages → Manette : ta manette dessinée selon sa marque, chaque bouton, stick et gâchette s'allume
+Decompii {0} plantait au démarrage : la version d'avant est revenue
+Où ranger la copie de tes sauvegardes
+Une copie de sauvegardes faite par Decompii
+sauvegardes non copiées, mise à jour annulée : {0}
+aucune sauvegarde à copier
+Choisis où ranger la copie
+Sauvegardes copiées dans {0}
+{0} fichiers de sauvegarde remis à leur place
+Sauvegardes : {0}
+Batterie
+Select + Start, tenus : ce menu, de partout
+La fenêtre du jeu est introuvable
+Quitter le jeu
+Veille
+Éteindre le PC
+Impossible : {0}
+ce fichier n'est pas une copie de sauvegardes
+aucune sauvegarde dans ce fichier
+Sauvegardes de jeu
+Copiées avant chaque mise à jour d'un moteur. Exporte-les pour les reprendre sur un autre appareil.
+Exporter
+Reprendre des sauvegardes
+Une copie exportée par Decompii ; celles d'ici sont copiées avant d'être remplacées.
+Importer
+Mode console
+À l'allumage du PC, Decompii s'ouvre en plein écran. Select + Start, tenus : menu rapide et veille.
+Mode console sur PC : Decompii s'ouvre en plein écran à l'allumage ; Select + Start tenus ouvrent un menu rapide (reprendre, quitter le jeu, veille, éteindre)
+Sauvegardes de jeu copiées avant chaque mise à jour d'un moteur, et à exporter ou importer dans Réglages pour passer d'un appareil à l'autre
+Si une nouvelle version de Decompii plante au démarrage sur PC, la précédente revient d'elle-même
+Plus rapide : la liste des jeux s'affiche dès l'ouverture, un jeu sélectionné est préparé avant son lancement, les jaquettes et le Mii arrivent plus vite
+Création du Mii plus fluide : il change presque aussitôt, en fondu
+Thor : toucher l'écran ne fait plus sauter la sélection

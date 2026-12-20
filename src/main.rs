@@ -31,6 +31,7 @@ mod pad;
 #[cfg(not(target_os = "android"))]
 mod padview;
 mod places;
+mod saves;
 mod screens;
 mod sheet;
 mod sounds;
@@ -48,6 +49,8 @@ mod guide;
 mod notes;
 #[cfg(windows)]
 mod install;
+#[cfg(windows)]
+mod quick;
 #[cfg(windows)]
 mod window;
 
@@ -115,6 +118,10 @@ enum Pick {
     Place(usize, &'static str),
     Backdrop,
     Mii,
+    /// Où ranger la copie des sauvegardes.
+    SavesOut,
+    /// Une copie de sauvegardes à remettre.
+    SavesIn,
 }
 
 enum Event {
@@ -123,6 +130,9 @@ enum Event {
     Forget(String),
     Missing(&'static str, Vec<&'static str>),
     Open,
+    /// Select + Start tenus sur une manette : Decompii revient, avec son menu rapide.
+    #[cfg(windows)]
+    Chord,
     /// La langue du téléphone a changé.
     #[cfg(target_os = "android")]
     Language,
@@ -147,6 +157,8 @@ enum Event {
     /// Où en est la mise à jour de Decompii lui-même.
     Updated(updating::State),
     Installed(&'static str, Result<engines::Installed, String>),
+    /// Ce qu'une copie ou un retour de sauvegardes a donné, à dire au joueur.
+    Saves(Result<String, String>),
     Progress(Progress),
     /// Noms des fonctions du jeu, pris avant sa première compilation.
     Named { key: String, done: Result<(), String> },
@@ -279,6 +291,9 @@ struct App {
     sounded: Instant,
     /// Où étaient l'onglet et le curseur à l'image d'avant.
     heard: (Tab, Option<Id>),
+    /// La tuile sous le curseur et depuis quand ; les jeux déjà préparés pour un lancement rapide.
+    warming: (Option<Id>, Instant),
+    warmed: std::collections::HashSet<String>,
     toasts: Vec<Notice>,
     /// La réponse en train d'être écrite dans une annonce.
     quick: Option<(EndpointId, String)>,
@@ -332,6 +347,9 @@ struct App {
     shown: [String; 4],
     /// Les batteries de l'appareil et des manettes, relues de temps en temps ; celles déjà signalées presque vides.
     charges: Vec<battery::Charge>,
+    /// Le menu rapide est ouvert : reprendre ou quitter le jeu, mettre le PC en veille.
+    #[cfg(windows)]
+    quick_menu: bool,
     charged: Option<Instant>,
     warned: std::collections::HashSet<String>,
     /// Dernière fois que quelque chose a bougé à l'écran.
@@ -421,6 +439,8 @@ impl App {
             cue: None,
             sounded: Instant::now(),
             heard: (Tab::Home, None),
+            warming: (None, Instant::now()),
+            warmed: Default::default(),
             toasts: vec![],
             news: vec![],
             notes_open: false,
@@ -453,6 +473,8 @@ impl App {
             #[cfg(target_os = "android")]
             shown: Default::default(),
             charges: vec![],
+            #[cfg(windows)]
+            quick_menu: false,
             charged: None,
             warned: Default::default(),
             update: updating::State::Looking,
@@ -472,6 +494,7 @@ impl App {
             rx,
             social,
         };
+        app.games = Arc::new(library::kept_list(&app.dir));
         app.rescan();
         app.load_backdrop();
         app.go_online();
@@ -479,6 +502,9 @@ impl App {
         app.follow_updates();
         app.tray = tray::Tray::new(&app.dir, app.remote());
         app.greet_version();
+        if let Some(version) = std::env::args().skip_while(|a| a != updating::BACK).nth(1) {
+            app.toast(tr!("Decompii {0} plantait au démarrage : la version d'avant est revenue", version));
+        }
         if !app.cfg.welcomed {
             app.tour = Some(guide::Tour::new());
         }
@@ -579,6 +605,8 @@ impl App {
             Pick::Place(_, name) => Box::pin(dialog.set_title(name).pick_folder()),
             Pick::Backdrop => Box::pin(dialog.set_title(tr!("Ton image de fond")).add_filter(tr!("Images"), &["png", "jpg", "jpeg", "webp"]).pick_file()),
             Pick::Mii => Box::pin(dialog.set_title(tr!("Un Mii de ta 3DS, ou son CFL_DB.dat")).pick_file()),
+            Pick::SavesOut => Box::pin(dialog.set_title(tr!("Où ranger la copie de tes sauvegardes")).set_file_name("sauvegardes-decompii.zip").add_filter("zip", &["zip"]).save_file()),
+            Pick::SavesIn => Box::pin(dialog.set_title(tr!("Une copie de sauvegardes faite par Decompii")).add_filter("zip", &["zip"]).pick_file()),
         };
         self.background(async move { found.await.map(|f| Event::Picked(what, f.into())) });
     }
@@ -775,11 +803,13 @@ impl App {
         if cfg!(debug_assertions) || cfg!(not(any(windows, target_os = "android"))) {
             return; // un programme en cours d'écriture ne se remplace pas, et les paquets sont pour Windows et Android
         }
-        updating::clean();
         #[cfg(target_os = "android")]
         updating::clean_apk(&self.dir);
         let (http, dir, send) = (self.http.clone(), self.dir.clone(), self.remote());
         self.rt.spawn(async move {
+            // Trente secondes sans planter : la nouvelle version est bonne (voir `updating::roll_back`).
+            tokio::time::sleep(Duration::from_secs(30)).await;
+            updating::clean();
             loop {
                 let state = updating::update(&http, &dir).await;
                 let done = matches!(state, updating::State::Ready(_));
@@ -813,13 +843,50 @@ impl App {
         if self.installs.insert(engine.id, 0.0).is_some() {
             return;
         }
-        let (http, root, tx, ctx) = (self.http.clone(), self.dir.join("moteurs"), self.tx.clone(), self.ctx.clone());
+        let (http, root, tx, ctx, dir) = (self.http.clone(), self.dir.join("moteurs"), self.tx.clone(), self.ctx.clone(), self.dir.clone());
         self.background(async move {
+            // Une nouvelle version du moteur pourrait mal relire les sauvegardes : une copie d'abord.
+            let why = format!("avant-{}-{}", engine.id, release.tag);
+            if let Ok(Err(e)) = tokio::task::spawn_blocking(move || saves::backup(&dir, &why)).await {
+                return Some(Event::Installed(engine.id, Err(tr!("sauvegardes non copiées, mise à jour annulée : {0}", e))));
+            }
             let progress = move |p| {
                 let _ = tx.send(Event::Downloaded(engine.id, p));
                 ctx.request_repaint();
             };
             Some(Event::Installed(engine.id, engines::install(&http, engine, &release, &root, progress).await))
+        });
+    }
+
+    /// Sans chemin : demande où ranger la copie (Android le demande après l'avoir faite).
+    pub fn export_saves(&mut self, to: Option<PathBuf>) {
+        #[cfg(not(target_os = "android"))]
+        let Some(to) = to else { return self.pick(Pick::SavesOut) };
+        let dir = self.dir.clone();
+        self.background(async move {
+            let work = move || -> Result<String, String> {
+                let archive = saves::backup(&dir, "export").map_err(|e| e.to_string())?.ok_or_else(|| tr!("aucune sauvegarde à copier").to_string())?;
+                #[cfg(target_os = "android")]
+                {
+                    let _ = to;
+                    android::call("exporter", &[&archive.to_string_lossy()]);
+                    Ok(tr!("Choisis où ranger la copie").into())
+                }
+                #[cfg(not(target_os = "android"))]
+                std::fs::copy(&archive, &to).map(|_| tr!("Sauvegardes copiées dans {0}", to.display())).map_err(|e| e.to_string())
+            };
+            Some(Event::Saves(tokio::task::spawn_blocking(work).await.unwrap_or_else(|e| Err(e.to_string()))))
+        });
+    }
+
+    fn import_saves(&mut self, from: PathBuf) {
+        if self.running.is_some() {
+            return self.toast(tr!("Ferme d'abord le jeu en cours"));
+        }
+        let dir = self.dir.clone();
+        self.background(async move {
+            let work = move || saves::restore(&dir, &from).map(|n| tr!("{0} fichiers de sauvegarde remis à leur place", n));
+            Some(Event::Saves(tokio::task::spawn_blocking(work).await.unwrap_or_else(|e| Err(e.to_string()))))
         });
     }
 
@@ -990,7 +1057,10 @@ impl App {
                     Pick::Place(i, _) => self.change_place(i, Some(path)),
                     Pick::Backdrop => self.take_backdrop(path),
                     Pick::Mii => self.import_mii(&path),
+                    Pick::SavesOut => self.export_saves(Some(path)),
+                    Pick::SavesIn => self.import_saves(path),
                 },
+                Event::Saves(said) => self.toast(said.unwrap_or_else(|e| tr!("Sauvegardes : {0}", e))),
                 Event::Forget(key) => {
                     self.about.remove(&key);
                     if matches!(self.covers.get(&key), Some(None)) {
@@ -1015,6 +1085,12 @@ impl App {
                     self.call(text, from);
                 }
                 Event::Open => self.reveal(),
+                #[cfg(windows)]
+                Event::Chord => {
+                    self.reveal();
+                    self.quick_menu = true;
+                    self.ux.refocus = None;
+                }
                 #[cfg(target_os = "android")]
                 Event::Language => {
                     fonts(&self.ctx);
@@ -1040,6 +1116,7 @@ impl App {
                 }
                 Event::Quit => self.leave(),
                 Event::Scanned(games) => {
+                    library::keep_list(&self.dir, &games);
                     self.games = Arc::new(games);
                     self.tell_friends();
                     self.measure();
@@ -1187,6 +1264,29 @@ impl App {
         self.ctx.memory_mut(|m| m.focused().map(|id| m.surrender_focus(id)));
     }
 
+    #[cfg(not(windows))]
+    fn close_quick(&mut self) -> bool {
+        false
+    }
+
+    /// Un jeu reste sélectionné un instant : ses fichiers sont lus d'avance, et le disque n'aura plus à les chercher au lancement.
+    fn warm_focused(&mut self) {
+        let focus = self.ux.last;
+        if focus != self.warming.0 {
+            self.warming = (focus, Instant::now());
+            return;
+        }
+        if focus.is_none() || self.running.is_some() || self.warming.1.elapsed() < Duration::from_millis(400) {
+            return;
+        }
+        self.warming.0 = None; // une fois par arrêt sur la tuile
+        let Some(game) = self.games.iter().find(|g| focus == Some(Id::unique(("jeu", &g.key)))).cloned() else { return };
+        if game.engine.is_steam() || !self.warmed.insert(game.key.clone()) {
+            return;
+        }
+        self.rt.spawn_blocking(move || engines::warm(&game));
+    }
+
     fn star_tile(&self) -> Option<Id> {
         #[cfg(target_os = "android")]
         return self.star.as_ref().filter(|key| self.games.iter().any(|g| g.key == **key)).map(|key| Id::unique(("jeu", key)));
@@ -1203,7 +1303,7 @@ impl App {
             } else {
                 self.ux.refocus = Some(Id::unique(("jeu", &page.game.key)));
             }
-        } else if std::mem::take(&mut self.pad.testing) || self.close_album() || self.close_chat() || self.close_style() || self.close_places() || self.close_news() || self.close_notes() {
+        } else if self.close_quick() || std::mem::take(&mut self.pad.testing) || self.close_album() || self.close_chat() || self.close_style() || self.close_places() || self.close_news() || self.close_notes() {
         } else if self.tab == Tab::Games && !self.search.is_empty() {
             self.search.clear();
         } else if let Some(console) = self.console.take() {
@@ -1703,6 +1803,8 @@ impl App {
         }
         self.show_sheet(&ctx);
         self.ask_to_leave(&ctx);
+        #[cfg(windows)]
+        self.show_quick(&ctx);
         if self.tour.is_none() {
             self.show_notes(&ctx);
         }
@@ -1838,6 +1940,7 @@ impl eframe::App for App {
     fn logic(&mut self, ctx: &Context, _: &mut eframe::Frame) {
         self.receive();
         self.keep_playing();
+        self.warm_focused();
         // Android : la nouvelle version s'installe d'elle-même, jamais pendant une partie (l'installation ferme l'appli).
         #[cfg(target_os = "android")]
         if matches!(self.update, updating::State::Ready(_)) && !self.apk_asked && self.running.is_none() {
@@ -1957,6 +2060,8 @@ impl eframe::App for App {
         self.tour_overlay(ui, screen);
         self.show_sheet(&ctx);
         self.ask_to_leave(&ctx);
+        #[cfg(windows)]
+        self.show_quick(&ctx);
         if self.tour.is_none() {
             self.show_notes(&ctx);
         }
@@ -2094,6 +2199,13 @@ fn main() -> eframe::Result {
         tray::wait_for(pid);
     }
     #[cfg(windows)]
+    if let Ok(exe) = std::env::current_exe()
+        && updating::roll_back(&exe, updating::VERSION)
+    {
+        let _ = std::process::Command::new(exe).args([updating::BACK, updating::VERSION]).spawn();
+        return Ok(());
+    }
+    #[cfg(windows)]
     let Some(signal) = tray::only_one(&dir) else { return Ok(()) };
     let icon = egui::IconData { rgba: tray::logo(128), width: 128, height: 128 };
     let options = eframe::NativeOptions {
@@ -2114,6 +2226,10 @@ fn main() -> eframe::Result {
                 // SAFETY: eframe vient de rendre le contexte de la fenêtre actif dans ce fil, et les noms finissent par zéro.
                 app.camera = covers::Camera::new(|| unsafe { eframe::glow::Context::from_loader_function_cstr(|name| get(name)) });
             }
+            // Un PC console : ouvert en grand dès l'allumage.
+            let console = hidden && app.cfg.console;
+            app.cfg.big_picture |= console;
+            let hidden = hidden && !console;
             app.hidden = hidden;
             if hidden {
                 // eframe montre la fenêtre après sa première image, quoi que dise `with_visible`.
@@ -2123,10 +2239,16 @@ fn main() -> eframe::Result {
             {
                 let wake = app.remote();
                 tray::wait_for_others(signal, move || wake(Event::Open));
+                let wake = app.remote();
+                pad::watch_chord(move || wake(Event::Chord));
             }
             Ok(Box::new(app))
         }),
     );
+    #[cfg(windows)]
+    if result.is_ok() {
+        updating::closed_cleanly();
+    }
     #[cfg(not(target_os = "android"))]
     if let Err(e) = &result {
         // Sans console, une erreur de démarrage serait invisible.

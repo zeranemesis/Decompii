@@ -264,6 +264,35 @@ impl Engine {
     }
 }
 
+/// Lit d'avance, sans rien garder, ce que le lancement d'un jeu ouvrira : le jeu compilé et la copie du joueur.
+/// Windows les garde alors en mémoire ; sur un disque dur ou une carte SD, le jeu s'ouvre bien plus vite.
+pub fn warm(game: &Game) {
+    // Au-delà, la lecture prendrait plus de place en mémoire qu'elle ne ferait gagner de temps.
+    const MOST: u64 = 768 << 20;
+    let mut files = vec![];
+    #[cfg(not(target_os = "android"))]
+    if !game.code.is_empty() {
+        let prefix = format!("{}-", game.code);
+        for dir in fs::read_dir(game.engine.home().join("games")).into_iter().flatten().flatten() {
+            if dir.file_name().to_string_lossy().starts_with(&prefix) {
+                files.extend(fs::read_dir(dir.path()).into_iter().flatten().flatten().map(|e| e.path()).filter(|p| p.is_file()));
+            }
+        }
+    }
+    files.push(game.rom.clone());
+    let mut left = MOST;
+    let mut chunk = vec![0u8; 1 << 20];
+    for path in files {
+        let Ok(mut file) = fs::File::open(&path) else { continue };
+        if file.metadata().map_or(u64::MAX, |m| m.len()) > left {
+            continue;
+        }
+        while let Ok(n @ 1..) = std::io::Read::read(&mut file, &mut chunk) {
+            left = left.saturating_sub(n as u64);
+        }
+    }
+}
+
 /// dolnative reconnaît les fonctions d'un jeu grâce à sa décompilation ; sans elle, le jeu compile mais s'arrête au démarrage.
 const DECOMPS: [(&str, &str); 10] = [
     ("GAL", "doldecomp/melee"),

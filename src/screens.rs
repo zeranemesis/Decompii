@@ -1197,6 +1197,15 @@ impl App {
         if self.ux.button(ui, row(ui, tr!("Mes jeux et le moteur"), tr!("Ajouter des jeux, régler l'image, la langue et les codes : le menu de ctrnative")), Id::unique("menu moteur"), tr!("Ouvrir"), Kind::Primary) {
             self.open_engine();
         }
+        // Copiées seules avant chaque mise à jour d'un moteur ; ici, pour les emporter sur une autre machine.
+        let slot = row(ui, tr!("Sauvegardes de jeu"), tr!("Copiées avant chaque mise à jour d'un moteur. Exporte-les pour les reprendre sur un autre appareil."));
+        if self.ux.button(ui, slot, Id::unique("exporter sauvegardes"), tr!("Exporter"), Kind::Plain) {
+            self.export_saves(None);
+        }
+        let slot = row(ui, tr!("Reprendre des sauvegardes"), tr!("Une copie exportée par Decompii ; celles d'ici sont copiées avant d'être remplacées."));
+        if self.ux.button(ui, slot, Id::unique("importer sauvegardes"), tr!("Importer"), Kind::Plain) {
+            self.pick(Pick::SavesIn);
+        }
         #[cfg(windows)]
         {
             let on = crate::install::starts_with_windows();
@@ -1206,6 +1215,18 @@ impl App {
                 && let Err(e) = crate::install::start_with_windows(!on)
             {
                 self.toast(e);
+            }
+            let slot = row(ui, tr!("Mode console"), tr!("À l'allumage du PC, Decompii s'ouvre en plein écran. Select + Start, tenus : menu rapide et veille."));
+            let (label, kind) = on_off(self.cfg.console);
+            if self.ux.button(ui, slot, Id::unique("mode console"), label, kind) {
+                self.cfg.console = !self.cfg.console;
+                // Sans démarrage avec Windows, le mode console n'aurait rien à faire.
+                if self.cfg.console && !on
+                    && let Err(e) = crate::install::start_with_windows(true)
+                {
+                    self.toast(e);
+                }
+                self.save();
             }
             if crate::install::running_installed() {
                 let slot = row(ui, tr!("Installation"), &crate::install::home().to_string_lossy());

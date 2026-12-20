@@ -394,6 +394,9 @@ pub fn text(p: &Painter, pos: Pos2, anchor: Align2, s: &str, size: f32, bold: bo
             galley = shape(size * less);
         }
     }
+    if galley.elided {
+        overflow(s);
+    }
     let rect = anchor.anchor_size(pos, galley.size());
     p.galley(rect.min, galley, color);
     rect
@@ -426,9 +429,23 @@ pub fn paragraph(p: &Painter, pos: Pos2, s: &str, size: f32, bold: bool, color: 
     let mut job = LayoutJob::simple(s.into(), font(size, bold), color, width);
     job.wrap.max_rows = rows;
     let galley = p.layout_job(job);
+    if galley.elided {
+        overflow(s);
+    }
     let rect = Rect::from_min_size(pos, galley.size());
     p.galley(pos, galley, color);
     rect
+}
+
+/// Avec `DECOMPII_DEBORDS=<fichier>`, chaque texte coupé faute de place y est noté une fois (voir outils/captures.ps1).
+fn overflow(s: &str) {
+    static SEEN: std::sync::Mutex<Option<std::collections::HashSet<String>>> = std::sync::Mutex::new(None);
+    let Some(file) = std::env::var_os("DECOMPII_DEBORDS") else { return };
+    let mut seen = SEEN.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+    if seen.get_or_insert_default().insert(s.to_string()) {
+        use std::io::Write;
+        let _ = std::fs::OpenOptions::new().create(true).append(true).open(file).and_then(|mut f| writeln!(f, "{}", s.replace('\n', " ")));
+    }
 }
 
 pub fn font(size: f32, bold: bool) -> FontId {

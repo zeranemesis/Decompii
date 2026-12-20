@@ -764,10 +764,33 @@ public class Ecran extends NativeActivity {
         return "";
     }
 
+    /** La copie des sauvegardes, faite : le joueur choisit où la ranger (Téléchargements, carte SD…). */
+    private String aExporter;
+
+    public String exporter(String chemin) {
+        aExporter = chemin;
+        runOnUiThread(() -> startActivityForResult(new Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE)
+            .setType("application/zip").putExtra(Intent.EXTRA_TITLE, "sauvegardes-decompii.zip"), 2));
+        return "";
+    }
+
     @Override
     protected void onActivityResult(int request, int result, Intent data) {
         Uri from = data == null ? null : data.getData();
         if (from == null) return;
+        if (request == 2) {
+            String chemin = aExporter;
+            new Thread(() -> {
+                try (java.io.OutputStream out = getContentResolver().openOutputStream(from)) {
+                    Files.copy(new File(chemin).toPath(), out);
+                    runOnUiThread(() -> android.widget.Toast.makeText(this, "✔", android.widget.Toast.LENGTH_SHORT).show());
+                } catch (Exception e) {
+                    android.util.Log.e("decompii", "copie des sauvegardes", e);
+                    runOnUiThread(() -> android.widget.Toast.makeText(this, e.getMessage(), android.widget.Toast.LENGTH_LONG).show());
+                }
+            }).start();
+            return;
+        }
         new Thread(() -> {
             File copy = new File(getCacheDir(), "choisi");
             try (InputStream in = getContentResolver().openInputStream(from)) {

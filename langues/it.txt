@@ -611,3 +611,35 @@ Sinistra
 Destra
 Android: Decompii si aggiorna da solo da GitHub appena nessun gioco è aperto; la prima volta Android chiede il tuo consenso
 Prova dei tasti in Impostazioni → Controller: il tuo controller disegnato secondo la marca, ogni tasto, stick e grilletto si illumina
+Decompii {0} si bloccava all'avvio: è tornata la versione precedente
+Dove mettere la copia dei tuoi salvataggi
+Una copia dei salvataggi fatta da Decompii
+salvataggi non copiati, aggiornamento annullato: {0}
+nessun salvataggio da copiare
+Scegli dove mettere la copia
+Salvataggi copiati in {0}
+{0} file di salvataggio rimessi al loro posto
+Salvataggi: {0}
+Batteria
+Tieni premuti Select + Start: questo menu, ovunque
+Impossibile trovare la finestra del gioco
+Esci dal gioco
+Sospendi
+Spegni il PC
+Impossibile: {0}
+questo file non è una copia di salvataggi
+nessun salvataggio in questo file
+Salvataggi di gioco
+Copiati prima di ogni aggiornamento di un motore. Esportali per riprenderli su un altro dispositivo.
+Esporta
+Riprendi salvataggi
+Una copia esportata da Decompii; quelli presenti vengono copiati prima di essere sostituiti.
+Importa
+Modalità console
+All'accensione del PC, Decompii si apre a schermo intero. Tieni Select + Start: menu rapido e sospensione.
+Modalità console su PC: Decompii si apre a schermo intero all'accensione; tieni Select + Start per un menu rapido (riprendi, esci dal gioco, sospendi, spegni)
+I salvataggi vengono copiati prima di ogni aggiornamento di un motore e si possono esportare o importare nelle Impostazioni per cambiare dispositivo
+Se una nuova versione di Decompii si blocca all'avvio su PC, la precedente torna da sola
+Più veloce: l'elenco dei giochi appare subito, il gioco selezionato viene preparato prima dell'avvio, copertine e Mii arrivano prima
+Creazione del Mii più fluida: cambia quasi subito, in dissolvenza
+Thor: toccare lo schermo non fa più saltare la selezione

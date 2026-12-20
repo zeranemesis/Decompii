@@ -9,6 +9,12 @@ pub const NOTES: &[(&str, &[&str])] = &[
         &[
             later!("Android : Decompii se met à jour tout seul depuis GitHub, dès qu'aucun jeu n'est ouvert ; Android demande ton accord la première fois"),
             later!("Test des boutons dans Réglages → Manette : ta manette dessinée selon sa marque, chaque bouton, stick et gâchette s'allume"),
+            later!("Mode console sur PC : Decompii s'ouvre en plein écran à l'allumage ; Select + Start tenus ouvrent un menu rapide (reprendre, quitter le jeu, veille, éteindre)"),
+            later!("Sauvegardes de jeu copiées avant chaque mise à jour d'un moteur, et à exporter ou importer dans Réglages pour passer d'un appareil à l'autre"),
+            later!("Si une nouvelle version de Decompii plante au démarrage sur PC, la précédente revient d'elle-même"),
+            later!("Plus rapide : la liste des jeux s'affiche dès l'ouverture, un jeu sélectionné est préparé avant son lancement, les jaquettes et le Mii arrivent plus vite"),
+            later!("Création du Mii plus fluide : il change presque aussitôt, en fondu"),
+            later!("Thor : toucher l'écran ne fait plus sauter la sélection"),
         ],
     ),
     (
@@ -47,12 +53,18 @@ impl App {
     }
 
     pub fn show_notes(&mut self, ctx: &Context) {
+        let pal_text = || self.ux.pal.text;
         if !self.notes_open {
             return;
         }
         (self.ux.first, self.ux.last) = (None, None);
         let notes = current();
-        let size = vec2(680.0, (190.0 + notes.len() as f32 * 44.0).min(620.0));
+        // La hauteur suit les lignes vraiment écrites : une traduction plus longue prend une ligne de plus.
+        let (wide, width) = (760.0, 760.0 - 90.0);
+        let measure = ctx.layer_painter(eframe::egui::LayerId::background());
+        let lines: f32 = notes.iter().map(|n| measure.layout(crate::langue::t(n).into(), ui::font(15.5, false), pal_text(), width).size().y.min(3.0 * 22.0) + 10.0).sum();
+        let room = ctx.content_rect().height() - 40.0;
+        let size = vec2(wide, (26.0 + 36.0 + 16.0 + lines + 96.0).min(room));
         let beside = ui::popup(ctx, "nouveautés", size, 150, self.upper, |ui, rect| {
             let (pal, p) = (self.ux.pal, ui.painter().clone());
             self.ux.shadow(&p, rect, 30.0, 24);

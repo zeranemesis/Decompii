@@ -280,8 +280,60 @@ impl Pad {
     }
 }
 
+/// Select et Start tenus ensemble ce temps-là : Decompii revient.
+#[cfg_attr(not(windows), allow(dead_code))]
+const CHORD: Duration = Duration::from_millis(700);
+
+/// Vrai une seule fois par appui tenu assez longtemps : relâcher réarme.
+#[cfg_attr(not(windows), allow(dead_code))]
+fn chord(both: bool, since: &mut Option<Instant>, fired: &mut bool, now: Instant) -> bool {
+    if !both {
+        (*since, *fired) = (None, false);
+        return false;
+    }
+    let start = *since.get_or_insert(now);
+    let now_fired = !*fired && now - start >= CHORD;
+    *fired |= now_fired;
+    now_fired
+}
+
+/// Select + Start tenus : Decompii revient, même derrière un jeu qui a la manette. XInput est lu à part :
+/// la boucle de l'interface ne tourne presque plus quand un jeu est devant.
+#[cfg(windows)]
+pub fn watch_chord(wake: impl Fn() + Send + 'static) {
+    use windows_sys::Win32::UI::Input::XboxController::{XINPUT_GAMEPAD_BACK, XINPUT_GAMEPAD_START, XINPUT_STATE, XInputGetState};
+    std::thread::spawn(move || {
+        let (mut since, mut fired) = (None, false);
+        loop {
+            let (mut any, mut both) = (false, false);
+            for slot in 0..4 {
+                let mut state = XINPUT_STATE::default();
+                // SAFETY: `state` est une structure à remplir, de la taille attendue.
+                if unsafe { XInputGetState(slot, &mut state) } == 0 {
+                    any = true;
+                    both |= state.Gamepad.wButtons & (XINPUT_GAMEPAD_BACK | XINPUT_GAMEPAD_START) == (XINPUT_GAMEPAD_BACK | XINPUT_GAMEPAD_START);
+                }
+            }
+            if chord(both, &mut since, &mut fired, Instant::now()) {
+                wake();
+            }
+            // Sans manette, un coup d'œil par seconde suffit : la batterie d'un portable compte.
+            std::thread::sleep(Duration::from_millis(if any { 100 } else { 1000 }));
+        }
+    });
+}
+
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn the_chord_fires_once_when_held() {
+        let (t, mut since, mut fired) = (std::time::Instant::now(), None, false);
+        let ms = |n| t + std::time::Duration::from_millis(n);
+        let mut at = |both, n| super::chord(both, &mut since, &mut fired, ms(n));
+        assert_eq!([at(true, 0), at(true, 600), at(true, 700), at(true, 900)], [false, false, true, false]);
+        assert_eq!([at(false, 1000), at(true, 1100), at(true, 1850)], [false, false, true]);
+    }
+
     use super::*;
 
     #[test]

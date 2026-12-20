@@ -611,3 +611,35 @@ Esquerda
 Direita
 Android: o Decompii atualiza-se sozinho a partir do GitHub assim que nenhum jogo estiver aberto; da primeira vez o Android pede autorização
 Teste dos botões em Definições → Comando: o teu comando desenhado conforme a marca, cada botão, analógico e gatilho acende
+O Decompii {0} falhava ao iniciar: a versão anterior voltou
+Onde guardar a cópia dos teus jogos guardados
+Uma cópia de jogos guardados feita pelo Decompii
+jogos guardados não copiados, atualização cancelada: {0}
+nenhum jogo guardado para copiar
+Escolhe onde guardar a cópia
+Jogos guardados copiados para {0}
+{0} ficheiros de jogo guardado repostos no lugar
+Jogos guardados: {0}
+Bateria
+Mantém Select + Start: este menu, em qualquer lado
+Não se encontra a janela do jogo
+Sair do jogo
+Suspender
+Desligar o PC
+Impossível: {0}
+este ficheiro não é uma cópia de jogos guardados
+nenhum jogo guardado neste ficheiro
+Jogos guardados
+Copiados antes de cada atualização de um motor. Exporta-os para continuar noutro dispositivo.
+Exportar
+Recuperar jogos guardados
+Uma cópia exportada pelo Decompii; os daqui são copiados antes de serem substituídos.
+Importar
+Modo consola
+Ao ligar o PC, o Decompii abre em ecrã inteiro. Mantém Select + Start: menu rápido e suspensão.
+Modo consola no PC: o Decompii abre em ecrã inteiro ao ligar; mantém Select + Start para um menu rápido (retomar, sair do jogo, suspender, desligar)
+Os jogos guardados são copiados antes de cada atualização de um motor e podem ser exportados ou importados nas Definições para mudar de dispositivo
+Se uma nova versão do Decompii falhar ao iniciar no PC, a anterior volta sozinha
+Mais rápido: a lista de jogos aparece logo, o jogo selecionado é preparado antes de abrir, as capas e o Mii chegam mais depressa
+Criação do Mii mais fluida: muda quase de imediato, com transição
+Thor: tocar no ecrã já não faz saltar a seleção

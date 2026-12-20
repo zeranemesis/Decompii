@@ -7,6 +7,8 @@ pub const REPO: &str = "zeranemesis/Decompii";
 pub const VERSION: &str = env!("CARGO_PKG_VERSION");
 /// Suivi du numéro du programme à laisser finir avant de s'ouvrir.
 pub const AFTER: &str = "--apres";
+/// Suivi de la version qui a planté : l'ancienne, revenue, le dit.
+pub const BACK: &str = "--revenu";
 
 #[derive(Clone)]
 pub enum State {
@@ -25,7 +27,7 @@ fn newer(tag: &str, than: &str) -> bool {
 
 pub async fn update(http: &reqwest::Client, dir: &Path) -> State {
     match latest(http, REPO, false).await {
-        Ok(rel) if newer(&rel.tag, VERSION) => match install(http, &rel, dir).await {
+        Ok(rel) if newer(&rel.tag, VERSION) && !refused(&rel.tag) => match install(http, &rel, dir).await {
             Ok(()) => State::Ready(rel.tag.trim_start_matches('v').into()),
             Err(e) => State::Failed(tr!("{0} n'a pas pu s'installer : {1}", rel.tag, e)),
         },
@@ -92,14 +94,52 @@ fn replace(package: &Path, exe: &Path) -> Result<(), String> {
     let swapped = written.and_then(|()| fs::rename(exe, &old)).and_then(|()| fs::rename(&fresh, exe).inspect_err(|_| drop(fs::rename(&old, exe))));
     if swapped.is_err() {
         let _ = fs::remove_file(fresh);
+    } else {
+        let _ = fs::write(exe.with_extension("essai"), "");
     }
     swapped.map_err(text)
 }
 
-/// Ce que la mise à jour précédente a laissé : l'ancien programme, qui tournait encore.
+/// Une version qui a planté au démarrage n'est plus jamais réinstallée ; la suivante, si.
+fn refused(tag: &str) -> bool {
+    let file = std::env::current_exe().map(|exe| exe.with_extension("refusee"));
+    file.and_then(fs::read_to_string).is_ok_and(|v| v.trim() == tag.trim_start_matches('v'))
+}
+
+/// Au démarrage d'une nouvelle version, la marque d'essai est notée ; si elle l'est déjà, le lancement d'avant
+/// a planté avant d'arriver à `clean` : l'ancien programme reprend sa place. Rend vrai s'il l'a reprise.
+pub fn roll_back(exe: &Path, version: &str) -> bool {
+    let (trial, old, broken) = (exe.with_extension("essai"), exe.with_extension("ancien"), exe.with_extension("casse"));
+    match fs::read_to_string(&trial) {
+        Err(_) => false,
+        Ok(seen) if seen.is_empty() || !old.exists() => {
+            let _ = if seen.is_empty() { fs::write(&trial, "lancée") } else { fs::remove_file(&trial) };
+            false
+        }
+        Ok(_) => {
+            let _ = fs::remove_file(&broken);
+            // Windows laisse renommer un programme ouvert, pas l'effacer : `clean` le fera depuis l'ancien.
+            let back = fs::rename(exe, &broken).and_then(|()| fs::rename(&old, exe).inspect_err(|_| drop(fs::rename(&broken, exe))));
+            let _ = fs::remove_file(&trial);
+            back.is_ok() && fs::write(exe.with_extension("refusee"), version).is_ok()
+        }
+    }
+}
+
+/// Fermée normalement pendant son essai : elle n'a pas planté. Une mise à jour juste téléchargée, elle, garde sa marque.
+pub fn closed_cleanly() {
+    let trial = std::env::current_exe().map(|exe| exe.with_extension("essai"));
+    if trial.and_then(fs::read_to_string).is_ok_and(|seen| !seen.is_empty()) {
+        clean();
+    }
+}
+
+/// Démarrée sans planter : la nouvelle version est gardée, et ce que la mise à jour a laissé s'efface.
 pub fn clean() {
     if let Ok(exe) = std::env::current_exe() {
-        let _ = fs::remove_file(exe.with_extension("ancien"));
+        for end in ["ancien", "essai", "casse"] {
+            let _ = fs::remove_file(exe.with_extension(end));
+        }
     }
 }
 
@@ -132,6 +172,23 @@ mod tests {
         pack("decompii.exe");
         replace(&package, &exe).unwrap();
         assert_eq!((fs::read(&exe).unwrap(), fs::read(dir.join("decompii.ancien")).unwrap()), (b"neuf".to_vec(), b"vieux".to_vec()));
+        fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn a_version_that_crashes_gives_back_its_place() {
+        let dir = std::env::temp_dir().join(format!("decompii-retour-{}", std::process::id()));
+        fs::create_dir_all(&dir).unwrap();
+        let exe = dir.join("decompii.exe");
+        fs::write(&exe, "neuf").unwrap();
+        fs::write(dir.join("decompii.ancien"), "vieux").unwrap();
+        assert!(!roll_back(&exe, "9.9.9"), "sans essai, rien ne change");
+        fs::write(dir.join("decompii.essai"), "").unwrap();
+        assert!(!roll_back(&exe, "9.9.9"), "premier lancement : noté");
+        assert!(roll_back(&exe, "9.9.9"), "deuxième sans `clean` : il a planté");
+        assert_eq!(fs::read(&exe).unwrap(), b"vieux");
+        assert_eq!(fs::read_to_string(dir.join("decompii.refusee")).unwrap(), "9.9.9");
+        assert!(!dir.join("decompii.essai").exists() && !roll_back(&exe, "9.9.9"));
         fs::remove_dir_all(dir).unwrap();
     }
 }

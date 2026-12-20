@@ -4,8 +4,48 @@ use windows_sys::Win32::{
     Foundation::{CloseHandle, HWND, INVALID_HANDLE_VALUE, LPARAM, RECT},
     Graphics::Gdi::{GetMonitorInfoW, MONITOR_DEFAULTTONEAREST, MONITORINFO, MonitorFromWindow},
     System::Diagnostics::ToolHelp::{CreateToolhelp32Snapshot, PROCESSENTRY32W, Process32FirstW, Process32NextW, TH32CS_SNAPPROCESS},
-    UI::WindowsAndMessaging::{EnumWindows, GW_OWNER, GetWindow, GetWindowRect, GetWindowThreadProcessId, IsWindowVisible, PostMessageW, WM_KEYDOWN, WM_KEYUP},
+    UI::WindowsAndMessaging::{
+        EnumWindows, GW_OWNER, GetWindow, GetWindowRect, GetWindowThreadProcessId, IsIconic, IsWindowVisible, PostMessageW, SW_RESTORE, SetForegroundWindow, ShowWindow, WM_KEYDOWN, WM_KEYUP,
+    },
 };
+
+/// Remet devant la fenêtre du jeu lancé par ce processus. Decompii, alors au premier plan, a le droit de la lui donner.
+pub fn bring_front(root: u32) -> bool {
+    let Some(window) = window_of(&family(root, &processes())) else { return false };
+    // SAFETY: une fenêtre fermée entre-temps fait seulement échouer les appels.
+    unsafe {
+        // Seulement réduite : sur une fenêtre agrandie, « restaurer » la rapetisserait.
+        if IsIconic(window) != 0 {
+            ShowWindow(window, SW_RESTORE);
+        }
+        SetForegroundWindow(window) != 0
+    }
+}
+
+#[derive(Clone, Copy)]
+pub enum Power {
+    Sleep,
+    Off,
+    Restart,
+}
+
+/// Veille, arrêt ou redémarrage du PC, depuis la manette.
+pub fn power(what: Power) -> std::io::Result<()> {
+    let mut cmd = match what {
+        // .NET demande lui-même le droit de mettre en veille ; rundll32 mettrait en veille prolongée si elle est active.
+        Power::Sleep => {
+            let mut c = crate::engines::quiet("powershell");
+            c.args(["-NoProfile", "-Command", "Add-Type -AssemblyName System.Windows.Forms; [void][System.Windows.Forms.Application]::SetSuspendState('Suspend', $false, $false)"]);
+            c
+        }
+        Power::Off | Power::Restart => {
+            let mut c = crate::engines::quiet("shutdown");
+            c.args([if matches!(what, Power::Off) { "/s" } else { "/r" }, "/t", "0"]);
+            c
+        }
+    };
+    cmd.spawn().map(drop)
+}
 
 /// Attend la fenêtre du jeu lancé par ce processus, puis y appuie sur F11, sauf si elle remplit déjà l'écran.
 pub fn fill_screen(root: u32) {

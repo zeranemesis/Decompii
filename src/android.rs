@@ -170,9 +170,19 @@ pub struct Hands {
     stick: Option<Key>,
     /// Le doigt qui tient lieu de souris.
     finger: Option<u64>,
+    /// Ce qu'il fait, une étape par image : egui doit voir le doigt levé avant qu'il disparaisse.
+    steps: std::collections::VecDeque<Vec<egui::Event>>,
 }
 
 impl Hands {
+    /// L'étape de l'image qui vient, ou la dernière en attente.
+    fn step(&mut self) -> &mut Vec<egui::Event> {
+        if self.steps.is_empty() {
+            self.steps.push_back(vec![]);
+        }
+        self.steps.back_mut().unwrap()
+    }
+
     /// Les boutons appuyés, et la direction tenue. Les doigts vont droit à egui, comme le ferait winit.
     pub fn read(&mut self, raw: &mut RawInput, scale: f32) -> (Vec<Key>, Option<Key>) {
         let mut keys = vec![];
@@ -198,6 +208,10 @@ impl Hands {
                 }
             }
         }
+        raw.events.extend(self.steps.pop_front().unwrap_or_default());
+        if let (false, Some((ctx, _))) = (self.steps.is_empty(), OUT.get()) {
+            ctx.request_repaint();
+        }
         (keys, self.arrow.or(self.stick))
     }
 
@@ -211,12 +225,21 @@ impl Hands {
             return;
         }
         let button = |pressed| egui::Event::PointerButton { pos, button: PointerButton::Primary, pressed, modifiers: Default::default() };
-        raw.events.push(egui::Event::PointerMoved(pos));
+        let moved = egui::Event::PointerMoved(pos);
+        let pressed = |step: &Vec<egui::Event>| step.iter().any(|e| matches!(e, egui::Event::PointerButton { pressed: true, .. }));
+        // Doigt levé et parti dans la même image, egui croirait à un clic à côté et lâcherait le curseur ;
+        // posé et levé dans la même image, il ne verrait pas le toucher.
         match phase {
-            TouchPhase::Start => raw.events.push(button(true)),
-            TouchPhase::Move => {}
-            TouchPhase::End => raw.events.extend([button(false), egui::Event::PointerGone]),
-            TouchPhase::Cancel => raw.events.push(egui::Event::PointerGone),
+            TouchPhase::Start => self.step().extend([moved, button(true)]),
+            TouchPhase::Move => self.step().push(moved),
+            TouchPhase::End => {
+                if self.steps.back().is_some_and(pressed) {
+                    self.steps.push_back(vec![]);
+                }
+                self.step().extend([moved, button(false)]);
+                self.steps.push_back(vec![egui::Event::PointerGone]);
+            }
+            TouchPhase::Cancel => self.step().push(egui::Event::PointerGone),
         }
         if matches!(phase, TouchPhase::End | TouchPhase::Cancel) {
             self.finger = None;

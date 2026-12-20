@@ -108,6 +108,11 @@ lui-même, avec les mêmes réponses rapides. Rien ne s'affiche pendant une part
 | Ranger | R | Y |
 | Répondre à une annonce | T | Start |
 | Changer d'onglet | Page préc. / suiv. | LB / RB |
+| Menu rapide, même en jeu | | Select + Start, tenus |
+
+**Mode console** (Réglages) : à l'allumage du PC, Decompii s'ouvre en plein écran au lieu d'attendre près de l'horloge.
+Select + Start tenus sur une manette compatible Xbox le font revenir de n'importe où, avec un menu rapide : reprendre ou
+quitter le jeu, batterie des manettes, veille, arrêt ou redémarrage du PC.
 
 ## Amis, sans serveur central
 
@@ -158,6 +163,10 @@ Tout est dans `%LOCALAPPDATA%\Decompii`, ou dans le dossier donné par la variab
 d'ami : ne la partage pas, et garde-en une copie si tu changes de PC. `decomps` garde les noms de fonctions dont dolnative a
 besoin pour compiler certains jeux GameCube ; Decompii les télécharge au premier lancement.
 
+`sauvegardes` garde les 20 dernières copies des sauvegardes de jeu, faites avant chaque mise à jour d'un moteur.
+**Réglages → Sauvegardes de jeu** les exporte en un .zip, à importer sur un autre PC ou sur Android. Si une nouvelle version
+de Decompii plante au démarrage, la précédente reprend sa place toute seule.
+
 ## Licence et marques
 
 Le code est sous [licence MIT](LICENSE). Elle ne couvre ni la police Rounded M+ (licence OFL, dans `assets/fonts`), ni les logos des
@@ -171,5 +180,8 @@ ces logos viennent de Wikimedia Commons. Steam et son logo sont des marques de V
 ```
 cargo test
 ```
+
+Pour photographier chaque onglet dans les 12 langues et relever les textes coupés :
+`powershell -ExecutionPolicy Bypass -File outils\captures.ps1 -Modele <dossier de données>` (résultat dans `target\captures`).
 
 Pour décoder toutes les musiques de vrais disques : `DECOMPII_JEUX=<dossier> cargo test --release -- --ignored --nocapture`.

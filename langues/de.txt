@@ -611,3 +611,35 @@ Links
 Rechts
 Android: Decompii aktualisiert sich selbst über GitHub, sobald kein Spiel offen ist; beim ersten Mal fragt Android nach deiner Zustimmung
 Tastentest unter Einstellungen → Controller: dein Controller passend zur Marke gezeichnet, jede Taste, jeder Stick und Trigger leuchtet auf
+Decompii {0} ist beim Start abgestürzt: die vorherige Version ist zurück
+Wo die Kopie deiner Spielstände abgelegt wird
+Eine von Decompii erstellte Kopie der Spielstände
+Spielstände nicht kopiert, Update abgebrochen: {0}
+keine Spielstände zum Kopieren
+Wähle, wo die Kopie abgelegt wird
+Spielstände kopiert nach {0}
+{0} Spielstanddateien wiederhergestellt
+Spielstände: {0}
+Akku
+Select + Start halten: dieses Menü, von überall
+Das Spielfenster wurde nicht gefunden
+Spiel beenden
+Energie sparen
+PC ausschalten
+Nicht möglich: {0}
+diese Datei ist keine Kopie von Spielständen
+keine Spielstände in dieser Datei
+Spielstände
+Vor jedem Engine-Update kopiert. Exportiere sie, um auf einem anderen Gerät weiterzuspielen.
+Exportieren
+Spielstände übernehmen
+Eine von Decompii exportierte Kopie; die hiesigen werden vor dem Ersetzen kopiert.
+Importieren
+Konsolenmodus
+Beim Einschalten des PCs öffnet sich Decompii im Vollbild. Select + Start halten: Schnellmenü und Energie sparen.
+Konsolenmodus am PC: Decompii öffnet sich beim Einschalten im Vollbild; Select + Start halten öffnet ein Schnellmenü (fortsetzen, Spiel beenden, Energie sparen, ausschalten)
+Spielstände werden vor jedem Engine-Update kopiert und lassen sich in den Einstellungen exportieren oder importieren, um das Gerät zu wechseln
+Stürzt eine neue Decompii-Version am PC beim Start ab, kehrt die vorherige von selbst zurück
+Schneller: die Spieleliste erscheint sofort, ein ausgewähltes Spiel wird vor dem Start vorbereitet, Cover und Mii kommen schneller
+Flüssigere Mii-Erstellung: er ändert sich fast sofort, mit Überblendung
+Thor: das Berühren des Bildschirms lässt die Auswahl nicht mehr springen

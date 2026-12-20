@@ -611,3 +611,35 @@ Izquierda
 Derecha
 Android: Decompii se actualiza solo desde GitHub en cuanto no hay ningún juego abierto; Android pide tu permiso la primera vez
 Prueba de botones en Ajustes → Mando: tu mando dibujado según su marca, cada botón, stick y gatillo se ilumina
+Decompii {0} fallaba al arrancar: ha vuelto la versión anterior
+Dónde guardar la copia de tus partidas
+Una copia de partidas hecha por Decompii
+partidas no copiadas, actualización cancelada: {0}
+no hay partidas que copiar
+Elige dónde guardar la copia
+Partidas copiadas en {0}
+{0} archivos de partida devueltos a su sitio
+Partidas: {0}
+Batería
+Mantén Select + Start: este menú, desde cualquier parte
+No se encuentra la ventana del juego
+Salir del juego
+Suspender
+Apagar el PC
+Imposible: {0}
+este archivo no es una copia de partidas
+no hay partidas en este archivo
+Partidas guardadas
+Se copian antes de cada actualización de un motor. Expórtalas para seguir en otro dispositivo.
+Exportar
+Recuperar partidas
+Una copia exportada por Decompii; las de aquí se copian antes de reemplazarlas.
+Importar
+Modo consola
+Al encender el PC, Decompii se abre a pantalla completa. Mantén Select + Start: menú rápido y suspensión.
+Modo consola en PC: Decompii se abre a pantalla completa al encender; mantén Select + Start para un menú rápido (continuar, salir del juego, suspender, apagar)
+Las partidas se copian antes de cada actualización de un motor y se pueden exportar o importar en Ajustes para cambiar de dispositivo
+Si una nueva versión de Decompii falla al arrancar en PC, la anterior vuelve sola
+Más rápido: la lista de juegos aparece al abrir, el juego seleccionado se prepara antes de lanzarlo, las portadas y el Mii llegan antes
+Creación del Mii más fluida: cambia casi al instante, con un fundido
+Thor: tocar la pantalla ya no hace saltar la selección

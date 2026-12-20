@@ -95,6 +95,9 @@ pub struct Config {
     pub seen_version: String,
     /// Plein écran et carrousel, pour la télé ; gardé d'un démarrage à l'autre.
     pub big_picture: bool,
+    /// Lancé avec Windows, Decompii s'ouvre en plein écran au lieu d'attendre près de l'horloge : un PC console.
+    #[serde(default)]
+    pub console: bool,
     pub sort: Sort,
     /// Volume du juke-box, en pour cent.
     pub volume: u8,
@@ -128,6 +131,7 @@ impl Default for Config {
             install_asked: false,
             seen_version: String::new(),
             big_picture: false,
+            console: false,
             sort: Sort::Title,
             volume: 100,
             menu_songs: vec![],
@@ -383,6 +387,43 @@ fn walk(dir: &Path, depth: u8, out: &mut Vec<Game>) {
 }
 
 /// Les jeux des dossiers choisis, triés par titre ; un jeu présent deux fois n'apparaît qu'une fois.
+/// Un jeu tel que gardé entre deux démarrages : le moteur par son nom.
+#[derive(Serialize, Deserialize)]
+struct Kept {
+    key: String,
+    title: String,
+    engine: String,
+    rom: PathBuf,
+    inner: String,
+    code: String,
+    cover: String,
+    english: String,
+    encrypted: bool,
+}
+
+fn list_file(dir: &Path) -> PathBuf {
+    dir.join("liste.json")
+}
+
+/// La dernière liste trouvée, gardée pour la montrer dès le démarrage, avant que le disque soit relu.
+pub fn keep_list(dir: &Path, games: &[Game]) {
+    let kept: Vec<Kept> = games.iter().map(|g| Kept { key: g.key.clone(), title: g.title.clone(), engine: g.engine.id.into(), rom: g.rom.clone(), inner: g.inner.clone(), code: g.code.clone(), cover: g.cover.clone(), english: g.english.clone(), encrypted: g.encrypted }).collect();
+    // Un cache : en cas d'échec, la liste sera seulement relue au prochain démarrage.
+    if let Ok(json) = serde_json::to_vec(&kept) {
+        let _ = write_atomic(&list_file(dir), &json);
+    }
+}
+
+/// Seulement les jeux dont la copie est encore là ; un moteur inconnu (version plus récente) fait ignorer le jeu.
+pub fn kept_list(dir: &Path) -> Vec<Game> {
+    let kept: Vec<Kept> = fs::read(list_file(dir)).ok().and_then(|b| serde_json::from_slice(&b).ok()).unwrap_or_default();
+    let engine = |id: &str| ENGINES.iter().chain([&crate::engines::STEAM]).find(|e| e.id == id);
+    kept.into_iter()
+        .filter_map(|k| Some(Game { engine: engine(&k.engine)?, key: k.key, title: k.title, rom: k.rom, inner: k.inner, code: k.code, cover: k.cover, english: k.english, encrypted: k.encrypted }))
+        .filter(|g| g.rom.exists())
+        .collect()
+}
+
 pub fn scan(dirs: &[PathBuf]) -> Vec<Game> {
     let mut games = vec![];
     // Le moteur d'Android a un dossier par jeu, au milieu de bien d'autres fichiers.
