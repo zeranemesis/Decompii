@@ -41,6 +41,16 @@ function Envoyer-Touche($h, $code, $scan) {
     [Fenetre]::PostMessage($h, 0x101, [IntPtr]$code, [IntPtr](0xC0000001L -bor ($scan -shl 16) -bor (1 -shl 24))) | Out-Null
     Start-Sleep -Milliseconds 700
 }
+# La fenêtre du processus, attendue jusqu'à vingt secondes de plus.
+function Fenetre-De($p) {
+    for ($i = 0; $i -lt 40; $i++) {
+        $p.Refresh()
+        if ($p.HasExited) { throw "Decompii s'est fermé au démarrage" }
+        if ($p.MainWindowHandle -ne 0) { return $p.MainWindowHandle }
+        Start-Sleep -Milliseconds 500
+    }
+    throw "pas de fenêtre"
+}
 function Photographier($h, $fichier) {
     $r = New-Object Fenetre+R
     [Fenetre]::GetWindowRect($h, [ref]$r) | Out-Null
@@ -69,7 +79,7 @@ foreach ($langue in $langues) {
             $prefixe = if ($grand) { 'bp-' } else { '' }
             $p = Start-Process $Exe -PassThru
             try {
-                Start-Sleep $Attente; $p.Refresh(); $h = $p.MainWindowHandle
+                Start-Sleep $Attente; $h = Fenetre-De $p
                 for ($n = 0; $n -lt 8; $n++) {
                     Photographier $h (Join-Path $dossier "$prefixe$n.png")
                     Envoyer-Touche $h 0x22 0x51
@@ -78,7 +88,7 @@ foreach ($langue in $langues) {
                 for ($i = 0; $i -lt 30; $i++) { Envoyer-Touche $h 0x28 0x50 }   # flèche bas : la vue suit le curseur
                 Photographier $h (Join-Path $dossier "${prefixe}8.png")
             } finally {
-                Stop-Process -Id $p.Id -ErrorAction SilentlyContinue
+                Stop-Process -Id $p.Id -ErrorAction SilentlyContinue; $p.WaitForExit(10000) | Out-Null   # sinon la suivante passerait la main à celle-ci et se fermerait
                 Start-Sleep -Milliseconds 500
             }
         }
@@ -87,10 +97,10 @@ foreach ($langue in $langues) {
             $env:DECOMPII_MONTRER = $fenetre
             $p = Start-Process $Exe -PassThru
             try {
-                Start-Sleep $Attente; $p.Refresh()
-                Photographier $p.MainWindowHandle (Join-Path $dossier "f-$fenetre.png")
+                Start-Sleep $Attente
+                Photographier (Fenetre-De $p) (Join-Path $dossier "f-$fenetre.png")
             } finally {
-                Stop-Process -Id $p.Id -ErrorAction SilentlyContinue
+                Stop-Process -Id $p.Id -ErrorAction SilentlyContinue; $p.WaitForExit(10000) | Out-Null   # sinon la suivante passerait la main à celle-ci et se fermerait
                 Start-Sleep -Milliseconds 500
             }
         }

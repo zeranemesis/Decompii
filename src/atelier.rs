@@ -110,7 +110,12 @@ pub struct Atelier {
     /// Celui d'avant, qui s'efface sous le nouveau, et depuis quand.
     fading: Option<(String, Instant)>,
     asked: (String, Instant),
+    /// Les derniers portraits montrés, gardés en mémoire : revenir sur un choix le remontre aussitôt.
+    kept: std::collections::VecDeque<String>,
 }
+
+/// Portraits de 512 points gardés au plus (un mégaoctet chacun).
+const KEPT: usize = 24;
 
 fn ink(rgb: u32) -> Color32 {
     let [_, r, g, b] = rgb.to_be_bytes();
@@ -153,7 +158,7 @@ impl App {
         };
         let mii = self.mii.clone().unwrap_or_else(Mii::generic);
         let asked = (String::new(), Instant::now());
-        self.atelier = Some(Atelier { name, step: usize::from(!guided), guided, known: self.mii.is_some(), shown: String::new(), fading: None, asked, mii });
+        self.atelier = Some(Atelier { name, step: usize::from(!guided), guided, known: self.mii.is_some(), shown: String::new(), fading: None, asked, mii, kept: Default::default() });
         self.ux.refocus = None;
         self.ctx.memory_mut(|m| m.focused().map(|id| m.surrender_focus(id)));
     }
@@ -253,7 +258,7 @@ impl App {
         if matches!(self.covers.get(&key), Some(Some(_))) && a.shown != key {
             let old = std::mem::replace(&mut a.shown, key.clone());
             if let Some((older, _)) = a.fading.replace((old, Instant::now())) {
-                self.covers.remove(&older);
+                self.keep_portrait(a, older);
             }
         }
         // Le nouveau Mii apparaît en fondu sur l'ancien, avec un petit rebond.
@@ -261,7 +266,7 @@ impl App {
         let t = a.fading.as_ref().map_or(1.0, |(_, since)| (since.elapsed().as_secs_f32() / FADE).min(1.0));
         if t >= 1.0 {
             if let Some((old, _)) = a.fading.take() {
-                self.covers.remove(&old);
+                self.keep_portrait(a, old);
             }
         } else {
             p.ctx().request_repaint();
@@ -480,10 +485,26 @@ impl App {
 
     /// Le Mii qu'un choix donnerait, demandé dès que le curseur ou la souris s'y pose : au clic, il est souvent déjà là.
     fn foresee(&mut self, a: &Atelier, change: impl FnOnce(&mut Mii)) {
+        self.prepare(a, change, false);
+    }
+
+    /// `queued` : derrière les autres demandes, pour les choix voisins de celui visé.
+    fn prepare(&mut self, a: &Atelier, change: impl FnOnce(&mut Mii), queued: bool) {
         let mut next = a.mii.clone();
         change(&mut next);
         if next.look() != a.mii.look() {
-            self.ask_mii(&next.look(), if a.step == 1 { "all_body" } else { "face" }, 512, false);
+            self.ask_mii(&next.look(), if a.step == 1 { "all_body" } else { "face" }, 512, queued);
+        }
+    }
+
+    /// Garde un portrait qui vient de quitter l'écran ; le plus ancien part au-delà de `KEPT`.
+    fn keep_portrait(&mut self, a: &mut Atelier, key: String) {
+        a.kept.retain(|k| *k != key);
+        a.kept.push_back(key);
+        while a.kept.len() > KEPT {
+            if let Some(old) = a.kept.pop_front().filter(|k| *k != a.shown) {
+                self.covers.remove(&old);
+            }
         }
     }
 
@@ -580,6 +601,13 @@ impl App {
                 }
                 if resp.has_focus() || resp.hovered() {
                     self.foresee(a, |m| m.set(*field, i));
+                }
+                // À la manette, les voisines aussi : la suivante est prête quand le curseur y arrive.
+                if resp.has_focus() {
+                    let step = across as u32;
+                    for j in [i.wrapping_sub(1), i + 1, i.wrapping_sub(step), i + step].into_iter().filter(|&j| j <= field.max) {
+                        self.prepare(a, |m| m.set(*field, j), true);
+                    }
                 }
                 if resp.clicked() {
                     a.mii.set(*field, i);
