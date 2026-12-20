@@ -643,3 +643,5 @@ Si una nueva versión de Decompii falla al arrancar en PC, la anterior vuelve so
 Más rápido: la lista de juegos aparece al abrir, el juego seleccionado se prepara antes de lanzarlo, las portadas y el Mii llegan antes
 Creación del Mii más fluida: cambia casi al instante, con un fundido
 Thor: tocar la pantalla ya no hace saltar la selección
+Volumen −
+Volumen +

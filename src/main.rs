@@ -1086,6 +1086,9 @@ impl App {
                 }
                 Event::Open => self.reveal(),
                 #[cfg(windows)]
+                // Pendant le test des boutons, Select + Start le terminent seulement.
+                Event::Chord if self.pad.testing => {}
+                #[cfg(windows)]
                 Event::Chord => {
                     self.reveal();
                     self.quick_menu = true;

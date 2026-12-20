@@ -643,3 +643,5 @@ Se una nuova versione di Decompii si blocca all'avvio su PC, la precedente torna
 Più veloce: l'elenco dei giochi appare subito, il gioco selezionato viene preparato prima dell'avvio, copertine e Mii arrivano prima
 Creazione del Mii più fluida: cambia quasi subito, in dissolvenza
 Thor: toccare lo schermo non fa più saltare la selezione
+Volume −
+Volume +

@@ -643,3 +643,5 @@ Si une nouvelle version de Decompii plante au démarrage sur PC, la précédente
 Plus rapide : la liste des jeux s'affiche dès l'ouverture, un jeu sélectionné est préparé avant son lancement, les jaquettes et le Mii arrivent plus vite
 Création du Mii plus fluide : il change presque aussitôt, en fondu
 Thor : toucher l'écran ne fait plus sauter la sélection
+Volume −
+Volume +

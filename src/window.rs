@@ -22,6 +22,15 @@ pub fn bring_front(root: u32) -> bool {
     }
 }
 
+/// Monte ou baisse le son de Windows d'un cran, comme les touches de volume d'un clavier ; Windows montre son niveau.
+pub fn volume(up: bool) {
+    use windows_sys::Win32::UI::Input::KeyboardAndMouse::{INPUT, INPUT_0, INPUT_KEYBOARD, KEYBDINPUT, KEYEVENTF_KEYUP, SendInput, VK_VOLUME_DOWN, VK_VOLUME_UP};
+    let key = |flags| INPUT { r#type: INPUT_KEYBOARD, Anonymous: INPUT_0 { ki: KEYBDINPUT { wVk: if up { VK_VOLUME_UP } else { VK_VOLUME_DOWN }, wScan: 0, dwFlags: flags, time: 0, dwExtraInfo: 0 } } };
+    let keys = [key(0), key(KEYEVENTF_KEYUP)];
+    // SAFETY: deux entrées complètes, et leur taille annoncée.
+    unsafe { SendInput(keys.len() as u32, keys.as_ptr(), size_of::<INPUT>() as i32) };
+}
+
 #[derive(Clone, Copy)]
 pub enum Power {
     Sleep,

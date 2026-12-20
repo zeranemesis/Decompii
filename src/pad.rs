@@ -297,15 +297,25 @@ fn chord(both: bool, since: &mut Option<Instant>, fired: &mut bool, now: Instant
     now_fired
 }
 
-/// Select + Start tenus : Decompii revient, même derrière un jeu qui a la manette. XInput est lu à part :
-/// la boucle de l'interface ne tourne presque plus quand un jeu est devant.
+/// Select + Start tenus : Decompii revient, même derrière un jeu qui a la manette. Lu à part, dans son fil :
+/// la boucle de l'interface ne tourne presque plus quand un jeu est devant. XInput pour les manettes Xbox,
+/// gilrs pour les autres (PlayStation, Nintendo…).
 #[cfg(windows)]
 pub fn watch_chord(wake: impl Fn() + Send + 'static) {
     use windows_sys::Win32::UI::Input::XboxController::{XINPUT_GAMEPAD_BACK, XINPUT_GAMEPAD_START, XINPUT_STATE, XInputGetState};
     std::thread::spawn(move || {
         let (mut since, mut fired) = (None, false);
+        // Le sien : celui de l'interface ne se partage pas entre fils.
+        let mut gilrs = Gilrs::new().ok();
         loop {
             let (mut any, mut both) = (false, false);
+            if let Some(g) = &mut gilrs {
+                while g.next_event().is_some() {}
+                for (_, pad) in g.gamepads() {
+                    any = true;
+                    both |= pad.is_pressed(Button::Start) && pad.is_pressed(Button::Select);
+                }
+            }
             for slot in 0..4 {
                 let mut state = XINPUT_STATE::default();
                 // SAFETY: `state` est une structure à remplir, de la taille attendue.

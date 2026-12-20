@@ -643,3 +643,5 @@ If a new Decompii version crashes on startup on PC, the previous one comes back 
 Faster: the game list shows right away, a selected game is prepared before you launch it, covers and the Mii arrive sooner
 Smoother Mii creation: it changes almost instantly, with a fade
 Thor: touching the screen no longer makes the selection jump
+Volume −
+Volume +

@@ -111,8 +111,8 @@ lui-même, avec les mêmes réponses rapides. Rien ne s'affiche pendant une part
 | Menu rapide, même en jeu | | Select + Start, tenus |
 
 **Mode console** (Réglages) : à l'allumage du PC, Decompii s'ouvre en plein écran au lieu d'attendre près de l'horloge.
-Select + Start tenus sur une manette compatible Xbox le font revenir de n'importe où, avec un menu rapide : reprendre ou
-quitter le jeu, batterie des manettes, veille, arrêt ou redémarrage du PC.
+Select + Start tenus, sur n'importe quelle manette, le font revenir de n'importe où avec un menu rapide : reprendre ou
+quitter le jeu, batterie des manettes, volume, veille, arrêt ou redémarrage du PC.
 
 ## Amis, sans serveur central
 

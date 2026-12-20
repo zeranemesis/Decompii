@@ -14,7 +14,7 @@ impl App {
         let game = self.running.as_ref().map(|r| (r.title.clone(), r.pid));
         (self.ux.first, self.ux.last) = (None, None);
         let mut close = false;
-        let beside = ui::popup(ctx, "menu rapide", vec2(640.0, 272.0), 150, self.upper, |ui, rect| {
+        let beside = ui::popup(ctx, "menu rapide", vec2(640.0, 342.0), 150, self.upper, |ui, rect| {
             let (pal, p) = (self.ux.pal, ui.painter().clone());
             self.ux.shadow(&p, rect, 30.0, 24);
             ui::gradient(&p, rect, 30.0, [pal.plate[1], pal.bg[0]]);
@@ -39,6 +39,11 @@ impl App {
             }
             if self.ux.button(ui, slot(0.0, if game.is_some() { 2.0 } else { 0.0 }), Id::unique("rapide decompii"), "Decompii", ui::Kind::Plain) {
                 close = true;
+            }
+            for (i, (up, label)) in [(false, tr!("Volume −")), (true, tr!("Volume +"))].into_iter().enumerate() {
+                if self.ux.button(ui, slot(2.0, i as f32), Id::unique(("rapide volume", i)), label, ui::Kind::Plain) {
+                    window::volume(up);
+                }
             }
             for (i, (what, label)) in [(window::Power::Sleep, tr!("Veille")), (window::Power::Off, tr!("Éteindre le PC")), (window::Power::Restart, tr!("Redémarrer"))].into_iter().enumerate() {
                 if self.ux.button(ui, slot(1.0, i as f32), Id::unique(("rapide pc", i)), label, ui::Kind::Plain) {

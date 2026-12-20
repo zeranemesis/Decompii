@@ -643,3 +643,5 @@ Stürzt eine neue Decompii-Version am PC beim Start ab, kehrt die vorherige von 
 Schneller: die Spieleliste erscheint sofort, ein ausgewähltes Spiel wird vor dem Start vorbereitet, Cover und Mii kommen schneller
 Flüssigere Mii-Erstellung: er ändert sich fast sofort, mit Überblendung
 Thor: das Berühren des Bildschirms lässt die Auswahl nicht mehr springen
+Lautstärke −
+Lautstärke +
