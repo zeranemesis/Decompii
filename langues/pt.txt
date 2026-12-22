@@ -634,7 +634,7 @@ Recuperar jogos guardados
 Uma cópia exportada pelo Decompii; os daqui são copiados antes de serem substituídos.
 Importar
 Modo consola
-Ao ligar o PC, o Decompii abre em ecrã inteiro. Mantém Select + Start: menu rápido e suspensão.
+Ao ligar o PC, o Decompii abre em Big Picture, em ecrã inteiro. Mantém Select + Start: menu rápido e suspensão.
 Modo consola no PC: o Decompii abre em ecrã inteiro ao ligar; mantém Select + Start para um menu rápido (retomar, sair do jogo, suspender, desligar)
 Os jogos guardados são copiados antes de cada atualização de um motor e podem ser exportados ou importados nas Definições para mudar de dispositivo
 Se uma nova versão do Decompii falhar ao iniciar no PC, a anterior volta sozinha
@@ -700,7 +700,7 @@ Início ao estilo de consola: uma grelha de ícones que desliza para o lado, de 
 Modo de edição: pega num ícone ou arrasta-o para onde quiseres, cria pastas, escolhe os teus jogos, widgets e atalhos
 Temas: cinco incluídos e os teus com a tua imagem e as tuas músicas, para mudar o nome ou oferecer a um amigo online; quatro conjuntos de sons para a interface
 Tudo à escolha em Definições → Personalizar: grelha ou secções, ícones ou capas, faixa, atalhos
-Comandos PlayStation e Switch lidos diretamente para Select + Start, e o Decompii escondido usa metade do processador
+Adaptador GameCube lido diretamente nos menus; comandos PlayStation e Switch também, para Select + Start; e o Decompii escondido usa metade do processador
 Tema enviado a {0}
 {0} oferece-te um tema
 Este tema
@@ -717,3 +717,7 @@ Cada jogo espera pelo primeiro arranque para ser compilado.
 Assim que um jogo é encontrado, um de cada vez; tudo para enquanto jogas.
 Compilar os jogos com antecedência
 A ser compilado em segundo plano ({0}). Inicia-o: abre assim que estiver pronto.
+Comando GameCube, porta {0}
+Carrega nos botões: acendem-se e não fazem mais nada. Start + Z juntos, ou Esc, para terminar.
+O adaptador GameCube está ligado, mas sem o controlador WinUSB: instala-o com o Zadig, escolhendo WUP-028.
+Outro programa está a usar o adaptador GameCube.

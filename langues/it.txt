@@ -634,7 +634,7 @@ Riprendi salvataggi
 Una copia esportata da Decompii; quelli presenti vengono copiati prima di essere sostituiti.
 Importa
 Modalità console
-All'accensione del PC, Decompii si apre a schermo intero. Tieni Select + Start: menu rapido e sospensione.
+All'accensione del PC, Decompii si apre in Big Picture, a schermo intero. Tieni Select + Start: menu rapido e sospensione.
 Modalità console su PC: Decompii si apre a schermo intero all'accensione; tieni Select + Start per un menu rapido (riprendi, esci dal gioco, sospendi, spegni)
 I salvataggi vengono copiati prima di ogni aggiornamento di un motore e si possono esportare o importare nelle Impostazioni per cambiare dispositivo
 Se una nuova versione di Decompii si blocca all'avvio su PC, la precedente torna da sola
@@ -700,7 +700,7 @@ Home in stile console: una griglia di icone che scorre di lato, da una a sei rig
 Modalità modifica: prendi un'icona o trascinala dove vuoi, crea cartelle, scegli giochi, widget e scorciatoie
 Temi: cinque inclusi e i tuoi con la tua immagine e la tua musica, da rinominare o regalare a un amico online; quattro set di suoni per l'interfaccia
 Tutto a scelta in Impostazioni → Personalizza: griglia o sezioni, icone o copertine, banner, scorciatoie
-Controller PlayStation e Switch letti direttamente per Select + Start, e Decompii nascosto usa metà del processore
+Adattatore GameCube letto direttamente nei menu; anche i controller PlayStation e Switch, per Select + Start; e Decompii nascosto usa metà del processore
 Tema inviato a {0}
 {0} ti regala un tema
 Questo tema
@@ -717,3 +717,7 @@ Ogni gioco aspetta il primo avvio per essere compilato.
 Appena un gioco viene trovato, uno alla volta; tutto si ferma mentre giochi.
 Compilare i giochi in anticipo
 Compilazione in background in corso ({0}). Avvialo: si aprirà appena è pronto.
+Controller GameCube, porta {0}
+Premi i tasti: si illuminano e non fanno altro. Start + Z insieme, o Esc, per finire.
+L'adattatore GameCube è collegato, ma senza il driver WinUSB: installalo con Zadig scegliendo WUP-028.
+Un altro programma sta usando l'adattatore GameCube.

@@ -14,7 +14,7 @@ pub const NOTES: &[(&str, &[&str])] = &[
             later!("Nintendo 64 : les cartouches .z64, .n64 et .v64 rejoignent la bibliothèque avec ultranative ; leurs jaquettes et leurs sauvegardes suivent"),
             later!("Sur PC, le bandeau anime la bannière du jeu 3DS choisi avec son jingle, montre celle des disques GameCube avec leur description, et l'image large des jeux Steam"),
             later!("Sur PC, tes jeux se compilent d'avance dès qu'ils sont trouvés, un à la fois ; tout s'arrête quand tu lances un jeu et reprend ensuite"),
-            later!("Manettes PlayStation et Switch lues directement pour Select + Start, et Decompii caché sollicite deux fois moins le processeur"),
+            later!("Adaptateur GameCube lu directement dans les menus ; manettes PlayStation et Switch aussi, pour Select + Start ; et Decompii caché sollicite deux fois moins le processeur"),
         ],
     ),
     (

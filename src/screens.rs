@@ -1139,11 +1139,15 @@ impl App {
         use crate::pad::Brand;
         ui.ctx().request_repaint(); // la manette ne réveille pas egui
         let (pal, p) = (self.ux.pal, ui.painter().clone());
-        let note = tr!("Appuie sur les boutons : ils s'allument et ne font rien d'autre. Start + Select ensemble, ou Échap, pour finir.");
+        let live = self.pad.live();
+        let note = if live.as_ref().is_some_and(|l| l.brand == Some(Brand::GameCube)) {
+            tr!("Appuie sur les boutons : ils s'allument et ne font rien d'autre. Start + Z ensemble, ou Échap, pour finir.")
+        } else {
+            tr!("Appuie sur les boutons : ils s'allument et ne font rien d'autre. Start + Select ensemble, ou Échap, pour finir.")
+        };
         text(&p, space.min + vec2(4.0, 2.0), Align2::LEFT_TOP, note, 14.0, false, pal.muted, space.width());
         let area = Rect::from_min_size(pos2(space.left(), space.top() + 40.0), vec2(space.width(), (space.width() * 0.5).min(ui.clip_rect().height() - 150.0).max(220.0)));
         gradient(&p, area, 26.0, pal.plate);
-        let live = self.pad.live();
         let shown = live.as_ref().map_or_else(crate::pad::Live::default, |l| crate::pad::Live { name: l.name.clone(), brand: l.brand, pressed: l.pressed.clone(), sticks: l.sticks, triggers: l.triggers });
         crate::padview::draw(&p, area.shrink(24.0), &shown, pal.accent);
         let mut y = area.bottom() + 16.0;
@@ -1157,9 +1161,10 @@ impl App {
             Brand::Xbox => tr!("Manette Xbox"),
             Brand::PlayStation => tr!("Manette PlayStation"),
             Brand::Nintendo => tr!("Manette Nintendo"),
+            Brand::GameCube => "", // son nom le dit déjà
             Brand::Other => tr!("Autre manette"),
         };
-        text(&p, pos2(space.left() + 4.0, y), Align2::LEFT_TOP, &format!("{family}  ·  {}", live.name), 16.0, true, pal.text, space.width() - 200.0);
+        text(&p, pos2(space.left() + 4.0, y), Align2::LEFT_TOP, &if brand == Brand::GameCube { live.name.clone() } else { format!("{family}  ·  {}", live.name) }, 16.0, true, pal.text, space.width() - 200.0);
         y += 28.0;
         let pressed = live.pressed.iter().map(|n| crate::langue::t(crate::padview::label(brand, n))).collect::<Vec<_>>().join("  ");
         let line = if pressed.is_empty() { tr!("Aucun bouton appuyé").to_string() } else { tr!("Appuyé : {0}", pressed) };
@@ -1199,6 +1204,15 @@ impl App {
                 None => name,
             };
             text(ui.painter(), pos2(space.left() + 4.0, y), Align2::LEFT_TOP, &line, 14.0, true, pal.text, space.width());
+            y += 26.0;
+        }
+        let trouble = match crate::gcpad::status() {
+            crate::gcpad::Status::NoDriver => Some(tr!("L'adaptateur GameCube est branché, mais sans son pilote WinUSB : installe-le avec Zadig, en choisissant WUP-028.")),
+            crate::gcpad::Status::Busy => Some(tr!("L'adaptateur GameCube est pris par un autre programme.")),
+            _ => None,
+        };
+        if let Some(trouble) = trouble {
+            text(ui.painter(), pos2(space.left() + 4.0, y), Align2::LEFT_TOP, trouble, 14.0, false, pal.ink(pal.second), space.width());
             y += 26.0;
         }
         let width = (space.width() - 12.0) / 2.0;
@@ -1335,10 +1349,11 @@ impl App {
             {
                 self.toast(e);
             }
-            let slot = row(ui, tr!("Mode console"), tr!("À l'allumage du PC, Decompii s'ouvre en plein écran. Select + Start, tenus : menu rapide et veille."));
-            let (label, kind) = on_off(self.cfg.console);
+            let slot = row(ui, tr!("Mode console"), tr!("À l'allumage du PC, Decompii s'ouvre en Big Picture, en plein écran. Select + Start, tenus : menu rapide et veille."));
+            let active = self.cfg.console && on;
+            let (label, kind) = on_off(active);
             if self.ux.button(ui, slot, Id::unique("mode console"), label, kind) {
-                self.cfg.console = !self.cfg.console;
+                self.cfg.console = !active;
                 // Sans démarrage avec Windows, le mode console n'aurait rien à faire.
                 if self.cfg.console && !on
                     && let Err(e) = crate::install::start_with_windows(true)

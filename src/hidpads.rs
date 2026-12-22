@@ -9,8 +9,8 @@ use std::{
 use windows_sys::Win32::{
     Devices::{
         DeviceAndDriverInstallation::{
-            DIGCF_DEVICEINTERFACE, DIGCF_PRESENT, SP_DEVICE_INTERFACE_DATA, SP_DEVICE_INTERFACE_DETAIL_DATA_W, SetupDiDestroyDeviceInfoList, SetupDiEnumDeviceInterfaces,
-            SetupDiGetClassDevsW, SetupDiGetDeviceInterfaceDetailW,
+            DIGCF_DEVICEINTERFACE, DIGCF_PRESENT, SP_DEVICE_INTERFACE_DATA, SP_DEVICE_INTERFACE_DETAIL_DATA_W, SP_DEVINFO_DATA, SPDRP_SERVICE, SetupDiDestroyDeviceInfoList, SetupDiEnumDeviceInterfaces,
+            SetupDiGetClassDevsW, SetupDiGetDeviceInterfaceDetailW, SetupDiGetDeviceRegistryPropertyW,
         },
         HumanInterfaceDevice::{HIDD_ATTRIBUTES, HidD_GetAttributes, HidD_GetHidGuid, HidD_SetNumInputBuffers},
     },
@@ -69,35 +69,38 @@ fn both(family: Family, report: &[u8]) -> Option<bool> {
     Some(byte(at)? & mask == mask)
 }
 
-fn wide(s: &str) -> Vec<u16> {
+pub fn wide(s: &str) -> Vec<u16> {
     s.encode_utf16().chain([0]).collect()
 }
 
-/// Les chemins des appareils HID branchés.
-fn devices() -> Vec<String> {
+/// Les appareils branchés de cette classe : leur chemin, et le nom de leur pilote.
+pub fn devices(class: &windows_sys::core::GUID) -> Vec<(String, String)> {
     let mut found = vec![];
     // SAFETY: structures annoncées par leur taille, liste détruite à la fin ; le détail est lu dans un tampon aligné assez grand.
     unsafe {
-        let mut guid = std::mem::zeroed();
-        HidD_GetHidGuid(&mut guid);
-        let set = SetupDiGetClassDevsW(&guid, std::ptr::null(), std::ptr::null_mut(), DIGCF_PRESENT | DIGCF_DEVICEINTERFACE);
+        let set = SetupDiGetClassDevsW(class, std::ptr::null(), std::ptr::null_mut(), DIGCF_PRESENT | DIGCF_DEVICEINTERFACE);
         if set as isize == -1 {
             return found;
         }
         for index in 0.. {
             let mut data = SP_DEVICE_INTERFACE_DATA { cbSize: size_of::<SP_DEVICE_INTERFACE_DATA>() as u32, ..std::mem::zeroed() };
-            if SetupDiEnumDeviceInterfaces(set, std::ptr::null(), &guid, index, &mut data) == 0 {
+            if SetupDiEnumDeviceInterfaces(set, std::ptr::null(), class, index, &mut data) == 0 {
                 break;
             }
             let mut buffer = [0u64; 128]; // 1 Ko, aligné
             let detail = buffer.as_mut_ptr() as *mut SP_DEVICE_INTERFACE_DETAIL_DATA_W;
             (*detail).cbSize = size_of::<SP_DEVICE_INTERFACE_DETAIL_DATA_W>() as u32;
-            if SetupDiGetDeviceInterfaceDetailW(set, &data, detail, size_of_val(&buffer) as u32, std::ptr::null_mut(), std::ptr::null_mut()) == 0 {
+            let mut device = SP_DEVINFO_DATA { cbSize: size_of::<SP_DEVINFO_DATA>() as u32, ..std::mem::zeroed() };
+            if SetupDiGetDeviceInterfaceDetailW(set, &data, detail, size_of_val(&buffer) as u32, std::ptr::null_mut(), &mut device) == 0 {
                 continue;
             }
             let path = std::ptr::addr_of!((*detail).DevicePath) as *const u16;
             let len = (0..).take_while(|&i| *path.add(i) != 0).count();
-            found.push(String::from_utf16_lossy(std::slice::from_raw_parts(path, len)));
+            let mut driver = [0u16; 64];
+            // Le dernier caractère reste à zéro ; sans pilote, le nom est vide.
+            SetupDiGetDeviceRegistryPropertyW(set, &device, SPDRP_SERVICE, std::ptr::null_mut(), driver.as_mut_ptr().cast(), size_of_val(&driver) as u32 - 2, std::ptr::null_mut());
+            let end = driver.iter().position(|c| *c == 0).unwrap_or(driver.len());
+            found.push((String::from_utf16_lossy(std::slice::from_raw_parts(path, len)), String::from_utf16_lossy(&driver[..end])));
         }
         SetupDiDestroyDeviceInfoList(set);
     }
@@ -132,8 +135,14 @@ fn follow(path: String, family: Family, handle: windows_sys::Win32::Foundation::
 pub fn watch() {
     open().get_or_insert_default();
     std::thread::spawn(|| {
+        // SAFETY: remplit la structure qu'on lui donne.
+        let class = unsafe {
+            let mut guid = std::mem::zeroed();
+            HidD_GetHidGuid(&mut guid);
+            guid
+        };
         loop {
-            for path in devices() {
+            for (path, _) in devices(&class) {
                 if open().as_ref().is_some_and(|m| m.contains_key(&path)) {
                     continue;
                 }

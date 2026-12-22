@@ -6,9 +6,17 @@ use windows_sys::Win32::{
     System::Diagnostics::ToolHelp::{CreateToolhelp32Snapshot, PROCESSENTRY32W, Process32FirstW, Process32NextW, TH32CS_SNAPPROCESS},
     System::Threading::{GetProcessTimes, OpenProcess, PROCESS_QUERY_LIMITED_INFORMATION, PROCESS_TERMINATE, TerminateProcess},
     UI::WindowsAndMessaging::{
-        EnumWindows, GW_OWNER, GetWindow, GetWindowRect, GetWindowThreadProcessId, IsIconic, IsWindowVisible, PostMessageW, SW_RESTORE, SetForegroundWindow, ShowWindow, WM_KEYDOWN, WM_KEYUP,
+        EnumWindows, GW_OWNER, GetForegroundWindow, GetWindow, GetWindowRect, GetWindowThreadProcessId, IsIconic, IsWindowVisible, PostMessageW, SW_RESTORE, SetForegroundWindow, ShowWindow, WM_KEYDOWN, WM_KEYUP,
     },
 };
+
+/// Une fenêtre de Decompii est au premier plan.
+pub fn in_front() -> bool {
+    let mut owner = 0;
+    // SAFETY: sans fenêtre au premier plan, l'appel échoue et `owner` reste à zéro.
+    unsafe { GetWindowThreadProcessId(GetForegroundWindow(), &mut owner) };
+    owner == std::process::id()
+}
 
 /// Remet devant la fenêtre du jeu lancé par ce processus. Decompii, alors au premier plan, a le droit de la lui donner.
 pub fn bring_front(root: u32) -> bool {

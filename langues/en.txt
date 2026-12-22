@@ -634,7 +634,7 @@ Bring back saves
 A copy exported by Decompii; the ones here are copied before being replaced.
 Import
 Console mode
-When the PC starts, Decompii opens full screen. Hold Select + Start: quick menu and sleep.
+When the PC starts, Decompii opens in Big Picture, full screen. Hold Select + Start: quick menu and sleep.
 Console mode on PC: Decompii opens full screen at startup; hold Select + Start for a quick menu (resume, quit the game, sleep, shut down)
 Game saves are copied before every engine update, and can be exported or imported in Settings to move between devices
 If a new Decompii version crashes on startup on PC, the previous one comes back by itself
@@ -700,7 +700,7 @@ Console-style home: an icon grid that scrolls sideways, one to six rows, with th
 Edit mode: pick up an icon or drag it anywhere, make folders, choose your games, widgets and shortcuts
 Themes: five built in, and your own with your picture and music, to rename or give to an online friend; four sound sets for the interface
 All up to you in Settings → Customize: grid or sections, icons or box art, banner, shortcuts
-PlayStation and Switch controllers read directly for Select + Start, and hidden Decompii uses half as much processor
+GameCube adapter read directly in the menus; PlayStation and Switch controllers too, for Select + Start; and hidden Decompii uses half as much processor
 Theme sent to {0}
 {0} gave you a theme
 This theme
@@ -717,3 +717,7 @@ Each game waits for its first launch to be compiled.
 As soon as a game is found, one at a time; everything stops while you play.
 Compile games ahead
 Being compiled in the background ({0}). Start it: it will open as soon as it is ready.
+GameCube controller, port {0}
+Press the buttons: they light up and do nothing else. Start + Z together, or Esc, to finish.
+The GameCube adapter is plugged in, but without its WinUSB driver: install it with Zadig, choosing WUP-028.
+Another program is using the GameCube adapter.

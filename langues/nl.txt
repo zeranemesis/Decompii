@@ -634,7 +634,7 @@ Opslagbestanden terugzetten
 Een kopie geëxporteerd door Decompii; die van hier worden eerst gekopieerd.
 Importeren
 Consolemodus
-Bij het opstarten van de pc opent Decompii schermvullend. Houd Select + Start ingedrukt: snelmenu en slaapstand.
+Bij het opstarten van de pc opent Decompii in Big Picture, schermvullend. Houd Select + Start ingedrukt: snelmenu en slaapstand.
 Consolemodus op pc: Decompii opent schermvullend bij het opstarten; houd Select + Start ingedrukt voor een snelmenu (hervatten, game afsluiten, slaapstand, uitschakelen)
 Opslagbestanden worden vóór elke engine-update gekopieerd en kunnen in Instellingen geëxporteerd of geïmporteerd worden om van apparaat te wisselen
 Crasht een nieuwe Decompii-versie bij het starten op pc, dan komt de vorige vanzelf terug
@@ -700,7 +700,7 @@ Startscherm als op een console: een pictogrammenraster dat zijwaarts schuift, é
 Bewerkmodus: pak een pictogram op of sleep het waar je wilt, maak mappen, kies je games, widgets en snelkoppelingen
 Thema's: vijf ingebouwd, en je eigen met je afbeelding en muziek, te hernoemen of aan een online vriend te geven; vier geluidssets voor de interface
 Alles naar keuze in Instellingen → Aanpassen: raster of onderdelen, pictogrammen of hoesjes, banner, snelkoppelingen
-PlayStation- en Switch-controllers direct gelezen voor Select + Start, en verborgen Decompii gebruikt half zoveel processor
+GameCube-adapter direct gelezen in de menu's; PlayStation- en Switch-controllers ook, voor Select + Start; en verborgen Decompii gebruikt half zoveel processor
 Thema verstuurd naar {0}
 {0} geeft je een thema
 Dit thema
@@ -717,3 +717,7 @@ Elke game wacht op de eerste start om gecompileerd te worden.
 Zodra een game gevonden is, één voor één; alles stopt terwijl je speelt.
 Games vooraf compileren
 Wordt op de achtergrond gecompileerd ({0}). Start hem: hij opent zodra hij klaar is.
+GameCube-controller, poort {0}
+Druk op de knoppen: ze lichten op en doen verder niets. Start + Z samen, of Esc, om te stoppen.
+De GameCube-adapter is aangesloten, maar zonder WinUSB-stuurprogramma: installeer het met Zadig en kies WUP-028.
+Een ander programma gebruikt de GameCube-adapter.

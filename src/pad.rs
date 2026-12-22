@@ -25,6 +25,9 @@ pub struct Pad {
     /// La dernière manette touchée : c'est elle que le test montre.
     #[cfg(not(target_os = "android"))]
     last: Option<GamepadId>,
+    /// La prise de l'adaptateur GameCube, si la dernière touchée y est branchée.
+    #[cfg(not(target_os = "android"))]
+    cube: Option<usize>,
     /// Depuis quand Decompii est derrière, sans manette ; gilrs a été fermé pour cela (voir `rest`).
     #[cfg(not(target_os = "android"))]
     idle: Option<Instant>,
@@ -38,6 +41,7 @@ pub enum Brand {
     Xbox,
     PlayStation,
     Nintendo,
+    GameCube,
     Other,
 }
 
@@ -81,9 +85,9 @@ pub const ACTIONS: [(&str, Key, &str); 10] = [
     (later!("Répondre"), Key::T, "Start"),
 ];
 
-/// Les boutons qu'on peut attribuer, sous leur nom de manette Xbox ; la croix et le stick restent au déplacement.
+/// Les boutons, sous leur nom de manette Xbox. La croix et le stick restent au déplacement, Home à Windows.
 #[cfg(not(target_os = "android"))]
-const BUTTONS: [(Button, &str); 12] = [
+const BUTTONS: [(Button, &str); 17] = [
     (Button::South, "A"),
     (Button::East, "B"),
     (Button::West, "X"),
@@ -96,6 +100,11 @@ const BUTTONS: [(Button, &str); 12] = [
     (Button::Start, "Start"),
     (Button::LeftThumb, "L3"),
     (Button::RightThumb, "R3"),
+    (Button::DPadUp, later!("Haut")),
+    (Button::DPadDown, later!("Bas")),
+    (Button::DPadLeft, later!("Gauche")),
+    (Button::DPadRight, later!("Droite")),
+    (Button::Mode, "Home"),
 ];
 
 /// Les boutons choisis par le joueur, sur ceux d'origine. Deux actions ne partagent jamais un bouton : la dernière choisie le
@@ -117,15 +126,23 @@ fn name(button: Button) -> Option<&'static str> {
     BUTTONS.iter().find(|b| b.0 == button).map(|b| b.1)
 }
 
+/// La touche d'un bouton, d'après son nom.
 #[cfg(not(target_os = "android"))]
-fn key(button: Button, map: &[&str; ACTIONS.len()]) -> Option<Key> {
-    Some(match button {
-        Button::DPadUp => Key::ArrowUp,
-        Button::DPadDown => Key::ArrowDown,
-        Button::DPadLeft => Key::ArrowLeft,
-        Button::DPadRight => Key::ArrowRight,
-        b => ACTIONS[map.iter().position(|m| Some(*m) == name(b))?].1,
+fn key(name: &str, map: &[&str; ACTIONS.len()]) -> Option<Key> {
+    Some(match name {
+        "Haut" => Key::ArrowUp,
+        "Bas" => Key::ArrowDown,
+        "Gauche" => Key::ArrowLeft,
+        "Droite" => Key::ArrowRight,
+        _ => ACTIONS[map.iter().position(|m| *m == name)?].1,
     })
+}
+
+/// La direction d'un stick assez penché ; y vers le haut.
+#[cfg(not(target_os = "android"))]
+fn lean(x: f32, y: f32) -> Option<Key> {
+    let tilt = |v: f32, other: f32| v > 0.55 && v >= other.abs();
+    [(tilt(y, x), Key::ArrowUp), (tilt(-y, x), Key::ArrowDown), (tilt(-x, y), Key::ArrowLeft), (tilt(x, y), Key::ArrowRight)].into_iter().find_map(|(on, k)| on.then_some(k))
 }
 
 /// Ajoute aux boutons appuyés la direction tenue : au premier instant, puis à cadence régulière. Celle de la croix y est déjà,
@@ -161,6 +178,8 @@ impl Pad {
             #[cfg(not(target_os = "android"))]
             last: None,
             #[cfg(not(target_os = "android"))]
+            cube: None,
+            #[cfg(not(target_os = "android"))]
             idle: None,
             #[cfg(not(target_os = "android"))]
             closed: false,
@@ -173,16 +192,22 @@ impl Pad {
 
     /// Le bouton qui fait cette action, à afficher dans les aides.
     pub fn label(&self, key: Key) -> &'static str {
-        ACTIONS.iter().position(|a| a.1 == key).map_or("", |i| self.map[i])
+        let name = ACTIONS.iter().position(|a| a.1 == key).map_or("", |i| self.map[i]);
+        #[cfg(not(target_os = "android"))]
+        if self.cube.is_some() {
+            // L et R y sont déjà LB et RB : rien ne fait LT ni RT.
+            return if matches!(name, "LT" | "RT") { "–" } else { crate::padview::label(Brand::GameCube, name) };
+        }
+        name
     }
 
     /// Les manettes branchées : nom, et batterie quand elle en a une.
     #[cfg(not(target_os = "android"))]
     pub fn pads(&self) -> Vec<(String, Option<crate::battery::Charge>)> {
-        let Some(gilrs) = &self.gilrs else { return vec![] };
-        // Le joueur suit l'ordre de branchement, comme sur une console.
-        gilrs
-            .gamepads()
+        // Le joueur suit l'ordre de branchement, comme sur une console ; l'adaptateur GameCube vient après.
+        self.gilrs
+            .iter()
+            .flat_map(|g| g.gamepads())
             .enumerate()
             .map(|(i, (_, g))| {
                 let name = g.name().to_string();
@@ -196,49 +221,54 @@ impl Pad {
                 };
                 (name, battery)
             })
+            .chain(crate::gcpad::ports().iter().map(|(i, _)| (tr!("Manette GameCube, port {0}", i + 1), None)))
             .collect()
     }
 
     /// Les boutons tout juste appuyés, et la direction tenue.
     #[cfg(not(target_os = "android"))]
-    fn read(&mut self) -> Option<(Vec<Key>, Option<Key>)> {
-        let gilrs = self.gilrs.as_mut()?;
-        let mut keys = vec![];
-        while let Some(event) = gilrs.next_event() {
+    fn read(&mut self) -> (Vec<Key>, Option<Key>) {
+        let mut names = vec![];
+        while let Some(event) = self.gilrs.as_mut().and_then(Gilrs::next_event) {
             if !matches!(event.event, EventType::Disconnected | EventType::Dropped) {
-                self.last = Some(event.id);
-            }
-            if self.testing {
-                continue;
+                (self.last, self.cube) = (Some(event.id), None);
             }
             if let EventType::ButtonPressed(button, _) = event.event {
-                // Le prochain bouton va à l'action qui l'attend, sans rien faire d'autre.
-                if let (Some(i), Some(name)) = (self.waiting, name(button)) {
-                    (self.waiting, self.caught) = (None, Some((i, name)));
-                    continue;
-                }
-                keys.extend(key(button, &self.map));
+                names.extend(name(button));
             }
         }
-        let direction = gilrs.gamepads().find_map(|(_, g)| {
-            let (x, y) = (g.value(Axis::LeftStickX), g.value(Axis::LeftStickY));
-            let tilt = |v: f32, other: f32| v > 0.55 && v >= other.abs();
-            [
-                (Button::DPadUp, tilt(y, x), Key::ArrowUp),
-                (Button::DPadDown, tilt(-y, x), Key::ArrowDown),
-                (Button::DPadLeft, tilt(-x, y), Key::ArrowLeft),
-                (Button::DPadRight, tilt(x, y), Key::ArrowRight),
-            ]
-            .into_iter()
-            .find_map(|(b, stick, k)| (stick || g.is_pressed(b)).then_some(k))
-        });
+        let cubes = crate::gcpad::ports();
+        for (port, name) in crate::gcpad::presses() {
+            self.cube = Some(port);
+            names.push(name);
+        }
+        if let Some((port, _)) = cubes.iter().find(|(_, c)| lean(c.sticks[0], c.sticks[1]).is_some()) {
+            self.cube = Some(*port);
+        }
+        // Débranchée, ou rendue à un jeu : les aides et le test reviennent à l'autre manette.
+        self.cube = self.cube.filter(|port| cubes.iter().any(|(i, _)| i == port));
         if self.testing {
-            let both = self.last.and_then(|id| gilrs.connected_gamepad(id)).is_some_and(|g| g.is_pressed(Button::Start) && g.is_pressed(Button::Select));
+            let both = self.live().is_some_and(|l| l.pressed.contains(&"Start") && l.pressed.contains(&"Select"));
             self.testing &= !both;
             self.held = None;
-            return Some((vec![], None));
+            return (vec![], None);
         }
-        Some((keys, direction))
+        let mut keys = vec![];
+        for name in names {
+            // Le prochain bouton va à l'action qui l'attend, sans rien faire d'autre.
+            match self.waiting {
+                Some(i) if !["Haut", "Bas", "Gauche", "Droite", "Home"].contains(&name) => (self.waiting, self.caught) = (None, Some((i, name))),
+                _ => keys.extend(key(name, &self.map)),
+            }
+        }
+        const PAD: [(Button, Key); 4] = [(Button::DPadUp, Key::ArrowUp), (Button::DPadDown, Key::ArrowDown), (Button::DPadLeft, Key::ArrowLeft), (Button::DPadRight, Key::ArrowRight)];
+        let direction = self
+            .gilrs
+            .iter()
+            .flat_map(|g| g.gamepads())
+            .find_map(|(_, g)| PAD.iter().find_map(|(b, k)| g.is_pressed(*b).then_some(*k)).or_else(|| lean(g.value(Axis::LeftStickX), g.value(Axis::LeftStickY))))
+            .or_else(|| cubes.iter().find_map(|(_, c)| c.pressed.iter().find_map(|n| key(n, &[""; ACTIONS.len()])).or_else(|| lean(c.sticks[0], c.sticks[1]))));
+        (keys, direction)
     }
 
     /// gilrs interroge Windows toutes les 8 ms, même sans manette : derrière un jeu ou caché, sans manette branchée
@@ -260,20 +290,23 @@ impl Pad {
     /// La manette à montrer dans le test : la dernière touchée, sinon la première branchée.
     #[cfg(not(target_os = "android"))]
     pub fn live(&self) -> Option<Live> {
+        let mut cubes = crate::gcpad::ports().into_iter();
+        let pads = self.gilrs.as_ref().is_some_and(|g| g.gamepads().next().is_some());
+        let cube = match self.cube {
+            Some(port) => cubes.find(|(i, _)| *i == port),
+            None if !pads => cubes.next(),
+            None => None,
+        };
+        if let Some((i, c)) = cube {
+            return Some(Live { name: tr!("Manette GameCube, port {0}", i + 1), brand: Some(Brand::GameCube), pressed: c.pressed, sticks: c.sticks, triggers: c.triggers });
+        }
         let gilrs = self.gilrs.as_ref()?;
         let g = self.last.and_then(|id| gilrs.connected_gamepad(id)).or_else(|| gilrs.gamepads().next().map(|(_, g)| g))?;
-        let seen = BUTTONS.iter().copied().chain([
-            (Button::DPadUp, later!("Haut")),
-            (Button::DPadDown, later!("Bas")),
-            (Button::DPadLeft, later!("Gauche")),
-            (Button::DPadRight, later!("Droite")),
-            (Button::Mode, "Home"),
-        ]);
         let trigger = |b: Button| g.button_data(b).map_or(0.0, |d| d.value()).max(if g.is_pressed(b) { 1.0 } else { 0.0 });
         Some(Live {
             name: g.name().to_string(),
             brand: Some(brand(g.vendor_id(), g.name())),
-            pressed: seen.filter(|(b, _)| g.is_pressed(*b)).map(|(_, n)| n).collect(),
+            pressed: BUTTONS.iter().filter(|(b, _)| g.is_pressed(*b)).map(|(_, n)| *n).collect(),
             sticks: [Axis::LeftStickX, Axis::LeftStickY, Axis::RightStickX, Axis::RightStickY].map(|a| g.value(a)),
             triggers: [trigger(Button::LeftTrigger2), trigger(Button::RightTrigger2)],
         })
@@ -283,15 +316,14 @@ impl Pad {
     #[cfg_attr(not(target_os = "android"), allow(unused_variables))]
     pub fn feed(&mut self, raw: &mut RawInput, scale: f32) {
         #[cfg(target_os = "android")]
-        let found = Some(self.hands.read(raw, scale));
+        let (mut keys, direction) = self.hands.read(raw, scale);
         #[cfg(not(target_os = "android"))]
         self.rest(raw.focused);
         #[cfg(not(target_os = "android"))]
-        let found = self.read();
+        let (mut keys, direction) = self.read();
         let typed = raw.events.iter().any(|e| matches!(e, Event::Key { .. } | Event::PointerMoved(_)));
         // Sur la console, la manette est toujours là, même après un toucher.
         self.used &= !typed || cfg!(target_os = "android");
-        let Some((mut keys, direction)) = found else { return };
         // Le jeu au premier plan garde la manette pour lui.
         if !raw.focused {
             self.held = None;
@@ -329,11 +361,12 @@ pub static PADS_NEAR: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicB
 
 /// Select + Start tenus : Decompii revient, même derrière un jeu qui a la manette. Lu à part, dans son fil, car la
 /// boucle de l'interface ne tourne presque plus quand un jeu est devant : XInput pour les manettes Xbox, HID pour
-/// PlayStation et Switch (voir `hidpads`). Pas de gilrs ici : chaque copie interroge Windows toutes les 8 ms.
+/// PlayStation et Switch (voir `hidpads`). Sur GameCube, c'est Start + Z, dans Decompii seulement (voir `gcpad`). Pas de gilrs ici : chaque copie interroge Windows toutes les 8 ms.
 #[cfg(windows)]
 pub fn watch_chord(wake: impl Fn() + Send + 'static) {
     use windows_sys::Win32::UI::Input::XboxController::{XINPUT_GAMEPAD_BACK, XINPUT_GAMEPAD_START, XINPUT_STATE, XInputGetState};
     crate::hidpads::watch();
+    crate::gcpad::watch();
     std::thread::spawn(move || {
         let (mut since, mut fired) = (None, false);
         let mut plugged = [false; 4];
@@ -355,7 +388,7 @@ pub fn watch_chord(wake: impl Fn() + Send + 'static) {
             let (hid, hid_both) = crate::hidpads::state();
             let any = hid || plugged.contains(&true);
             PADS_NEAR.store(any, std::sync::atomic::Ordering::Relaxed);
-            if chord(both || hid_both, &mut since, &mut fired, Instant::now()) {
+            if chord(both || hid_both || crate::gcpad::both(), &mut since, &mut fired, Instant::now()) {
                 wake();
             }
             std::thread::sleep(Duration::from_millis(100));
@@ -382,6 +415,12 @@ mod tests {
         assert_eq!(brand(None, "Xbox Series X Controller"), Brand::Xbox);
         assert_eq!(brand(None, "Nintendo Switch Pro Controller"), Brand::Nintendo);
         assert_eq!(brand(Some(0x2dc8), "8BitDo SN30 Pro"), Brand::Other);
+    }
+
+    #[test]
+    fn a_leaning_stick_gives_one_direction() {
+        assert_eq!([lean(0.0, 1.0), lean(0.2, -0.8), lean(-0.9, 0.3), lean(0.7, 0.6), lean(0.3, 0.4)], [Some(Key::ArrowUp), Some(Key::ArrowDown), Some(Key::ArrowLeft), Some(Key::ArrowRight), None]);
+        assert_eq!([key("Haut", &mapped(&BTreeMap::new())), key("Select", &mapped(&BTreeMap::new())), key("L3", &mapped(&BTreeMap::new()))], [Some(Key::ArrowUp), Some(Key::F11), None]);
     }
 
     #[test]

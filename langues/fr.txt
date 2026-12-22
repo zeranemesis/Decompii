@@ -634,7 +634,7 @@ Reprendre des sauvegardes
 Une copie exportée par Decompii ; celles d'ici sont copiées avant d'être remplacées.
 Importer
 Mode console
-À l'allumage du PC, Decompii s'ouvre en plein écran. Select + Start, tenus : menu rapide et veille.
+À l'allumage du PC, Decompii s'ouvre en Big Picture, en plein écran. Select + Start, tenus : menu rapide et veille.
 Mode console sur PC : Decompii s'ouvre en plein écran à l'allumage ; Select + Start tenus ouvrent un menu rapide (reprendre, quitter le jeu, veille, éteindre)
 Sauvegardes de jeu copiées avant chaque mise à jour d'un moteur, et à exporter ou importer dans Réglages pour passer d'un appareil à l'autre
 Si une nouvelle version de Decompii plante au démarrage sur PC, la précédente revient d'elle-même
@@ -700,7 +700,7 @@ Accueil façon console : une grille d'icônes qui défile de côté, de une à s
 Mode édition : prends une icône ou fais-la glisser où tu veux, crée des dossiers, choisis tes jeux, tes widgets et tes raccourcis
 Thèmes : cinq fournis, et les tiens avec ton image et tes musiques, à renommer ou à offrir à un ami en ligne ; quatre jeux de sons pour l'interface
 Tout au choix dans Réglages → Personnaliser : grille ou rubriques, icônes ou jaquettes, bandeau, raccourcis
-Manettes PlayStation et Switch lues directement pour Select + Start, et Decompii caché sollicite deux fois moins le processeur
+Adaptateur GameCube lu directement dans les menus ; manettes PlayStation et Switch aussi, pour Select + Start ; et Decompii caché sollicite deux fois moins le processeur
 Thème envoyé à {0}
 {0} t'offre un thème
 Ce thème
@@ -717,3 +717,7 @@ Chaque jeu attend son premier lancement pour être compilé.
 Dès qu'un jeu est trouvé, un à la fois ; tout s'arrête pendant que tu joues.
 Compiler les jeux d'avance
 En train d'être compilé en arrière-plan ({0}). Lance-le : il s'ouvrira dès qu'il est prêt.
+Manette GameCube, port {0}
+Appuie sur les boutons : ils s'allument et ne font rien d'autre. Start + Z ensemble, ou Échap, pour finir.
+L'adaptateur GameCube est branché, mais sans son pilote WinUSB : installe-le avec Zadig, en choisissant WUP-028.
+L'adaptateur GameCube est pris par un autre programme.

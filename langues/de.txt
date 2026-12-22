@@ -634,7 +634,7 @@ Spielstände übernehmen
 Eine von Decompii exportierte Kopie; die hiesigen werden vor dem Ersetzen kopiert.
 Importieren
 Konsolenmodus
-Beim Einschalten des PCs öffnet sich Decompii im Vollbild. Select + Start halten: Schnellmenü und Energie sparen.
+Beim Einschalten des PCs öffnet sich Decompii in Big Picture, im Vollbild. Select + Start halten: Schnellmenü und Energie sparen.
 Konsolenmodus am PC: Decompii öffnet sich beim Einschalten im Vollbild; Select + Start halten öffnet ein Schnellmenü (fortsetzen, Spiel beenden, Energie sparen, ausschalten)
 Spielstände werden vor jedem Engine-Update kopiert und lassen sich in den Einstellungen exportieren oder importieren, um das Gerät zu wechseln
 Stürzt eine neue Decompii-Version am PC beim Start ab, kehrt die vorherige von selbst zurück
@@ -700,7 +700,7 @@ Startbildschirm wie auf einer Konsole: ein seitlich scrollendes Symbolraster mit
 Bearbeitungsmodus: Symbole aufnehmen oder beliebig ziehen, Ordner anlegen, Spiele, Widgets und Verknüpfungen auswählen
 Designs: fünf mitgeliefert und eigene mit deinem Bild und deiner Musik, zum Umbenennen oder Verschenken an Freunde online; vier Klangsets für die Oberfläche
 Alles nach Wahl unter Einstellungen → Anpassen: Raster oder Bereiche, Symbole oder Cover, Banner, Verknüpfungen
-PlayStation- und Switch-Controller werden für Select + Start direkt gelesen, und das versteckte Decompii braucht nur halb so viel Prozessor
+GameCube-Adapter wird in den Menüs direkt gelesen, PlayStation- und Switch-Controller ebenso für Select + Start; das versteckte Decompii braucht nur halb so viel Prozessor
 Design an {0} gesendet
 {0} schenkt dir ein Design
 Dieses Design
@@ -717,3 +717,7 @@ Jedes Spiel wird erst beim ersten Start kompiliert.
 Sobald ein Spiel gefunden ist, eins nach dem anderen; beim Spielen hält alles an.
 Spiele vorab kompilieren
 Wird gerade im Hintergrund kompiliert ({0}). Starte es: Es öffnet sich, sobald es bereit ist.
+GameCube-Controller, Anschluss {0}
+Drücke die Tasten: Sie leuchten auf und tun sonst nichts. Start + Z zusammen oder Esc zum Beenden.
+Der GameCube-Adapter ist angeschlossen, aber ohne WinUSB-Treiber: Installiere ihn mit Zadig und wähle WUP-028.
+Der GameCube-Adapter wird von einem anderen Programm benutzt.

@@ -49,7 +49,8 @@ mod win {
         menu::{Menu, MenuEvent, MenuItem, PredefinedMenuItem},
     };
     use windows_sys::Win32::{
-        Foundation::{POINT, CloseHandle, ERROR_ALREADY_EXISTS, GetLastError, HANDLE, HWND, LPARAM, LRESULT, WAIT_OBJECT_0, WPARAM},
+        Foundation::{POINT, CloseHandle, ERROR_ACCESS_DENIED, ERROR_ALREADY_EXISTS, GetLastError, HANDLE, HWND, LPARAM, LRESULT, WAIT_OBJECT_0, WPARAM},
+        Security::{InitializeSecurityDescriptor, SECURITY_ATTRIBUTES, SECURITY_DESCRIPTOR, SetSecurityDescriptorDacl},
         System::Threading::{CreateEventW, INFINITE, OpenProcess, PROCESS_SYNCHRONIZE, SetEvent, WaitForSingleObject},
         UI::{
             Shell::{DefSubclassProc, NIF_INFO, NIIF_NOSOUND, NIIF_USER, NIM_MODIFY, NIN_BALLOONUSERCLICK, NOTIFYICONDATAW, SetWindowSubclass, Shell_NotifyIconW},
@@ -169,9 +170,19 @@ mod win {
         let mut hash = DefaultHasher::new();
         dir.hash(&mut hash);
         let name: Vec<u16> = std::ffi::OsStr::new(&format!("Local\\Decompii-{:016x}", hash.finish())).encode_wide().chain([0]).collect();
-        // SAFETY: `name` finit par zéro et vit pendant l'appel ; le HANDLE rendu n'est jamais fermé avant la fin du programme.
+        // SAFETY: `name` finit par zéro, `rights` et `open` vivent pendant l'appel ; le HANDLE rendu n'est jamais fermé avant la
+        // fin du programme.
         unsafe {
-            let event = CreateEventW(std::ptr::null(), 0, 0, name.as_ptr());
+            // Ouvert à tous : lancé en administrateur, le premier serait sinon invisible au second, qui s'ouvrirait aussi.
+            let mut rights: SECURITY_DESCRIPTOR = std::mem::zeroed();
+            InitializeSecurityDescriptor((&raw mut rights).cast(), 1);
+            SetSecurityDescriptorDacl((&raw mut rights).cast(), 1, std::ptr::null(), 0);
+            let open = SECURITY_ATTRIBUTES { nLength: size_of::<SECURITY_ATTRIBUTES>() as u32, lpSecurityDescriptor: (&raw mut rights).cast(), bInheritHandle: 0 };
+            let event = CreateEventW(&open, 0, 0, name.as_ptr());
+            // Une version d'avant, lancée en administrateur : elle tourne, mais ne peut pas être rouverte d'ici.
+            if event.is_null() && GetLastError() == ERROR_ACCESS_DENIED {
+                return None;
+            }
             if !event.is_null() && GetLastError() == ERROR_ALREADY_EXISTS {
                 // Windows ne laisse passer devant que si le programme actif l'accepte.
                 AllowSetForegroundWindow(ASFW_ANY);

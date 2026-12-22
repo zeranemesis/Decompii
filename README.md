@@ -145,6 +145,11 @@ lui-même, avec les mêmes réponses rapides. Rien ne s'affiche pendant une part
 | Changer d'onglet | Page préc. / suiv. | LB / RB |
 | Menu rapide, même en jeu | | Select + Start, tenus |
 
+**Manette GameCube** : l'adaptateur de Nintendo (ou un autre en mode « Wii U ») est lu directement, avec le pilote WinUSB que
+Dolphin demande aussi ([Zadig](https://zadig.akeo.ie), WUP-028). A valide, B revient, L et R changent d'onglet, Z sert de
+Select. Un seul programme peut le tenir : Decompii le lâche dès qu'il n'est plus au premier plan ou qu'un jeu GameCube ou Steam
+démarre, donc Start + Z n'ouvre pas le menu rapide pendant une partie. Les jeux 3DS et Nintendo 64 ne lisent pas cet adaptateur.
+
 **Mode console** (Réglages) : à l'allumage du PC, Decompii s'ouvre en plein écran au lieu d'attendre près de l'horloge.
 Select + Start tenus, sur n'importe quelle manette, le font revenir de n'importe où avec un menu rapide : reprendre ou
 quitter le jeu, batterie des manettes, volume, veille, arrêt ou redémarrage du PC.

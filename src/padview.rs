@@ -29,6 +29,10 @@ pub fn label(brand: Brand, name: &'static str) -> &'static str {
         (Brand::Nintendo, "RT") => "ZR",
         (Brand::Nintendo, "Select") => "−",
         (Brand::Nintendo, "Start") => "+",
+        // Pas de Select : Z en tient lieu.
+        (Brand::GameCube, "LB" | "LT") => "L",
+        (Brand::GameCube, "RB" | "RT") => "R",
+        (Brand::GameCube, "Select") => "Z",
         (Brand::Xbox, "Select") => "View",
         (Brand::Xbox, "Start") => "Menu",
         _ => name,
@@ -49,6 +53,7 @@ fn look(brand: Brand) -> Look {
         Brand::Xbox => Look { body: rgb(46, 48, 54), part: rgb(30, 31, 36), mark: rgb(225, 228, 235), faces: [rgb(110, 205, 95), rgb(235, 85, 85), rgb(75, 145, 240), rgb(245, 200, 70)] },
         Brand::PlayStation => Look { body: rgb(236, 238, 243), part: rgb(34, 36, 44), mark: rgb(225, 228, 235), faces: [rgb(130, 165, 245), rgb(240, 100, 115), rgb(230, 135, 205), rgb(85, 205, 175)] },
         Brand::Nintendo => Look { body: rgb(36, 37, 42), part: rgb(58, 60, 68), mark: rgb(235, 235, 240), faces: [Color32::from_gray(235); 4] },
+        Brand::GameCube => Look { body: rgb(98, 86, 160), part: rgb(176, 178, 188), mark: rgb(240, 240, 248), faces: [Color32::WHITE, Color32::WHITE, rgb(60, 62, 72), rgb(60, 62, 72)] },
         Brand::Other => Look { body: rgb(96, 92, 124), part: rgb(52, 50, 68), mark: rgb(235, 235, 245), faces: [Color32::from_gray(235); 4] },
     }
 }
@@ -58,6 +63,7 @@ fn half(brand: Brand) -> &'static [(f32, f32)] {
     match brand {
         Brand::PlayStation => &[(0.0, -0.19), (0.16, -0.2), (0.3, -0.205), (0.38, -0.165), (0.415, -0.08), (0.44, 0.05), (0.47, 0.19), (0.46, 0.29), (0.4, 0.335), (0.33, 0.305), (0.275, 0.21), (0.2, 0.125), (0.08, 0.11), (0.0, 0.11)],
         Brand::Nintendo => &[(0.0, -0.19), (0.2, -0.205), (0.33, -0.19), (0.395, -0.13), (0.425, -0.03), (0.45, 0.12), (0.452, 0.24), (0.405, 0.305), (0.33, 0.295), (0.27, 0.215), (0.2, 0.135), (0.1, 0.105), (0.0, 0.105)],
+        Brand::GameCube => &[(0.0, -0.165), (0.1, -0.175), (0.2, -0.195), (0.31, -0.185), (0.395, -0.12), (0.43, -0.02), (0.445, 0.11), (0.44, 0.24), (0.4, 0.31), (0.345, 0.3), (0.3, 0.2), (0.235, 0.13), (0.16, 0.15), (0.08, 0.13), (0.0, 0.09)],
         _ => &[(0.0, -0.2), (0.18, -0.212), (0.3, -0.2), (0.372, -0.15), (0.413, -0.05), (0.44, 0.08), (0.462, 0.2), (0.435, 0.285), (0.36, 0.305), (0.29, 0.25), (0.22, 0.15), (0.12, 0.105), (0.0, 0.105)],
     }
 }
@@ -183,6 +189,7 @@ pub fn draw(p: &Painter, r: Rect, live: &Live, accent: Color32) {
     let at = |x: f32, y: f32| c + vec2(x, y) * w;
     let on = |name: &str| live.pressed.contains(&name);
     let ps = brand == Brand::PlayStation;
+    let gc = brand == Brand::GameCube;
     // Tranches et gâchettes : de la couleur du corps, un peu plus sombres.
     let shell = lk.body.lerp_to_gamma(Color32::BLACK, if ps { 0.12 } else { 0.25 });
     let shell_ink = if ps { Color32::from_rgb(60, 62, 72) } else { lk.mark };
@@ -196,6 +203,13 @@ pub fn draw(p: &Painter, r: Rect, live: &Live, accent: Color32) {
             p.rect_filled(fill, 0.035 * w, accent);
         }
         p.text(t.center() - vec2(0.0, 0.012 * w), Align2::CENTER_CENTER, label(brand, trigger), crate::ui::font(w * 0.024, true), if value > 0.5 { Color32::WHITE } else { shell_ink });
+        // GameCube : les gâchettes seules, et Z devant celle de droite.
+        let shoulder = match gc {
+            true if side < 0.0 => continue,
+            true => "Select",
+            false => shoulder,
+        };
+        let shell = if gc { Color32::from_rgb(70, 58, 140) } else { shell };
         let s = Rect::from_center_size(at(side * 0.26, -0.236), vec2(0.2, 0.045) * w);
         bar(p, s, 0.022 * w, if on(shoulder) { accent } else { shell.lerp_to_gamma(Color32::WHITE, 0.05) });
         p.text(s.center(), Align2::CENTER_CENTER, label(brand, shoulder), crate::ui::font(w * 0.022, true), if on(shoulder) { Color32::WHITE } else { shell_ink });
@@ -207,6 +221,8 @@ pub fn draw(p: &Painter, r: Rect, live: &Live, accent: Color32) {
 
     let (left_stick, dpad, face, right_stick) = if ps {
         (at(-0.11, 0.045), at(-0.24, -0.055), at(0.24, -0.055), at(0.11, 0.045))
+    } else if gc {
+        (at(-0.27, -0.055), at(-0.155, 0.065), at(0.262, -0.055), at(0.155, 0.065))
     } else {
         (at(-0.245, -0.065), at(-0.13, 0.045), at(0.245, -0.065), at(0.13, 0.045))
     };
@@ -226,7 +242,11 @@ pub fn draw(p: &Painter, r: Rect, live: &Live, accent: Color32) {
         p.circle_filled(center, rad * 1.32, lk.part.lerp_to_gamma(Color32::BLACK, 0.4));
         let cap = center + vec2(x, -y) * 0.03 * w;
         let pressed = on(press);
-        let color = if pressed { accent } else { lk.part };
+        let color = match pressed {
+            true => accent,
+            false if gc && press == "R3" => Color32::from_rgb(235, 190, 50),
+            false => lk.part,
+        };
         p.circle_filled(cap + vec2(0.0, rad * 0.12), rad, Color32::from_black_alpha(120));
         p.circle_filled(cap, rad, color.lerp_to_gamma(Color32::WHITE, 0.1));
         p.circle_stroke(cap, rad * 0.86, Stroke::new(rad * 0.12, color.lerp_to_gamma(Color32::WHITE, 0.22)));
@@ -253,6 +273,10 @@ pub fn draw(p: &Painter, r: Rect, live: &Live, accent: Color32) {
         let side = vec2(-dir.y, dir.x) * arm * 0.22;
         let (point, back) = (tip + dir * arm * 0.2, tip - dir * arm * 0.12);
         p.add(Shape::convex_polygon(vec![point, back + side, back - side], if on(name) { Color32::WHITE } else { lk.mark.gamma_multiply(0.35) }, Stroke::NONE));
+    }
+
+    if gc {
+        return cube_buttons(p, face, at(0.0, -0.055), w, &lk, live, accent);
     }
 
     // Les quatre boutons de face, par place : bas, droite, gauche, haut.
@@ -282,6 +306,30 @@ pub fn draw(p: &Painter, r: Rect, live: &Live, accent: Color32) {
     p.circle_stroke(home, 0.024 * w, Stroke::new(0.003 * w, lk.mark.gamma_multiply(0.3)));
 }
 
+/// GameCube : le grand A vert, B rouge en bas à gauche, X et Y en haricot autour, et Start seul au milieu.
+fn cube_buttons(p: &Painter, a: Pos2, start: Pos2, w: f32, lk: &Look, live: &Live, accent: Color32) {
+    let on = |name: &str| live.pressed.contains(&name);
+    let ink = |name: &str, i: usize| if on(name) { Color32::WHITE } else { lk.faces[i] };
+    round_button(p, a, 0.042 * w, Color32::from_rgb(40, 160, 130), on("A"), accent);
+    round_button(p, a + vec2(-0.072, 0.036) * w, 0.026 * w, Color32::from_rgb(205, 50, 65), on("B"), accent);
+    p.text(a, Align2::CENTER_CENTER, "A", crate::ui::font(w * 0.036, true), ink("A", 0));
+    p.text(a + vec2(-0.072, 0.036) * w, Align2::CENTER_CENTER, "B", crate::ui::font(w * 0.024, true), ink("B", 1));
+    // Un haricot est un arc épais aux bouts ronds, centré sur A.
+    for (name, i, middle) in [("X", 2, -0.15_f32), ("Y", 3, -1.75)] {
+        let arc = |r: f32, push: Vec2| -> Vec<Pos2> { (0..=12).map(|k| a + Vec2::angled(middle - 0.42 + k as f32 * 0.07) * r + push).collect() };
+        for (push, thick, color) in [(vec2(0.0, 0.004 * w), 0.046, Color32::from_black_alpha(110)), (Vec2::ZERO, 0.04, if on(name) { accent } else { lk.part })] {
+            let line = arc(0.078 * w, push);
+            for end in [line[0], line[12]] {
+                p.circle_filled(end, thick * w / 2.0, color);
+            }
+            p.add(Shape::line(line, Stroke::new(thick * w, color)));
+        }
+        p.text(a + Vec2::angled(middle) * 0.078 * w, Align2::CENTER_CENTER, name, crate::ui::font(w * 0.024, true), ink(name, i));
+    }
+    round_button(p, start, 0.018 * w, lk.part, on("Start"), accent);
+    p.text(start + vec2(0.0, 0.034 * w), Align2::CENTER_CENTER, "Start", crate::ui::font(w * 0.018, true), lk.mark.gamma_multiply(0.75));
+}
+
 /// Les symboles PlayStation dessinés, sans dépendre de la police : croix, rond, carré, triangle.
 fn symbol(p: &Painter, c: Pos2, at: usize, s: f32, color: Color32) {
     let line = Stroke::new(s * 0.26, color);
@@ -309,9 +357,9 @@ mod tests {
 
     #[test]
     fn the_body_is_drawn_inside_its_image() {
-        for brand in [Brand::Xbox, Brand::PlayStation, Brand::Nintendo, Brand::Other] {
+        for brand in [Brand::Xbox, Brand::PlayStation, Brand::Nintendo, Brand::GameCube, Brand::Other] {
             let image = body_image(brand, 120);
-            let [w, _] = image.size();
+            let [w, _] = image.resolution();
             // Le milieu est plein, les coins vides : la silhouette tient dans l'image.
             assert_eq!(image[(w / 2, (TOP * w as f32) as usize)].a(), 255, "{brand:?}");
             assert_eq!(image[(0, 0)].a(), 0, "{brand:?}");

@@ -17,6 +17,9 @@ mod covers;
 mod cseq;
 mod engines;
 mod friends;
+#[cfg(not(target_os = "android"))]
+#[cfg_attr(not(windows), allow(dead_code))]
+mod gcpad;
 mod jaudio;
 mod jukebox;
 mod library;
@@ -1034,6 +1037,8 @@ impl App {
     }
 
     fn start_steam(&mut self, game: &Game) {
+        #[cfg(windows)]
+        gcpad::release();
         if let Err(e) = steam::start(game) {
             return self.toast(e);
         }
@@ -1081,6 +1086,8 @@ impl App {
 
     #[cfg(not(target_os = "android"))]
     fn start_game(&mut self, game: &Game) {
+        #[cfg(windows)]
+        gcpad::release();
         let log = self.log_of(&game.key);
         let logs = self.dir.join("journaux");
         // La sortie va dans un fichier et non un tube : fermer Decompii ne coupe pas la partie.
@@ -2165,6 +2172,9 @@ impl eframe::App for App {
             self.seen = now;
             raw.time = Some(now - self.paused);
         }
+        // Seuls les jeux GameCube et Steam se servent de l'adaptateur.
+        #[cfg(windows)]
+        gcpad::want(!self.running.as_ref().is_some_and(|r| ["dolnative", "steam"].contains(&r.engine)));
         self.pad.feed(raw, ctx.pixels_per_point());
     }
 
