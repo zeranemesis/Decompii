@@ -400,8 +400,8 @@ fn lut(f: &Bytes, at: usize) -> Vec<f32> {
     });
     let absolute = f.u32(at + 8) & 0xFF != 0;
     (0..512)
-        .map(|i| match i {
-            _ if absolute => table[(i as usize).saturating_sub(256)],
+        .map(|i: usize| match i {
+            _ if absolute => table[i.saturating_sub(256)],
             256.. => table[(i - 256) / 2],
             _ => table[128 + i / 2],
         })

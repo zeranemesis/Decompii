@@ -59,7 +59,6 @@ Scambiatevi i codici per vedervi, scrivervi e invitarvi.
 Esci
 Il pulsante rotondo in alto a destra chiude Decompii.
 Motori
-Installa ctrnative per il 3DS e dolnative per il GameCube. Una volta sola.
 Scegli la cartella dove sono già i tuoi giochi: niente viene copiato o spostato.
 Vicino all'orologio
 Chiudendo la finestra, Decompii resta aperto in basso a destra in Windows. Il pulsante rotondo in alto a destra lo chiude.
@@ -226,7 +225,6 @@ Modifica il mio Mii
 Esci da Decompii
 Big Picture  ·  {0} per uscire
 Big Picture  ·  F11 per uscire
-Riordino  ·  {0}
 Invio
 Esc
 Posa
@@ -703,7 +701,6 @@ Modalità modifica: prendi un'icona o trascinala dove vuoi, crea cartelle, scegl
 Temi: cinque inclusi e i tuoi con la tua immagine e la tua musica, da rinominare o regalare a un amico online; quattro set di suoni per l'interfaccia
 Tutto a scelta in Impostazioni → Personalizza: griglia o sezioni, icone o copertine, banner, scorciatoie
 Controller PlayStation e Switch letti direttamente per Select + Start, e Decompii nascosto usa metà del processore
-Il motore 3DS lavora dietro le quinte: niente più riquadro né passo della visita per presentarlo
 Tema inviato a {0}
 {0} ti regala un tema
 Questo tema

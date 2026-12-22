@@ -1810,7 +1810,7 @@ impl App {
 
     fn title_pill(&self, ui: &Ui, screen: Rect) {
         // Centré : il cède des deux côtés la place des jauges.
-        let pill = Rect::from_center_size(pos2(screen.center().x, screen.top() + 42.0), vec2((screen.width() - 590.0 - 2.0 * self.gauges()).min(430.0).max(160.0), 44.0));
+        let pill = Rect::from_center_size(pos2(screen.center().x, screen.top() + 42.0), vec2((screen.width() - 590.0 - 2.0 * self.gauges()).clamp(160.0, 430.0), 44.0));
         self.ux.glass(ui.painter(), pill, 22.0);
         ui::text(ui.painter(), pill.center(), Align2::CENTER_CENTER, &self.title(), 17.0, true, self.ux.pal.text, pill.width() - 34.0);
     }

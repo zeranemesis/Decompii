@@ -314,11 +314,13 @@ impl App {
         };
         if editing {
             let (pressed_at, pos, down, released) = ui.input(|i| (i.pointer.press_origin(), i.pointer.interact_pos(), i.pointer.primary_down(), i.pointer.primary_released()));
-            if self.grid_drag.is_none() && down && dragging {
-                if let Some(key) = pressed_at.and_then(slot_at).and_then(|i| list.get(i)).filter(|k| !k.is_empty()) {
-                    self.grid_drag = Some(key.clone());
-                    self.grid_held = None;
-                }
+            if self.grid_drag.is_none()
+                && down
+                && dragging
+                && let Some(key) = pressed_at.and_then(slot_at).and_then(|i| list.get(i)).filter(|k| !k.is_empty())
+            {
+                self.grid_drag = Some(key.clone());
+                self.grid_held = None;
             }
             if let (Some(key), Some(pos)) = (self.grid_drag.clone(), pos) {
                 // Près d'un bord, la grille défile pour aller poser plus loin.
@@ -383,12 +385,12 @@ impl App {
         }
 
         if editing {
-            if let (Some((i, key)), true) = (&focused, ui.input(|i| i.key_pressed(eframe::egui::Key::F))) {
-                if !key.is_empty() {
-                    let key = key.clone();
-                    self.grid_remove(&key);
-                    self.ux.refocus = Some(Id::unique(("case", *i)));
-                }
+            if let (Some((i, key)), true) = (&focused, ui.input(|i| i.key_pressed(eframe::egui::Key::F)))
+                && !key.is_empty()
+            {
+                let key = key.clone();
+                self.grid_remove(&key);
+                self.ux.refocus = Some(Id::unique(("case", *i)));
             }
             if let Some((i, key)) = clicked {
                 match self.grid_held.clone() {
@@ -481,7 +483,7 @@ impl App {
         let round = radius(r.width());
         // Grandes (une ou deux rangées), les cases montrent la boîte entière : l'icône de 48 pixels y serait floue.
         if self.cfg.style.rows <= 2 {
-            drop(self.artwork(&p, r, 12.0, game));
+            self.artwork(&p, r, 12.0, game);
             if focus {
                 self.ux.ring(ui, r, 12.0);
             }

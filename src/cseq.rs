@@ -166,7 +166,7 @@ impl Set {
             ticks += player.pace() * ms;
             player.now += ms;
         }
-        finish(out, Some(end - FADE).filter(|_| player.now >= end * 1000.0))
+        finish(out, (player.now >= end * 1000.0).then_some(end - FADE))
     }
 
     /// Une voie par oreille, et la fréquence.

@@ -59,7 +59,6 @@ Wissel codes uit om elkaar te zien, te schrijven en uit te nodigen.
 Afsluiten
 De ronde knop rechtsboven sluit Decompii.
 Engines
-Installeer ctrnative voor de 3DS en dolnative voor de GameCube. Eén keer maar.
 Kies de map waar je spellen al staan: er wordt niets gekopieerd of verplaatst.
 Naast de klok
 Als je het venster sluit, blijft Decompii rechtsonder in Windows open. De ronde knop rechtsboven sluit het af.
@@ -226,7 +225,6 @@ Mijn Mii bewerken
 Decompii afsluiten
 Big Picture  ·  {0} om te stoppen
 Big Picture  ·  F11 om te stoppen
-Ordenen  ·  {0}
 Enter
 Esc
 Neerzetten
@@ -703,7 +701,6 @@ Bewerkmodus: pak een pictogram op of sleep het waar je wilt, maak mappen, kies j
 Thema's: vijf ingebouwd, en je eigen met je afbeelding en muziek, te hernoemen of aan een online vriend te geven; vier geluidssets voor de interface
 Alles naar keuze in Instellingen → Aanpassen: raster of onderdelen, pictogrammen of hoesjes, banner, snelkoppelingen
 PlayStation- en Switch-controllers direct gelezen voor Select + Start, en verborgen Decompii gebruikt half zoveel processor
-De 3DS-engine werkt achter de schermen: geen tegel of rondleidingsstap meer die hem voorstelt
 Thema verstuurd naar {0}
 {0} geeft je een thema
 Dit thema

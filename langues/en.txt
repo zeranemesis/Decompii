@@ -59,7 +59,6 @@ Swap codes to see, message and invite each other.
 Quit
 The round button at the top right closes Decompii.
 Engines
-Install ctrnative for the 3DS and dolnative for the GameCube. Just once.
 Choose the folder your games are already in: nothing is copied or moved.
 Near the clock
 Closing the window leaves Decompii open at the bottom right of Windows. The round button at the top right quits it.
@@ -226,7 +225,6 @@ Edit my Mii
 Quit Decompii
 Big Picture  ·  {0} to leave
 Big Picture  ·  F11 to leave
-Arranging  ·  {0}
 Enter
 Esc
 Drop
@@ -703,7 +701,6 @@ Edit mode: pick up an icon or drag it anywhere, make folders, choose your games,
 Themes: five built in, and your own with your picture and music, to rename or give to an online friend; four sound sets for the interface
 All up to you in Settings → Customize: grid or sections, icons or box art, banner, shortcuts
 PlayStation and Switch controllers read directly for Select + Start, and hidden Decompii uses half as much processor
-The 3DS engine works behind the scenes: no more tile or tour step presenting it
 Theme sent to {0}
 {0} gave you a theme
 This theme

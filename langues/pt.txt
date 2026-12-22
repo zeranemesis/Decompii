@@ -59,7 +59,6 @@ Troquem códigos para se ver, conversar e se convidar.
 Sair
 O botão redondo no canto superior direito fecha o Decompii.
 Motores
-Instale o ctrnative para 3DS e o dolnative para GameCube. Uma única vez.
 Escolha a pasta onde seus jogos já estão: nada é copiado nem movido.
 Perto do relógio
 Ao fechar a janela, o Decompii continua aberto no canto inferior direito do Windows. O botão redondo no canto superior direito o encerra.
@@ -226,7 +225,6 @@ Editar meu Mii
 Sair do Decompii
 Big Picture  ·  {0} para sair
 Big Picture  ·  F11 para sair
-Organizar  ·  {0}
 Enter
 Esc
 Soltar
@@ -703,7 +701,6 @@ Modo de edição: pega num ícone ou arrasta-o para onde quiseres, cria pastas, 
 Temas: cinco incluídos e os teus com a tua imagem e as tuas músicas, para mudar o nome ou oferecer a um amigo online; quatro conjuntos de sons para a interface
 Tudo à escolha em Definições → Personalizar: grelha ou secções, ícones ou capas, faixa, atalhos
 Comandos PlayStation e Switch lidos diretamente para Select + Start, e o Decompii escondido usa metade do processador
-O motor 3DS trabalha nos bastidores: já não há mosaico nem passo da visita a apresentá-lo
 Tema enviado a {0}
 {0} oferece-te um tema
 Este tema

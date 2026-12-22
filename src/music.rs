@@ -510,7 +510,7 @@ pub fn dsp(data: &[u8], coefs: &[i16; 16], samples: usize) -> Vec<i16> {
         for byte in &frame[1..] {
             for nibble in [byte >> 4, byte & 15] {
                 let guess = a * past[0] as i64 + b * past[1] as i64;
-                push(&mut out, &mut past, ((signed(nibble) as i64 * scale << 11) + 1024 + guess) >> 11);
+                push(&mut out, &mut past, (((signed(nibble) as i64 * scale) << 11) + 1024 + guess) >> 11);
             }
         }
         if out.len() >= samples {
@@ -534,7 +534,7 @@ pub fn afc<'a>(frames: impl Iterator<Item = &'a [u8]>) -> Vec<i16> {
         let codes = frame[1..].iter().flat_map(|b| if frame.len() == 5 { [b >> 4 & 12, b >> 2 & 12, b & 12, b << 2 & 12] } else { [b >> 4, b & 15, 16, 16] });
         for nibble in codes.filter(|n| *n < 16) {
             let guess = a * past[0] as i64 + b * past[1] as i64;
-            push(&mut out, &mut past, ((signed(nibble) as i64 * scale << 11) + guess) >> 11);
+            push(&mut out, &mut past, (((signed(nibble) as i64 * scale) << 11) + guess) >> 11);
         }
     }
     out

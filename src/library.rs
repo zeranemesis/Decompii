@@ -509,7 +509,7 @@ fn banner_gc(read: &mut dyn FnMut(u64, usize) -> Option<Vec<u8>>) -> Option<GcBa
     let japanese = read(0, 4)?.get(3) == Some(&b'J');
     let head = read(0x420, 0x10)?;
     let (at, size) = (be(&head, 4), be(&head, 8));
-    if size > 4 << 20 || size < 12 {
+    if !(12..=4 << 20).contains(&size) {
         return None;
     }
     let fst = read(at, size as usize)?;

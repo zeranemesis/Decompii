@@ -32,12 +32,11 @@ Au premier démarrage, Decompii te guide pour créer ton Mii, puis :
    plusieurs minutes ; une cartouche Nintendo 64 démarre en quelques secondes.
 
 Pour la 3DS et la GameCube, il faut Python 3 et les outils de compilation des moteurs ; l'onglet Moteurs dit ce qui manque.
-ultranative n'a besoin de rien.
+ultranative n'a besoin de rien. Les disques compressés (`.rvz`) demandent aussi Dolphin, pour son convertisseur.
 
 Sur PC, Decompii compile les jeux d'avance dès qu'il les trouve : un à la fois, en basse priorité, favoris et derniers joués
 d'abord. Lancer un jeu arrête tout ; la suite reprend quand il se ferme. Rien ne se compile sur batterie, ni s'il reste moins de
 10 Go (sauf pour la N64, qui ne prend presque rien). **Réglages → Compiler les jeux d'avance** montre où il en est et le coupe.
-Les disques compressés (`.rvz`) demandent aussi Dolphin, pour son convertisseur.
 
 ## Ce qu'il fait
 

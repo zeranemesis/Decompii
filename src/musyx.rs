@@ -678,7 +678,7 @@ impl Set {
             player.render(&mut out[from..]);
             ticks += pace * STEP as f64 / RATE as f64;
         }
-        finish(out, Some(end - FADE).filter(|_| player.now >= end * 1000.0))
+        finish(out, (player.now >= end * 1000.0).then_some(end - FADE))
     }
 }
 

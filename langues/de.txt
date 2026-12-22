@@ -59,7 +59,6 @@ Tauscht eure Codes aus, um euch zu sehen, zu schreiben und einzuladen.
 Beenden
 Der runde Knopf oben rechts schließt Decompii.
 Engines
-Installiere ctrnative für den 3DS und dolnative für den GameCube. Nur einmal.
 Wähle den Ordner, in dem deine Spiele schon liegen: Nichts wird kopiert oder verschoben.
 Neben der Uhr
 Wenn du das Fenster schließt, bleibt Decompii unten rechts in Windows offen. Der runde Knopf oben rechts beendet es.
@@ -226,7 +225,6 @@ Mein Mii bearbeiten
 Decompii beenden
 Big Picture  ·  {0} zum Verlassen
 Big Picture  ·  F11 zum Verlassen
-Anordnen  ·  {0}
 Eingabe
 Esc
 Ablegen
@@ -703,7 +701,6 @@ Bearbeitungsmodus: Symbole aufnehmen oder beliebig ziehen, Ordner anlegen, Spiel
 Designs: fünf mitgeliefert und eigene mit deinem Bild und deiner Musik, zum Umbenennen oder Verschenken an Freunde online; vier Klangsets für die Oberfläche
 Alles nach Wahl unter Einstellungen → Anpassen: Raster oder Bereiche, Symbole oder Cover, Banner, Verknüpfungen
 PlayStation- und Switch-Controller werden für Select + Start direkt gelesen, und das versteckte Decompii braucht nur halb so viel Prozessor
-Die 3DS-Engine arbeitet im Hintergrund: keine Kachel und kein Rundgang-Schritt mehr, der sie vorstellt
 Design an {0} gesendet
 {0} schenkt dir ein Design
 Dieses Design

@@ -340,17 +340,17 @@ pub fn watch_chord(wake: impl Fn() + Send + 'static) {
         let mut tick = 0u32;
         loop {
             // Demander une place vide coûte cher à XInput : seulement toutes les deux secondes.
-            let probe = tick % 20 == 0;
+            let probe = tick.is_multiple_of(20);
             tick = tick.wrapping_add(1);
             let mut both = false;
-            for slot in 0..4 {
-                if !plugged[slot] && !probe {
+            for (slot, plugged) in plugged.iter_mut().enumerate() {
+                if !*plugged && !probe {
                     continue;
                 }
                 let mut state = XINPUT_STATE::default();
                 // SAFETY: `state` est une structure à remplir, de la taille attendue.
-                plugged[slot] = unsafe { XInputGetState(slot as u32, &mut state) } == 0;
-                both |= plugged[slot] && state.Gamepad.wButtons & (XINPUT_GAMEPAD_BACK | XINPUT_GAMEPAD_START) == (XINPUT_GAMEPAD_BACK | XINPUT_GAMEPAD_START);
+                *plugged = unsafe { XInputGetState(slot as u32, &mut state) } == 0;
+                both |= *plugged && state.Gamepad.wButtons & (XINPUT_GAMEPAD_BACK | XINPUT_GAMEPAD_START) == (XINPUT_GAMEPAD_BACK | XINPUT_GAMEPAD_START);
             }
             let (hid, hid_both) = crate::hidpads::state();
             let any = hid || plugged.contains(&true);

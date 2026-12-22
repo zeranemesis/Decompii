@@ -283,7 +283,7 @@ fn face(m: &Matrix, bone: &Bone) -> Matrix {
         return *m;
     }
     let size = std::array::from_fn(|c| (0..3).map(|r| m[r][c] * m[r][c]).sum::<f32>().sqrt());
-    let toward = if bone.billboard % 2 == 0 { unit(std::array::from_fn(|r| EYE[r] - m[r][3])) } else { [0.0, 0.0, 1.0] };
+    let toward = if bone.billboard.is_multiple_of(2) { unit(std::array::from_fn(|r| EYE[r] - m[r][3])) } else { [0.0, 0.0, 1.0] };
     let up = match bone.billboard {
         1 | 2 => [0.0, 1.0, 0.0],
         3 | 4 => euler(bone.turn).map(|r| r[1]),
@@ -844,7 +844,7 @@ unsafe fn load(gl: &glow::Context, part: &Part) -> Option<(glow::VertexArray, [g
 /// Le contexte doit être actif.
 unsafe fn sampler(gl: &glow::Context, m: &Material, reg: u16) -> Option<glow::Sampler> {
     let value = m.regs.get(&reg).copied().unwrap_or(0);
-    let mut border = m.regs.get(&(reg - 2)).copied().unwrap_or(0).to_le_bytes().map(|v| v as f32 / 255.0);
+    let border = m.regs.get(&(reg - 2)).copied().unwrap_or(0).to_le_bytes().map(|v| v as f32 / 255.0);
     let (near, smooth) = (glow::NEAREST as i32, glow::LINEAR as i32);
     unsafe {
         let id = gl.create_sampler().ok()?;
@@ -854,7 +854,7 @@ unsafe fn sampler(gl: &glow::Context, m: &Material, reg: u16) -> Option<glow::Sa
             gl.sampler_parameter_i32(id, name, glow::CLAMP_TO_EDGE as i32);
             gl.sampler_parameter_i32(id, name, wrap as i32);
         }
-        gl.sampler_parameter_f32_slice(id, glow::TEXTURE_BORDER_COLOR, &mut border);
+        gl.sampler_parameter_f32_slice(id, glow::TEXTURE_BORDER_COLOR, &border);
         gl.sampler_parameter_i32(id, glow::TEXTURE_MAG_FILTER, if value & 2 != 0 { smooth } else { near });
         // L'écran a plus de points que celui de la 3DS, mais une pièce lointaine scintillerait sans réductions.
         gl.sampler_parameter_i32(id, glow::TEXTURE_MIN_FILTER, if value & 4 != 0 { glow::LINEAR_MIPMAP_LINEAR as i32 } else { near });

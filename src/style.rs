@@ -290,7 +290,7 @@ impl App {
         if back == Back::Picture && (std::fs::create_dir_all(self.dir.join("fonds")).is_err() || std::fs::copy(file(&self.dir), theme_file(&self.dir, at)).is_err()) {
             back = Back::Colors;
         }
-        let theme = Theme { name: tr!("Mon thème {0}", n).into(), colors: style.colors, back, waves: style.waves, dark: self.cfg.dark, chime: style.chime, songs: self.cfg.menu_songs.clone() };
+        let theme = Theme { name: tr!("Mon thème {0}", n), colors: style.colors, back, waves: style.waves, dark: self.cfg.dark, chime: style.chime, songs: self.cfg.menu_songs.clone() };
         self.toast(tr!("Thème enregistré : {0}", theme.name));
         self.cfg.style.themes.push(theme);
     }

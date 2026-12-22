@@ -3,7 +3,7 @@ name = "decompii"
 version = "0.6.0"
 edition = "2024"
 license = "MIT"
-description = "Launcher des recompilations statiques ctrnative et dolnative, avec mods GameBanana et amis pair-à-pair"
+description = "Launcher des recompilations statiques ctrnative, dolnative et ultranative, avec mods GameBanana et amis pair-à-pair"
 
 [dependencies]
 chrono = { version = "0.4", default-features = false, features = ["clock"] }
@@ -31,6 +31,12 @@ name = "decompii-android"
 path = "src/main.rs"
 crate-type = ["cdylib"]
 required-features = ["android"]
+
+# Affaire de goût, et non de défaut : sans quoi ils cacheraient les vrais avertissements de clippy.
+[lints.clippy]
+chunks_exact_to_as_chunks = "allow"
+too_many_arguments = "allow"
+type_complexity = "allow"
 
 [profile.release]
 lto = "thin"

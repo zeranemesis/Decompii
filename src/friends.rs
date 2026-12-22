@@ -146,7 +146,7 @@ impl Friend {
         self.state == State::Friend && self.seen.is_some_and(|t| t.elapsed() < STALE)
     }
     pub fn status(&self) -> Option<&Status> {
-        Some(&self.status).filter(|_| self.online())
+        self.online().then_some(&self.status)
     }
 }
 
