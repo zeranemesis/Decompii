@@ -452,6 +452,34 @@ pub fn font(size: f32, bold: bool) -> FontId {
     FontId::new(size, if bold { FontFamily::Name("bold".into()) } else { FontFamily::Proportional })
 }
 
+/// L'épaisseur d'une boîte en carton, pour une hauteur de 1.
+pub const CARTON: f32 = 0.085;
+
+/// Une boîte en carton vue de trois quarts, entière dans `area` : sa face, son dessus et sa tranche, teintés par ses bords.
+pub fn carton(p: &Painter, area: Rect, tex: TextureId, size: Vec2) {
+    let k = (area.width() / (size.x + CARTON * size.y)).min(area.height() / (size.y * (1.0 + CARTON)));
+    let (face, d) = (size * k, CARTON * size.y * k);
+    let front = Rect::from_center_size(area.center() + vec2(-d, d) / 2.0, face);
+    let back = front.translate(vec2(d, -d));
+    let gray = Color32::from_gray;
+    let quad = |at: [Pos2; 4], uv: Rect, tint: Color32| {
+        let mut mesh = eframe::egui::Mesh::with_texture(tex);
+        for (pos, uv) in at.into_iter().zip([uv.left_top(), uv.right_top(), uv.right_bottom(), uv.left_bottom()]) {
+            mesh.vertices.push(eframe::egui::epaint::Vertex { pos, uv, color: tint });
+        }
+        mesh.add_triangle(0, 1, 2);
+        mesh.add_triangle(0, 2, 3);
+        p.add(mesh);
+    };
+    quad([back.left_top(), back.right_top(), front.right_top(), front.left_top()], Rect::from_min_max(pos2(0.0, 0.01), pos2(1.0, 0.03)), gray(215));
+    quad([front.right_top(), back.right_top(), back.right_bottom(), front.right_bottom()], Rect::from_min_max(pos2(0.97, 0.0), pos2(0.99, 1.0)), gray(130));
+    quad([front.left_top(), front.right_top(), front.right_bottom(), front.left_bottom()], FULL, Color32::WHITE);
+    // L'arête du carton accroche la lumière.
+    let edge = Stroke::new(1.0, Color32::from_white_alpha(70));
+    p.line_segment([front.left_top(), front.right_top()], edge);
+    p.line_segment([front.right_top(), front.right_bottom()], edge);
+}
+
 pub fn picture(p: &Painter, rect: Rect, radius: f32, tex: TextureId, uv: Rect, tint: Color32) {
     p.add(RectShape::filled(rect, CornerRadius::from(radius), tint).with_texture(tex, uv));
 }

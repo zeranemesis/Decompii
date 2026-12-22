@@ -456,7 +456,12 @@ impl App {
             Some(Some(c)) => {
                 let size = c.tex.resolution_vec2();
                 // Les jaquettes 3DS gardent leur tranche blanche à droite : on la laisse hors du carré.
-                let keep = if game.key.starts_with("3ds:") && size.x > size.y * 0.8 { 0.87 } else { 1.0 };
+                // Celles de la Nintendo 64, une bande rouge.
+                let keep = match () {
+                    _ if game.key.starts_with("3ds:") && size.x > size.y * 0.8 => 0.87,
+                    _ if game.engine.is_n64() && size.x > size.y => 0.82,
+                    _ => 1.0,
+                };
                 let uv = style::fill(vec2(size.x * keep, size.y), r.size());
                 let uv = Rect::from_min_max(pos2(uv.min.x * keep, uv.min.y), pos2(uv.max.x * keep, uv.max.y));
                 ui::picture(p, r, radius, c.tex.id(), uv, Color32::WHITE);

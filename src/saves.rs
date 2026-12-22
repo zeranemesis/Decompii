@@ -20,6 +20,10 @@ fn roots() -> Vec<(&'static str, PathBuf, fn(&Path) -> bool)> {
     if let Some(roaming) = std::env::var_os("APPDATA") {
         found.push(("dolnative", PathBuf::from(roaming).join("dolnative"), |rel| rel.extension().is_some_and(|e| e == "raw" || e == "gci")));
     }
+    // ultranative : jeux\<code>\save.eep, save.sra, save.fla et pak0.mpk (Controller Pak).
+    if let Some(n64) = crate::engines::ENGINES.iter().find(|e| e.is_n64()) {
+        found.push(("ultranative", n64.home().join("jeux"), |rel| rel.extension().is_some_and(|e| ["eep", "sra", "fla", "mpk"].iter().any(|x| e == *x))));
+    }
     found
 }
 

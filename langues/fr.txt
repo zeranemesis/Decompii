@@ -60,7 +60,7 @@ Quitter
 Le bouton rond en haut à droite ferme Decompii.
 Moteurs
 Installe ctrnative pour la 3DS et dolnative pour la GameCube. Une seule fois.
-Dépose tes copies dans le dossier Jeux, ou ajoute le tien.
+Choisis le dossier où sont déjà tes jeux : rien n'est copié ni déplacé.
 Près de l'horloge
 Fermer la fenêtre laisse Decompii ouvert en bas à droite de Windows. Le bouton rond en haut à droite le quitte.
 Installer les moteurs
@@ -318,10 +318,10 @@ Monter
 Rechercher un jeu
 Aucun jeu ne correspond
 Tes jeux 3DS recompilés pour cette console, sans émulateur.
-Tes jeux 3DS et GameCube recompilés pour ton PC, sans émulateur. Dépose tes copies dans le dossier Jeux de Decompii, ou ajoute le tien.
+Tes jeux 3DS, GameCube et Nintendo 64 recompilés pour ton PC, sans émulateur. Choisis le dossier où ils sont déjà : rien n'est copié ni déplacé.
 Ajouter des jeux
 Voir mes jeux
-Ouvrir le dossier Jeux
+Choisir mon dossier
 Ajouter un dossier de jeux
 Passer en Big Picture
 Mise à jour {0} {1}
@@ -406,7 +406,7 @@ Musique des menus
 Choisir
 Images en ligne
 Demande à GameTDB les jaquettes, et à Mii Studio (Nintendo) le dessin des Mii
-Demande à GameTDB et Steam jaquettes et disques, à GameBanana la page des mods, à Mii Studio (Nintendo) le dessin des Mii
+Demande à GameTDB, Steam et libretro (GitHub) jaquettes et disques, à GameBanana la page des mods, à Mii Studio (Nintendo) le dessin des Mii
 Partager mon activité
 Tes amis acceptés voient ton jeu en cours, tes temps de jeu et tes succès RetroAchievements.
 Relais de secours
@@ -417,8 +417,8 @@ Relire
 Mes jeux et le moteur
 Ajouter des jeux, régler l'image, la langue et les codes : le menu des jeux 3DS
 Dossier par défaut
-Autres dossiers de jeux
-Tes copies : .3ds et .cci déchiffrés, disques GameCube .iso, .rvz, .zip…
+Mes dossiers de jeux
+Tes copies : .3ds et .cci déchiffrés, disques GameCube .iso, .rvz, .zip, cartouches Nintendo 64 .z64, .n64, .v64…
 Ajouter
 Dossiers du disque
 Facultatif : mettre ailleurs jeux compilés, disques convertis, mods ou copies de jeux
@@ -553,7 +553,7 @@ Aucune partie pour l'instant
 sur {0}  ·  RetroAchievements
 Salut ! Moi, c'est Deco. Bienvenue dans Decompii ! Je te fais visiter ?
 Ici, tes jeux 3DS ne sont pas émulés : ils sont recompilés pour tourner directement sur cette console. Plus fluides, et plus économes en batterie !
-Ici, tes jeux 3DS et GameCube ne sont pas émulés : ils sont recompilés pour tourner directement sur ton PC. Les moteurs qui font ça s'installent ici, une seule fois.
+Ici, tes jeux 3DS, GameCube et Nintendo 64 ne sont pas émulés : ils sont recompilés pour tourner directement sur ton PC. Les moteurs qui font ça s'installent ici, une seule fois.
 Dans Jeux, toute ta collection t'attend, avec ses jaquettes et ses bannières animées. Range-la comme tu veux !
 Dans Musique, écoute les morceaux de tes jeux, et choisis ceux qui accompagnent les menus.
 Dans Amis, échange ton code avec tes amis pour vous voir en ligne, vous écrire et vous inviter à jouer.
@@ -709,6 +709,7 @@ Thème envoyé à {0}
 Ce thème
 Nom du thème
 À {0}
-Sur PC, le bandeau anime la bannière du jeu 3DS choisi, avec son jingle, comme la console ; les disques GameCube montrent leur bannière dans la grille
+Nintendo 64 : les cartouches .z64, .n64 et .v64 rejoignent la bibliothèque avec ultranative, sans rien compiler d'avance ; leurs jaquettes et leurs sauvegardes suivent
 Tes thèmes se renomment, se suppriment et s'offrent à un ami en ligne ; un dossier ouvert montre son propre fond
-Bandeau : la bannière des disques GameCube en grand avec l'éditeur et sa description, même en .rvz, .gcz ou zip ; l'image large et le logo des jeux Steam
+Sur PC, le bandeau anime la bannière du jeu 3DS choisi avec son jingle, montre celle des disques GameCube avec leur description, et l'image large des jeux Steam
+Traduit le code MIPS du jeu en code natif à chaque lancement, en quelques secondes.

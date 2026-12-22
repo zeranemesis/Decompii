@@ -60,7 +60,7 @@ Salir
 El botón redondo de arriba a la derecha cierra Decompii.
 Motores
 Instala ctrnative para 3DS y dolnative para GameCube. Solo una vez.
-Deja tus copias en la carpeta Jeux o añade la tuya.
+Elige la carpeta donde ya están tus juegos: no se copia ni se mueve nada.
 Junto al reloj
 Al cerrar la ventana, Decompii sigue abierto abajo a la derecha en Windows. El botón redondo de arriba a la derecha lo cierra.
 Instalar los motores
@@ -318,10 +318,10 @@ Subir
 Buscar un juego
 Ningún juego coincide
 Tus juegos de 3DS recompilados para esta consola, sin emulador.
-Tus juegos de 3DS y GameCube recompilados para tu PC, sin emulador. Deja tus copias en la carpeta Jeux de Decompii o añade la tuya.
+Tus juegos de 3DS, GameCube y Nintendo 64 recompilados para tu PC, sin emulador. Elige la carpeta donde ya están: no se copia ni se mueve nada.
 Añadir juegos
 Ver mis juegos
-Abrir la carpeta Jeux
+Elegir mi carpeta
 Añadir una carpeta de juegos
 Pasar a Big Picture
 Actualizar {0} {1}
@@ -406,7 +406,7 @@ Música de los menús
 Elegir
 Imágenes en línea
 Pide las carátulas a GameTDB y los dibujos de los Mii a Mii Studio (Nintendo)
-Pide carátulas y discos a GameTDB y Steam, la página de mods a GameBanana y los dibujos de los Mii a Mii Studio (Nintendo)
+Pide carátulas y discos a GameTDB, Steam y libretro (GitHub), la página de mods a GameBanana y los dibujos de los Mii a Mii Studio (Nintendo)
 Compartir mi actividad
 Los amigos que has aceptado ven tu juego actual, tus tiempos de juego y tus logros de RetroAchievements.
 Repetidores de apoyo
@@ -417,8 +417,8 @@ Releer
 Mis juegos y el motor
 Añadir juegos, ajustar la imagen, el idioma y los trucos: el menú de juegos de 3DS
 Carpeta por defecto
-Otras carpetas de juegos
-Tus copias: .3ds y .cci descifrados, discos de GameCube .iso, .rvz, .zip…
+Mis carpetas de juegos
+Tus copias: .3ds y .cci descifrados, discos de GameCube .iso, .rvz, .zip, cartuchos de Nintendo 64 .z64, .n64, .v64…
 Añadir
 Carpetas del disco
 Opcional: guardar en otro sitio juegos compilados, discos convertidos, mods o copias de juegos
@@ -553,7 +553,7 @@ Aún no has jugado
 de {0}  ·  RetroAchievements
 ¡Hola! Soy Deco. ¡Bienvenido a Decompii! ¿Te enseño todo?
 Aquí tus juegos de 3DS no se emulan: se recompilan para funcionar directamente en esta consola. ¡Más fluidos y gastan menos batería!
-Aquí tus juegos de 3DS y GameCube no se emulan: se recompilan para funcionar directamente en tu PC. Los motores que lo hacen se instalan aquí, una sola vez.
+Aquí tus juegos de 3DS, GameCube y Nintendo 64 no se emulan: se recompilan para funcionar directamente en tu PC. Los motores que lo hacen se instalan aquí, una sola vez.
 En Juegos te espera toda tu colección, con portadas y banners animados. ¡Ordénala como quieras!
 En Música, escucha las canciones de tus juegos y elige las que suenan en los menús.
 En Amigos, intercambia tu código con tus amigos para veros en línea, escribiros e invitaros a jugar.
@@ -709,6 +709,7 @@ Tema enviado a {0}
 Este tema
 Nombre del tema
 Para {0}
-En PC, el banner anima el del juego de 3DS elegido, con su melodía, como la consola; los discos de GameCube muestran su banner en la cuadrícula
+Nintendo 64: los cartuchos .z64, .n64 y .v64 llegan a la biblioteca con ultranative, sin compilar nada antes; con carátulas y partidas guardadas
 Tus temas se renombran, se borran y se regalan a un amigo conectado; una carpeta abierta muestra su propio fondo
-Banner: el de los discos de GameCube en grande con editora y descripción, incluso en .rvz, .gcz o zip; la imagen ancha y el logo de los juegos de Steam
+En PC, el banner anima el del juego de 3DS elegido con su melodía, muestra el de los discos de GameCube con su descripción y la imagen ancha de los juegos de Steam
+Traduce el código MIPS del juego a código nativo en cada inicio, en unos segundos.

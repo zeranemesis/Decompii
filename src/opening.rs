@@ -176,8 +176,24 @@ fn disc(p: &Painter, c: Pos2, r: f32, spin: f32, scan: Option<TextureId>) {
     }
 }
 
-fn cartridge(p: &Painter, c: Pos2, r: f32, face: Option<(TextureId, Vec2)>, color: Color32) {
-    let body = Rect::from_center_size(c, vec2(r * 1.5, r * 1.62));
+fn cartridge(p: &Painter, c: Pos2, r: f32, face: Option<(TextureId, Vec2)>, color: Color32, n64: bool) {
+    let body = Rect::from_center_size(c, vec2(r * 1.5, r * if n64 { 1.1 } else { 1.62 }));
+    if n64 {
+        // Grise, le dos arrondi, l'étiquette au milieu.
+        let round = eframe::egui::CornerRadius { nw: (r * 0.34) as u8, ne: (r * 0.34) as u8, sw: (r * 0.06) as u8, se: (r * 0.06) as u8 };
+        p.rect_filled(body.translate(vec2(0.0, r * 0.06)).expand(2.0), round, Color32::from_black_alpha(90));
+        p.rect_filled(body, round, Color32::from_gray(118));
+        p.rect_filled(body.with_min_y(body.bottom() - r * 0.12), round, Color32::from_gray(96));
+        let label = Rect::from_center_size(body.center() - vec2(0.0, r * 0.03), vec2(r * 0.86, r * 0.8));
+        match face {
+            Some((tex, size)) => {
+                let fill = label.size() / size;
+                ui::picture(p, label, r * 0.06, tex, Rect::from_center_size(pos2(0.5, 0.5), fill / fill.max_elem()), Color32::WHITE);
+            }
+            None => drop(p.rect_filled(label, r * 0.06, color)),
+        }
+        return;
+    }
     p.rect_filled(body.translate(vec2(0.0, r * 0.06)).expand(2.0), r * 0.14, Color32::from_black_alpha(90));
     p.rect_filled(body, r * 0.12, Color32::from_gray(226));
     p.rect_filled(Rect::from_min_size(body.right_top() + vec2(-r * 0.15, r * 0.1), vec2(r * 0.24, r * 0.3)), r * 0.05, Color32::from_gray(226)); // l'ergot
@@ -196,7 +212,7 @@ impl App {
     pub fn open_case(&mut self, game: &Game) {
         self.opening = self.cfg.style.case.then(|| (game.clone(), Instant::now()));
         if self.cfg.style.case {
-            self.cue = Some(Cue::Case { card: game.engine.id == "ctrnative" });
+            self.cue = Some(Cue::Case { card: game.engine.id != "dolnative" });
         }
     }
 
@@ -221,7 +237,9 @@ impl App {
         let face = cover.map(|c| (c.tex.id(), c.tex.resolution_vec2()));
         let [r, g, b] = game.engine.color;
         let color = Color32::from_rgb(r, g, b);
-        let (open, lift, fall) = (step(t, OPEN.0, OPEN.1), step(t, LIFT.0, LIFT.1), step(t, FALL.0, FALL.1));
+        // Une boîte de Nintendo 64 est en carton : elle reste fermée, et la cartouche en sort par le bas.
+        let n64 = game.engine.is_n64();
+        let (open, lift, fall) = (if n64 { 0.0 } else { step(t, OPEN.0, OPEN.1) }, step(t, LIFT.0, LIFT.1), step(t, FALL.0, FALL.1));
 
         let height = 400.0 * (screen.height() / 720.0).min(1.0) * (0.92 + 0.08 * step(t, 0.0, 0.3));
         let ratio = face.map_or(game.engine.box_ratio, |(_, s)| (s.x / s.y).clamp(0.6, 1.5));
@@ -229,15 +247,15 @@ impl App {
         let shut = Rect::from_center_size(screen.center() + vec2(height * ratio * 0.5 * open, -44.0), vec2(height * ratio, height));
         self.ux.shadow(&p, shut, 10.0, 26);
         // Aux proportions d'origine : disque de 80 mm dans un boîtier de 135, carte de 35 dans un boîtier haut de 125.
-        let card = game.engine.id == "ctrnative";
-        let seat = if card { height * 35.0 / 125.0 / 1.5 } else { shut.width() * 80.0 / 135.0 / 2.0 };
-        let home = tray(&p, shut, seat, card);
+        let card = game.engine.id != "dolnative";
+        let seat = if n64 { height * 0.18 } else if card { height * 35.0 / 125.0 / 1.5 } else { shut.width() * 80.0 / 135.0 / 2.0 };
+        let home = if n64 { shut.center() } else { tray(&p, shut, seat, card) };
         // La tranche, visible une fois ouvert.
         let spine = shut.width() * 0.07 * open;
         p.rect_filled(Rect::from_min_max(shut.left_top() - vec2(spine, 0.0), shut.left_bottom()), 0.0, Color32::from_gray(if card { 176 } else { 22 }));
 
         // La fente : ce qui y descend disparaît derrière son bord.
-        let slot = Rect::from_center_size(pos2(screen.center().x + height * ratio * 0.5 + home.x - shut.center().x, screen.bottom() - 74.0), vec2(seat * if card { 1.9 } else { 2.4 }, 12.0));
+        let slot = Rect::from_center_size(pos2(screen.center().x + if n64 { 0.0 } else { height * ratio * 0.5 } + home.x - shut.center().x, screen.bottom() - 74.0), vec2(seat * if card { 1.9 } else { 2.4 }, 12.0));
         let slot_light = step(t, 0.9, 1.2);
         if card {
             // Le bord de la console, où la carte s'enfonce.
@@ -258,13 +276,18 @@ impl App {
         let size = seat * (1.0 + 0.06 * lift);
         let above = p.with_clip_rect(screen.with_max_y(slot.center().y));
         if card {
-            cartridge(&above, at, size, face, color);
+            cartridge(&above, at, size, face, color, n64);
         } else {
             let scan = self.covers.get(&format!("disque:{}", game.key)).and_then(Option::as_ref);
             disc(&above, at, size, 6.0 * step(t, 0.95, 1.9), scan.map(|c| c.tex.id()));
         }
         // Par-dessus : fermé, le volet cache le disque.
-        lid(&p, shut.translate(vec2(-spine, 0.0)), open * 0.96, face.map(|f| f.0), color, card);
+        if let (true, Some((tex, size))) = (n64, face) {
+            let depth = shut.height() * ui::CARTON;
+            ui::carton(&p, Rect::from_min_max(shut.left_top() - vec2(0.0, depth), shut.right_bottom() + vec2(depth, 0.0)), tex, size);
+        } else {
+            lid(&p, shut.translate(vec2(-spine, 0.0)), open * 0.96, face.map(|f| f.0), color, card);
+        }
         if self.dual {
             return; // le bandeau porte déjà le titre
         }

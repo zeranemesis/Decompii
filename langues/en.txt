@@ -60,7 +60,7 @@ Quit
 The round button at the top right closes Decompii.
 Engines
 Install ctrnative for the 3DS and dolnative for the GameCube. Just once.
-Drop your copies in the Jeux folder, or add your own folder.
+Choose the folder your games are already in: nothing is copied or moved.
 Near the clock
 Closing the window leaves Decompii open at the bottom right of Windows. The round button at the top right quits it.
 Install the engines
@@ -318,10 +318,10 @@ Move up
 Search for a game
 No matching game
 Your 3DS games recompiled for this console, without an emulator.
-Your 3DS and GameCube games recompiled for your PC, without an emulator. Drop your copies in Decompii's Jeux folder, or add your own folder.
+Your 3DS, GameCube and Nintendo 64 games recompiled for your PC, without an emulator. Choose the folder they're already in: nothing is copied or moved.
 Add games
 See my games
-Open the Jeux folder
+Choose my folder
 Add a games folder
 Switch to Big Picture
 Update {0} {1}
@@ -406,7 +406,7 @@ Menu music
 Choose
 Online images
 Asks GameTDB for covers, and Mii Studio (Nintendo) for Mii drawings
-Asks GameTDB and Steam for covers and discs, GameBanana for the mods page, Mii Studio (Nintendo) for Mii drawings
+Asks GameTDB, Steam and libretro (GitHub) for covers and discs, GameBanana for the mods page, Mii Studio (Nintendo) for Mii drawings
 Share my activity
 Friends you accepted see your current game, your play times and your RetroAchievements.
 Backup relays
@@ -417,8 +417,8 @@ Read again
 My games and the engine
 Add games, set the picture, the language and the cheats: the 3DS games menu
 Default folder
-Other game folders
-Your copies: decrypted .3ds and .cci, GameCube discs .iso, .rvz, .zip…
+My game folders
+Your copies: decrypted .3ds and .cci, GameCube discs .iso, .rvz, .zip, Nintendo 64 cartridges .z64, .n64, .v64…
 Add
 Disk folders
 Optional: keep compiled games, converted discs, mods or game copies elsewhere
@@ -553,7 +553,7 @@ No games played yet
 of {0}  ·  RetroAchievements
 Hi! I'm Deco. Welcome to Decompii! Want a tour?
 Here, your 3DS games aren't emulated: they're recompiled to run directly on this console. Smoother, and easier on the battery!
-Here, your 3DS and GameCube games aren't emulated: they're recompiled to run directly on your PC. The engines that do it are installed here, just once.
+Here, your 3DS, GameCube and Nintendo 64 games aren't emulated: they're recompiled to run directly on your PC. The engines that do it are installed here, just once.
 In Games, your whole collection is waiting, with covers and animated banners. Arrange it however you like!
 In Music, listen to your games' tracks, and pick the ones that play in the menus.
 In Friends, swap codes with your friends to see each other online, chat and invite each other to play.
@@ -709,6 +709,7 @@ Theme sent to {0}
 This theme
 Theme name
 To {0}
-On PC, the banner area animates the selected 3DS game's banner with its jingle, like the console; GameCube discs show their banner in the grid
+Nintendo 64: .z64, .n64 and .v64 cartridges join the library through ultranative, with nothing to compile beforehand; box art and saves included
 Your themes can be renamed, deleted and given to an online friend; an open folder shows its own background
-Banner area: GameCube disc banners shown large with publisher and description, even from .rvz, .gcz or zip; the wide art and logo of Steam games
+On PC, the banner area animates the selected 3DS game's banner with its jingle, shows GameCube disc banners with their description, and Steam games' wide art
+Translates the game's MIPS code into native code at each launch, in a few seconds.

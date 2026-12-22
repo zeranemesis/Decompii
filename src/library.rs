@@ -643,6 +643,43 @@ fn read_3ds(engine: &'static Engine, rom: &Path, f: &mut (impl Read + Seek)) -> 
     })
 }
 
+/// Le nom de la boîte d'une cartouche Nintendo 64 ; à défaut, celui du même jeu dans une autre région.
+fn n64_box(code: &str) -> Option<&'static str> {
+    let all = || include_str!("../assets/n64.txt").lines().filter(|l| !l.starts_with('#')).filter_map(|l| l.split_once(' '));
+    all().find(|(c, _)| *c == code).or_else(|| all().find(|(c, _)| code.is_ascii() && c[..3] == code[..3])).map(|(_, name)| name)
+}
+
+/// Une cartouche Nintendo 64, dans les trois ordres d'octets : `.z64`, `.v64` (par deux) et `.n64` (par quatre).
+fn read_n64(engine: &'static Engine, rom: &Path, f: &mut impl Read) -> Option<Game> {
+    let mut head = [0; 0x40];
+    f.read_exact(&mut head).ok()?;
+    match head[..4] {
+        [0x80, 0x37, 0x12, 0x40] => {}
+        [0x37, 0x80, 0x40, 0x12] => head.chunks_exact_mut(2).for_each(|c| c.swap(0, 1)),
+        [0x40, 0x12, 0x37, 0x80] => head.chunks_exact_mut(4).for_each(|c| c.reverse()),
+        _ => return None,
+    }
+    let cart: String = head[0x3B..0x3F].iter().map(|&b| if b.is_ascii_alphanumeric() { b as char } else { '_' }).collect();
+    // Le nom qu'ultranative donne au dossier du jeu : sauvegardes et réglages sont partagés avec son menu.
+    let code = format!("{cart}{:02X}", head[0x3F]).to_lowercase();
+    let cover = n64_box(&cart).unwrap_or_default();
+    let stem = rom.file_stem()?.to_string_lossy();
+    // « sm64.z64 » ne dit pas le titre ; un nom en plusieurs mots, si, même celui d'une version modifiée.
+    let named = if cover.is_empty() || stem.contains([' ', '_']) { &*stem } else { cover };
+    let title = title_from_name(Path::new(&format!("{named} ().z64")))?;
+    Some(Game {
+        key: format!("n64:{code}"),
+        english: if cover.is_empty() { title.clone() } else { clean_title(cover) },
+        title,
+        cover: cover.into(),
+        engine,
+        rom: rom.into(),
+        inner: String::new(),
+        code,
+        encrypted: false,
+    })
+}
+
 /// L'en-tête d'un disque GameCube, aussi dans un RVZ/WIA (qui en garde une copie en clair).
 fn read_gc(engine: &'static Engine, rom: &Path, inner: &str, f: &mut impl Read) -> Option<Game> {
     let mut raw = [0; 0xD8];
@@ -701,6 +738,7 @@ fn identify(path: &Path) -> Option<Game> {
     let mut file = File::open(path).ok()?;
     match ext.as_str() {
         "3ds" | "cci" => read_3ds(engine, path, &mut file),
+        "z64" | "n64" | "v64" => read_n64(engine, path, &mut file),
         "zip" => {
             let mut zip = zip::ZipArchive::new(file).ok()?;
             let disc = |n: &str| [".iso", ".gcm", ".rvz", ".wia", ".gcz", ".ciso"].iter().any(|e| n.to_lowercase().ends_with(e));
@@ -791,6 +829,27 @@ pub fn scan(dirs: &[PathBuf]) -> Vec<Game> {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn n64_cartridge_is_the_same_in_every_byte_order() {
+        let mut head = [0u8; 0x40];
+        head[..4].copy_from_slice(&[0x80, 0x37, 0x12, 0x40]);
+        head[0x3B..0x40].copy_from_slice(b"NZSP\x01");
+        let read = |name: &str, bytes: &[u8]| super::read_n64(&crate::engines::ENGINES[0], std::path::Path::new(name), &mut &bytes[..]);
+        let mut twos = head;
+        twos.chunks_exact_mut(2).for_each(|c| c.swap(0, 1));
+        let mut fours = head;
+        fours.chunks_exact_mut(4).for_each(|c| c.reverse());
+        for bytes in [head, twos, fours] {
+            let g = read("mm.z64", &bytes).unwrap();
+            assert_eq!((g.key.as_str(), g.code.as_str(), g.title.as_str()), ("n64:nzsp01", "nzsp01", "The Legend of Zelda - Majora's Mask"));
+            assert!(g.cover.starts_with("Legend of Zelda, The - Majora's Mask (Europe)"));
+        }
+        assert_eq!(read("F1_World_Grand_Prix2(USA).z64", &head).unwrap().title, "F1 World Grand Prix2");
+        head[0x3B..0x3F].copy_from_slice(&[0xFF, 0, 0xE9, 0]);
+        assert!(read("homebrew.z64", &head).is_some_and(|g| g.cover.is_empty() && g.title == "homebrew"));
+        assert!(read("x.z64", &[0; 0x40]).is_none());
+    }
+
     #[test]
     fn gamecube_banner_is_found_past_a_folder() {
         // Racine, un dossier « d » qui contient « x », puis opening.bnr ; la bannière à 0x1000.

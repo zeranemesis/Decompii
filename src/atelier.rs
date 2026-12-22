@@ -369,7 +369,7 @@ impl App {
         ];
         #[cfg(not(target_os = "android"))]
         let tour = [
-            (ui::Icon::Pad, ui::IRIS, tr!("Mes jeux"), tr!("Dépose tes copies dans le dossier Jeux, ou ajoute le tien.")),
+            (ui::Icon::Pad, ui::IRIS, tr!("Mes jeux"), tr!("Choisis le dossier où sont déjà tes jeux : rien n'est copié ni déplacé.")),
             (ui::Icon::Smile, TEAL, tr!("Amis"), tr!("Échangez vos codes pour vous voir, vous écrire et vous inviter.")),
             (ui::Icon::Power, CORAL, tr!("Près de l'horloge"), tr!("Fermer la fenêtre laisse Decompii ouvert en bas à droite de Windows. Le bouton rond en haut à droite le quitte.")),
         ];

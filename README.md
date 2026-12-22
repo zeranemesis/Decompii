@@ -1,8 +1,8 @@
 # Decompii
 
-Un lanceur pour tes jeux Nintendo 3DS et GameCube **recompilés en natif** avec
-[ctrnative](https://github.com/zeranemesis/ctrnative) et [dolnative](https://github.com/zeranemesis/dolnative), et pour tes jeux
-Steam.
+Un lanceur pour tes jeux Nintendo 3DS, GameCube et Nintendo 64 **recompilés en natif** avec
+[ctrnative](https://github.com/zeranemesis/ctrnative), [dolnative](https://github.com/zeranemesis/dolnative) et
+[ultranative](https://github.com/zeranemesis/ultranative), et pour tes jeux Steam.
 Écrit en Rust. Aucun émulateur, et aucun moyen d'en ajouter un.
 
 Decompii ne contient ni jeu ni BIOS : il te faut tes propres copies.
@@ -24,11 +24,15 @@ Pour le compiler toi-même : `cargo run --release`.
 
 Au premier démarrage, Decompii te guide pour créer ton Mii, puis :
 
-1. Onglet **Moteurs** : installe ctrnative (3DS), dolnative (GameCube), ou les deux.
-2. Dépose tes copies dans le dossier Jeux de Decompii (**Réglages → Dossier par défaut**), ou ajoute le tien.
-3. Choisis un jeu, puis **Jouer**. Le premier lancement traduit et compile le jeu, ce qui prend plusieurs minutes.
+1. Onglet **Moteurs** : installe ctrnative (3DS), dolnative (GameCube), ultranative (Nintendo 64), ou les trois.
+2. Choisis le dossier où sont déjà tes copies (**Choisir mon dossier** à l'accueil, ou **Réglages → Mes dossiers de jeux**) : rien
+   n'est copié ni déplacé. Tu peux en ajouter plusieurs. Sinon, dépose-les dans le dossier de Decompii (**Réglages → Dossier
+   par défaut**).
+3. Choisis un jeu, puis **Jouer**. Le premier lancement d'un jeu 3DS ou GameCube le traduit et le compile, ce qui prend
+   plusieurs minutes ; une cartouche Nintendo 64 démarre en quelques secondes.
 
-Il faut Python 3 et les outils de compilation des moteurs ; l'onglet Moteurs dit ce qui manque.
+Pour la 3DS et la GameCube, il faut Python 3 et les outils de compilation des moteurs ; l'onglet Moteurs dit ce qui manque.
+ultranative n'a besoin de rien.
 Les disques compressés (`.rvz`) demandent aussi Dolphin, pour son convertisseur.
 
 ## Ce qu'il fait
@@ -45,14 +49,15 @@ Les disques compressés (`.rvz`) demandent aussi Dolphin, pour son convertisseur
 | Réglages | Personnalisation, Big Picture, partage, dossiers |
 
 Au lancement, le boîtier du jeu s'ouvre et son disque d'origine descend dans la fente (une carte 3DS s'enclenche).
-Jaquettes et disques viennent de [GameTDB](https://www.gametdb.com), à partir du seul code du jeu ; **Réglages → Images en
+Jaquettes et disques viennent de [GameTDB](https://www.gametdb.com), à partir du seul code du jeu, et les boîtes Nintendo 64
+des [images de libretro](https://github.com/libretro-thumbnails/Nintendo_-_Nintendo_64) ; **Réglages → Images en
 ligne** coupe ces demandes.
 
 Les jeux **Steam** installés apparaissent tout seuls, avec les jaquettes que Steam a déjà téléchargées ; seules celles qui
 manquent sont demandées à ses serveurs. C'est Steam qui les lance, les met à jour et règle leur plein écran : Decompii suit le
 temps de jeu et prévient tes amis. Un jeu installé pendant que Decompii est ouvert apparaît quand sa fenêtre est rouverte.
 
-Les jeux 3DS et GameCube s'ouvrent en plein écran. Pour revenir à une fenêtre : F11 dans un jeu 3DS, F1 puis « Plein écran » dans un jeu
+Les jeux 3DS, GameCube et Nintendo 64 s'ouvrent en plein écran. Pour revenir à une fenêtre : F11 dans un jeu 3DS ou Nintendo 64, F1 puis « Plein écran » dans un jeu
 GameCube. La fiche d'un jeu en cours permet de l'arrêter : sa fenêtre est d'abord priée de se fermer, et l'arrêt forcé n'est
 proposé que s'il ne répond pas. **Voir le journal** ouvre ce que le moteur a écrit à la dernière partie, utile après un plantage.
 
@@ -169,12 +174,14 @@ python android/apk.py moteur.apk AndroidManifest.xml decompii.apk
 - Deux écrans : les jeux sur l'un ; sur l'autre la bannière animée du jeu avec son air, les fiches, les menus et les messages.
   **Réglages → Choisir ses jeux** les intervertit. Les jeux à deux écrans gardent toujours leur disposition d'origine.
 - **Musique** : la maison à côté d'un morceau le fait tourner dans les menus. Il laisse la place à l'air du jeu choisi.
-- Pas de GameCube (dolnative n'a pas de version Android), ni de mods.
+- Pas de GameCube ni de Nintendo 64 (leurs moteurs n'ont pas de version Android), ni de mods.
 - Une mise à jour de ctrnative seul, proposée par son menu, retire Decompii : réinstalle ensuite l'APK de Decompii. Tes jeux restent.
 
 ## Limites connues
 
 - **Mods GameCube** : la version publiée de dolnative n'a pas encore `tools/mods.py`. L'onglet s'ouvrira dès qu'une version l'aura.
+- **Nintendo 64** : Windows seulement ; une ROM `.z64`, `.n64` ou `.v64`, pas dans un zip. Ni mods ni juke-box. Deux copies de la
+  même cartouche et de la même version n'en font qu'une. Sauvegardes et réglages sont ceux du menu d'ultranative.
 - **RetroAchievements** : GameCube seulement. Tu te connectes dans le menu du jeu (F1). dolnative n'annonce le décompte qu'au
   démarrage du jeu, donc un succès débloqué apparaît au lancement suivant.
 - **Juke-box** : les morceaux d'au moins 25 secondes. Ceux que la console joue note à note sont rejoués sans écho ni filtres,
@@ -197,10 +204,11 @@ de Decompii plante au démarrage, la précédente reprend sa place toute seule.
 ## Licence et marques
 
 Le code est sous [licence MIT](LICENSE). Elle ne couvre ni la police Rounded M+ (licence OFL, dans `assets/fonts`), ni les logos des
-consoles et de Steam.
+consoles et de Steam, ni `assets/n64.txt`, la liste des cartouches Nintendo 64, tirée de
+[libretro-database](https://github.com/libretro/libretro-database) (CC BY-SA 4.0).
 
-Decompii n'est ni fait ni approuvé par Nintendo ou Valve. Nintendo 3DS, GameCube et leurs logos sont des marques de Nintendo ;
-ces logos viennent de Wikimedia Commons. Steam et son logo sont des marques de Valve.
+Decompii n'est ni fait ni approuvé par Nintendo ou Valve. Nintendo 3DS, GameCube, Nintendo 64 et leurs logos sont des marques de
+Nintendo ; ces logos viennent de Wikimedia Commons et de Wikipédia. Steam et son logo sont des marques de Valve.
 
 ## Vérifier
 

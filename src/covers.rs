@@ -22,6 +22,9 @@ pub fn urls(game: &Game) -> Vec<String> {
     if game.engine.is_steam() {
         return vec![game.cover.clone()];
     }
+    if game.engine.is_n64() {
+        return n64_url(&game.cover).into_iter().collect();
+    }
     if game.engine.id != "ctrnative" {
         return addresses(game, "wii/coverfullHQ", "png");
     }
@@ -32,6 +35,13 @@ pub fn urls(game: &Game) -> Vec<String> {
         all.extend(["DE", "ES", "IT", "NL", "PT", "AU"].map(|l| format!("https://art.gametdb.com/3ds/coverHQ/{l}/{}.jpg", game.cover)));
     }
     all
+}
+
+/// Les boîtes Nintendo 64 viennent de libretro, rangées par nom ; GameTDB n'a pas cette console.
+fn n64_url(name: &str) -> Option<String> {
+    let mut url = reqwest::Url::parse("https://raw.githubusercontent.com/libretro-thumbnails/Nintendo_-_Nintendo_64/master/Named_Boxarts/").ok()?;
+    url.path_segments_mut().ok()?.pop_if_empty().push(&format!("{name}.png"));
+    (!name.is_empty()).then(|| url.into())
 }
 
 /// Le disque GameCube d'origine, photographié ; GameTDB n'a pas les cartouches 3DS.

@@ -1,4 +1,4 @@
-//! Les deux moteurs de recompilation statique : installation, mise à jour et lancement d'un jeu.
+//! Les moteurs de recompilation statique : installation, mise à jour et lancement d'un jeu.
 use crate::library::{Config, Game};
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
@@ -96,6 +96,32 @@ pub static ENGINES: &[Engine] = &[
             ("dolphintool", "DOLPHINTOOL", ""),
         ],
     },
+    // ultranative n'existe que pour Windows.
+    #[cfg(windows)]
+    Engine {
+        id: "ultranative",
+        console: "Nintendo 64",
+        short: "N64",
+        logo: include_bytes!("../assets/consoles/n64.png"),
+        color: [122, 128, 146],
+        box_ratio: 1.4,
+        about: later!("Traduit le code MIPS du jeu en code natif à chaque lancement, en quelques secondes."),
+        repo: "zeranemesis/ultranative",
+        exts: &["z64", "n64", "v64"],
+        script: "ultranative.exe",
+        dirs_key: "roms",
+        product: "",
+        from_source: false,
+        tools: &[],
+        // Toutes passées, comme le fait son menu : voir `ultranative`.
+        vars: &[
+            ("echelle", "N64_SCALE", "2"),
+            ("large", "N64_LARGE", "0"),
+            ("textures", "N64_TEXTURES", "0"),
+            ("lisse", "N64_FILTRE", "1"),
+            ("rumble", "N64_RUMBLE", "0"),
+        ],
+    },
 ];
 
 /// Les jeux Steam n'ont pas de moteur : hors de `ENGINES`, rien ne s'installe ni ne se compile pour eux.
@@ -148,12 +174,17 @@ impl Engine {
         self.id == STEAM.id
     }
 
+    /// Un programme et non des scripts Python : rien à préparer avant de jouer.
+    pub fn is_n64(&self) -> bool {
+        self.id == "ultranative"
+    }
+
     /// Là où le moteur range jeux compilés, sauvegardes et mods.
     pub fn home(&self) -> PathBuf {
         #[cfg(target_os = "android")]
         return crate::android::home();
         #[cfg(not(target_os = "android"))]
-        std::env::var_os("LOCALAPPDATA").map_or_else(|| PathBuf::from("."), PathBuf::from).join(self.id)
+        std::env::var_os("LOCALAPPDATA").map_or_else(|| PathBuf::from("."), PathBuf::from).join(if self.is_n64() { "n64native" } else { self.id })
     }
 
     fn settings(&self) -> serde_json::Map<String, serde_json::Value> {
@@ -161,6 +192,10 @@ impl Engine {
     }
 
     pub fn known_dirs(&self) -> Vec<PathBuf> {
+        if self.is_n64() {
+            let kept = pairs(&self.home().join("menu.txt")).remove(self.dirs_key).unwrap_or_default();
+            return kept.split(';').map(str::trim).filter(|d| !d.is_empty()).map(PathBuf::from).collect();
+        }
         let listed = self.settings().get(self.dirs_key).and_then(|v| v.as_str()).unwrap_or_default().to_string();
         listed.split(';').filter(|d| !d.is_empty()).map(PathBuf::from).collect()
     }
@@ -257,6 +292,9 @@ impl Engine {
 
     #[cfg(not(target_os = "android"))]
     pub fn is_built(&self, game: &Game) -> bool {
+        if self.is_n64() {
+            return true; // compilé pendant qu'il démarre
+        }
         let code = &game.code;
         let of_game = |e: &fs::DirEntry| e.file_name().to_str().is_some_and(|n| n.starts_with(&format!("{code}-")) && !n.ends_with(".supprime"));
         let dirs = fs::read_dir(self.home().join("games"));
@@ -329,6 +367,22 @@ pub fn fetch_names(repo: &str, dir: &Path) -> Result<(), String> {
     fs::rename(&part, dir).map_err(|e| e.to_string())
 }
 
+/// Les réglages d'ultranative : « clé=valeur », une par ligne.
+fn pairs(path: &Path) -> std::collections::HashMap<String, String> {
+    let text = fs::read_to_string(path).unwrap_or_default();
+    text.lines().filter_map(|l| l.split_once('=')).map(|(k, v)| (k.trim().into(), v.trim().into())).collect()
+}
+
+/// Le jeu tel que le menu d'ultranative le lance : même dossier (sauvegardes, code déjà vu) et mêmes réglages, en plein écran.
+fn ultranative(engine: &Engine, root: &Path, game: &Game) -> Command {
+    let dir = engine.home().join("jeux").join(&game.code);
+    let chosen = pairs(&dir.join("reglages.txt"));
+    let mut cmd = quiet(root.join(engine.script));
+    cmd.current_dir(root).arg("--moteur").arg(&game.rom).arg("--dir").arg(dir).env("N64_PLEIN", "1");
+    cmd.envs(engine.vars.iter().map(|(key, var, default)| (*var, chosen.get(*key).map_or(*default, String::as_str).to_string())));
+    cmd
+}
+
 pub fn launch_command(cfg: &Config, game: &Game, data: &Path) -> Result<Command, String> {
     let engine = game.engine;
     let installed = cfg.engines.get(engine.id).ok_or_else(|| tr!("{0} n'est pas installé", engine.id))?;
@@ -340,6 +394,10 @@ pub fn launch_command(cfg: &Config, game: &Game, data: &Path) -> Result<Command,
     }
     if !game.rom.is_file() {
         return Err(tr!("Fichier introuvable : {0}", game.rom.display()));
+    }
+    if engine.is_n64() {
+        fs::create_dir_all(engine.home().join("jeux").join(&game.code)).map_err(|e| e.to_string())?; // ses sauvegardes y vont
+        return Ok(ultranative(engine, &installed.root, game));
     }
     let mut cmd = engine.python(&installed.root, engine.script);
     cmd.arg(&game.rom);
@@ -415,7 +473,7 @@ impl Progress {
             step(tr!("Compilation"), (self.todo > 0).then(|| (self.done as f32 / self.todo as f32).min(1.0)));
         } else if let Some(rest) = line.strip_prefix("[ctrn] GPU pipelines ") {
             step(tr!("Préparation des shaders"), rest.split('%').next().and_then(|n| n.parse::<f32>().ok()).map(|p| p / 100.0));
-        } else if line.starts_with("[host]") {
+        } else if line.starts_with("[host]") || line.starts_with("[code] ") && line.contains(", compilé en ") {
             (self.label, self.share, self.playing) = (String::new(), None, true);
         } else if let Some(name) = line.strip_suffix("...").filter(|_| !line.starts_with('[')) {
             let label = match name {
@@ -653,8 +711,21 @@ mod tests {
         fs::remove_dir_all(base).unwrap();
     }
 
+    #[cfg(windows)]
     #[test]
-    fn follows_both_engines() {
+    fn n64_game_starts_like_from_its_own_menu() {
+        let engine = ENGINES.iter().find(|e| e.is_n64()).unwrap();
+        let game = Game { engine, key: String::new(), title: String::new(), english: String::new(), rom: "D:/a b.z64".into(), inner: String::new(), code: "nsme00".into(), cover: String::new(), encrypted: false };
+        let cmd = ultranative(engine, Path::new("D:/moteur"), &game);
+        let args: Vec<_> = cmd.get_args().map(|a| a.to_string_lossy().into_owned()).collect();
+        assert_eq!((args[0].as_str(), args[1].as_str(), args[2].as_str()), ("--moteur", "D:/a b.z64", "--dir"));
+        assert!(Path::new(&args[3]).ends_with("n64native/jeux/nsme00"));
+        let var = |name: &str| cmd.get_envs().find(|(k, _)| *k == name).and_then(|(_, v)| v).map(|v| v.to_string_lossy().into_owned());
+        assert_eq!((var("N64_PLEIN").as_deref(), var("N64_SCALE").as_deref()), (Some("1"), Some("2")));
+    }
+
+    #[test]
+    fn follows_every_engine() {
         let mut p = Progress::default();
         p.line("[ctrn] 0004000000053F00: translating the code");
         assert_eq!(p.label, "Traduction du code");
@@ -664,6 +735,10 @@ mod tests {
         p.line("[ctrn] GPU pipelines 50% (5/10)");
         assert_eq!(p.share, Some(0.5));
         p.line("[host] prêt");
+        assert!(p.playing);
+
+        let mut p = Progress::default();
+        p.line("[code] 812 régions, 90114 instructions, 3.1 Mo, compilé en 0.84 s (analyse 0.21 s, 40 régions ensuite)");
         assert!(p.playing);
 
         let mut p = Progress::default();

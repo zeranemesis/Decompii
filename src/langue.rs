@@ -145,6 +145,9 @@ mod tests {
             }
             let code = std::fs::read_to_string(file.path()).unwrap();
             for (at, start) in ["tr!(\"", "later!(\""].iter().flat_map(|m| code.match_indices(m)) {
+                if code[..at].ends_with("include_s") {
+                    continue;
+                }
                 let rest = &code[at + start.len()..];
                 let text = &rest[..rest.find('"').unwrap()];
                 assert!(known.contains(text), "{:?} : {text}", file.file_name());

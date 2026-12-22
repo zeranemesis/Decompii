@@ -146,7 +146,7 @@ impl App {
             Tab::Storage => self.storage(ui, area, &games),
             Tab::Engines => {
                 self.own_card(ui, Rect::from_min_size(area.min + vec2(24.0, 20.0), vec2(area.width() - 48.0, 62.0)));
-                let width = (area.width() - 72.0) / 2.0;
+                let width = (area.width() - 24.0) / ENGINES.len() as f32 - 24.0;
                 for (i, engine) in ENGINES.iter().enumerate() {
                     let left = area.left() + 24.0 + i as f32 * (width + 24.0);
                     self.engine_card(ui, Rect::from_min_size(pos2(left, area.top() + 96.0), vec2(width, area.height() - 116.0)), engine);
@@ -233,7 +233,11 @@ impl App {
             Some(&i) => cells.push(Cell::Resume(i)),
             None => {
                 // Pas de tuile pour installer les moteurs : les jeux 3DS sont tous là, et la page Moteurs reste.
-                cells.extend([Cell::Welcome, Cell::AddFolder]);
+                // Sur PC, l'accueil propose déjà de choisir son dossier.
+                cells.push(Cell::Welcome);
+                if cfg!(target_os = "android") {
+                    cells.push(Cell::AddFolder);
+                }
             }
         }
         cells.extend(ENGINES.iter().filter_map(|e| Some(Cell::Update(e, self.update_of(e)?.tag.clone()))));
@@ -477,7 +481,7 @@ impl App {
                 let body = if cfg!(target_os = "android") {
                     tr!("Tes jeux 3DS recompilés pour cette console, sans émulateur.")
                 } else {
-                    tr!("Tes jeux 3DS et GameCube recompilés pour ton PC, sans émulateur. Dépose tes copies dans le dossier Jeux de Decompii, ou ajoute le tien.")
+                    tr!("Tes jeux 3DS, GameCube et Nintendo 64 recompilés pour ton PC, sans émulateur. Choisis le dossier où ils sont déjà : rien n'est copié ni déplacé.")
                 };
                 let at = Rect::from_min_size(rect.left_bottom() + vec2(4.0, -42.0), vec2(230.0, 40.0));
                 // Plus petit si la traduction est longue : le texte s'arrête au-dessus du bouton.
@@ -494,8 +498,8 @@ impl App {
                     self.switch(Tab::Games);
                 }
                 #[cfg(not(target_os = "android"))]
-                if self.ux.button(ui, at, Id::unique("ouvrir jeux"), tr!("Ouvrir le dossier Jeux"), Kind::Primary) {
-                    self.open_games_dir();
+                if self.ux.button(ui, at, Id::unique("ouvrir jeux"), tr!("Choisir mon dossier"), Kind::Primary) {
+                    self.pick(Pick::Games);
                 }
             }
             Cell::AddFolder => {
@@ -618,7 +622,8 @@ impl App {
     /// Les cases prennent la forme de la jaquette.
     pub fn ratio(&self, game: &Game) -> f32 {
         let loaded = self.covers.get(&game.key).and_then(Option::as_ref).map(|c| c.tex.resolution_vec2());
-        loaded.map_or(game.engine.box_ratio, |size| (size.x / size.y).clamp(0.6, 1.5))
+        let depth = if game.engine.is_n64() { ui::CARTON } else { 0.0 };
+        loaded.map_or(game.engine.box_ratio, |size| ((size.x / size.y + depth) / (1.0 + depth)).clamp(0.6, 1.5))
     }
 
     pub fn artwork(&mut self, p: &Painter, r: Rect, radius: f32, game: &Game) -> Wall {
@@ -628,7 +633,11 @@ impl App {
             Some(Some(c)) => {
                 let size = c.tex.resolution_vec2();
                 let fit = Rect::from_center_size(r.center(), size * (r.width() / size.x).min(r.height() / size.y));
-                ui::picture(p, fit, radius, c.tex.id(), ui::FULL, Color32::WHITE);
+                if game.engine.is_n64() {
+                    ui::carton(p, r, c.tex.id(), size);
+                } else {
+                    ui::picture(p, fit, radius, c.tex.id(), ui::FULL, Color32::WHITE);
+                }
                 Wall { blur: Some(c.blur.id()), accent: c.accent }
             }
             _ => {
@@ -892,7 +901,7 @@ impl App {
         let (x, width) = (badge.right() + 18.0, r.right() - badge.right() - 42.0);
         let name = text(&p, pos2(x, badge.top() + 2.0), Align2::LEFT_TOP, engine.console, 25.0, true, pal.text, width);
         let console = name;
-        paragraph(&p, console.left_bottom() + vec2(0.0, 4.0), t(engine.about), 13.0, false, pal.muted, width, 2);
+        paragraph(&p, console.left_bottom() + vec2(0.0, 4.0), t(engine.about), 13.0, false, pal.muted, width, 3);
 
         let (left, width) = (r.left() + 24.0, r.width() - 48.0);
         let installed = self.cfg.engines.get(engine.id).cloned();
@@ -1277,7 +1286,7 @@ impl App {
                 self.save();
             }
         }
-        let slot = row(ui, tr!("Images en ligne"), if cfg!(target_os = "android") { tr!("Demande à GameTDB les jaquettes, et à Mii Studio (Nintendo) le dessin des Mii") } else { tr!("Demande à GameTDB et Steam jaquettes et disques, à GameBanana la page des mods, à Mii Studio (Nintendo) le dessin des Mii") });
+        let slot = row(ui, tr!("Images en ligne"), if cfg!(target_os = "android") { tr!("Demande à GameTDB les jaquettes, et à Mii Studio (Nintendo) le dessin des Mii") } else { tr!("Demande à GameTDB, Steam et libretro (GitHub) jaquettes et disques, à GameBanana la page des mods, à Mii Studio (Nintendo) le dessin des Mii") });
         let (label, kind) = on_off(self.cfg.fetch_covers);
         if self.ux.button(ui, slot, Id::unique("jaquettes"), label, kind) {
             self.cfg.fetch_covers = !self.cfg.fetch_covers;
@@ -1363,11 +1372,7 @@ impl App {
                 self.switch(Tab::Settings);
                 self.mapping = true;
             }
-            let slot = row(ui, tr!("Dossier par défaut"), &self.cfg.games_dir(&self.dir).to_string_lossy());
-            if self.ux.button(ui, slot, Id::unique("ouvrir jeux"), tr!("Ouvrir"), Kind::Plain) {
-                self.open_games_dir();
-            }
-            let slot = row(ui, tr!("Autres dossiers de jeux"), tr!("Tes copies : .3ds et .cci déchiffrés, disques GameCube .iso, .rvz, .zip…"));
+            let slot = row(ui, tr!("Mes dossiers de jeux"), tr!("Tes copies : .3ds et .cci déchiffrés, disques GameCube .iso, .rvz, .zip, cartouches Nintendo 64 .z64, .n64, .v64…"));
             if self.ux.button(ui, slot, Id::unique("ajout dossier"), tr!("Ajouter"), Kind::Primary) {
                 self.pick(Pick::Games);
             }
@@ -1382,6 +1387,10 @@ impl App {
                     self.save();
                     self.rescan();
                 }
+            }
+            let slot = row(ui, tr!("Dossier par défaut"), &self.cfg.games_dir(&self.dir).to_string_lossy());
+            if self.ux.button(ui, slot, Id::unique("ouvrir jeux"), tr!("Ouvrir"), Kind::Plain) {
+                self.open_games_dir();
             }
         }
         ui.allocate_space(vec2(1.0, y - space.top() + 16.0));

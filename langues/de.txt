@@ -60,7 +60,7 @@ Beenden
 Der runde Knopf oben rechts schließt Decompii.
 Engines
 Installiere ctrnative für den 3DS und dolnative für den GameCube. Nur einmal.
-Lege deine Kopien in den Ordner Jeux oder füge deinen eigenen hinzu.
+Wähle den Ordner, in dem deine Spiele schon liegen: Nichts wird kopiert oder verschoben.
 Neben der Uhr
 Wenn du das Fenster schließt, bleibt Decompii unten rechts in Windows offen. Der runde Knopf oben rechts beendet es.
 Engines installieren
@@ -318,10 +318,10 @@ Nach oben
 Spiel suchen
 Kein passendes Spiel
 Deine 3DS-Spiele, neu kompiliert für diese Konsole, ohne Emulator.
-Deine 3DS- und GameCube-Spiele, neu kompiliert für deinen PC, ohne Emulator. Lege deine Kopien in den Ordner Jeux von Decompii oder füge deinen eigenen hinzu.
+Deine 3DS-, GameCube- und Nintendo-64-Spiele, neu kompiliert für deinen PC, ohne Emulator. Wähle den Ordner, in dem sie schon liegen: Nichts wird kopiert oder verschoben.
 Spiele hinzufügen
 Meine Spiele ansehen
-Ordner Jeux öffnen
+Ordner wählen
 Spieleordner hinzufügen
 Zu Big Picture wechseln
 Update {0} {1}
@@ -406,7 +406,7 @@ Menümusik
 Auswählen
 Online-Bilder
 Fragt GameTDB nach Covern und Mii Studio (Nintendo) nach den Mii-Bildern
-Fragt GameTDB und Steam nach Covern und Discs, GameBanana nach der Mod-Seite, Mii Studio (Nintendo) nach den Mii-Bildern
+Fragt GameTDB, Steam und libretro (GitHub) nach Covern und Discs, GameBanana nach der Mod-Seite, Mii Studio (Nintendo) nach den Mii-Bildern
 Meine Aktivität teilen
 Angenommene Freunde sehen dein laufendes Spiel, deine Spielzeiten und deine RetroAchievements.
 Ersatz-Relais
@@ -417,8 +417,8 @@ Nachlesen
 Meine Spiele und die Engine
 Spiele hinzufügen, Bild, Sprache und Cheats einstellen: das Menü der 3DS-Spiele
 Standardordner
-Andere Spieleordner
-Deine Kopien: entschlüsselte .3ds und .cci, GameCube-Discs .iso, .rvz, .zip …
+Meine Spieleordner
+Deine Kopien: entschlüsselte .3ds und .cci, GameCube-Discs .iso, .rvz, .zip, Nintendo-64-Module .z64, .n64, .v64 …
 Hinzufügen
 Ordner auf dem Laufwerk
 Optional: kompilierte Spiele, umgewandelte Discs, Mods oder Spielkopien woanders ablegen
@@ -553,7 +553,7 @@ Noch nichts gespielt
 von {0}  ·  RetroAchievements
 Hallo! Ich bin Deco. Willkommen bei Decompii! Soll ich dich herumführen?
 Hier werden deine 3DS-Spiele nicht emuliert: Sie werden neu kompiliert und laufen direkt auf dieser Konsole. Flüssiger und akkuschonender!
-Hier werden deine 3DS- und GameCube-Spiele nicht emuliert: Sie werden neu kompiliert und laufen direkt auf deinem PC. Die Engines dafür installierst du hier, nur einmal.
+Hier werden deine 3DS-, GameCube- und Nintendo-64-Spiele nicht emuliert: Sie werden neu kompiliert und laufen direkt auf deinem PC. Die Engines dafür installierst du hier, nur einmal.
 In Spiele wartet deine ganze Sammlung, mit Covern und animierten Bannern. Ordne sie, wie du willst!
 In Musik hörst du die Stücke deiner Spiele und wählst die, die in den Menüs laufen.
 In Freunde tauschst du Codes mit deinen Freunden, um euch online zu sehen, zu schreiben und zum Spielen einzuladen.
@@ -709,6 +709,7 @@ Design an {0} gesendet
 Dieses Design
 Name des Designs
 An {0}
-Auf dem PC zeigt der Banner die animierte Banner-Grafik des gewählten 3DS-Spiels mit Jingle, wie die Konsole; GameCube-Discs zeigen ihr Banner im Raster
+Nintendo 64: Module als .z64, .n64 und .v64 laufen jetzt über ultranative, ohne Kompilieren vorab; mit Covern und Spielständen
 Eigene Designs lassen sich umbenennen, löschen und einem Freund online schenken; ein geöffneter Ordner zeigt seinen eigenen Hintergrund
-Banner: GameCube-Disc-Banner groß mit Hersteller und Beschreibung, auch aus .rvz, .gcz oder Zip; Breitbild und Logo von Steam-Spielen
+Auf dem PC zeigt der Banner die animierte Grafik des 3DS-Spiels mit Jingle, das Banner der GameCube-Disc mit Beschreibung und das Breitbild von Steam-Spielen
+Übersetzt den MIPS-Code des Spiels bei jedem Start in nativen Code, in wenigen Sekunden.

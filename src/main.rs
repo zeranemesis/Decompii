@@ -1063,7 +1063,8 @@ impl App {
         let started = engines::launch_command(&self.cfg, game, &self.dir).and_then(|mut cmd| {
             let out = std::fs::create_dir_all(&logs).and_then(|()| File::create(&log)).map_err(|e| tr!("Journal impossible à créer : {0}", e))?;
             let err = out.try_clone().map_err(|e| e.to_string())?;
-            cmd.stdin(Stdio::null()).stdout(out).stderr(err).spawn().map_err(|_| tr!("Python 3 est introuvable : il fait tourner les outils du moteur").to_string())
+            let missing = |e: std::io::Error| if game.engine.is_n64() { e.to_string() } else { tr!("Python 3 est introuvable : il fait tourner les outils du moteur").into() };
+            cmd.stdin(Stdio::null()).stdout(out).stderr(err).spawn().map_err(missing)
         });
         let child = match started {
             Ok(child) => child,

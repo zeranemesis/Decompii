@@ -60,7 +60,7 @@ Afsluiten
 De ronde knop rechtsboven sluit Decompii.
 Engines
 Installeer ctrnative voor de 3DS en dolnative voor de GameCube. Eén keer maar.
-Zet je kopieën in de map Jeux, of voeg je eigen map toe.
+Kies de map waar je spellen al staan: er wordt niets gekopieerd of verplaatst.
 Naast de klok
 Als je het venster sluit, blijft Decompii rechtsonder in Windows open. De ronde knop rechtsboven sluit het af.
 De engines installeren
@@ -318,10 +318,10 @@ Omhoog
 Zoek een spel
 Geen spel gevonden
 Je 3DS-spellen opnieuw gecompileerd voor deze console, zonder emulator.
-Je 3DS- en GameCube-spellen opnieuw gecompileerd voor je pc, zonder emulator. Zet je kopieën in de map Jeux van Decompii, of voeg je eigen map toe.
+Je 3DS-, GameCube- en Nintendo 64-spellen opnieuw gecompileerd voor je pc, zonder emulator. Kies de map waar ze al staan: er wordt niets gekopieerd of verplaatst.
 Spellen toevoegen
 Mijn spellen bekijken
-De map Jeux openen
+Kies mijn map
 Een spellenmap toevoegen
 Naar Big Picture
 Update {0} {1}
@@ -406,7 +406,7 @@ Menumuziek
 Kiezen
 Online afbeeldingen
 Vraagt GameTDB om hoezen en Mii Studio (Nintendo) om de Mii-tekeningen
-Vraagt GameTDB en Steam om hoezen en schijven, GameBanana om de modpagina, Mii Studio (Nintendo) om de Mii-tekeningen
+Vraagt GameTDB, Steam en libretro (GitHub) om hoezen en schijven, GameBanana om de modpagina, Mii Studio (Nintendo) om de Mii-tekeningen
 Mijn activiteit delen
 Geaccepteerde vrienden zien je huidige spel, je speeltijden en je RetroAchievements.
 Reserverelais
@@ -417,8 +417,8 @@ Teruglezen
 Mijn spellen en de engine
 Games toevoegen, beeld, taal en cheats instellen: het menu van de 3DS-games
 Standaardmap
-Andere spellenmappen
-Je kopieën: ontsleutelde .3ds en .cci, GameCube-schijven .iso, .rvz, .zip…
+Mijn spelmappen
+Je kopieën: ontsleutelde .3ds en .cci, GameCube-schijven .iso, .rvz, .zip, Nintendo 64-cartridges .z64, .n64, .v64…
 Toevoegen
 Mappen op de schijf
 Optioneel: gecompileerde spellen, omgezette schijven, mods of spelkopieën elders bewaren
@@ -553,7 +553,7 @@ Nog niets gespeeld
 van {0}  ·  RetroAchievements
 Hoi! Ik ben Deco. Welkom bij Decompii! Zal ik je rondleiden?
 Hier worden je 3DS-games niet geëmuleerd: ze worden opnieuw gecompileerd om direct op deze console te draaien. Vloeiender, en zuiniger met de batterij!
-Hier worden je 3DS- en GameCube-games niet geëmuleerd: ze worden opnieuw gecompileerd om direct op je pc te draaien. De engines die dat doen installeer je hier, één keer.
+Hier worden je 3DS-, GameCube- en Nintendo 64-games niet geëmuleerd: ze worden opnieuw gecompileerd om direct op je pc te draaien. De engines die dat doen installeer je hier, één keer.
 In Games wacht je hele collectie, met hoesjes en bewegende banners. Rangschik ze zoals je wilt!
 In Muziek luister je naar de nummers van je games en kies je welke in de menu's spelen.
 In Vrienden wissel je codes met je vrienden om elkaar online te zien, te schrijven en uit te nodigen om te spelen.
@@ -709,6 +709,7 @@ Thema verstuurd naar {0}
 Dit thema
 Naam van het thema
 Aan {0}
-Op de pc toont de banner de geanimeerde banner van de gekozen 3DS-game met jingle, zoals de console; GameCube-schijven tonen hun banner in het raster
+Nintendo 64: cartridges .z64, .n64 en .v64 komen in de bibliotheek via ultranative, zonder vooraf te compileren; met hoezen en saves
 Je thema's kun je hernoemen, verwijderen en aan een online vriend geven; een geopende map toont zijn eigen achtergrond
-Banner: GameCube-schijfbanners groot met uitgever en beschrijving, ook uit .rvz, .gcz of zip; de brede afbeelding en het logo van Steam-games
+Op de pc toont de banner de geanimeerde banner van de 3DS-game met jingle, die van GameCube-schijven met beschrijving, en de brede afbeelding van Steam-games
+Vertaalt de MIPS-code van het spel bij elke start in enkele seconden naar native code.
