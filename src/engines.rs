@@ -143,7 +143,7 @@ pub static STEAM: Engine = Engine {
     vars: &[],
 };
 
-#[derive(Serialize, Deserialize, Clone)]
+#[derive(Serialize, Deserialize, Clone, Default)]
 pub struct Installed {
     pub version: String,
     pub digest: String,
@@ -416,6 +416,21 @@ pub fn launch_command(cfg: &Config, game: &Game, data: &Path) -> Result<Command,
     if engine.id == "dolnative" {
         cmd.env("DOLN_FULLSCREEN", "1");
     }
+    Ok(cmd)
+}
+
+/// La même commande, qui s'arrête une fois le jeu prêt ; en basse priorité, comme les compilateurs qu'elle lance.
+#[cfg(windows)]
+pub fn prepare_command(cfg: &Config, game: &Game, data: &Path) -> Result<Command, String> {
+    let mut cmd = launch_command(cfg, game, data)?;
+    if game.engine.is_n64() {
+        // Une partie sans fenêtre, qui récolte le code du jeu et n'écrit aucune sauvegarde.
+        cmd = quiet(cmd.get_program());
+        cmd.arg("--preparer").arg(&game.rom);
+    } else {
+        cmd.arg(if game.engine.id == "dolnative" { "--no-run" } else { "--build-only" });
+    }
+    std::os::windows::process::CommandExt::creation_flags(&mut cmd, 0x0800_0000 | 0x4000);
     Ok(cmd)
 }
 

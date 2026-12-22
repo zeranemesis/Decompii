@@ -700,7 +700,7 @@ Os meus
 Luz
 Início ao estilo de consola: uma grelha de ícones que desliza para o lado, de uma a seis filas, com os ícones reais dos jogos 3DS e uma faixa do jogo escolhido
 Modo de edição: pega num ícone ou arrasta-o para onde quiseres, cria pastas, escolhe os teus jogos, widgets e atalhos
-Temas: cinco incluídos e os teus com a tua imagem e as tuas músicas; quatro conjuntos de sons para a interface
+Temas: cinco incluídos e os teus com a tua imagem e as tuas músicas, para mudar o nome ou oferecer a um amigo online; quatro conjuntos de sons para a interface
 Tudo à escolha em Definições → Personalizar: grelha ou secções, ícones ou capas, faixa, atalhos
 Comandos PlayStation e Switch lidos diretamente para Select + Start, e o Decompii escondido usa metade do processador
 O motor 3DS trabalha nos bastidores: já não há mosaico nem passo da visita a apresentá-lo
@@ -709,7 +709,14 @@ Tema enviado a {0}
 Este tema
 Nome do tema
 Para {0}
-Nintendo 64: os cartuchos .z64, .n64 e .v64 chegam à biblioteca com o ultranative, sem compilar nada antes; com capas e jogos salvos
-Os teus temas podem ser renomeados, apagados e oferecidos a um amigo online; uma pasta aberta mostra o seu próprio fundo
+Nintendo 64: os cartuchos .z64, .n64 e .v64 chegam à biblioteca com o ultranative; com capas e jogos salvos
+No PC, os teus jogos são compilados com antecedência assim que são encontrados, um de cada vez; tudo para quando inicias um jogo e continua depois
 No PC, a faixa anima a do jogo 3DS escolhido com o seu jingle, mostra a dos discos GameCube com a descrição e a imagem larga dos jogos Steam
 Traduz o código MIPS do jogo para código nativo a cada início, em poucos segundos.
+Em pausa: o PC está a usar a bateria.
+Em pausa: restam menos de 10 GB no disco.
+Cada jogo espera pelo primeiro arranque para ser compilado.
+{0}: {1}. Jogos a seguir: {2}
+Assim que um jogo é encontrado, um de cada vez; tudo para enquanto jogas.
+Compilar os jogos com antecedência
+A ser compilado em segundo plano ({0}). Inicia-o: abre assim que estiver pronto.

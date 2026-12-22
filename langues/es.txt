@@ -700,7 +700,7 @@ Los míos
 Luz
 Inicio estilo consola: una cuadrícula de iconos que se desplaza de lado, de una a seis filas, con los iconos reales de los juegos de 3DS y un banner del juego elegido
 Modo edición: toma un icono o arrástralo donde quieras, crea carpetas, elige tus juegos, widgets y accesos directos
-Temas: cinco incluidos y los tuyos con tu imagen y tu música; cuatro juegos de sonidos para la interfaz
+Temas: cinco incluidos y los tuyos con tu imagen y tu música, para renombrar o regalar a un amigo conectado; cuatro juegos de sonidos para la interfaz
 Todo a tu gusto en Ajustes → Personalizar: cuadrícula o secciones, iconos o portadas, banner, accesos directos
 Mandos de PlayStation y Switch leídos directamente para Select + Start, y Decompii oculto usa la mitad de procesador
 El motor de 3DS trabaja entre bastidores: ya no hay casilla ni paso de la visita que lo presente
@@ -709,7 +709,14 @@ Tema enviado a {0}
 Este tema
 Nombre del tema
 Para {0}
-Nintendo 64: los cartuchos .z64, .n64 y .v64 llegan a la biblioteca con ultranative, sin compilar nada antes; con carátulas y partidas guardadas
-Tus temas se renombran, se borran y se regalan a un amigo conectado; una carpeta abierta muestra su propio fondo
+Nintendo 64: los cartuchos .z64, .n64 y .v64 llegan a la biblioteca con ultranative; con carátulas y partidas guardadas
+En PC, tus juegos se compilan por adelantado en cuanto se encuentran, de uno en uno; todo se detiene al iniciar un juego y sigue después
 En PC, el banner anima el del juego de 3DS elegido con su melodía, muestra el de los discos de GameCube con su descripción y la imagen ancha de los juegos de Steam
 Traduce el código MIPS del juego a código nativo en cada inicio, en unos segundos.
+En pausa: el PC funciona con batería.
+En pausa: quedan menos de 10 GB en el disco.
+Cada juego espera a su primer inicio para compilarse.
+{0}: {1}. Juegos a continuación: {2}
+En cuanto se encuentra un juego, de uno en uno; todo se detiene mientras juegas.
+Compilar los juegos por adelantado
+Se está compilando en segundo plano ({0}). Inícialo: se abrirá en cuanto esté listo.

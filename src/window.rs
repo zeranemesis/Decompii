@@ -1,9 +1,10 @@
 //! La fenêtre du jeu 3DS en plein écran : ctrnative n'a pas de réglage pour s'ouvrir ainsi, seulement la touche F11.
 use std::{mem::size_of, time::Duration};
 use windows_sys::Win32::{
-    Foundation::{CloseHandle, HWND, INVALID_HANDLE_VALUE, LPARAM, RECT},
+    Foundation::{CloseHandle, FILETIME, HWND, INVALID_HANDLE_VALUE, LPARAM, RECT},
     Graphics::Gdi::{GetMonitorInfoW, MONITOR_DEFAULTTONEAREST, MONITORINFO, MonitorFromWindow},
     System::Diagnostics::ToolHelp::{CreateToolhelp32Snapshot, PROCESSENTRY32W, Process32FirstW, Process32NextW, TH32CS_SNAPPROCESS},
+    System::Threading::{GetProcessTimes, OpenProcess, PROCESS_QUERY_LIMITED_INFORMATION, PROCESS_TERMINATE, TerminateProcess},
     UI::WindowsAndMessaging::{
         EnumWindows, GW_OWNER, GetWindow, GetWindowRect, GetWindowThreadProcessId, IsIconic, IsWindowVisible, PostMessageW, SW_RESTORE, SetForegroundWindow, ShowWindow, WM_KEYDOWN, WM_KEYUP,
     },
@@ -104,6 +105,43 @@ fn family(root: u32, all: &[(u32, u32)]) -> Vec<u32> {
         i += 1;
     }
     family
+}
+
+/// Arrête un programme et tout ce qu'il a lancé, et rend la main quand plus rien ne tourne.
+/// Un groupe de processus ne suffirait pas : le Python du Microsoft Store en sort ses enfants.
+pub fn end_family(root: u32, since: std::time::SystemTime) {
+    // Le numéro d'un processus fini est redonné : ceux nés avant le programme ne sont pas de lui.
+    let since = since.duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_nanos() as u64 / 100 + 116_444_736_000_000_000);
+    let mut known = vec![root];
+    for _ in 0..100 {
+        let all = processes();
+        // Père mort, ses enfants le nomment encore.
+        for id in known.clone() {
+            known.extend(family(id, &all).into_iter().filter(|c| !known.contains(c)).collect::<Vec<_>>());
+        }
+        let mut left = false;
+        for &id in known.iter().filter(|id| all.iter().any(|(a, _)| a == *id)) {
+            // SAFETY: le numéro est vérifié puis fermé ici, et les quatre heures vivent pendant l'appel.
+            unsafe {
+                let process = OpenProcess(PROCESS_TERMINATE | PROCESS_QUERY_LIMITED_INFORMATION, 0, id);
+                if process.is_null() {
+                    continue;
+                }
+                let [mut born, mut a, mut b, mut c] = [FILETIME::default(); 4];
+                GetProcessTimes(process, &mut born, &mut a, &mut b, &mut c);
+                let ended = a.dwLowDateTime != 0 || a.dwHighDateTime != 0;
+                if !ended && (u64::from(born.dwHighDateTime) << 32 | u64::from(born.dwLowDateTime)) >= since {
+                    TerminateProcess(process, 1);
+                    left = true;
+                }
+                CloseHandle(process);
+            }
+        }
+        if !left {
+            return;
+        }
+        std::thread::sleep(Duration::from_millis(10));
+    }
 }
 
 fn window_of(family: &[u32]) -> Option<HWND> {

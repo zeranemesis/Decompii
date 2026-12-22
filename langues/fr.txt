@@ -700,7 +700,7 @@ Les miens
 Lumière
 Accueil façon console : une grille d'icônes qui défile de côté, de une à six rangées, avec les vraies icônes des jeux 3DS et le bandeau du jeu choisi
 Mode édition : prends une icône ou fais-la glisser où tu veux, crée des dossiers, choisis tes jeux, tes widgets et tes raccourcis
-Thèmes : cinq fournis, et les tiens avec ton image et tes musiques ; quatre jeux de sons pour l'interface
+Thèmes : cinq fournis, et les tiens avec ton image et tes musiques, à renommer ou à offrir à un ami en ligne ; quatre jeux de sons pour l'interface
 Tout au choix dans Réglages → Personnaliser : grille ou rubriques, icônes ou jaquettes, bandeau, raccourcis
 Manettes PlayStation et Switch lues directement pour Select + Start, et Decompii caché sollicite deux fois moins le processeur
 Le moteur 3DS travaille en coulisses : plus de tuile ni d'étape pour te le présenter
@@ -709,7 +709,14 @@ Thème envoyé à {0}
 Ce thème
 Nom du thème
 À {0}
-Nintendo 64 : les cartouches .z64, .n64 et .v64 rejoignent la bibliothèque avec ultranative, sans rien compiler d'avance ; leurs jaquettes et leurs sauvegardes suivent
-Tes thèmes se renomment, se suppriment et s'offrent à un ami en ligne ; un dossier ouvert montre son propre fond
+Nintendo 64 : les cartouches .z64, .n64 et .v64 rejoignent la bibliothèque avec ultranative ; leurs jaquettes et leurs sauvegardes suivent
+Sur PC, tes jeux se compilent d'avance dès qu'ils sont trouvés, un à la fois ; tout s'arrête quand tu lances un jeu et reprend ensuite
 Sur PC, le bandeau anime la bannière du jeu 3DS choisi avec son jingle, montre celle des disques GameCube avec leur description, et l'image large des jeux Steam
 Traduit le code MIPS du jeu en code natif à chaque lancement, en quelques secondes.
+En pause : le PC est sur batterie.
+En pause : il reste moins de 10 Go sur le disque.
+Chaque jeu attend son premier lancement pour être compilé.
+{0} : {1}. Jeux à la suite : {2}
+Dès qu'un jeu est trouvé, un à la fois ; tout s'arrête pendant que tu joues.
+Compiler les jeux d'avance
+En train d'être compilé en arrière-plan ({0}). Lance-le : il s'ouvrira dès qu'il est prêt.

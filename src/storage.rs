@@ -127,12 +127,12 @@ pub fn disks<'a>(dirs: impl Iterator<Item = &'a Path>) -> Vec<Disk> {
         _ => None,
     };
     let roots: std::collections::BTreeSet<String> = dirs.filter_map(root).collect();
-    roots.into_iter().filter_map(|name| space(&name).map(|(free, total)| Disk { name, free, total })).collect()
+    roots.into_iter().filter_map(|name| space(Path::new(&format!("{name}\\"))).map(|(free, total)| Disk { name, free, total })).collect()
 }
 
 #[cfg(windows)]
-fn space(root: &str) -> Option<(u64, u64)> {
-    let path: Vec<u16> = format!("{root}\\").encode_utf16().chain([0]).collect();
+pub fn space(dir: &Path) -> Option<(u64, u64)> {
+    let path: Vec<u16> = dir.join("").to_string_lossy().encode_utf16().chain([0]).collect();
     let (mut free, mut total) = (0, 0);
     // SAFETY: chemin terminé par zéro, et deux entiers vivants pendant l'appel.
     let ok = unsafe { windows_sys::Win32::Storage::FileSystem::GetDiskFreeSpaceExW(path.as_ptr(), &mut free, &mut total, std::ptr::null_mut()) };
@@ -141,7 +141,7 @@ fn space(root: &str) -> Option<(u64, u64)> {
 
 // shortcut: pas de jauge sous Linux ni macOS ; l'ajouter quand les moteurs y tourneront.
 #[cfg(not(any(windows, target_os = "android")))]
-fn space(_: &str) -> Option<(u64, u64)> {
+fn space(_: &Path) -> Option<(u64, u64)> {
     None
 }
 

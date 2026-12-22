@@ -700,7 +700,7 @@ I miei
 Luce
 Home in stile console: una griglia di icone che scorre di lato, da una a sei righe, con le vere icone dei giochi 3DS e un banner del gioco scelto
 Modalità modifica: prendi un'icona o trascinala dove vuoi, crea cartelle, scegli giochi, widget e scorciatoie
-Temi: cinque inclusi e i tuoi con la tua immagine e la tua musica; quattro set di suoni per l'interfaccia
+Temi: cinque inclusi e i tuoi con la tua immagine e la tua musica, da rinominare o regalare a un amico online; quattro set di suoni per l'interfaccia
 Tutto a scelta in Impostazioni → Personalizza: griglia o sezioni, icone o copertine, banner, scorciatoie
 Controller PlayStation e Switch letti direttamente per Select + Start, e Decompii nascosto usa metà del processore
 Il motore 3DS lavora dietro le quinte: niente più riquadro né passo della visita per presentarlo
@@ -709,7 +709,14 @@ Tema inviato a {0}
 Questo tema
 Nome del tema
 A {0}
-Nintendo 64: le cartucce .z64, .n64 e .v64 arrivano nella libreria con ultranative, senza compilare nulla prima; con copertine e salvataggi
-I tuoi temi si rinominano, si eliminano e si regalano a un amico online; una cartella aperta mostra il suo sfondo
+Nintendo 64: le cartucce .z64, .n64 e .v64 arrivano nella libreria con ultranative; con copertine e salvataggi
+Su PC i tuoi giochi vengono compilati in anticipo appena trovati, uno alla volta; tutto si ferma quando avvii un gioco e poi riprende
 Su PC, il banner anima quello del gioco 3DS scelto con il suo jingle, mostra quello dei dischi GameCube con la descrizione e l'immagine larga dei giochi Steam
 Traduce il codice MIPS del gioco in codice nativo a ogni avvio, in pochi secondi.
+In pausa: il PC è a batteria.
+In pausa: restano meno di 10 GB sul disco.
+Ogni gioco aspetta il primo avvio per essere compilato.
+{0}: {1}. Giochi in coda: {2}
+Appena un gioco viene trovato, uno alla volta; tutto si ferma mentre giochi.
+Compilare i giochi in anticipo
+Compilazione in background in corso ({0}). Avvialo: si aprirà appena è pronto.

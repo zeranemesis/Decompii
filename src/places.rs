@@ -218,6 +218,8 @@ impl App {
         if self.moving_files() {
             return;
         }
+        #[cfg(windows)]
+        self.stop_building();
         self.moving = Some((i, 0.0));
         let tell = self.remote();
         self.background(async move {

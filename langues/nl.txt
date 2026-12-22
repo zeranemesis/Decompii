@@ -700,7 +700,7 @@ Van mij
 Licht
 Startscherm als op een console: een pictogrammenraster dat zijwaarts schuift, één tot zes rijen, met de echte pictogrammen van 3DS-games en een banner van de gekozen game
 Bewerkmodus: pak een pictogram op of sleep het waar je wilt, maak mappen, kies je games, widgets en snelkoppelingen
-Thema's: vijf ingebouwd, en je eigen met je afbeelding en muziek; vier geluidssets voor de interface
+Thema's: vijf ingebouwd, en je eigen met je afbeelding en muziek, te hernoemen of aan een online vriend te geven; vier geluidssets voor de interface
 Alles naar keuze in Instellingen → Aanpassen: raster of onderdelen, pictogrammen of hoesjes, banner, snelkoppelingen
 PlayStation- en Switch-controllers direct gelezen voor Select + Start, en verborgen Decompii gebruikt half zoveel processor
 De 3DS-engine werkt achter de schermen: geen tegel of rondleidingsstap meer die hem voorstelt
@@ -709,7 +709,14 @@ Thema verstuurd naar {0}
 Dit thema
 Naam van het thema
 Aan {0}
-Nintendo 64: cartridges .z64, .n64 en .v64 komen in de bibliotheek via ultranative, zonder vooraf te compileren; met hoezen en saves
-Je thema's kun je hernoemen, verwijderen en aan een online vriend geven; een geopende map toont zijn eigen achtergrond
+Nintendo 64: cartridges .z64, .n64 en .v64 komen in de bibliotheek via ultranative; met hoezen en saves
+Op pc worden je games vooraf gecompileerd zodra ze gevonden zijn, één voor één; alles stopt als je een game start en gaat daarna verder
 Op de pc toont de banner de geanimeerde banner van de 3DS-game met jingle, die van GameCube-schijven met beschrijving, en de brede afbeelding van Steam-games
 Vertaalt de MIPS-code van het spel bij elke start in enkele seconden naar native code.
+Gepauzeerd: de pc werkt op de accu.
+Gepauzeerd: minder dan 10 GB vrij op de schijf.
+Elke game wacht op de eerste start om gecompileerd te worden.
+{0}: {1}. Games hierna: {2}
+Zodra een game gevonden is, één voor één; alles stopt terwijl je speelt.
+Games vooraf compileren
+Wordt op de achtergrond gecompileerd ({0}). Start hem: hij opent zodra hij klaar is.

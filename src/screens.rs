@@ -1376,6 +1376,15 @@ impl App {
             if self.ux.button(ui, slot, Id::unique("ajout dossier"), tr!("Ajouter"), Kind::Primary) {
                 self.pick(Pick::Games);
             }
+            #[cfg(windows)]
+            {
+                let slot = row(ui, tr!("Compiler les jeux d'avance"), &self.builds_note());
+                let (label, kind) = on_off(self.cfg.prepare);
+                if self.ux.button(ui, slot, Id::unique("compiler d'avance"), label, kind) {
+                    self.cfg.prepare ^= true;
+                    self.save();
+                }
+            }
             let slot = row(ui, tr!("Dossiers du disque"), tr!("Facultatif : mettre ailleurs jeux compilés, disques convertis, mods ou copies de jeux"));
             if self.ux.button(ui, slot, Id::unique("dossiers"), tr!("Choisir"), Kind::Plain) {
                 self.open_places();

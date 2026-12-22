@@ -54,6 +54,8 @@ mod hidpads;
 #[cfg(windows)]
 mod install;
 #[cfg(windows)]
+mod prep;
+#[cfg(windows)]
 mod quick;
 #[cfg(windows)]
 mod window;
@@ -173,6 +175,13 @@ enum Event {
     /// Ce qu'une copie ou un retour de sauvegardes a donné, à dire au joueur.
     Saves(Result<String, String>),
     Progress(Progress),
+    /// Les jeux à compiler d'avance ; où en est celui en cours, par numéro ; sa fin (voir `prep.rs`).
+    #[cfg(windows)]
+    ToBuild(std::collections::VecDeque<String>),
+    #[cfg(windows)]
+    Building(u64, Progress),
+    #[cfg(windows)]
+    Built(u64, Result<(), String>),
     /// Noms des fonctions du jeu, pris avant sa première compilation.
     Named { key: String, done: Result<(), String> },
     Exited { played: Duration, error: Option<String> },
@@ -295,6 +304,8 @@ struct App {
     /// Se rouvrir une fois fermé, sur la nouvelle version.
     restart: bool,
     running: Option<Running>,
+    #[cfg(windows)]
+    prep: prep::Prep,
     /// Android : l'installation de la nouvelle version a été lancée.
     #[cfg(target_os = "android")]
     apk_asked: bool,
@@ -486,6 +497,8 @@ impl App {
             tour: None,
             #[cfg(windows)]
             setup: None,
+            #[cfg(windows)]
+            prep: Default::default(),
             speaker: sounds::speaker(),
             cue: None,
             sounded: Instant::now(),
@@ -759,6 +772,8 @@ impl App {
         if self.freeing.is_some() {
             return self.toast(tr!("Une suppression est déjà en cours"));
         }
+        #[cfg(windows)]
+        self.never_build(&game.key);
         self.freeing = Some(game.key.clone());
         let game = game.clone();
         self.background(async move {
@@ -920,6 +935,8 @@ impl App {
         if self.installs.insert(engine.id, 0.0).is_some() {
             return;
         }
+        #[cfg(windows)]
+        self.stop_building();
         let (http, root, tx, ctx, dir) = (self.http.clone(), self.dir.join("moteurs"), self.tx.clone(), self.ctx.clone(), self.dir.clone());
         self.background(async move {
             // Une nouvelle version du moteur pourrait mal relire les sauvegardes : une copie d'abord.
@@ -987,6 +1004,13 @@ impl App {
             return self.toast(tr!("Rebranche le disque de {0}", dir.display()));
         }
         self.pause_music();
+        #[cfg(windows)]
+        {
+            if self.await_build(game) {
+                return;
+            }
+            self.stop_building();
+        }
         if game.engine.is_steam() {
             return self.start_steam(game);
         }
@@ -1090,7 +1114,13 @@ impl App {
     fn stop(&mut self, force: bool) {
         let Some(r) = &mut self.running else { return };
         if r.pid == 0 {
-            self.running = None;
+            let key = self.running.take().map(|r| r.key);
+            #[cfg(windows)]
+            if let Some(key) = key.filter(|k| self.build_of(k).is_some()) {
+                self.never_build(&key);
+            }
+            #[cfg(not(windows))]
+            let _ = key;
             return;
         }
         r.stopped = Some(Instant::now());
@@ -1124,6 +1154,10 @@ impl App {
             && let Some(engine) = self.cfg.engines.get(r.engine)
         {
             self.cfg.built.insert(r.key.clone(), engine.version.clone());
+            // Rejoué après avoir été supprimé : il suit à nouveau les versions du moteur.
+            if self.cfg.prepared.get(&r.key).is_some_and(String::is_empty) {
+                self.cfg.prepared.remove(&r.key);
+            }
         }
     }
 
@@ -1146,7 +1180,17 @@ impl App {
                         self.covers.remove(&key);
                     }
                 }
-                Event::Missing(id, tools) => drop(self.missing.insert(id, tools)),
+                Event::Missing(id, tools) => {
+                    self.missing.insert(id, tools);
+                    #[cfg(windows)]
+                    self.plan_builds();
+                }
+                #[cfg(windows)]
+                Event::ToBuild(queue) => self.builds_planned(queue),
+                #[cfg(windows)]
+                Event::Building(id, p) => self.building(id, p),
+                #[cfg(windows)]
+                Event::Built(id, done) => self.build_ended(id, done),
                 Event::Toast(text, from) => {
                     let away = self.hidden || !self.ctx.input(|i| i.focused);
                     // Rien par-dessus une partie en cours ; mais revenu ici, le joueur entend l'annonce.
@@ -1205,6 +1249,8 @@ impl App {
                     self.games = Arc::new(games);
                     self.tell_friends();
                     self.measure();
+                    #[cfg(windows)]
+                    self.plan_builds();
                 }
                 Event::Icon(key, image, texts) => {
                     if let Some(texts) = texts {
@@ -1270,6 +1316,8 @@ impl App {
                             self.toast(tr!("{0} {1} est prêt", id, installed.version));
                             self.cfg.engines.insert(id.into(), installed);
                             self.save();
+                            #[cfg(windows)]
+                            self.plan_builds();
                         }
                         Err(e) => self.toast(e),
                     }
@@ -1484,9 +1532,10 @@ impl App {
             let words = match &self.running {
                 _ if self.busy() => tr!("Decompii finira d'abord ce qu'il fait sur tes fichiers, puis se fermera.").into(),
                 Some(r) if r.progress.playing => tr!("{0} reste ouvert, mais son temps de jeu ne sera plus compté.", r.title),
-                Some(r) => tr!("La préparation de {0} continuera sans être suivie.", r.title),
-                None if cfg!(target_os = "android") => tr!("Tes amis te verront hors ligne.").into(),
-                None => tr!("Tes amis te verront hors ligne. En arrière-plan, Decompii reste en bas à droite, près de l'horloge.").into(),
+                // Sans numéro, c'est Decompii qui le prépare : quitter l'arrête.
+                Some(r) if r.pid != 0 => tr!("La préparation de {0} continuera sans être suivie.", r.title),
+                _ if cfg!(target_os = "android") => tr!("Tes amis te verront hors ligne.").into(),
+                _ => tr!("Tes amis te verront hors ligne. En arrière-plan, Decompii reste en bas à droite, près de l'horloge.").into(),
             };
             self.ux.spoken = tr!("Quitter Decompii ? {0}", words);
             ui::paragraph(&p, title.left_bottom() + vec2(0.0, 10.0), &words, 15.0, false, pal.muted, 536.0, 2);
@@ -2061,6 +2110,8 @@ impl eframe::App for App {
         self.receive();
         self.keep_playing();
         self.warm_focused();
+        #[cfg(windows)]
+        self.keep_building();
         // Android : la nouvelle version s'installe d'elle-même, jamais pendant une partie (l'installation ferme l'appli).
         #[cfg(target_os = "android")]
         if matches!(self.update, updating::State::Ready(_)) && !self.apk_asked && self.running.is_none() {
@@ -2094,6 +2145,8 @@ impl eframe::App for App {
     }
 
     fn on_exit(&mut self, _: Option<&eframe::glow::Context>) {
+        #[cfg(windows)]
+        self.stop_building();
         if let Some(tray) = &self.tray {
             tray.clear();
         }

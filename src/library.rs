@@ -74,7 +74,7 @@ impl Sort {
     }
 }
 
-#[derive(Serialize, Deserialize)]
+#[derive(Serialize, Deserialize, Clone)]
 #[serde(default)]
 pub struct Config {
     pub name: String,
@@ -110,6 +110,10 @@ pub struct Config {
     pub engines: BTreeMap<String, Installed>,
     /// Version du moteur qui a compilé chaque jeu, pour le recompiler après une mise à jour.
     pub built: BTreeMap<String, String>,
+    /// Compiler les jeux d'avance (voir `prep.rs`).
+    pub prepare: bool,
+    /// Version du moteur avec laquelle ce jeu a été compilé d'avance, ou a échoué ; vide : plus jamais d'office.
+    pub prepared: BTreeMap<String, String>,
     pub favourites: BTreeSet<String>,
     pub stats: BTreeMap<String, Stat>,
     /// Le bouton de manette choisi pour chaque action (voir `pad::ACTIONS`).
@@ -139,6 +143,8 @@ impl Default for Config {
             game_dirs: vec![],
             engines: BTreeMap::new(),
             built: BTreeMap::new(),
+            prepare: true,
+            prepared: BTreeMap::new(),
             favourites: BTreeSet::new(),
             stats: BTreeMap::new(),
             pad: BTreeMap::new(),

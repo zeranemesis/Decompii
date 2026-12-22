@@ -700,7 +700,7 @@ Meine
 Licht
 Startbildschirm wie auf einer Konsole: ein seitlich scrollendes Symbolraster mit einer bis sechs Reihen, den echten Symbolen der 3DS-Spiele und einem Banner zum gewählten Spiel
 Bearbeitungsmodus: Symbole aufnehmen oder beliebig ziehen, Ordner anlegen, Spiele, Widgets und Verknüpfungen auswählen
-Designs: fünf mitgeliefert und eigene mit deinem Bild und deiner Musik; vier Klangsets für die Oberfläche
+Designs: fünf mitgeliefert und eigene mit deinem Bild und deiner Musik, zum Umbenennen oder Verschenken an Freunde online; vier Klangsets für die Oberfläche
 Alles nach Wahl unter Einstellungen → Anpassen: Raster oder Bereiche, Symbole oder Cover, Banner, Verknüpfungen
 PlayStation- und Switch-Controller werden für Select + Start direkt gelesen, und das versteckte Decompii braucht nur halb so viel Prozessor
 Die 3DS-Engine arbeitet im Hintergrund: keine Kachel und kein Rundgang-Schritt mehr, der sie vorstellt
@@ -709,7 +709,14 @@ Design an {0} gesendet
 Dieses Design
 Name des Designs
 An {0}
-Nintendo 64: Module als .z64, .n64 und .v64 laufen jetzt über ultranative, ohne Kompilieren vorab; mit Covern und Spielständen
-Eigene Designs lassen sich umbenennen, löschen und einem Freund online schenken; ein geöffneter Ordner zeigt seinen eigenen Hintergrund
+Nintendo 64: Module als .z64, .n64 und .v64 laufen jetzt über ultranative; mit Covern und Spielständen
+Auf dem PC werden deine Spiele vorab kompiliert, sobald sie gefunden sind, eins nach dem anderen; beim Spielstart hält alles an und geht danach weiter
 Auf dem PC zeigt der Banner die animierte Grafik des 3DS-Spiels mit Jingle, das Banner der GameCube-Disc mit Beschreibung und das Breitbild von Steam-Spielen
 Übersetzt den MIPS-Code des Spiels bei jedem Start in nativen Code, in wenigen Sekunden.
+Pause: Der PC läuft auf Akku.
+Pause: Weniger als 10 GB frei auf dem Laufwerk.
+Jedes Spiel wird erst beim ersten Start kompiliert.
+{0}: {1}. Weitere Spiele: {2}
+Sobald ein Spiel gefunden ist, eins nach dem anderen; beim Spielen hält alles an.
+Spiele vorab kompilieren
+Wird gerade im Hintergrund kompiliert ({0}). Starte es: Es öffnet sich, sobald es bereit ist.

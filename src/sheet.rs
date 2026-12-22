@@ -183,6 +183,10 @@ impl App {
                 } else if engine.id == "dolnative" && self.cfg.built.get(&game.key).is_some_and(|v| *v != i.version) {
                     note = tr!("Le moteur est passé en {0} : le jeu sera recompilé à ce lancement.", i.version);
                 }
+                #[cfg(windows)]
+                if let Some(step) = self.build_of(&game.key).filter(|_| !engine.is_n64()) {
+                    note = tr!("En train d'être compilé en arrière-plan ({0}). Lance-le : il s'ouvrira dès qu'il est prêt.", step);
+                }
                 if button(self, "jouer", tr!("Jouer"), Kind::Primary) {
                     self.launch(game);
                 }
