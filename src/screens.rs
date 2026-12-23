@@ -124,9 +124,12 @@ impl App {
         if self.on_rail() {
             return self.rail(ui, area);
         }
+        if self.tab == Tab::Pass && self.mods.is_none() {
+            return self.pass_screen(ui, area);
+        }
         // Une colonne à gauche, et le reste à droite.
         let aside = match self.tab {
-            Tab::Friends | Tab::Pass => 360.0,
+            Tab::Friends => 360.0,
             Tab::Settings if !(self.styling || self.reading || self.placing || self.mapping) => drawers_width(area),
             _ => 0.0,
         };
@@ -192,7 +195,7 @@ impl App {
                     ui.allocate_space(vec2(1.0, (ENGINES.len() + 1) as f32 * STEP));
                 });
             }
-            Tab::Pass => self.pass_screen(ui, area),
+            Tab::Pass => {}
             Tab::Friends => self.friends(ui, area),
             Tab::Settings if self.styling => scroll(ui, area, "personnaliser", |ui, space| self.style_screen(ui, space)),
             Tab::Settings if self.reading => scroll(ui, area, "messages reçus", |ui, space| self.news_screen(ui, space)),
@@ -1057,7 +1060,7 @@ impl App {
             let p = &ui.painter().clone();
             crate::pass::card(p, r, 22.0, me.color, me.effect);
             self.portrait(p, r.left_center() + vec2(44.0, 0.0), 29.0, self.social.id().as_bytes(), me.mii.as_deref(), false);
-            crate::pass::frame(p, r.left_center() + vec2(44.0, 0.0), 29.0, me.frame);
+            crate::pass::dress(p, r.left_center() + vec2(44.0, 0.0), 29.0, me.frame, me.hat);
             let name = text(p, r.left_center() + vec2(92.0, -11.0), Align2::LEFT_CENTER, &self.cfg.name, 18.0, true, Color32::WHITE, r.width() - 270.0);
             let worn = crate::pass::title(me.title);
             text(p, name.left_center() + vec2(0.0, 24.0), Align2::LEFT_CENTER, if worn.is_empty() { tr!("Mon profil") } else { worn }, 14.0, true, Color32::from_white_alpha(225), r.width() - 270.0);
@@ -1083,7 +1086,7 @@ impl App {
                 }
                 self.portrait(p, r.left_center() + vec2(40.0, 0.0), 29.0, id.as_bytes(), friend.mii.as_deref(), !friend.online());
                 let name = text(p, r.left_center() + vec2(92.0, -24.0), Align2::LEFT_CENTER, &friend.name, 17.0, true, pal.text, 230.0);
-                crate::pass::frame(p, r.left_center() + vec2(40.0, 0.0), 29.0, shared.frame);
+                crate::pass::dress(p, r.left_center() + vec2(40.0, 0.0), 29.0, shared.frame, shared.hat);
                 text(p, name.right_center() + vec2(12.0, 0.0), Align2::LEFT_CENTER, crate::pass::title(shared.title), 13.0, true, pal.ink(pal.accent), 200.0);
                 let now = shared.playing.as_ref().map(|title| {
                     let known = shared.games.iter().find(|g| g.title == *title);
@@ -1136,7 +1139,7 @@ impl App {
         let face = area.min + vec2(38.0, 36.0);
         let look = self.mii.as_ref().map(crate::mii::Mii::look);
         self.portrait(&ui.painter().clone(), face, 34.0, self.social.id().as_bytes(), look.as_deref(), false);
-        crate::pass::frame(ui.painter(), face, 34.0, self.cfg.pass.frame);
+        crate::pass::dress(ui.painter(), face, 34.0, self.cfg.pass.frame, self.cfg.pass.hat);
         let name_rect = Rect::from_min_max(face + vec2(52.0, -38.0), pos2(area.right(), face.y - 1.0));
         let edit = Rect::from_min_max(face + vec2(52.0, 6.0), pos2(area.right(), face.y + 38.0));
         if self.ux.button(ui, edit, Id::unique("modifier mii"), if look.is_some() { tr!("Modifier mon Mii") } else { tr!("Créer mon Mii") }, Kind::Plain) {

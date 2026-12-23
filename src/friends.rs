@@ -46,6 +46,8 @@ pub struct Status {
     pub frame: u8,
     #[serde(default)]
     pub title: u8,
+    #[serde(default)]
+    pub hat: u8,
     /// Les couleurs et le fond de sa carte, gagnés aussi dans le pass.
     #[serde(default)]
     pub color: u8,
@@ -853,7 +855,7 @@ mod tests {
         let look = crate::mii::Mii::generic().look();
         // Le pire cas : trente succès aux textes les plus longs, bien au-delà d'un message ordinaire.
         let trophies = vec![Trophy { title: "あ".repeat(60), about: "い".repeat(140), game: "う".repeat(60), badge: "108302".into(), points: 5, at: 1 }; 40];
-        tom.social.set_me("Tom", Status { mii: Some(look.clone()), playing: Some("Star Fox 64".into()), games: vec![played; 9], frame: 3, title: 200, color: 9, effect: 2, book: 0 }, &trophies);
+        tom.social.set_me("Tom", Status { mii: Some(look.clone()), playing: Some("Star Fox 64".into()), games: vec![played; 9], frame: 3, title: 200, hat: 2, color: 9, effect: 2, book: 0 }, &trophies);
         until("succès reçus", &[&lea], || lea.see(&tom).unwrap().trophies.len() == profile::MOST).await;
         assert_eq!(lea.see(&tom).unwrap().trophies[0], trophies[0]);
         let seen = || lea.see(&tom).unwrap().status().cloned().unwrap_or_default();

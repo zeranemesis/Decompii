@@ -3,7 +3,7 @@
 use crate::{
     App, Event,
     friends::{EndpointId, Friend, Status, plain},
-    pass::{card, frame, title},
+    pass::{card, dress, title},
     screens::{record, scroll},
     ui::{self, AMBER, GREEN, Kind, gradient, text},
 };
@@ -310,7 +310,7 @@ impl App {
         let face = r.left_center() + vec2(78.0, 0.0);
         let look = friend.map_or(status.mii.clone(), |f| f.mii.clone());
         self.portrait(&p, face, 48.0, id.as_bytes(), look.as_deref(), friend.is_some_and(|f| !f.online()));
-        frame(&p, face, 48.0, status.frame);
+        dress(&p, face, 48.0, status.frame, status.hat);
         let left = face.x + 70.0;
         let room = r.right() - 134.0 - left;
         let name = friend.map_or(&self.cfg.name, |f| &f.name);

@@ -764,7 +764,7 @@ Neón
 Medianoche
 Galaxia
 Oro
-Pase de batalla gratis: juega, supera los retos del día y de la semana y gana 30 recompensas; tus amigos ven tu tarjeta y tus últimos logros; nada que comprar, nada caduca
+Pase de batalla gratis: juega, supera los retos del día y de la semana y gana 36 recompensas; tus amigos ven tu tarjeta y tus últimos logros; nada que comprar, nada caduca
 Título de jugador
 Tus mods ocupan {0}: primero los juegos que más tienen
 hasta {0}
@@ -826,3 +826,14 @@ Carrusel
 ¡Eh, me haces cosquillas!
 ¿Me buscas? ¡Aquí estoy!
 ¿Eh? ¡No, no, no estaba durmiendo!
+Sombrero
+Gorra
+Orejas de gato
+Sombrero de paja
+Chistera
+Casco vikingo
+Corona
+Temporada 2
+Próximamente
+Puesto
+Desbloqueado

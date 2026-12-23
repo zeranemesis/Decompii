@@ -764,7 +764,7 @@ Néon
 Minuit
 Galaxie
 Or
-Pass de combat gratuit : joue, relève les défis du jour et de la semaine, et gagne 30 récompenses ; tes amis voient ta carte et tes derniers succès ; rien à acheter, rien n'expire
+Pass de combat gratuit : joue, relève les défis du jour et de la semaine, et gagne 36 récompenses ; tes amis voient ta carte et tes derniers succès ; rien à acheter, rien n'expire
 Titre de joueur
 Tes mods prennent {0} : les jeux qui en ont le plus sont en premier
 jusqu'à {0}
@@ -826,3 +826,14 @@ Tu connais le code ! Alors, on danse !
 Hé, ça chatouille !
 Tu me cherches ? Je suis là !
 Hein ? Non, non, je ne dormais pas !
+Chapeau
+Casquette
+Oreilles de chat
+Chapeau de paille
+Haut-de-forme
+Casque viking
+Couronne
+Saison 2
+Bientôt
+Porté
+Débloqué

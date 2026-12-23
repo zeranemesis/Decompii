@@ -764,7 +764,7 @@ Neon
 Midnight
 Galaxy
 Gold
-Free battle pass: play, take on daily and weekly challenges, and earn 30 rewards; friends see your card and latest achievements; nothing to buy, nothing expires
+Free battle pass: play, take on daily and weekly challenges, and earn 36 rewards; friends see your card and latest achievements; nothing to buy, nothing expires
 Player title
 Your mods take up {0}: games with the most come first
 up to {0}
@@ -826,3 +826,14 @@ You know the code! Then let's dance!
 Hey, that tickles!
 Looking for me? Here I am!
 Huh? No, no, I wasn't asleep!
+Hat
+Cap
+Cat ears
+Straw hat
+Top hat
+Viking helmet
+Crown
+Season 2
+Coming soon
+Equipped
+Unlocked

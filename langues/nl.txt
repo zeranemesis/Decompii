@@ -757,14 +757,14 @@ Daguitdagingen
 Weekuitdagingen
 10 XP per gespeelde minuut, geteld als je het spel afsluit; {0} XP per RetroAchievements-prestatie.
 Lijst
-Bewegende achtergrond
+Live-achtergrond
 Gletsjer
 Robijn
 Neon
 Middernacht
 Sterrenstelsel
 Goud
-Gratis battlepass: speel, haal de dag- en weekuitdagingen en verdien 30 beloningen; vrienden zien je kaart en laatste prestaties; niets te koop, niets verloopt
+Gratis battlepass: speel, haal de dag- en weekuitdagingen en verdien 36 beloningen; vrienden zien je kaart en laatste prestaties; niets te koop, niets verloopt
 Spelerstitel
 Je mods nemen {0} in: spellen met de meeste staan vooraan
 tot {0}
@@ -826,3 +826,14 @@ Je kent de code! Dan gaan we dansen!
 Hé, dat kietelt!
 Zoek je mij? Hier ben ik!
 Hè? Nee, nee, ik sliep niet!
+Hoed
+Pet
+Kattenoren
+Strohoed
+Hoge hoed
+Vikinghelm
+Kroon
+Seizoen 2
+Binnenkort
+Gedragen
+Ontgrendeld

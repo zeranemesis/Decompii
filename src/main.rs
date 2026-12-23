@@ -419,6 +419,8 @@ struct App {
     told: u32,
     /// La question « quitter ? » est posée, et la réponse est oui.
     leaving: bool,
+    #[cfg(target_os = "android")]
+    menu_later: bool,
     /// Un second écran montre la bannière du jeu et les informations de la barre du haut.
     dual: bool,
     /// La place de cet écran dans l'interface : fenêtres et menus s'y ouvrent.
@@ -583,6 +585,8 @@ impl App {
             arrival: 0.0,
             told: 0,
             leaving: false,
+            #[cfg(target_os = "android")]
+            menu_later: false,
             dual: false,
             upper: None,
             base: Tab::Games,
@@ -843,7 +847,7 @@ impl App {
     }
 
     fn tell_friends(&self) {
-        let mut status = Status { mii: self.mii.as_ref().map(mii::Mii::look), frame: self.cfg.pass.frame, title: self.cfg.pass.title, color: self.cfg.pass.color, effect: self.cfg.pass.effect, ..Status::default() };
+        let mut status = Status { mii: self.mii.as_ref().map(mii::Mii::look), frame: self.cfg.pass.frame, title: self.cfg.pass.title, hat: self.cfg.pass.hat, color: self.cfg.pass.color, effect: self.cfg.pass.effect, ..Status::default() };
         if self.cfg.share {
             status.playing = self.running.as_ref().filter(|r| r.progress.playing).map(|r| r.title.clone());
             let mut played: Vec<_> = self.games.iter().filter_map(|g| Some((g, self.cfg.stats.get(&g.key).filter(|s| s.last > 0)?))).collect();
@@ -1680,7 +1684,7 @@ impl App {
     /// Une seule fois, l'accueil et les nouveautés passés ; ensuite, c'est dans les réglages.
     #[cfg(target_os = "android")]
     fn asking_menu(&self) -> bool {
-        !self.cfg.menu_asked && self.tour.is_none() && self.atelier.is_none() && self.sheet.is_none() && !self.notes_open && !self.leaving
+        !self.cfg.menu_asked && !self.menu_later && self.tour.is_none() && self.atelier.is_none() && self.sheet.is_none() && !self.notes_open && !self.leaving
     }
 
     #[cfg(target_os = "android")]
@@ -1761,10 +1765,8 @@ impl App {
         }
         #[cfg(target_os = "android")]
         if self.asking_menu() {
-            if esc {
-                self.cfg.menu_asked = true;
-                self.save();
-            }
+            // Retour remet la question au prochain démarrage.
+            self.menu_later = esc;
             return;
         }
         if self.leaving {
@@ -1956,7 +1958,7 @@ impl App {
         let (round, off) = (Rect::from_center_size(face, vec2(48.0, 48.0)), Rect::from_center_size(pos2(right.left() - 30.0, mid), vec2(44.0, 44.0)));
         let look = self.mii.as_ref().map(mii::Mii::look);
         self.portrait(p, face, 24.0, self.social.id().as_bytes(), look.as_deref(), false);
-        pass::frame(p, face, 24.0, self.cfg.pass.frame);
+        pass::dress(p, face, 24.0, self.cfg.pass.frame, self.cfg.pass.hat);
         let edit = self.corner(ui, round, "mon mii", tr!("Modifier mon Mii")).0;
         self.ux.glass(p, off, 22.0);
         let (quit, lit) = self.corner(ui, off, "bouton quitter", tr!("Quitter Decompii"));

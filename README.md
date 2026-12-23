@@ -53,7 +53,7 @@ d'abord. Lancer un jeu arrête tout ; la suite reprend quand il se ferme. Rien n
 | Juke-box | Les musiques enregistrées dans tes jeux, à la suite ou au hasard, avec leur volume |
 | Stockage | Place restante, place prise par jeu, et libération de ce qui se refabrique |
 | Moteurs | Installation et mises à jour depuis GitHub |
-| Pass | Pass de combat gratuit : XP en jouant et avec les succès, défis du jour et de la semaine, 30 récompenses (couleurs, cadres, titres, fonds animés) sans date limite |
+| Pass | Pass de combat gratuit : XP en jouant et avec les succès, défis du jour et de la semaine, 36 récompenses (couleurs, cadres, titres, fonds animés, chapeaux de Mii) sans date limite |
 | Amis | Ajout par code, messages et coucou, réponse depuis la notification, Mii sur la jaquette du jeu en cours ; profil de chacun : carte décorée avec le pass (cadre, titre, couleurs, fond animé), derniers jeux et derniers succès |
 | Réglages | En cinq rubriques : affichage et son, jeux et manette, sauvegardes, en ligne, système |
 
@@ -131,8 +131,9 @@ confirmation ; ceux que tu as ajoutés toi-même restent. **Changer de disque** 
 
 Gratuit, sans date limite, et rien de ce que Decompii offrait déjà n'est derrière un palier. Une minute de jeu vaut 10 XP
 (4 heures au plus par partie), un succès RetroAchievements 100, un défi du jour 100, un défi de la semaine 400. Les trois
-défis du jour sont tirés au sort dans ta bibliothèque, sans reprendre ceux de la veille. Les 30 récompenses sont des couleurs,
-des cadres de portrait, des titres et des fonds animés ; tes amis voient ton cadre et ton titre.
+défis du jour sont tirés au sort dans ta bibliothèque, sans reprendre ceux de la veille. Les 36 récompenses sont des
+chapeaux de Mii, des couleurs, des cadres de portrait, des titres et des fonds animés ; tes amis voient ton chapeau, ton cadre
+et ton titre. Le chapeau reste dans Decompii : tes jeux reçoivent ton Mii tel quel.
 
 ## Ton Mii
 

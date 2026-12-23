@@ -757,14 +757,14 @@ Tagesaufgaben
 Wochenaufgaben
 10 XP pro Spielminute, gezählt beim Beenden des Spiels; {0} XP pro RetroAchievements-Erfolg.
 Rahmen
-Animierter Hintergrund
+Live-Hintergrund
 Gletscher
 Rubin
 Neon
 Mitternacht
 Galaxie
 Gold
-Kostenloser Battle Pass: spielen, Tages- und Wochenaufgaben schaffen, 30 Belohnungen verdienen; Freunde sehen deine Karte und letzten Erfolge; nichts zu kaufen, nichts läuft ab
+Kostenloser Battle Pass: spielen, Tages- und Wochenaufgaben schaffen, 36 Belohnungen verdienen; Freunde sehen deine Karte und letzten Erfolge; nichts zu kaufen, nichts läuft ab
 Spielertitel
 Deine Mods belegen {0}: Spiele mit den meisten stehen vorn
 bis zu {0}
@@ -826,3 +826,14 @@ Du kennst den Code! Dann wird getanzt!
 He, das kitzelt!
 Suchst du mich? Hier bin ich!
 Hä? Nein, nein, ich habe nicht geschlafen!
+Hut
+Kappe
+Katzenohren
+Strohhut
+Zylinder
+Wikingerhelm
+Krone
+Saison 2
+Demnächst
+Angelegt
+Freigeschaltet

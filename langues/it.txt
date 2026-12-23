@@ -764,7 +764,7 @@ Neon
 Mezzanotte
 Galassia
 Oro
-Pass battaglia gratuito: gioca, completa le sfide del giorno e della settimana e ottieni 30 ricompense; gli amici vedono la tua carta e gli ultimi obiettivi; niente da comprare, niente scade
+Pass battaglia gratuito: gioca, completa le sfide del giorno e della settimana e ottieni 36 ricompense; gli amici vedono la tua carta e gli ultimi obiettivi; niente da comprare, niente scade
 Titolo giocatore
 I tuoi mod occupano {0}: prima i giochi che ne hanno di più
 fino a {0}
@@ -826,3 +826,14 @@ Conosci il codice! Allora si balla!
 Ehi, mi fai il solletico!
 Mi cerchi? Sono qui!
 Eh? No, no, non dormivo!
+Cappello
+Berretto
+Orecchie da gatto
+Cappello di paglia
+Cilindro
+Elmo vichingo
+Corona
+Stagione 2
+Prossimamente
+Indossato
+Sbloccato

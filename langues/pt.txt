@@ -764,7 +764,7 @@ Néon
 Meia-noite
 Galáxia
 Ouro
-Passe de batalha grátis: joga, cumpre os desafios do dia e da semana e ganha 30 recompensas; os amigos veem o teu cartão e as tuas últimas conquistas; nada a comprar, nada expira
+Passe de batalha grátis: joga, cumpre os desafios do dia e da semana e ganha 36 recompensas; os amigos veem o teu cartão e as tuas últimas conquistas; nada a comprar, nada expira
 Título de jogador
 Os teus mods ocupam {0}: primeiro os jogos que têm mais
 até {0}
@@ -826,3 +826,14 @@ Conheces o código! Então vamos dançar!
 Ei, isso faz cócegas!
 Procuras-me? Estou aqui!
 Hã? Não, não, eu não estava a dormir!
+Chapéu
+Boné
+Orelhas de gato
+Chapéu de palha
+Cartola
+Elmo viking
+Coroa
+Temporada 2
+Em breve
+Em uso
+Desbloqueado

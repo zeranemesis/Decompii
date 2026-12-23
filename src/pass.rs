@@ -4,7 +4,6 @@ use crate::{
     App,
     engines::ENGINES,
     library::Game,
-    screens::scroll,
     style::DUOS,
     ui::{self, GREEN, gradient, text},
 };
@@ -16,21 +15,25 @@ use std::{
     f32::consts::{FRAC_PI_2, TAU},
 };
 
-/// Une couleur de `DUOS`, un cadre de portrait, un titre, ou un fond animé ; les trois derniers comptent à partir de 1.
+/// Une couleur de `DUOS`, un cadre de portrait, un titre, un fond animé, ou un chapeau de Mii ; les quatre derniers comptent à partir de 1.
 #[derive(Clone, Copy, PartialEq, Debug)]
 enum Reward {
     Color(usize),
     Frame(u8),
     Title(u8),
     Effect(u8),
+    Hat(u8),
 }
-use Reward::{Color, Effect, Frame, Title};
+use Reward::{Color, Effect, Frame, Hat, Title};
 
-const REWARDS: [Reward; 30] = [
-    Title(1), Frame(1), Color(8), Effect(1), Title(2), Frame(2), Color(9), Title(3), Effect(2), Frame(3),
-    Title(4), Color(10), Frame(4), Title(5), Effect(3), Color(11), Title(6), Frame(5), Effect(4), Title(7),
-    Frame(6), Color(12), Title(8), Effect(5), Frame(7), Title(9), Color(13), Effect(6), Frame(8), Title(10),
+const REWARDS: [Reward; 36] = [
+    Title(1), Frame(1), Hat(1), Color(8), Effect(1), Title(2), Frame(2), Color(9), Hat(2), Title(3), Effect(2), Frame(3),
+    Title(4), Color(10), Hat(3), Frame(4), Title(5), Effect(3), Color(11), Title(6), Hat(4), Frame(5), Effect(4), Title(7),
+    Frame(6), Color(12), Hat(5), Title(8), Effect(5), Frame(7), Title(9), Color(13), Effect(6), Frame(8), Hat(6), Title(10),
 ];
+
+/// Les chapeaux de la saison 1. `hat` en dessine quatre de plus (sorcier, pirate, cosmonaute, auréole), gardés pour la saison 2.
+const HATS: [&str; 6] = [later!("Casquette"), later!("Oreilles de chat"), later!("Chapeau de paille"), later!("Haut-de-forme"), later!("Casque viking"), later!("Couronne")];
 
 const FRAMES: [&str; 8] = [later!("Bronze"), later!("Argent"), later!("Feuillage"), later!("Constellation"), later!("Or royal"), later!("Flammes"), later!("Cristal"), later!("Arc-en-ciel")];
 const TITLES: [&str; 10] = [
@@ -212,6 +215,8 @@ pub struct Pass {
     /// Le cadre et le titre portés ; 0 : aucun. Les amis les voient.
     pub frame: u8,
     pub title: u8,
+    /// Le chapeau de son Mii, hors du Mii lui-même : les jeux reçoivent un Mii ordinaire.
+    pub hat: u8,
     /// La carte du profil : ses couleurs (rang dans `DUOS`) et son fond animé, à part du thème des menus.
     pub color: u8,
     pub effect: u8,
@@ -277,7 +282,7 @@ fn star(p: &Painter, c: Pos2, r: f32, turn: f32, color: Color32) {
 }
 
 /// Le cadre d'un portrait de rayon `r`, par-dessus son bord.
-pub fn frame(p: &Painter, c: Pos2, r: f32, which: u8) {
+fn frame(p: &Painter, c: Pos2, r: f32, which: u8) {
     let time = p.ctx().input(|i| i.time) as f32;
     let rgb = Color32::from_rgb;
     let spot = |k: usize, of: usize, far: f32, turn: f32| {
@@ -340,6 +345,107 @@ pub fn frame(p: &Painter, c: Pos2, r: f32, which: u8) {
             for k in 0..48 {
                 let (from, to) = (spot(k, 48, 1.05, 0.0).0, spot(k + 1, 48, 1.05, 0.0).0);
                 p.line_segment([from, to], Stroke::new(r * 0.15, Color32::from(Hsva::new((k as f32 / 48.0 + time * 0.12).fract(), 0.62, 1.0, 1.0))));
+            }
+        }
+        _ => {}
+    }
+}
+
+/// Un portrait paré : son cadre, puis son chapeau.
+pub fn dress(p: &Painter, c: Pos2, r: f32, which: u8, worn: u8) {
+    frame(p, c, r, which);
+    hat(p, c, r, worn);
+}
+
+/// Un chapeau posé sur un visage de rayon `r` ; un rang inconnu, d'une version plus récente, ne dessine rien.
+fn hat(p: &Painter, c: Pos2, r: f32, which: u8) {
+    let time = p.ctx().input(|i| i.time) as f32;
+    let rgb = Color32::from_rgb;
+    let at = |x: f32, y: f32| c + vec2(x, y) * r;
+    let shape = |points: &[(f32, f32)], color| _ = p.add(Shape::convex_polygon(points.iter().map(|q| at(q.0, q.1)).collect(), color, Stroke::NONE));
+    let oval = |x: f32, y: f32, w: f32, h: f32, color| _ = p.add(Shape::ellipse_filled(at(x, y), vec2(w, h) * r, color));
+    // Une calotte : la moitié haute d'un ovale.
+    let dome = |x: f32, y: f32, w: f32, h: f32, color| {
+        let points: Vec<(f32, f32)> = (0..=20).map(|k| std::f32::consts::PI * (1.0 + k as f32 / 20.0)).map(|a| (x + a.cos() * w, y + a.sin() * h)).collect();
+        shape(&points, color);
+    };
+    let bar = |x: f32, y: f32, w: f32, h: f32, color| _ = p.rect_filled(Rect::from_center_size(at(x, y), vec2(w, h) * r), h * r * 0.3, color);
+    match which {
+        1 => {
+            dome(0.0, -0.5, 0.74, 0.62, rgb(224, 66, 72));
+            dome(0.0, -0.5, 0.3, 0.62, rgb(246, 236, 226));
+            oval(0.0, -1.12, 0.1, 0.05, rgb(176, 40, 50));
+            oval(0.42, -0.5, 0.68, 0.11, rgb(176, 40, 50));
+        }
+        2 => {
+            for side in [-1.0, 1.0] {
+                shape(&[(side * 0.2, -0.86), (side * 0.66, -1.36), (side * 0.78, -0.56)], rgb(74, 66, 88));
+                shape(&[(side * 0.36, -0.86), (side * 0.62, -1.18), (side * 0.68, -0.68)], rgb(246, 156, 176));
+            }
+        }
+        3 => {
+            oval(0.0, -0.52, 1.1, 0.2, rgb(214, 170, 88));
+            oval(0.0, -0.55, 1.04, 0.15, rgb(238, 202, 122));
+            dome(0.0, -0.55, 0.62, 0.55, rgb(232, 192, 108));
+            bar(0.0, -0.62, 1.22, 0.16, rgb(206, 62, 66));
+        }
+        4 => {
+            oval(0.0, -0.52, 0.94, 0.15, rgb(34, 34, 46));
+            shape(&[(-0.52, -0.54), (-0.6, -1.36), (0.6, -1.36), (0.52, -0.54)], rgb(46, 46, 62));
+            oval(0.0, -1.36, 0.6, 0.09, rgb(66, 66, 86));
+            shape(&[(-0.52, -0.56), (-0.54, -0.74), (0.54, -0.74), (0.52, -0.56)], rgb(128, 84, 206));
+        }
+        5 => {
+            for side in [-1.0, 1.0] {
+                shape(&[(side * 0.58, -0.62), (side * 0.62, -0.88), (side * 1.0, -0.86), (side * 0.94, -0.66)], rgb(240, 228, 200));
+                shape(&[(side * 0.94, -0.66), (side * 0.84, -0.87), (side * 1.1, -1.34), (side * 1.12, -0.96)], rgb(240, 228, 200));
+            }
+            dome(0.0, -0.48, 0.76, 0.66, rgb(150, 160, 178));
+            shape(&[(-0.08, -0.5), (-0.08, -1.12), (0.08, -1.12), (0.08, -0.5)], rgb(198, 146, 58));
+            bar(0.0, -0.52, 1.6, 0.18, rgb(198, 146, 58));
+            for k in -2..=2 {
+                oval(k as f32 * 0.32, -0.52, 0.045, 0.045, rgb(255, 226, 150));
+            }
+        }
+        6 => {
+            let (gold, light) = (rgb(240, 184, 52), rgb(255, 224, 120));
+            for k in -2..=2 {
+                let (x, up) = (k as f32 * 0.29, if k % 2 == 0 { 0.62 } else { 0.42 });
+                shape(&[(x - 0.17, -0.62), (x * 1.12, -0.62 - up), (x + 0.17, -0.62)], gold);
+                oval(x * 1.12, -0.64 - up, 0.06, 0.06, light);
+            }
+            bar(0.0, -0.58, 1.5, 0.24, gold);
+            for (x, gem) in [(-0.46, rgb(74, 160, 236)), (0.0, rgb(232, 66, 88)), (0.46, rgb(74, 200, 132))] {
+                oval(x, -0.58, 0.08, 0.08, gem);
+            }
+        }
+        7 => {
+            oval(0.0, -0.52, 1.02, 0.17, rgb(54, 48, 120));
+            shape(&[(-0.58, -0.54), (0.24, -1.62), (0.58, -0.54)], rgb(76, 68, 164));
+            for (x, y, size) in [(-0.16, -0.76, 0.13), (0.22, -0.92, 0.1), (0.12, -1.24, 0.08)] {
+                star(p, at(x, y), r * size, time * 0.5, rgb(255, 214, 96));
+            }
+        }
+        8 => {
+            dome(0.0, -0.46, 1.06, 0.36, rgb(226, 188, 92));
+            dome(0.0, -0.48, 1.0, 0.32, rgb(40, 38, 50));
+            dome(0.0, -0.5, 0.64, 0.68, rgb(40, 38, 50));
+            oval(0.0, -0.8, 0.15, 0.14, Color32::WHITE);
+            bar(0.0, -0.66, 0.16, 0.1, Color32::WHITE);
+            for side in [-1.0, 1.0] {
+                oval(side * 0.06, -0.8, 0.04, 0.045, rgb(40, 38, 50));
+            }
+        }
+        9 => {
+            p.circle(c, r * 1.1, rgb(150, 214, 255).gamma_multiply(0.16), Stroke::new(r * 0.13, rgb(232, 236, 244)));
+            p.line_segment([at(0.0, -1.14), at(0.0, -1.42)], Stroke::new(r * 0.06, rgb(168, 176, 192)));
+            oval(0.0, -1.46, 0.09, 0.09, if time.sin() > 0.0 { rgb(255, 92, 92) } else { rgb(150, 60, 66) });
+            oval(-0.5, -0.66, 0.2, 0.08, Color32::from_white_alpha(120));
+        }
+        10 => {
+            let ring = at(0.0, -1.24 + (time * 2.0).sin() * 0.05);
+            for (wide, alpha) in [(0.3, 0.16), (0.2, 0.3), (0.1, 1.0)] {
+                p.add(Shape::ellipse_stroke(ring, vec2(0.56, 0.16) * r, Stroke::new(r * wide, rgb(255, 222, 110).gamma_multiply(alpha))));
             }
         }
         _ => {}
@@ -430,8 +536,21 @@ fn draw_reward(p: &Painter, pal: &ui::Pal, art: Rect, reward: Reward, open: bool
             p.circle_filled(c, r * 0.92, pal.text.gamma_multiply(0.14));
             frame(p, c, r * 0.92, i);
         }
-        Title(_) => {
-            star(p, c, 27.0, 0.0, pal.accent.gamma_multiply(if open { 1.0 } else { 0.6 }));
+        // Une médaille et ses rubans : bronze, argent, puis or.
+        Title(n) => {
+            let metal = [Color32::from_rgb(196, 128, 78), Color32::from_rgb(176, 188, 206), Color32::from_rgb(240, 184, 58)][(n as usize * 3 / (TITLES.len() + 1)).min(2)];
+            let c = c - vec2(0.0, r * 0.2);
+            for side in [-1.0, 1.0] {
+                let at = |x: f32, y: f32| c + vec2(x * side, y) * r;
+                p.add(Shape::convex_polygon(vec![at(0.05, 0.4), at(0.6, 0.3), at(0.78, 1.3), at(0.32, 1.42)], if side < 0.0 { pal.accent } else { pal.second }, Stroke::NONE));
+            }
+            p.circle(c, r * 0.86, metal, Stroke::new(r * 0.12, metal.lerp_to_gamma(Color32::WHITE, 0.45)));
+            star(p, c, r * 0.56, 0.0, Color32::WHITE.gamma_multiply(if open { 1.0 } else { 0.7 }));
+        }
+        Hat(i) => {
+            let (c, r) = (c + vec2(0.0, r * 0.62), r * 1.05);
+            p.circle_filled(c, r, pal.text.gamma_multiply(0.14));
+            hat(p, c, r, i);
         }
         Effect(i) => {
             gradient(p, art, 12.0, [pal.accent.lerp_to_gamma(Color32::BLACK, 0.55), pal.second.lerp_to_gamma(Color32::BLACK, 0.75)]);
@@ -512,6 +631,7 @@ impl App {
         match reward {
             Color(n) => style.colors == n,
             Frame(n) => pass.frame == n,
+            Hat(n) => pass.hat == n,
             Title(n) => pass.title == n,
             Effect(n) => style.waves && style.effect == n,
         }
@@ -524,6 +644,7 @@ impl App {
         match reward {
             Color(n) => style.colors = if on { n } else { 0 },
             Frame(n) => pass.frame = if on { n } else { 0 },
+            Hat(n) => pass.hat = if on { n } else { 0 },
             Title(n) => pass.title = if on { n } else { 0 },
             Effect(n) => (style.effect, style.waves) = (if on { n } else { 0 }, true),
         }
@@ -532,34 +653,173 @@ impl App {
         self.tell_friends();
     }
 
+    /// En haut, le joueur et la récompense choisie, essayée sur lui ; au milieu, la piste des paliers ; en bas, les défis.
     pub fn pass_screen(&mut self, ui: &mut Ui, area: Rect) {
         self.pass_renew();
-        let left = area.with_max_x(area.left() + 342.0);
-        self.ux.glass(ui.painter(), left, 28.0);
-        self.pass_card(ui, left.shrink2(vec2(24.0, 18.0)));
         let tier = level(self.cfg.pass.xp).0;
-        scroll(ui, area.with_min_x(area.left() + 360.0), "pass", |ui, space| {
-            let columns = ((space.width() + 12.0) / 142.0).floor().max(2.0) as usize;
-            let step = vec2((space.width() + 12.0) / columns as f32, 144.0);
-            for (n, reward) in REWARDS.into_iter().enumerate() {
-                let r = Rect::from_min_size(space.min + vec2((n % columns) as f32 * step.x, (n / columns) as f32 * step.y), step - vec2(12.0, 12.0));
-                if self.reward_card(ui, r, n, reward, n < tier) {
-                    if n < tier {
-                        self.wear(reward);
-                    } else {
-                        self.toast(tr!("Palier {0} : encore {1} XP", n + 1, self.cfg.pass.missing(n)));
+        let focused = ui.memory(|m| m.focused());
+        let at = (0..REWARDS.len()).find(|n| focused == Some(Id::unique(("palier", n))));
+        // Le curseur arrive sur le prochain palier, pas sur le premier.
+        let next = tier.min(REWARDS.len() - 1);
+        self.ux.first.get_or_insert(Id::unique(("palier", next)));
+        let free = area.height() - 24.0;
+        let banner = area.with_max_y(area.top() + free * 0.31);
+        let track = Rect::from_min_size(pos2(area.left(), banner.bottom() + 12.0), vec2(area.width(), free * 0.40));
+        let below = area.with_min_y(track.bottom() + 12.0);
+        self.pass_banner(ui, banner, at.unwrap_or(next));
+        self.pass_track(ui, track, at);
+        let half = (below.width() - 12.0) / 2.0;
+        self.pass_goals(ui, below.with_max_x(below.left() + half), false);
+        self.pass_goals(ui, below.with_min_x(below.right() - half), true);
+    }
+
+    fn pass_banner(&mut self, ui: &Ui, r: Rect, n: usize) {
+        let (pal, p, pass, reward) = (self.ux.pal, ui.painter().clone(), self.cfg.pass.clone(), REWARDS[n]);
+        let (tier, inside, wanted) = level(pass.xp);
+        let (mut color, mut back, mut ring, mut hat, mut name) = (pass.color, pass.effect, pass.frame, pass.hat, title(pass.title));
+        match reward {
+            Color(n) => color = n as u8,
+            Effect(n) => back = n,
+            Frame(n) => ring = n,
+            Hat(n) => hat = n,
+            Title(n) => name = title(n),
+        }
+        self.ux.shadow(&p, r, 28.0, 12);
+        card(&p, r, 28.0, color, back);
+        p.rect_stroke(r, 28.0, Stroke::new(1.5, pal.edge), StrokeKind::Inside);
+        let (soft, gold) = (Color32::from_white_alpha(205), Color32::from_rgb(255, 226, 140));
+
+        let size = r.height() * 0.3;
+        let face = pos2(r.left() + size + 40.0, r.center().y + size * 0.24);
+        let look = self.mii.as_ref().map(crate::mii::Mii::look);
+        self.portrait(&p, face, size, self.social.id().as_bytes(), look.as_deref(), false);
+        dress(&p, face, size, ring, hat);
+
+        // Le palier atteint, dans un écusson, puis l'XP.
+        let panel = Rect::from_min_max(pos2(r.right() - r.width() * 0.32, r.top() + 14.0), r.max - vec2(14.0, 14.0));
+        let left = face.x + size + 32.0;
+        let room = panel.left() - left - 24.0;
+        let y = r.top() + r.height() * 0.24;
+        let known = text(&p, pos2(left, y), Align2::LEFT_CENTER, &self.cfg.name, 23.0, true, Color32::WHITE, room * 0.55);
+        text(&p, known.right_center() + vec2(12.0, 1.0), Align2::LEFT_CENTER, name, 14.0, true, gold, left + room - known.right() - 12.0);
+        let badge = pos2(left + 24.0, r.top() + r.height() * 0.58);
+        shield(&p, badge, 25.0, tint(tier.saturating_sub(1)));
+        text(&p, badge - vec2(0.0, 1.0), Align2::CENTER_CENTER, &tier.to_string(), 19.0, true, Color32::WHITE, 44.0);
+        let line = badge.x + 40.0;
+        text(&p, pos2(line, badge.y - 13.0), Align2::LEFT_CENTER, &tr!("Palier {0} sur {1}", tier, REWARDS.len()), 14.0, true, Color32::WHITE, room - 170.0);
+        let count = if wanted > 0 { format!("{inside} / {wanted} XP") } else { tr!("Pass terminé !").into() };
+        text(&p, pos2(left + room, badge.y - 13.0), Align2::RIGHT_CENTER, &count, 13.0, true, soft, 130.0);
+        bar(&p, Rect::from_min_size(pos2(line, badge.y + 2.0), vec2(left + room - line, 13.0)), if wanted > 0 { inside as f32 / wanted as f32 } else { 1.0 }, gold);
+        let note = tr!("10 XP par minute de jeu, comptés quand tu quittes le jeu ; {0} XP par succès RetroAchievements.", PER_SUCCESS);
+        ui::paragraph(&p, pos2(line, badge.y + 23.0), &note, 11.5, false, soft, left + room - line, 2);
+
+        // À droite, la récompense choisie.
+        let open = n < tier;
+        p.rect_filled(panel, 20.0, Color32::from_black_alpha(110));
+        let art = Rect::from_min_size(panel.min + vec2(10.0, 10.0), vec2(panel.width() * 0.4, panel.height() - 20.0));
+        gradient(&p, art, 14.0, [tint(n).lerp_to_gamma(Color32::BLACK, 0.35), tint(n).lerp_to_gamma(Color32::BLACK, 0.72)]);
+        draw_reward(&p, &pal, art.shrink(4.0), reward, open);
+        let (x, room) = (art.right() + 14.0, panel.right() - art.right() - 24.0);
+        text(&p, pos2(x, panel.top() + panel.height() * 0.22), Align2::LEFT_CENTER, sort(reward), 12.0, true, tint(n).lerp_to_gamma(Color32::WHITE, 0.35), room);
+        ui::paragraph(&p, pos2(x, panel.top() + panel.height() * 0.32), reward_name(reward), 17.0, true, Color32::WHITE, room, 2);
+        let state = match () {
+            _ if !open => tr!("Palier {0} : encore {1} XP", n + 1, pass.missing(n)),
+            _ if self.worn(reward) => tr!("Porté").into(),
+            _ => tr!("Débloqué").into(),
+        };
+        text(&p, pos2(x, panel.bottom() - panel.height() * 0.16), Align2::LEFT_CENTER, &state, 12.0, true, if open { GREEN } else { soft }, room);
+    }
+
+    fn pass_track(&mut self, ui: &mut Ui, area: Rect, at: Option<usize>) {
+        const STEP: f32 = 138.0;
+        self.ux.glass(ui.painter(), area, 28.0);
+        let inner = area.shrink2(vec2(16.0, 10.0));
+        ui.scope_builder(eframe::egui::UiBuilder::new().max_rect(inner), |ui| {
+            eframe::egui::ScrollArea::horizontal().id_salt("piste").auto_shrink(false).animated(false).scroll_bar_visibility(eframe::egui::scroll_area::ScrollBarVisibility::AlwaysHidden).show(ui, |ui| {
+                ui.style_mut().always_scroll_the_only_direction = true;
+                let space = Rect::from_min_size(ui.cursor().min, vec2(STEP * (REWARDS.len() + 1) as f32, inner.height()));
+                ui.allocate_space(space.size());
+                let (pal, p) = (self.ux.pal, ui.painter().clone());
+                let (tier, inside, wanted) = level(self.cfg.pass.xp);
+                let slot = |n: usize| Rect::from_min_size(space.min + vec2(n as f32 * STEP + 5.0, 6.0), vec2(STEP - 10.0, space.height() - 46.0));
+
+                // La ligne se remplit jusqu'au milieu du chemin en cours.
+                let y = space.bottom() - 17.0;
+                let from = slot(0).center().x;
+                let whole = STEP * REWARDS.len() as f32;
+                let part = if wanted > 0 { inside as f32 / wanted as f32 } else { 0.0 };
+                let done = ((tier as f32 - 1.0 + part) * STEP).max(if tier == 0 { part * 12.0 } else { 0.0 });
+                bar(&p, Rect::from_min_size(pos2(from, y - 4.0), vec2(whole, 8.0)), done / whole, pal.accent);
+                for (n, reward) in REWARDS.into_iter().enumerate() {
+                    let r = slot(n);
+                    if self.reward_card(ui, r, n, reward, tier) {
+                        if n < tier {
+                            self.wear(reward);
+                        } else {
+                            self.toast(tr!("Palier {0} : encore {1} XP", n + 1, self.cfg.pass.missing(n)));
+                        }
+                    }
+                    let c = pos2(r.center().x, y);
+                    let (fill, ink) = if n < tier { (tint(n), Color32::WHITE) } else { (pal.plate[0], pal.muted) };
+                    p.circle(c, 14.0, fill, Stroke::new(2.5, if n == tier { pal.accent } else { pal.glass }));
+                    text(&p, c, Align2::CENTER_CENTER, &(n + 1).to_string(), 12.0, true, ink, 26.0);
+                }
+                // Au bout, la suite.
+                let r = slot(REWARDS.len());
+                gradient(&p, r, 18.0, pal.plate.map(|c| c.gamma_multiply(0.5)));
+                p.rect_stroke(r, 18.0, Stroke::new(1.0, pal.edge), StrokeKind::Inside);
+                text(&p, r.center() - vec2(0.0, 14.0), Align2::CENTER_CENTER, "?", 46.0, true, pal.muted, 60.0);
+                text(&p, pos2(r.center().x, r.bottom() - 38.0), Align2::CENTER_CENTER, tr!("Saison 2"), 14.0, true, pal.text, r.width() - 12.0);
+                text(&p, pos2(r.center().x, r.bottom() - 18.0), Align2::CENTER_CENTER, tr!("Bientôt"), 12.0, false, pal.muted, r.width() - 12.0);
+
+                // La piste suit le curseur, sauf quand c'est la souris ou le doigt qui mène.
+                let key = Id::unique("palier vu");
+                if let Some(n) = at.filter(|n| ui.data(|d| d.get_temp::<usize>(key)) != Some(*n)) {
+                    ui.data_mut(|d| d.insert_temp(key, n));
+                    if !self.ux.moved {
+                        ui.scroll_to_rect_animation(slot(n), Some(eframe::egui::Align::Center), eframe::egui::style::ScrollAnimation::duration(0.18));
                     }
                 }
-            }
-            ui.allocate_space(vec2(1.0, REWARDS.len().div_ceil(columns) as f32 * step.y + 8.0));
+            });
         });
     }
 
-    /// Son profil : les cadres, titres, couleurs et fonds du pass, et rien de plus à choisir.
+    fn pass_goals(&mut self, ui: &Ui, r: Rect, week: bool) {
+        let (pal, p) = (self.ux.pal, ui.painter().clone());
+        self.ux.glass(&p, r, 24.0);
+        let (round, name, xp) = if week { (&self.cfg.pass.week, tr!("Défis de la semaine"), WEEKLY) } else { (&self.cfg.pass.today, tr!("Défis du jour"), DAILY) };
+        let inner = r.shrink2(vec2(18.0, 10.0));
+        let y = inner.top() + 11.0;
+        let head = text(&p, pos2(inner.left(), y), Align2::LEFT_CENTER, name, 15.0, true, pal.text, inner.width() - 170.0);
+        if !week {
+            let left = tr!("encore {0} h", 24 - chrono::Local::now().hour());
+            text(&p, head.right_center() + vec2(10.0, 0.0), Align2::LEFT_CENTER, &left, 12.0, false, pal.muted, inner.right() - head.right() - 90.0);
+        }
+        text(&p, pos2(inner.right(), y), Align2::RIGHT_CENTER, &format!("+{xp} XP"), 13.0, true, pal.ink(pal.second), 80.0);
+        let step = (inner.height() - 24.0) / 3.0;
+        for (i, goal) in round.goals.iter().enumerate() {
+            let won = round.won.contains(&i);
+            let done = if won { goal.wanted() } else { round.done(goal) };
+            let y = inner.top() + 24.0 + (i as f32 + 0.5) * step;
+            let dot = pos2(inner.left() + 11.0, y);
+            if won {
+                p.circle_filled(dot, 10.0, GREEN);
+                tick(&p, dot, 5.0, Color32::WHITE);
+            } else {
+                p.circle_stroke(dot, 9.0, Stroke::new(2.0, pal.muted.gamma_multiply(0.6)));
+            }
+            let left = dot.x + 22.0;
+            text(&p, pos2(left, y - 5.0), Align2::LEFT_CENTER, &goal.label(), 13.0, true, if won { pal.muted } else { pal.text }, inner.right() - left - 64.0);
+            text(&p, pos2(inner.right(), y - 5.0), Align2::RIGHT_CENTER, &format!("{done}/{}", goal.wanted()), 13.0, true, if won { pal.ink(GREEN) } else { pal.muted }, 60.0);
+            bar(&p, Rect::from_min_size(pos2(left, y + 7.0), vec2(inner.right() - left, 5.0)), done as f32 / goal.wanted() as f32, if won { GREEN } else { pal.second });
+        }
+    }
+
+    /// Son profil : les chapeaux, cadres, titres, couleurs et fonds du pass, et rien de plus à choisir.
     pub fn decorate(&mut self, ui: &Ui, at: &mut Pos2, width: f32) {
         let pal = self.ux.pal;
         let titles = (0..=TITLES.len() as u8).map(Title).collect();
-        let kinds: [(f32, Vec<Reward>); 4] = [(66.0, (0..=FRAMES.len() as u8).map(Frame).collect()), (168.0, titles), (66.0, (0..DUOS.len()).map(Color).collect()), (66.0, (0..=EFFECTS.len() as u8).map(Effect).collect())];
+        let kinds: [(f32, Vec<Reward>); 5] = [(66.0, (0..=HATS.len() as u8).map(Hat).collect()), (66.0, (0..=FRAMES.len() as u8).map(Frame).collect()), (168.0, titles), (66.0, (0..DUOS.len()).map(Color).collect()), (66.0, (0..=EFFECTS.len() as u8).map(Effect).collect())];
         for (wide, rewards) in kinds {
             text(ui.painter(), *at + vec2(4.0, 0.0), Align2::LEFT_TOP, sort(rewards[0]), 14.0, true, pal.text, width);
             at.y += 26.0;
@@ -578,6 +838,7 @@ impl App {
         let open = pass.owns(reward);
         let (worn, none) = match reward {
             Frame(n) => (pass.frame == n, n == 0),
+            Hat(n) => (pass.hat == n, n == 0),
             Title(n) => (pass.title == n, n == 0),
             Color(n) => (pass.color as usize == n, false),
             Effect(n) => (pass.effect == n, n == 0),
@@ -611,6 +872,7 @@ impl App {
         let pass = &mut self.cfg.pass;
         match reward {
             Frame(n) => pass.frame = n,
+            Hat(n) => pass.hat = n,
             Title(n) => pass.title = n,
             Color(n) => pass.color = n as u8,
             Effect(n) => pass.effect = n,
@@ -619,72 +881,37 @@ impl App {
         self.tell_friends();
     }
 
-    /// À gauche : le joueur, son palier, et ses défis.
-    fn pass_card(&mut self, ui: &Ui, area: Rect) {
-        let (pal, p) = (self.ux.pal, ui.painter().clone());
-        let (tier, inside, wanted) = level(self.cfg.pass.xp);
-        let face = area.min + vec2(38.0, 40.0);
-        let look = self.mii.as_ref().map(crate::mii::Mii::look);
-        self.portrait(&p, face, 32.0, self.social.id().as_bytes(), look.as_deref(), false);
-        frame(&p, face, 32.0, self.cfg.pass.frame);
-        let width = area.width() - 90.0;
-        text(&p, face + vec2(52.0, -14.0), Align2::LEFT_CENTER, &self.cfg.name, 18.0, true, pal.text, width);
-        let worn = title(self.cfg.pass.title);
-        text(&p, face + vec2(52.0, 10.0), Align2::LEFT_CENTER, if worn.is_empty() { tr!("Pass de combat") } else { worn }, 14.0, false, pal.ink(pal.accent), width);
-
-        let bar = |y: f32, height: f32, part: f32, color: Color32| {
-            let r = Rect::from_min_size(pos2(area.left(), y), vec2(area.width(), height));
-            p.rect_filled(r, height / 2.0, pal.text.gamma_multiply(0.12));
-            if part > 0.0 {
-                p.rect_filled(r.with_max_x(r.left() + (r.width() * part.min(1.0)).max(height)), height / 2.0, color);
-            }
-        };
-        let y = area.top() + 100.0;
-        text(&p, pos2(area.left(), y), Align2::LEFT_CENTER, &tr!("Palier {0} sur {1}", tier, REWARDS.len()), 15.0, true, pal.text, 170.0);
-        let count = if wanted > 0 { format!("{inside} / {wanted} XP") } else { tr!("Pass terminé !").into() };
-        text(&p, pos2(area.right(), y), Align2::RIGHT_CENTER, &count, 13.0, false, pal.muted, 120.0);
-        bar(y + 14.0, 10.0, if wanted > 0 { inside as f32 / wanted as f32 } else { 1.0 }, pal.accent);
-
-        let mut y = y + 50.0;
-        let hours = 24 - chrono::Local::now().hour();
-        for (name, round, xp, left) in [(tr!("Défis du jour"), &self.cfg.pass.today, DAILY, Some(hours)), (tr!("Défis de la semaine"), &self.cfg.pass.week, WEEKLY, None)] {
-            let name = text(&p, pos2(area.left(), y), Align2::LEFT_CENTER, name, 15.0, true, pal.text, area.width() - 90.0);
-            if let Some(h) = left {
-                text(&p, name.right_center() + vec2(10.0, 0.0), Align2::LEFT_CENTER, &tr!("encore {0} h", h), 12.0, false, pal.muted, area.right() - name.right() - 85.0);
-            }
-            text(&p, pos2(area.right(), y), Align2::RIGHT_CENTER, &format!("+{xp} XP"), 13.0, true, pal.ink(pal.second), 80.0);
-            y += 25.0;
-            for (i, goal) in round.goals.iter().enumerate() {
-                let (won, done) = (round.won.contains(&i), round.done(goal));
-                let done = if won { goal.wanted() } else { done };
-                text(&p, pos2(area.left(), y), Align2::LEFT_CENTER, &goal.label(), 13.0, false, if won { pal.muted } else { pal.text }, area.width() - 64.0);
-                text(&p, pos2(area.right(), y), Align2::RIGHT_CENTER, &format!("{done}/{}", goal.wanted()), 13.0, true, if won { pal.ink(GREEN) } else { pal.muted }, 60.0);
-                bar(y + 12.0, 5.0, done as f32 / goal.wanted() as f32, if won { GREEN } else { pal.second });
-                y += 37.0;
-            }
-            y += 14.0;
-        }
-        let note = tr!("10 XP par minute de jeu, comptés quand tu quittes le jeu ; {0} XP par succès RetroAchievements.", PER_SUCCESS);
-        ui::paragraph(&p, pos2(area.left(), y - 8.0), &note, 12.0, false, pal.muted, area.width(), 3);
-    }
-
-    fn reward_card(&mut self, ui: &Ui, r: Rect, n: usize, reward: Reward, open: bool) -> bool {
-        let (pal, name) = (self.ux.pal, reward_name(reward));
+    fn reward_card(&mut self, ui: &Ui, r: Rect, n: usize, reward: Reward, tier: usize) -> bool {
+        let (pal, name, open) = (self.ux.pal, reward_name(reward), n < tier);
         let worn = open && self.worn(reward);
         let resp = self.ux.hit(ui, r, Id::unique(("palier", n)), &tr!("Palier {0}  ·  {1}", n + 1, name));
-        let p = ui.painter().with_clip_rect(ui.clip_rect().intersect(r.expand(3.0)));
-        gradient(&p, r, 18.0, if open { pal.plate } else { pal.plate.map(|c| c.gamma_multiply(0.45)) });
-        let art = Rect::from_min_max(r.min + vec2(8.0, 26.0), r.max - vec2(8.0, 30.0));
-        let c = art.center();
-        draw_reward(&p, &pal, art, reward, open);
-        if !open {
-            p.rect_filled(art, 12.0, pal.plate[1].gamma_multiply(0.55));
-            padlock(&p, c, pal.text);
+        if !ui.is_rect_visible(r) {
+            return resp.clicked();
         }
-        text(&p, r.min + vec2(12.0, 14.0), Align2::LEFT_CENTER, &(n + 1).to_string(), 13.0, true, if open { pal.ink(pal.accent) } else { pal.muted }, 40.0);
-        text(&p, r.right_top() + vec2(-12.0, 14.0), Align2::RIGHT_CENTER, sort(reward), 11.0, false, pal.muted, r.width() - 50.0);
-        text(&p, pos2(r.center().x, r.bottom() - 15.0), Align2::CENTER_CENTER, name, 13.0, true, if open { pal.text } else { pal.muted }, r.width() - 14.0);
-        p.rect_stroke(r, 18.0, if worn { Stroke::new(3.0, pal.accent) } else { Stroke::new(1.0, pal.edge) }, StrokeKind::Inside);
+        let p = ui.painter().with_clip_rect(ui.clip_rect().intersect(r.expand(3.0)));
+        // La couleur dit la rareté : elle monte à chaque tiers de la piste.
+        let hue = tint(n);
+        gradient(&p, r, 18.0, if open { [hue.lerp_to_gamma(Color32::BLACK, 0.25), hue.lerp_to_gamma(Color32::BLACK, 0.68)] } else { [hue.lerp_to_gamma(pal.plate[0], 0.78), pal.plate[1]] });
+        let art = Rect::from_min_max(r.min + vec2(8.0, 26.0), r.max - vec2(8.0, 30.0));
+        draw_reward(&p, &pal, art, reward, open);
+        let ink = if open { Color32::WHITE } else { pal.muted };
+        text(&p, r.min + vec2(12.0, 15.0), Align2::LEFT_CENTER, sort(reward), 11.0, true, ink.gamma_multiply(0.85), r.width() - 42.0);
+        text(&p, pos2(r.center().x, r.bottom() - 16.0), Align2::CENTER_CENTER, name, 13.0, true, ink, r.width() - 14.0);
+        let mark = r.right_top() + vec2(-17.0, 16.0);
+        if worn {
+            p.circle_filled(mark, 10.0, GREEN);
+            tick(&p, mark, 5.0, Color32::WHITE);
+        } else if !open {
+            p.rect_filled(art, 12.0, pal.plate[1].gamma_multiply(0.35));
+            padlock(&p, mark, pal.muted);
+        }
+        let edge = match () {
+            _ if worn => Stroke::new(3.0, GREEN),
+            // Le prochain à gagner respire.
+            _ if n == tier => Stroke::new(2.5, hue.gamma_multiply(0.65 + 0.35 * (ui.input(|i| i.time) as f32 * 2.5).sin())),
+            _ => Stroke::new(1.0, if open { hue } else { pal.edge }),
+        };
+        p.rect_stroke(r, 18.0, edge, StrokeKind::Inside);
         if resp.has_focus() {
             self.ux.ring(ui, r, 18.0);
         }
@@ -692,10 +919,34 @@ impl App {
     }
 }
 
+/// La couleur d'un palier : bleu, violet, puis or.
+fn tint(n: usize) -> Color32 {
+    [Color32::from_rgb(78, 156, 236), Color32::from_rgb(164, 106, 236), Color32::from_rgb(234, 166, 48)][(n * 3 / REWARDS.len()).min(2)]
+}
+
+fn bar(p: &Painter, r: Rect, part: f32, color: Color32) {
+    p.rect_filled(r, r.height() / 2.0, Color32::from_white_alpha(36));
+    if part > 0.0 {
+        p.rect_filled(r.with_max_x(r.left() + (r.width() * part.min(1.0)).max(r.height())), r.height() / 2.0, color);
+    }
+}
+
+fn tick(p: &Painter, c: Pos2, r: f32, color: Color32) {
+    p.line(vec![c + vec2(-r, 0.0), c + vec2(-r * 0.25, r * 0.7), c + vec2(r, -r * 0.7)], Stroke::new(2.4, color));
+}
+
+/// L'écusson du palier atteint.
+fn shield(p: &Painter, c: Pos2, r: f32, color: Color32) {
+    let points = |k: f32| [(-0.86, -0.86), (0.0, -1.06), (0.86, -0.86), (0.84, 0.3), (0.0, 1.12), (-0.84, 0.3)].map(|(x, y)| c + vec2(x, y) * r * k).to_vec();
+    p.add(Shape::convex_polygon(points(1.12), Color32::WHITE, Stroke::NONE));
+    p.add(Shape::convex_polygon(points(0.98), color, Stroke::NONE));
+}
+
 fn reward_name(reward: Reward) -> &'static str {
     crate::langue::t(match reward {
         Color(n) => DUOS[n].0,
         Frame(n) => FRAMES[n as usize - 1],
+        Hat(n) => HATS[n as usize - 1],
         Title(n) => TITLES[n as usize - 1],
         Effect(n) => EFFECTS[n as usize - 1],
     })
@@ -709,6 +960,7 @@ fn sort(reward: Reward) -> &'static str {
     match reward {
         Color(_) => tr!("Couleurs"),
         Frame(_) => tr!("Cadre"),
+        Hat(_) => tr!("Chapeau"),
         Title(_) => tr!("Titre de joueur"),
         Effect(_) => tr!("Fond animé"),
     }
@@ -722,6 +974,7 @@ mod tests {
     fn every_reward_is_given_once() {
         let count = |f: fn(&Reward) -> bool| REWARDS.iter().filter(|r| f(r)).count();
         assert_eq!(count(|r| matches!(r, Color(_))), DUOS.len() - crate::style::FREE);
+        assert_eq!(count(|r| matches!(r, Hat(_))), HATS.len());
         assert_eq!([count(|r| matches!(r, Frame(_))), count(|r| matches!(r, Title(_))), count(|r| matches!(r, Effect(_)))], [FRAMES.len(), TITLES.len(), EFFECTS.len()]);
         for (i, r) in REWARDS.iter().enumerate() {
             assert!(!REWARDS[..i].contains(r), "{r:?}");
@@ -732,7 +985,7 @@ mod tests {
     #[test]
     fn levels_follow_the_costs() {
         assert_eq!([level(0), level(299), level(300), level(3000), level(8000)], [(0, 0, 300), (0, 299, 300), (1, 0, 300), (10, 0, 500), (20, 0, 800)]);
-        assert_eq!([level(16_000), level(u32::MAX)], [(30, 0, 0); 2]);
+        assert_eq!([level(16_000), level(20_800), level(u32::MAX)], [(30, 0, 800), (36, 0, 0), (36, 0, 0)]);
     }
 
     fn choices(owned: usize) -> Choices {
