@@ -353,15 +353,12 @@ Incluso in Decompii. Il suo menu aggiunge giochi da un PC o da un telefono, e re
 Ricerca dell'ultima versione…
 {0} è disponibile. Giochi, salvataggi e mod vengono conservati.
 Aggiornato.
-{0}: pacchetto verificato con la sua impronta SHA-256.
-{0}: sorgenti presi da GitHub, compilati con il primo gioco.
  Manca su questo PC: {0}.
 Download  {0} %
 Installazione…
 Aggiorna
 Installa
 Apri il suo menu
-Novità su GitHub
 Ancora nessun amico qui
 Scambiatevi i codici, poi andate entrambi online.
 Rifiuta le {0} richieste

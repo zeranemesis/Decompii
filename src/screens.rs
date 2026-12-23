@@ -6,7 +6,7 @@ use crate::{
     friends::{EndpointId, Friend, Net, Played, State},
     langue::t,
     library::{Game, Sort},
-    sheet::{Flow, open_folder, progress_bar},
+    sheet::{open_folder, progress_bar},
     storage::{Usage, size},
     style::Style,
     ui::{self, AMBER, CORAL, GREEN, Kind, TEAL, gradient, paragraph, text},
@@ -175,17 +175,13 @@ impl App {
             Tab::Storage => self.storage(ui, area, &games),
             Tab::Engines => {
                 scroll(ui, area, "moteurs", |ui, space| {
-                    self.own_card(ui, Rect::from_min_size(space.min, vec2(space.width(), 62.0)));
-                    const TALL: f32 = 296.0;
-                    let columns = (space.width() / 330.0).floor().clamp(1.0, ENGINES.len() as f32);
-                    let width = (space.width() + GAP) / columns - GAP;
+                    const STEP: f32 = 82.0;
+                    let row = |i: usize| Rect::from_min_size(space.min + vec2(0.0, i as f32 * STEP), vec2(space.width(), STEP - 10.0));
+                    self.own_card(ui, row(0));
                     for (i, engine) in ENGINES.iter().enumerate() {
-                        let (x, y) = (i as f32 % columns, (i as f32 / columns).floor());
-                        let at = space.min + vec2(x * (width + GAP), 62.0 + GAP + y * (TALL + GAP));
-                        self.engine_card(ui, Rect::from_min_size(at, vec2(width, TALL)), engine);
+                        self.engine_row(ui, row(i + 1), engine);
                     }
-                    let rows = (ENGINES.len() as f32 / columns).ceil();
-                    ui.allocate_space(vec2(1.0, 62.0 + rows * (TALL + GAP) + 16.0));
+                    ui.allocate_space(vec2(1.0, (ENGINES.len() + 1) as f32 * STEP));
                 });
             }
             Tab::Pass => self.pass_screen(ui, area),
@@ -915,8 +911,11 @@ impl App {
     /// Decompii lui-même, au-dessus de ses moteurs.
     fn own_card(&mut self, ui: &Ui, r: Rect) {
         let pal = self.ux.pal;
-        gradient(ui.painter(), r, 22.0, pal.plate);
-        let button = Rect::from_min_size(pos2(r.right() - 182.0, r.center().y - 21.0), vec2(170.0, 42.0));
+        gradient(ui.painter(), r, 20.0, pal.plate);
+        let badge = Rect::from_min_size(r.min + vec2(9.0, 9.0), vec2(124.0, r.height() - 18.0));
+        gradient(ui.painter(), badge, 14.0, [pal.accent.lerp_to_gamma(Color32::WHITE, 0.14), pal.accent]);
+        text(ui.painter(), badge.center(), Align2::CENTER_CENTER, "Decompii", 19.0, true, ui::INK, badge.width() - 16.0);
+        let button = Rect::from_min_size(pos2(r.right() - 184.0, r.center().y - 21.0), vec2(170.0, 42.0));
         let (note, ready) = match &self.update {
             updating::State::Looking => (tr!("Recherche d'une nouvelle version…").into(), false),
             updating::State::Current if !self.cfg.auto_update => (tr!("À jour.").into(), false),
@@ -926,7 +925,7 @@ impl App {
             updating::State::Ready(version) => (tr!("La version {0} est installée, il ne manque qu'un redémarrage.", version), true),
             updating::State::Failed(e) => (e.clone(), false),
         };
-        let name = text(ui.painter(), r.left_top() + vec2(24.0, 10.0), Align2::LEFT_TOP, &format!("Decompii {}", updating::VERSION), 17.0, true, if ready { AMBER } else { pal.text }, 260.0);
+        let name = text(ui.painter(), pos2(badge.right() + 18.0, r.top() + 12.0), Align2::LEFT_TOP, &tr!("Version {0}", updating::VERSION), 17.0, true, if ready { AMBER } else { pal.text }, 260.0);
         text(ui.painter(), name.left_bottom() + vec2(0.0, 1.0), Align2::LEFT_TOP, &note, 13.0, false, pal.muted, button.left() - name.left() - 16.0);
         if ready && cfg!(target_os = "android") {
             if self.ux.button(ui, button, Id::unique("installer maj"), tr!("Installer"), Kind::Primary) {
@@ -948,64 +947,59 @@ impl App {
         }
     }
 
-    fn engine_card(&mut self, ui: &mut Ui, r: Rect, engine: &'static Engine) {
+    /// Un moteur : le logo de sa console, où il en est, et à droite ce qu'on peut faire.
+    fn engine_row(&mut self, ui: &mut Ui, r: Rect, engine: &'static Engine) {
         let pal = self.ux.pal;
         let p = ui.painter().clone();
-        gradient(&p, r, 26.0, pal.plate);
-        // Un bandeau à la couleur de la console, son logo à gauche : la plupart sont tout en longueur.
-        let band = Rect::from_min_size(r.min + vec2(10.0, 10.0), vec2(r.width() - 20.0, 70.0));
+        gradient(&p, r, 20.0, pal.plate);
+        let badge = Rect::from_min_size(r.min + vec2(9.0, 9.0), vec2(124.0, r.height() - 18.0));
         let color = rgb(engine.color);
-        gradient(&p, band, 18.0, [color.lerp_to_gamma(Color32::WHITE, 0.22), color.lerp_to_gamma(Color32::BLACK, 0.16)]);
-        let logo = Rect::from_min_size(band.min + vec2(16.0, 12.0), vec2((band.width() * 0.4).min(130.0), 46.0));
-        self.logo(&p, logo, engine);
-        let (left, width) = (r.left() + 24.0, r.width() - 48.0);
-        let (aside, beside) = (band.right_center() - vec2(16.0, 0.0), band.right() - logo.right() - 32.0);
-        text(&p, aside - vec2(0.0, 11.0), Align2::RIGHT_CENTER, engine.console, 19.0, true, Color32::WHITE, beside);
-        paragraph(&p, pos2(left, band.bottom() + 10.0), t(engine.about), 13.0, false, pal.muted, width, 2);
+        gradient(&p, badge, 14.0, [color.lerp_to_gamma(Color32::WHITE, 0.22), color.lerp_to_gamma(Color32::BLACK, 0.16)]);
+        self.logo(&p, badge.shrink2(vec2(14.0, 7.0)), engine);
 
         let installed = self.cfg.engines.get(engine.id).cloned();
         let release = self.releases.get(engine.id).cloned().flatten();
         let update = self.update_of(engine).is_some();
-        let version = match &installed {
-            None => tr!("Pas encore installé").to_string(),
-            Some(i) => tr!("Version {0}", i.version),
-        };
-        let mut note = match (&release, &installed) {
-            _ if cfg!(target_os = "android") => tr!("Fourni avec Decompii. Son menu ajoute des jeux depuis un PC ou un téléphone, et règle l'image et les codes.").into(),
-            (None, _) => tr!("Recherche de la dernière version…").into(),
-            (Some(Err(e)), _) => e.clone(),
-            (Some(Ok(rel)), Some(_)) if update => tr!("{0} est disponible. Tes jeux, sauvegardes et mods sont conservés.", rel.tag),
-            (Some(Ok(_)), Some(_)) => tr!("À jour.").into(),
-            (Some(Ok(rel)), None) if rel.package.is_some() => tr!("{0} : paquet vérifié par son empreinte SHA-256.", rel.tag),
-            (Some(Ok(rel)), None) => tr!("{0} : sources prises sur GitHub, compilées au premier jeu.", rel.tag),
-        };
-        if let Some(missing) = self.missing.get(engine.id).filter(|m| !m.is_empty()) {
-            note += &tr!(" Il manque sur ce PC : {0}.", missing.join(", "));
-        }
-        text(&p, aside + vec2(0.0, 13.0), Align2::RIGHT_CENTER, &version, 14.0, update, Color32::from_white_alpha(if update { 255 } else { 215 }), beside);
-        let at = pos2(left, band.bottom() + 52.0);
-        let mut flow = Flow { at: pos2(left, r.bottom() - 112.0), left, width };
         let id = |what: &str| Id::unique(("moteur", engine.id, what));
+        let slot = |from_right: f32, width: f32| Rect::from_center_size(pos2(r.right() - 14.0 - from_right - width / 2.0, r.center().y), vec2(width, 42.0));
+        let (news, main) = (slot(0.0, 130.0), slot(142.0, 190.0));
+        let left = badge.right() + 18.0;
+        let width = main.left() - left - 16.0;
+
+        let name = text(&p, pos2(left, r.top() + 10.0), Align2::LEFT_TOP, engine.console, 17.0, true, pal.text, width * 0.6);
+        let state = installed.as_ref().map_or(tr!("Pas encore installé").to_string(), |i| tr!("Version {0}", i.version));
+        text(&p, pos2(name.right() + 12.0, name.center().y), Align2::LEFT_CENTER, &state, 13.0, true, if update { pal.ink(AMBER) } else { pal.muted }, left + width - name.right() - 12.0);
+        let at = pos2(left, r.top() + 34.0);
         if let Some(&share) = self.installs.get(engine.id) {
             let label = if share > 0.0 && share < 1.0 { tr!("Téléchargement  {0} %", format!("{:.0}", share * 100.0)) } else { tr!("Installation…").into() };
-            progress_bar(&p, at + vec2(0.0, 6.0), width, (share > 0.0 && share < 1.0).then_some(share), &label, &pal);
+            progress_bar(&p, at, main.right() - left, (share > 0.0 && share < 1.0).then_some(share), &label, &pal);
         } else {
-            paragraph(&p, at, &note, 14.0, false, pal.text, width, 3);
-            if let Some(Ok(rel)) = release
-                && (installed.is_none() || update)
-            {
-                let verb = if update { tr!("Mettre à jour") } else { tr!("Installer") };
-                let label = rel.package.as_ref().map_or(verb.into(), |(a, _)| format!("{verb}  ·  {}", size(a.size)));
-                if flow.button(self, ui, id("installer"), &label, Kind::Primary) {
-                    self.install(engine, rel);
+            let (note, ink) = match (&release, self.missing.get(engine.id).filter(|m| !m.is_empty())) {
+                _ if cfg!(target_os = "android") => (tr!("Fourni avec Decompii. Son menu ajoute des jeux depuis un PC ou un téléphone, et règle l'image et les codes.").into(), pal.muted),
+                (_, Some(missing)) => (tr!(" Il manque sur ce PC : {0}.", missing.join(", ")).trim().to_string(), pal.ink(AMBER)),
+                (Some(Err(e)), _) => (e.clone(), pal.ink(CORAL)),
+                (Some(Ok(rel)), _) if update => (tr!("{0} est disponible. Tes jeux, sauvegardes et mods sont conservés.", rel.tag), pal.muted),
+                _ => (t(engine.about).to_string(), pal.muted),
+            };
+            paragraph(&p, at, &note, 13.0, false, ink, width, 2);
+            match release {
+                Some(Ok(rel)) if installed.is_none() || update => {
+                    let verb = if update { tr!("Mettre à jour") } else { tr!("Installer") };
+                    let label = rel.package.as_ref().map_or(verb.into(), |(a, _)| format!("{verb}  ·  {}", size(a.size)));
+                    if self.ux.sign(ui, main, id("installer"), &format!("{}  ·  {verb}", engine.console), &label, Kind::Primary) {
+                        self.install(engine, rel);
+                    }
                 }
+                None if !cfg!(target_os = "android") => drop(text(&p, main.center(), Align2::CENTER_CENTER, tr!("Recherche de la dernière version…"), 13.0, false, pal.muted, main.width())),
+                Some(Ok(_)) => drop(text(&p, main.center(), Align2::CENTER_CENTER, tr!("À jour."), 15.0, true, pal.ink(GREEN), main.width())),
+                _ => {}
+            }
+            #[cfg(target_os = "android")]
+            if self.ux.button(ui, main, id("menu"), tr!("Ouvrir son menu"), Kind::Primary) {
+                self.open_engine();
             }
         }
-        #[cfg(target_os = "android")]
-        if flow.button(self, ui, id("menu"), tr!("Ouvrir son menu"), Kind::Primary) {
-            self.open_engine();
-        }
-        if flow.button(self, ui, id("page"), tr!("Nouveautés sur GitHub"), Kind::Plain) {
+        if self.ux.sign(ui, news, id("page"), &format!("{}  ·  {}", engine.console, tr!("Nouveautés")), tr!("Nouveautés"), Kind::Plain) {
             self.ctx.open_url(OpenUrl::new_tab(format!("https://github.com/{}/releases", engine.repo)));
         }
     }

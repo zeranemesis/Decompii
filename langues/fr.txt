@@ -353,15 +353,12 @@ Fourni avec Decompii. Son menu ajoute des jeux depuis un PC ou un téléphone, e
 Recherche de la dernière version…
 {0} est disponible. Tes jeux, sauvegardes et mods sont conservés.
 À jour.
-{0} : paquet vérifié par son empreinte SHA-256.
-{0} : sources prises sur GitHub, compilées au premier jeu.
  Il manque sur ce PC : {0}.
 Téléchargement  {0} %
 Installation…
 Mettre à jour
 Installer
 Ouvrir son menu
-Nouveautés sur GitHub
 Pas encore d'amis ici
 Échangez vos codes, puis passez tous les deux en ligne.
 Refuser les {0} demandes

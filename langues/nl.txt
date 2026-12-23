@@ -353,15 +353,12 @@ Meegeleverd met Decompii. Het menu voegt spellen toe vanaf een pc of telefoon en
 Zoeken naar de nieuwste versie…
 {0} is beschikbaar. Je spellen, opgeslagen spellen en mods blijven bewaard.
 Bijgewerkt.
-{0}: pakket gecontroleerd met het SHA-256-controlegetal.
-{0}: broncode van GitHub, gecompileerd bij het eerste spel.
  Ontbreekt op deze pc: {0}.
 Downloaden  {0} %
 Installeren…
 Bijwerken
 Installeren
 Menu openen
-Nieuws op GitHub
 Nog geen vrienden hier
 Wissel codes uit en ga daarna allebei online.
 De {0} verzoeken weigeren

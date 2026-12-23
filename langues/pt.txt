@@ -353,15 +353,12 @@ Vem com o Decompii. O menu dele adiciona jogos de um PC ou celular e ajusta a im
 Procurando a última versão…
 {0} está disponível. Seus jogos, jogos salvos e mods são mantidos.
 Atualizado.
-{0}: pacote conferido pelo SHA-256.
-{0}: código-fonte do GitHub, compilado no primeiro jogo.
  Falta neste PC: {0}.
 Baixando  {0} %
 Instalando…
 Atualizar
 Instalar
 Abrir o menu
-Novidades no GitHub
 Ainda não há amigos aqui
 Troquem os códigos e fiquem os dois online.
 Recusar os {0} pedidos

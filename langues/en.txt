@@ -353,15 +353,12 @@ Comes with Decompii. Its menu adds games from a PC or a phone, and sets the pict
 Looking for the latest version…
 {0} is available. Your games, saves and mods are kept.
 Up to date.
-{0}: package verified by its SHA-256 checksum.
-{0}: sources taken from GitHub, compiled with the first game.
  Missing on this PC: {0}.
 Downloading  {0} %
 Installing…
 Update
 Install
 Open its menu
-What's new on GitHub
 No friends here yet
 Swap your codes, then both go online.
 Decline the {0} requests

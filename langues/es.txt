@@ -353,15 +353,12 @@ Incluido con Decompii. Su menú añade juegos desde un PC o un teléfono, y ajus
 Buscando la última versión…
 {0} está disponible. Tus juegos, partidas y mods se conservan.
 Al día.
-{0}: paquete verificado con su huella SHA-256.
-{0}: código fuente de GitHub, compilado con el primer juego.
  Falta en este PC: {0}.
 Descargando  {0} %
 Instalando…
 Actualizar
 Instalar
 Abrir su menú
-Novedades en GitHub
 Aún no hay amigos aquí
 Intercambiad códigos y conectaos los dos.
 Rechazar las {0} solicitudes

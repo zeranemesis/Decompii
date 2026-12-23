@@ -353,15 +353,12 @@ Wird mit Decompii geliefert. Das Menü fügt Spiele von PC oder Handy hinzu und 
 Suche nach der neuesten Version …
 {0} ist verfügbar. Deine Spiele, Spielstände und Mods bleiben erhalten.
 Aktuell.
-{0}: Paket durch SHA-256-Prüfsumme bestätigt.
-{0}: Quellen von GitHub, kompiliert beim ersten Spiel.
  Auf diesem PC fehlt: {0}.
 Download  {0} %
 Installation …
 Aktualisieren
 Installieren
 Menü öffnen
-Neuigkeiten auf GitHub
 Noch keine Freunde hier
 Tauscht eure Codes aus und geht dann beide online.
 Alle {0} Anfragen ablehnen
