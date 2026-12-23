@@ -707,7 +707,6 @@ Nome del tema
 A {0}
 Nintendo 64: le cartucce .z64, .n64 e .v64 arrivano nella libreria con ultranative; con copertine e salvataggi
 Su PC i tuoi giochi vengono compilati in anticipo appena trovati, uno alla volta; tutto si ferma quando avvii un gioco e poi riprende
-Su PC, il banner anima quello del gioco 3DS scelto con il suo jingle, mostra quello dei dischi GameCube con la descrizione e l'immagine larga dei giochi Steam
 Traduce il codice MIPS del gioco in codice nativo a ogni avvio, in pochi secondi.
 In pausa: il PC è a batteria.
 In pausa: restano meno di 10 GB sul disco.
@@ -770,3 +769,20 @@ Galassia
 Oro
 Pass battaglia gratuito: gioca, completa le sfide del giorno e della settimana e ottieni 30 ricompense; gli amici vedono cornice e titolo; niente da comprare, niente scade
 Titolo giocatore
+I tuoi mod occupano {0}: prima i giochi che ne hanno di più
+fino a {0}
+Mod di questo gioco: {0}
+Eliminare i mod disattivati ({0})? Potrai reinstallarli da GameBanana.
+{0} liberati
+Pulisci
+Cambia disco
+Immagine {0} di {1}
+Nessuna descrizione.
+Torna ai mod
+Spazio insufficiente: servono circa {0}, restano {1}.
+Gioca {0} min a {1}
+Gioca {0} min su {1}
+Prova un gioco nuovo {0} min
+Gioca {0} minuti dopo le 18
+ancora {0} h
+Mod: ognuno ha la sua pagina con immagini e descrizione; lo spazio occupato, la pulizia in un gesto e la scelta del disco

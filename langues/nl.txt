@@ -707,7 +707,6 @@ Naam van het thema
 Aan {0}
 Nintendo 64: cartridges .z64, .n64 en .v64 komen in de bibliotheek via ultranative; met hoezen en saves
 Op pc worden je games vooraf gecompileerd zodra ze gevonden zijn, één voor één; alles stopt als je een game start en gaat daarna verder
-Op de pc toont de banner de geanimeerde banner van de 3DS-game met jingle, die van GameCube-schijven met beschrijving, en de brede afbeelding van Steam-games
 Vertaalt de MIPS-code van het spel bij elke start in enkele seconden naar native code.
 Gepauzeerd: de pc werkt op de accu.
 Gepauzeerd: minder dan 10 GB vrij op de schijf.
@@ -757,8 +756,8 @@ Niveau {0}: nog {1} XP
 Niveau {0}  ·  {1}
 Niveau {0} van {1}
 Pass voltooid!
-Uitdagingen van vandaag
-Uitdagingen van de week
+Daguitdagingen
+Weekuitdagingen
 10 XP per gespeelde minuut, geteld als je het spel afsluit; {0} XP per RetroAchievements-prestatie.
 Lijst
 Bewegende achtergrond
@@ -770,3 +769,20 @@ Sterrenstelsel
 Goud
 Gratis battlepass: speel, haal de dag- en weekuitdagingen en verdien 30 beloningen; vrienden zien je lijst en titel; niets te koop, niets verloopt
 Spelerstitel
+Je mods nemen {0} in: spellen met de meeste staan vooraan
+tot {0}
+Mods van dit spel: {0}
+Uitgeschakelde mods verwijderen ({0})? Je kunt ze opnieuw installeren via GameBanana.
+{0} vrijgemaakt
+Opruimen
+Andere schijf
+Afbeelding {0} van {1}
+Geen beschrijving.
+Terug naar mods
+Te weinig ruimte: ongeveer {0} nodig, {1} over.
+Speel {0} min {1}
+Speel {0} min op {1}
+Probeer een nieuw spel {0} min
+Speel {0} minuten na 18.00 uur
+nog {0} u
+Mods: elk heeft een eigen pagina met afbeeldingen en beschrijving; de ruimte die ze innemen, opruimen in één keer en keuze van de schijf

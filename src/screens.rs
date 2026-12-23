@@ -305,9 +305,13 @@ impl App {
     fn mods_cells(&self, games: &[Game]) -> Vec<Cell> {
         let able = |e: &Engine| self.cfg.engines.get(e.id).is_some_and(|i| e.handles_mods(&i.root));
         let mut shown: Vec<usize> = (0..games.len()).filter(|&i| able(games[i].engine)).collect();
-        shown.sort_by_key(|&i| self.mods_size(&games[i]) == 0);
+        shown.sort_by_key(|&i| std::cmp::Reverse(self.mods_size(&games[i])));
         let title = if shown.is_empty() { tr!("Aucun de tes jeux n'accepte encore de mods") } else { tr!("Choisis un jeu pour voir ses mods sur GameBanana") };
         let mut cells = vec![Cell::Title(title.into())];
+        let all: u64 = shown.iter().map(|&i| self.mods_size(&games[i])).sum();
+        if all > 0 {
+            cells.push(Cell::Title(tr!("Tes mods prennent {0} : les jeux qui en ont le plus sont en premier", size(all))));
+        }
         cells.extend(shown.into_iter().map(Cell::Game));
         for e in ENGINES.iter().filter(|e| !able(e) && games.iter().any(|g| g.engine.id == e.id)) {
             let why = if self.cfg.engines.contains_key(e.id) { tr!("la version installée ne gère pas encore les mods") } else { tr!("moteur à installer d'abord") };

@@ -707,7 +707,6 @@ Nome do tema
 Para {0}
 Nintendo 64: os cartuchos .z64, .n64 e .v64 chegam à biblioteca com o ultranative; com capas e jogos salvos
 No PC, os teus jogos são compilados com antecedência assim que são encontrados, um de cada vez; tudo para quando inicias um jogo e continua depois
-No PC, a faixa anima a do jogo 3DS escolhido com o seu jingle, mostra a dos discos GameCube com a descrição e a imagem larga dos jogos Steam
 Traduz o código MIPS do jogo para código nativo a cada início, em poucos segundos.
 Em pausa: o PC está a usar a bateria.
 Em pausa: restam menos de 10 GB no disco.
@@ -770,3 +769,20 @@ Galáxia
 Ouro
 Passe de batalha grátis: joga, cumpre os desafios do dia e da semana e ganha 30 recompensas; os amigos veem a tua moldura e o teu título; nada a comprar, nada expira
 Título de jogador
+Os teus mods ocupam {0}: primeiro os jogos que têm mais
+até {0}
+Mods deste jogo: {0}
+Eliminar os mods desativados ({0})? Podes reinstalá-los a partir do GameBanana.
+{0} libertados
+Limpar
+Mudar de disco
+Imagem {0} de {1}
+Sem descrição.
+Voltar aos mods
+Sem espaço: são precisos cerca de {0} e restam {1}.
+Joga {0} min a {1}
+Joga {0} min na {1}
+Experimenta um jogo novo {0} min
+Joga {0} minutos depois das 18 h
+faltam {0} h
+Mods: cada um tem a sua página, com imagens e descrição; o espaço que ocupam, limpeza num gesto e escolha do disco

@@ -2,11 +2,13 @@
 //! Tout est gratuit, rien n'expire, et rien de ce que Decompii offrait déjà n'est derrière un palier.
 use crate::{
     App,
+    engines::ENGINES,
+    library::Game,
     screens::scroll,
     style::DUOS,
     ui::{self, GREEN, gradient, text},
 };
-use chrono::Datelike;
+use chrono::{Datelike, Timelike};
 use eframe::egui::{Align2, Color32, Id, Mesh, Painter, Pos2, Rect, Shape, Stroke, StrokeKind, Ui, ecolor::Hsva, pos2, vec2};
 use serde::{Deserialize, Serialize};
 use std::{
@@ -61,29 +63,41 @@ fn level(xp: u32) -> (usize, u32, u32) {
     (REWARDS.len(), 0, 0)
 }
 
-#[derive(Serialize, Deserialize, Clone, Copy, PartialEq, Debug)]
+#[derive(Serialize, Deserialize, Clone, PartialEq, Debug)]
 enum Goal {
     Total(u32),
     Games(u32),
     Long(u32),
     Favourite(u32),
     Days(u32),
+    /// Un jeu précis : sa clé, son titre.
+    Game(String, String, u32),
+    /// Une console, par son moteur.
+    Console(String, u32),
+    /// Un jeu jamais lancé.
+    New(u32),
+    Evening(u32),
 }
 
 impl Goal {
-    fn label(self) -> String {
+    fn label(&self) -> String {
         match self {
             Goal::Total(n) => tr!("Joue {0} minutes en tout", n),
             Goal::Games(n) => tr!("Joue à {0} jeux, 5 minutes chacun", n),
             Goal::Long(n) => tr!("Joue {0} minutes d'affilée", n),
             Goal::Favourite(n) => tr!("Joue {0} minutes à tes favoris", n),
             Goal::Days(n) => tr!("Joue {0} jours différents", n),
+            Goal::Game(_, title, n) => tr!("Joue {0} minutes à {1}", n, title),
+            Goal::Console(id, n) => tr!("Joue {0} minutes sur {1}", n, ENGINES.iter().find(|e| e.id == id).map_or("", |e| e.console)),
+            Goal::New(n) => tr!("Essaie un nouveau jeu {0} minutes", n),
+            Goal::Evening(n) => tr!("Joue {0} minutes après 18 h", n),
         }
     }
 
-    fn wanted(self) -> u32 {
-        let (Goal::Total(n) | Goal::Games(n) | Goal::Long(n) | Goal::Favourite(n) | Goal::Days(n)) = self;
-        n
+    fn wanted(&self) -> u32 {
+        use Goal::*;
+        let (Total(n) | Games(n) | Long(n) | Favourite(n) | Days(n) | Game(.., n) | Console(_, n) | New(n) | Evening(n)) = self;
+        *n
     }
 }
 
@@ -98,46 +112,96 @@ struct Round {
     won: BTreeSet<usize>,
     games: BTreeMap<String, u64>,
     longest: u64,
-    favourite: u64,
+    /// Le temps passé d'une certaine façon : « favori », « neuf », « soir », ou l'identifiant d'un moteur.
+    ways: BTreeMap<String, u64>,
     days: BTreeSet<i32>,
 }
 
 impl Round {
-    fn done(&self, goal: Goal) -> u32 {
+    fn done(&self, goal: &Goal) -> u32 {
+        let way = |name: &str| self.ways.get(name).map_or(0, |s| s / 60);
         let n = match goal {
             Goal::Total(_) => self.games.values().sum::<u64>() / 60,
             Goal::Games(_) => self.games.values().filter(|s| **s >= 300).count() as u64,
             Goal::Long(_) => self.longest / 60,
-            Goal::Favourite(_) => self.favourite / 60,
+            Goal::Favourite(_) => way("favori"),
             Goal::Days(_) => self.days.len() as u64,
+            Goal::Game(key, ..) => self.games.get(key).map_or(0, |s| s / 60),
+            Goal::Console(id, _) => way(id),
+            Goal::New(_) => way("neuf"),
+            Goal::Evening(_) => way("soir"),
         };
         (n as u32).min(goal.wanted())
     }
 
     /// Ajoute une partie, et rend le nombre de défis qu'elle termine.
-    fn play(&mut self, key: &str, secs: u64, favourite: bool, day: i32) -> u32 {
+    fn play(&mut self, key: &str, secs: u64, ways: &[&str], day: i32) -> u32 {
         *self.games.entry(key.into()).or_default() += secs;
         self.longest = self.longest.max(secs);
-        self.favourite += if favourite { secs } else { 0 };
+        ways.iter().for_each(|w| *self.ways.entry(w.to_string()).or_default() += secs);
         if secs >= 300 {
             self.days.insert(day);
         }
-        let fresh: Vec<usize> = (0..self.goals.len()).filter(|i| !self.won.contains(i) && self.done(self.goals[*i]) >= self.goals[*i].wanted()).collect();
+        let fresh: Vec<usize> = (0..self.goals.len()).filter(|i| !self.won.contains(i) && self.done(&self.goals[*i]) >= self.goals[*i].wanted()).collect();
         self.won.extend(&fresh);
         fresh.len() as u32
     }
 }
 
-/// Trois défis de sortes différentes, tirés de la date : jamais « joue à cinq jeux » à qui n'en a que deux.
-fn draw(at: i32, pool: &[[Goal; 2]], owned: usize) -> Vec<Goal> {
-    let at = at.max(0) as usize;
-    let possible = |g: &Goal| !matches!(g, Goal::Games(n) if *n as usize > owned);
-    (0..pool.len()).map(|i| pool[(at + i) % pool.len()][(at / pool.len() + i) % 2]).filter(possible).take(3).collect()
+/// Ce que la bibliothèque permet : jamais « joue à cinq jeux » à qui n'en a que deux.
+#[derive(Default)]
+struct Shelf {
+    owned: usize,
+    /// Les jeux prêts à lancer dont le titre tient dans un défi.
+    ready: Vec<(String, String)>,
+    /// Les moteurs de ces jeux, s'il y en a plusieurs.
+    consoles: Vec<&'static str>,
+    favourites: bool,
+    fresh: bool,
 }
 
-const DAY_POOL: [[Goal; 2]; 4] = [[Goal::Total(30), Goal::Total(45)], [Goal::Games(2), Goal::Games(3)], [Goal::Long(20), Goal::Long(30)], [Goal::Favourite(15), Goal::Favourite(20)]];
-const WEEK_POOL: [[Goal; 2]; 5] =
-    [[Goal::Total(180), Goal::Total(240)], [Goal::Games(4), Goal::Games(5)], [Goal::Long(60), Goal::Long(45)], [Goal::Favourite(60), Goal::Favourite(90)], [Goal::Days(3), Goal::Days(4)]];
+/// Les sortes de défis possibles, chacune avec ses variantes.
+fn kinds(shelf: &Shelf, week: bool) -> Vec<Vec<Goal>> {
+    let some = |make: fn(u32) -> Goal, day: &[u32], long: &[u32]| if week { long } else { day }.iter().map(|n| make(*n)).collect::<Vec<_>>();
+    let games = some(Goal::Games, &[2, 3, 4], &[4, 5, 6, 7]).into_iter().filter(|g| g.wanted() as usize <= shelf.owned).collect();
+    let minutes: &[u32] = if week { &[60, 90, 120] } else { &[10, 15, 20, 25] };
+    let each = |make: &dyn Fn(u32) -> Goal| minutes.iter().map(|n| make(*n)).collect::<Vec<_>>();
+    let mut all = vec![
+        some(Goal::Total, &[20, 30, 40, 45, 60], &[150, 180, 240, 300]),
+        some(Goal::Long, &[15, 20, 25, 30, 40], &[45, 60, 75, 90]),
+        some(Goal::Evening, &[10, 15, 20, 30], &[60, 90, 120]),
+        games,
+        if week { some(Goal::Days, &[], &[3, 4, 5]) } else { vec![] },
+        if shelf.favourites { some(Goal::Favourite, &[10, 15, 20, 30], &[60, 90, 120]) } else { vec![] },
+        if shelf.fresh { some(Goal::New, &[5, 10, 15], &[30, 45, 60]) } else { vec![] },
+        shelf.ready.iter().flat_map(|(key, title)| each(&|n| Goal::Game(key.clone(), title.clone(), n))).collect(),
+        shelf.consoles.iter().flat_map(|id| each(&|n| Goal::Console(id.to_string(), n))).collect(),
+    ];
+    all.retain(|k| !k.is_empty());
+    all
+}
+
+/// Trois défis de sortes différentes, tirés au sort par la date, sans reprendre ceux d'avant.
+fn draw(at: i32, mut kinds: Vec<Vec<Goal>>, before: &[Goal]) -> Vec<Goal> {
+    // SplitMix64 : le même jour donne toujours le même tirage.
+    let mut seed = at as u64;
+    let mut luck = |n: usize| {
+        seed = seed.wrapping_add(0x9E37_79B9_7F4A_7C15);
+        let z = (seed ^ (seed >> 30)).wrapping_mul(0xBF58_476D_1CE4_E5B9);
+        let z = (z ^ (z >> 27)).wrapping_mul(0x94D0_49BB_1331_11EB);
+        ((z ^ (z >> 31)) % n as u64) as usize
+    };
+    for i in (1..kinds.len()).rev() {
+        kinds.swap(i, luck(i + 1));
+    }
+    // Les sortes de la veille passent en dernier : elles ne reviennent que si la bibliothèque n'en permet pas d'autres.
+    kinds.sort_by_key(|k| before.iter().any(|b| std::mem::discriminant(b) == std::mem::discriminant(&k[0])));
+    let pick = |mut kind: Vec<Goal>| {
+        kind.retain(|g| !before.contains(g));
+        (!kind.is_empty()).then(|| kind.swap_remove(luck(kind.len())))
+    };
+    kinds.into_iter().filter_map(pick).take(3).collect()
+}
 
 #[derive(Serialize, Deserialize, Clone, Default, Debug)]
 #[serde(default)]
@@ -152,20 +216,19 @@ pub struct Pass {
 
 impl Pass {
     /// Un nouveau jour ou une nouvelle semaine apporte ses défis.
-    fn renew(&mut self, day: i32, owned: usize) {
+    fn renew(&mut self, day: i32, shelf: impl Fn() -> Shelf) {
         // Le jour 1 du calendrier était un lundi.
-        for (round, at, pool) in [(&mut self.today, day, &DAY_POOL[..]), (&mut self.week, (day - 1) / 7, &WEEK_POOL[..])] {
+        for (round, at, week) in [(&mut self.today, day, false), (&mut self.week, (day - 1) / 7, true)] {
             if round.at != at || round.goals.is_empty() {
-                *round = Round { at, goals: draw(at, pool, owned), ..Round::default() };
+                *round = Round { at, goals: draw(at, kinds(&shelf(), week), &round.goals), ..Round::default() };
             }
         }
     }
 
     /// Une partie finie : l'XP gagnée, et les défis terminés.
-    fn played(&mut self, key: &str, secs: u64, favourite: bool, day: i32, owned: usize) -> (u32, u32) {
-        self.renew(day, owned);
+    fn played(&mut self, key: &str, secs: u64, ways: &[&str], day: i32) -> (u32, u32) {
         let secs = secs.min(LONGEST);
-        let (daily, weekly) = (self.today.play(key, secs, favourite, day), self.week.play(key, secs, favourite, day));
+        let (daily, weekly) = (self.today.play(key, secs, ways, day), self.week.play(key, secs, ways, day));
         let xp = (secs / 60 * PER_MINUTE) as u32 + daily * DAILY + weekly * WEEKLY;
         self.xp = self.xp.saturating_add(xp);
         (xp, daily + weekly)
@@ -341,11 +404,43 @@ impl App {
         chrono::Local::now().date_naive().num_days_from_ce()
     }
 
+    /// Les défis du jour, tirés dans ce que le joueur peut vraiment lancer.
+    fn pass_renew(&mut self) {
+        let (games, cfg) = (&self.games, &self.cfg);
+        let shelf = || {
+            // Un jeu à compiler d'abord n'est pas un défi de quinze minutes.
+            let able = |g: &&Game| !g.encrypted && (cfg!(target_os = "android") || g.engine.is_steam() || cfg.engines.contains_key(g.engine.id));
+            let quick = |g: &&Game| g.engine.is_steam() || g.engine.is_n64() || cfg.built.contains_key(&g.key) || cfg.stats.get(&g.key).is_some_and(|s| s.secs > 0);
+            let ready: Vec<&Game> = games.iter().filter(able).filter(quick).collect();
+            let mut consoles: Vec<&'static str> = ready.iter().map(|g| g.engine.id).collect();
+            consoles.sort_unstable();
+            consoles.dedup();
+            Shelf {
+                owned: games.iter().filter(able).count(),
+                favourites: ready.iter().any(|g| cfg.favourites.contains(&g.key)),
+                fresh: games.iter().filter(able).any(|g| cfg.stats.get(&g.key).is_none_or(|s| s.secs == 0)),
+                ready: ready.iter().filter(|g| ui::breadth(&g.title) <= 18.0).map(|g| (g.key.clone(), g.title.clone())).collect(),
+                consoles: if consoles.len() > 1 { consoles } else { vec![] },
+            }
+        };
+        let mut pass = self.cfg.pass.clone();
+        pass.renew(Self::pass_day(), shelf);
+        self.cfg.pass = pass;
+    }
+
     /// Une partie vient de finir : l'XP, les défis, et les paliers atteints.
     pub fn pass_played(&mut self, key: &str, secs: u64) {
         let before = level(self.cfg.pass.xp).0;
-        let favourite = self.cfg.favourites.contains(key);
-        let (xp, goals) = self.cfg.pass.played(key, secs, favourite, Self::pass_day(), self.games.len());
+        self.pass_renew();
+        let engine = self.games.iter().find(|g| g.key == key).map(|g| g.engine.id);
+        let ways = [
+            self.cfg.favourites.contains(key).then_some("favori"),
+            self.cfg.stats.get(key).is_none_or(|s| s.secs == 0).then_some("neuf"),
+            (chrono::Local::now().hour() >= 18).then_some("soir"),
+            engine,
+        ];
+        let ways: Vec<&str> = ways.into_iter().flatten().collect();
+        let (xp, goals) = self.cfg.pass.played(key, secs, &ways, Self::pass_day());
         if goals > 0 {
             self.toast(tr!("Défi réussi ! +{0} XP pour cette partie", xp));
         }
@@ -391,7 +486,7 @@ impl App {
     }
 
     pub fn pass_screen(&mut self, ui: &mut Ui, area: Rect) {
-        self.cfg.pass.renew(Self::pass_day(), self.games.len());
+        self.pass_renew();
         let left = area.with_max_x(area.left() + 342.0);
         self.ux.glass(ui.painter(), left, 28.0);
         self.pass_card(ui, left.shrink2(vec2(24.0, 18.0)));
@@ -441,12 +536,16 @@ impl App {
         bar(y + 14.0, 10.0, if wanted > 0 { inside as f32 / wanted as f32 } else { 1.0 }, pal.accent);
 
         let mut y = y + 50.0;
-        for (name, round, xp) in [(tr!("Défis du jour"), &self.cfg.pass.today, DAILY), (tr!("Défis de la semaine"), &self.cfg.pass.week, WEEKLY)] {
-            text(&p, pos2(area.left(), y), Align2::LEFT_CENTER, name, 15.0, true, pal.text, area.width() - 90.0);
+        let hours = 24 - chrono::Local::now().hour();
+        for (name, round, xp, left) in [(tr!("Défis du jour"), &self.cfg.pass.today, DAILY, Some(hours)), (tr!("Défis de la semaine"), &self.cfg.pass.week, WEEKLY, None)] {
+            let name = text(&p, pos2(area.left(), y), Align2::LEFT_CENTER, name, 15.0, true, pal.text, area.width() - 90.0);
+            if let Some(h) = left {
+                text(&p, name.right_center() + vec2(10.0, 0.0), Align2::LEFT_CENTER, &tr!("encore {0} h", h), 12.0, false, pal.muted, area.right() - name.right() - 85.0);
+            }
             text(&p, pos2(area.right(), y), Align2::RIGHT_CENTER, &format!("+{xp} XP"), 13.0, true, pal.ink(pal.second), 80.0);
             y += 25.0;
             for (i, goal) in round.goals.iter().enumerate() {
-                let (won, done) = (round.won.contains(&i), round.done(*goal));
+                let (won, done) = (round.won.contains(&i), round.done(goal));
                 let done = if won { goal.wanted() } else { done };
                 text(&p, pos2(area.left(), y), Align2::LEFT_CENTER, &goal.label(), 13.0, false, if won { pal.muted } else { pal.text }, area.width() - 64.0);
                 text(&p, pos2(area.right(), y), Align2::RIGHT_CENTER, &format!("{done}/{}", goal.wanted()), 13.0, true, if won { pal.ink(GREEN) } else { pal.muted }, 60.0);
@@ -543,29 +642,48 @@ mod tests {
         assert_eq!([level(16_000), level(u32::MAX)], [(30, 0, 0); 2]);
     }
 
+    fn shelf(owned: usize) -> Shelf {
+        let ready = (0..owned).map(|n| (format!("jeu{n}"), format!("Jeu {n}"))).collect();
+        Shelf { owned, ready, consoles: if owned > 5 { vec!["ctrnative", "dolnative"] } else { vec![] }, favourites: owned > 5, fresh: owned > 0 }
+    }
+
     #[test]
     fn a_challenge_pays_once_and_comes_back_the_next_day() {
         let day = 739_000;
         let mut pass = Pass::default();
-        pass.renew(day, 50);
-        (pass.today.goals, pass.week.goals) = (vec![Goal::Total(30), Goal::Games(2)], vec![Goal::Days(2)]);
-        assert_eq!(pass.played("a", 20 * 60, false, day, 50), (200, 0));
-        assert_eq!(pass.played("b", 15 * 60, false, day, 50), (150 + 2 * DAILY, 2));
-        assert_eq!(pass.played("b", 60, false, day, 50), (10, 0), "déjà payés");
+        pass.renew(day, || shelf(50));
+        (pass.today.goals, pass.week.goals) = (vec![Goal::Total(30), Goal::Game("b".into(), "B".into(), 15), Goal::Console("steam".into(), 40)], vec![Goal::Days(2)]);
+        assert_eq!(pass.played("a", 20 * 60, &["steam"], day), (200, 0));
+        assert_eq!(pass.played("b", 15 * 60, &["favori"], day), (150 + 2 * DAILY, 2));
+        assert_eq!(pass.played("b", 60, &["favori"], day), (10, 0), "déjà payés");
         // Le même jour de la semaine : un nouveau jour, pas une nouvelle semaine.
-        pass.renew(day + 1, 50);
+        pass.renew(day + 1, || shelf(50));
         assert!(pass.today.won.is_empty() && pass.week.days.len() == 1);
         // Une nuit oubliée est bornée.
-        assert!(pass.played("c", 20 * 3600, false, day + 1, 50).0 <= 2400 + 3 * DAILY + 3 * WEEKLY);
+        assert!(pass.played("c", 20 * 3600, &[], day + 1).0 <= 2400 + 3 * DAILY + 3 * WEEKLY);
     }
 
     #[test]
-    fn small_libraries_get_possible_challenges() {
-        for at in 0..40 {
-            for (pool, owned) in [(&DAY_POOL[..], 1), (&DAY_POOL[..], 80), (&WEEK_POOL[..], 1), (&WEEK_POOL[..], 80)] {
-                let goals = draw(at, pool, owned);
+    fn challenges_change_every_time_and_stay_possible() {
+        for (owned, week) in [(1, false), (1, true), (3, false), (80, false), (80, true)] {
+            let mut before: Vec<Goal> = vec![];
+            let mut seen = vec![];
+            for at in 739_000..739_365 {
+                let goals = draw(at, kinds(&shelf(owned), week), &before);
                 assert_eq!(goals.len(), 3);
+                assert!(!goals.iter().any(|g| before.contains(g)), "{before:?} {goals:?}");
                 assert!(!goals.iter().any(|g| matches!(g, Goal::Games(n) if *n as usize > owned)));
+                if owned > 5 {
+                    let same = |a: &Goal, b: &Goal| std::mem::discriminant(a) == std::mem::discriminant(b);
+                    assert!(!goals.iter().any(|g| before.iter().any(|b| same(g, b))), "même sorte deux jours de suite");
+                }
+                seen.push(goals.clone());
+                before = goals;
+            }
+            if owned > 5 && !week {
+                // Sur un an, un même trio ne revient presque jamais.
+                let trios: std::collections::HashSet<String> = seen.iter().map(|g| format!("{g:?}")).collect();
+                assert!(trios.len() > 350, "{}", trios.len());
             }
         }
     }

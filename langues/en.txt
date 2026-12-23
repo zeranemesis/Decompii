@@ -707,7 +707,6 @@ Theme name
 To {0}
 Nintendo 64: .z64, .n64 and .v64 cartridges join the library through ultranative; box art and saves included
 On PC, your games are compiled ahead as soon as they are found, one at a time; everything stops when you start a game and resumes afterwards
-On PC, the banner area animates the selected 3DS game's banner with its jingle, shows GameCube disc banners with their description, and Steam games' wide art
 Translates the game's MIPS code into native code at each launch, in a few seconds.
 Paused: the PC is on battery.
 Paused: less than 10 GB left on the disk.
@@ -770,3 +769,20 @@ Galaxy
 Gold
 Free battle pass: play, take on daily and weekly challenges, and earn 30 rewards; friends see your frame and title; nothing to buy, nothing expires
 Player title
+Your mods take up {0}: games with the most come first
+up to {0}
+Mods for this game: {0}
+Delete the disabled mods ({0})? You can reinstall them from GameBanana.
+{0} freed
+Clean up
+Change drive
+Picture {0} of {1}
+No description.
+Back to mods
+Not enough space: about {0} needed, {1} left.
+Play {1} for {0} min
+Play {0} min on {1}
+Try a new game for {0} minutes
+Play {0} minutes after 6 pm
+{0} h left
+Mods: each one has its own page with pictures and description; see the space they use, clean up in one go and choose the drive

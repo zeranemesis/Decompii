@@ -231,7 +231,7 @@ pub fn clean(text: &str, max: usize) -> String {
     if out.is_empty() { tr!("Anonyme").into() } else { out }
 }
 
-fn plain(text: &str, max: usize) -> String {
+pub fn plain(text: &str, max: usize) -> String {
     let hidden = |c: char| c.is_control() || matches!(c, '\u{200b}'..='\u{200f}' | '\u{202a}'..='\u{202e}' | '\u{2060}'..='\u{2069}');
     let out: String = text.chars().filter(|c| !hidden(*c)).take(max).collect();
     out.trim().into()

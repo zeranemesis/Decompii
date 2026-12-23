@@ -44,7 +44,7 @@ d'abord. Lancer un jeu arrête tout ; la suite reprend quand il se ferme. Rien n
 |---|---|
 | Accueil | Reprendre, joués récemment, favoris |
 | Mes jeux | Tuiles à la forme de la jaquette, tri et recherche |
-| Mods | Ceux de GameBanana pour tes jeux : description, installation, activation, suppression |
+| Mods | Ceux de GameBanana pour tes jeux : images, description complète, taille avant de télécharger, installation, activation, suppression ; place prise et libre, nettoyage, autre disque |
 | Juke-box | Les musiques enregistrées dans tes jeux, à la suite ou au hasard, avec leur volume |
 | Stockage | Place restante, place prise par jeu, et libération de ce qui se refabrique |
 | Moteurs | Installation et mises à jour depuis GitHub |

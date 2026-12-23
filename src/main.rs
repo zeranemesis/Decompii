@@ -194,9 +194,9 @@ enum Event {
     /// Les musiques des jeux qui en donnent aux menus.
     MenuSongs(jukebox::Albums),
     ModsFound { key: String, page: u32, found: Result<(Vec<mods::Mod>, bool), String> },
-    ModsMine { key: String, mine: Vec<mods::Mod> },
-    ModDone { key: String, id: String, done: Result<String, String>, mine: Vec<mods::Mod> },
-    About { id: String, text: String, image: Option<String> },
+    ModsMine { key: String, mine: mods::Shelf },
+    ModDone { key: String, id: String, done: Result<String, String>, mine: mods::Shelf },
+    About { id: String, about: mods::About },
     Albums(Albums),
     Backdrop(Result<egui::ColorImage, String>),
     PartArt(String, Result<egui::ColorImage, String>),
@@ -276,7 +276,7 @@ struct App {
     rail: String,
     search: String,
     /// Description de chaque mod vu, par numéro GameBanana.
-    about: HashMap<String, String>,
+    about: HashMap<String, mods::About>,
     jukebox: Jukebox,
     /// Place prise par chaque jeu ; `None` tant que la mesure n'est pas faite.
     usage: Option<HashMap<String, Usage>>,
@@ -829,14 +829,14 @@ impl App {
 
     fn want_about(&mut self, mod_id: &str) {
         if !self.about.contains_key(mod_id) && self.cfg.fetch_covers {
-            self.about.insert(mod_id.into(), String::new());
+            self.about.insert(mod_id.into(), Default::default());
             let (http, id, slots) = (self.http.clone(), mod_id.to_string(), self.slots.clone());
             self.background(async move {
                 let slot = slots.acquire_owned().await.ok()?;
                 let about = mods::about(&http, &id).await;
                 drop(slot);
                 Some(match about {
-                    Some((text, image)) => Event::About { id, text, image },
+                    Some(about) => Event::About { id, about },
                     None => forget(id).await,
                 })
             });
@@ -1382,11 +1382,11 @@ impl App {
                 }
                 Event::MenuSongs(albums) => self.menu_songs_found(albums),
                 Event::ModsFound { key, page, found } => self.mods_found(&key, page, found),
-                Event::About { id, text, image } => {
-                    self.about.insert(id.clone(), text);
-                    if let Some(url) = image {
-                        self.want_picture(format!("mod:{id}"), vec![url], None);
+                Event::About { id, about } => {
+                    if let Some([small, _]) = about.images.first() {
+                        self.want_picture(format!("mod:{id}"), vec![small.clone()], None);
                     }
+                    self.about.insert(id, about);
                 }
                 Event::Backdrop(image) => self.backdrop_ready(image),
                 Event::PartArt(part, image) => self.part_art_ready(part, image),
@@ -1478,6 +1478,7 @@ impl App {
     fn back(&mut self) {
         if let Some(key) = self.sheet.take() {
             self.ux.refocus = self.opened_from.take().or(Some(Id::unique(("jeu", &key))));
+        } else if self.close_mod() {
         } else if let Some(page) = self.mods.take() {
             if self.tab == Tab::Games {
                 self.open_sheet(&page.game);

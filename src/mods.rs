@@ -1,6 +1,6 @@
 //! Les mods d'un jeu. Recherche et installation passent par l'outil `mods.py` de chaque moteur : c'est lui qui sait
 //! ce que le moteur accepte, et il refuse les exécutables. Ici : ce qui est installé, l'affichage et les aperçus.
-use crate::{friends::clean, library::Game, storage};
+use crate::{friends, library::Game, storage};
 use serde_json::Value;
 use std::{
     fs, io,
@@ -16,14 +16,51 @@ pub struct Mod {
     pub detail: String,
     /// `None` : sur GameBanana, pas installé.
     pub on: Option<bool>,
+    /// Sa place sur le disque, une fois pesé.
+    pub bytes: u64,
     dir: PathBuf,
 }
 
-/// Les mods installés et leur taille. Lent pour de gros packs : à appeler en arrière-plan.
-pub fn installed(game: &Game) -> Vec<Mod> {
+impl Mod {
+    /// Vient de GameBanana, donc se retélécharge ; sinon le joueur l'a ajouté lui-même.
+    pub fn listed(&self) -> bool {
+        self.id.parse::<u64>().is_ok()
+    }
+
+    /// Ce que « Nettoyer » enlève : écarté, et facile à reprendre.
+    pub fn idle(&self) -> bool {
+        self.on == Some(false) && self.listed()
+    }
+}
+
+/// Les mods installés d'un jeu, et le disque qui les porte.
+pub struct Shelf {
+    pub mods: Vec<Mod>,
+    /// Place libre et place totale.
+    pub disk: Option<(u64, u64)>,
+}
+
+/// Ce que GameBanana dit d'un mod.
+#[derive(Clone, Debug, Default)]
+pub struct About {
+    pub text: String,
+    /// Chaque image, en petit puis en grand.
+    pub images: Vec<[String; 2]>,
+    /// Le plus petit et le plus gros des fichiers proposés : le moteur choisit celui qui va au jeu.
+    pub sizes: Option<(u64, u64)>,
+}
+
+/// Les mods installés, les plus lourds d'abord. Lent pour de gros packs : à appeler en arrière-plan.
+pub fn installed(game: &Game) -> Shelf {
     let mut mods = list(game);
-    mods.iter_mut().for_each(|m| m.detail += &format!("  ·  {}", storage::size(storage::weigh(&m.dir))));
-    mods
+    for m in &mut mods {
+        m.bytes = storage::weigh(&m.dir);
+        m.detail += &format!("  ·  {}", storage::size(m.bytes));
+    }
+    mods.sort_by_key(|m| std::cmp::Reverse(m.bytes));
+    // Le dossier du jeu n'existe pas avant son premier mod.
+    let disk = game.mods_dir().and_then(|d| d.ancestors().find(|d| d.is_dir()).and_then(storage::space));
+    Shelf { mods, disk }
 }
 
 pub fn list(game: &Game) -> Vec<Mod> {
@@ -41,7 +78,7 @@ fn read_installed(dir: PathBuf) -> Option<Mod> {
     // dolnative : <id>/mod.json avec « enabled » ; ctrnative : « <id> <nom>/ », et un fichier « desactive » l'écarte.
     if let Some(on) = info.as_ref().and_then(|i| i["enabled"].as_bool()) {
         let detail = [text("author"), text("note")].into_iter().filter(|t| !t.is_empty()).collect::<Vec<_>>().join("  ·  ");
-        return Some(Mod { id: folder, name: text("name"), detail, on: Some(on), dir });
+        return Some(Mod { id: folder, name: text("name"), detail, on: Some(on), bytes: 0, dir });
     }
     if !["romfs", "code.ips", "exefs"].iter().any(|n| dir.join(n).exists()) {
         return None; // un téléchargement coupé, ou autre chose qu'un mod
@@ -50,7 +87,7 @@ fn read_installed(dir: PathBuf) -> Option<Mod> {
     let effect = if dir.join("code.ips").is_file() { tr!("change le code du jeu, retraduit au lancement") } else { tr!("remplace des fichiers du jeu") };
     let author = text("auteur");
     let detail = if author.is_empty() { effect.into() } else { format!("{author}  ·  {effect}") };
-    Some(Mod { id: id.into(), name: name.into(), detail, on: Some(!dir.join("desactive").exists()), dir })
+    Some(Mod { id: id.into(), name: name.into(), detail, on: Some(!dir.join("desactive").exists()), bytes: 0, dir })
 }
 
 /// Active ou écarte un mod. Le format de dolnative appartient à son outil : on le lui demande.
@@ -65,6 +102,11 @@ pub fn set_on(m: &Mod, on: bool, game: &Game, script: Option<Command>) -> Result
 
 pub fn remove(m: &Mod) -> io::Result<()> {
     fs::remove_dir_all(&m.dir)
+}
+
+/// Enlève les mods désactivés de GameBanana. Relit le disque : l'un d'eux a pu être réactivé entre-temps.
+pub fn tidy(game: &Game) -> io::Result<()> {
+    list(game).iter().filter(|m| m.idle()).try_for_each(remove)
 }
 
 fn run(script: Option<Command>, args: &[&str]) -> Result<Vec<String>, String> {
@@ -111,7 +153,7 @@ fn parse(lines: &[String], page: u32) -> (Vec<Mod>, bool) {
                 continue;
             }
         };
-        mods.push(Mod { id: f[1].into(), name: name.into(), detail, on: None, dir: PathBuf::new() });
+        mods.push(Mod { id: f[1].into(), name: name.into(), detail, on: None, bytes: 0, dir: PathBuf::new() });
     }
     (mods, more)
 }
@@ -125,44 +167,62 @@ pub fn install(script: Option<Command>, game: &Game, id: &str) -> Result<(), Str
     Ok(())
 }
 
-/// La description du mod et l'adresse de sa première image.
-pub async fn about(http: &reqwest::Client, id: &str) -> Option<(String, Option<String>)> {
-    let url = format!("https://gamebanana.com/apiv11/Mod/{}?_csvProperties=_sDescription,_sText,_aPreviewMedia,_bIsNsfw", id.parse::<u64>().ok()?);
+/// La description du mod, ses images et le poids de ses fichiers.
+pub async fn about(http: &reqwest::Client, id: &str) -> Option<About> {
+    let url = format!("https://gamebanana.com/apiv11/Mod/{}?_csvProperties=_sDescription,_sText,_aPreviewMedia,_bIsNsfw,_aFiles", id.parse::<u64>().ok()?);
     let body = http.get(url).send().await.ok()?.error_for_status().ok()?.bytes().await.ok()?;
     let info: Value = serde_json::from_slice(&body).ok()?;
     // Le sous-titre puis le texte de la page : l'un ou l'autre est souvent vide ou trop court.
     let text: Vec<String> = [&info["_sDescription"], &info["_sText"]].into_iter().filter_map(Value::as_str).map(plain).filter(|t| !t.is_empty()).collect();
-    Some((text.join("  ·  "), picture_of(&info)))
+    Some(About { text: text.join("\n"), images: pictures(&info), sizes: sizes(&info) })
 }
 
-/// Le texte d'une page HTML, sur une ligne et sans ses balises.
+/// Seulement les fichiers que les moteurs acceptent : vérifiés, sans exécutable, pas archivés.
+fn sizes(info: &Value) -> Option<(u64, u64)> {
+    let fine = |f: &&Value| f["_sAnalysisResult"].as_str().is_none_or(|r| r == "ok") && f["_bContainsExe"].as_bool() != Some(true) && f["_bIsArchived"].as_bool() != Some(true);
+    let sizes = || info["_aFiles"].as_array().into_iter().flatten().filter(fine).filter_map(|f| f["_nFilesize"].as_u64());
+    Some((sizes().min()?, sizes().max()?))
+}
+
+/// Le texte d'une page HTML sans ses balises, une ligne par paragraphe.
 fn plain(html: &str) -> String {
     let mut text = String::new();
-    let mut tag = false;
+    let mut tag: Option<String> = None;
     for c in html.chars() {
-        match c {
-            '<' => (tag, text) = (true, text + " "),
-            '>' if tag => tag = false,
-            c if !tag => text.push(c),
-            _ => {}
+        match (&mut tag, c) {
+            (None, '<') => tag = Some(String::new()),
+            (None, '\n' | '\r') => text.push(' '),
+            (None, c) => text.push(c),
+            (Some(name), '>') => {
+                // Un mot en gras reste dans sa phrase ; tout le reste en commence une autre.
+                let name = name.trim_matches('/').split([' ', '\n', '/']).next().unwrap_or_default().to_lowercase();
+                if !["a", "b", "i", "u", "s", "em", "strong", "span", "font", "small", "code"].contains(&name.as_str()) {
+                    text.push('\n');
+                }
+                tag = None;
+            }
+            (Some(name), c) => name.push(c),
         }
     }
     for (code, c) in [("&nbsp;", " "), ("&lt;", "<"), ("&gt;", ">"), ("&quot;", "\""), ("&#39;", "'"), ("&#039;", "'"), ("&amp;", "&")] {
         text = text.replace(code, c);
     }
-    let text = text.split_whitespace().collect::<Vec<_>>().join(" ");
-    if text.is_empty() { text } else { clean(&text, 500) }
+    let lines = text.lines().map(|l| friends::plain(&l.split_whitespace().collect::<Vec<_>>().join(" "), 2500)).filter(|l| !l.is_empty());
+    lines.collect::<Vec<_>>().join("\n").chars().take(2500).collect()
 }
 
 /// Seulement chez GameBanana, et jamais pour un mod marqué adulte.
-fn picture_of(info: &Value) -> Option<String> {
+fn pictures(info: &Value) -> Vec<[String; 2]> {
     if info["_bIsNsfw"].as_bool() != Some(false) {
-        return None;
+        return vec![];
     }
-    let image = &info["_aPreviewMedia"]["_aImages"][0];
-    let file = image["_sFile220"].as_str().or(image["_sFile"].as_str())?;
-    let url = format!("{}/{file}", image["_sBaseUrl"].as_str()?);
-    url.starts_with("https://images.gamebanana.com/").then_some(url)
+    let url = |image: &Value, size: &str| {
+        let file = image[size].as_str().or(image["_sFile"].as_str())?;
+        let url = format!("{}/{file}", image["_sBaseUrl"].as_str()?);
+        url.starts_with("https://images.gamebanana.com/").then_some(url)
+    };
+    let images = info["_aPreviewMedia"]["_aImages"].as_array().into_iter().flatten();
+    images.filter_map(|i| Some([url(i, "_sFile220")?, url(i, "_sFile800")?])).take(6).collect()
 }
 
 #[cfg(test)]
@@ -200,15 +260,30 @@ mod tests {
 
     #[test]
     fn descriptions_lose_their_tags() {
-        assert_eq!(plain("<p>Karts &amp; <b>pistes</b>,<br>d&#39;après Wii</p>"), "Karts & pistes , d'après Wii");
+        assert_eq!(plain("<p>Karts &amp; <b>pistes</b>,<br>d&#39;après Wii</p>"), "Karts & pistes,\nd'après Wii");
         assert_eq!(plain("<img src=x>"), "");
     }
 
     #[test]
     fn previews_stay_on_gamebanana() {
         let info = |base: &str, nsfw: bool| json!({"_bIsNsfw": nsfw, "_aPreviewMedia": {"_aImages": [{"_sBaseUrl": base, "_sFile": "a.jpg"}]}});
-        assert_eq!(picture_of(&info("https://images.gamebanana.com/img", false)).unwrap(), "https://images.gamebanana.com/img/a.jpg");
-        assert!(picture_of(&info("https://images.gamebanana.com.mal.fr", false)).is_none());
-        assert!(picture_of(&info("https://images.gamebanana.com/img", true)).is_none());
+        assert_eq!(pictures(&info("https://images.gamebanana.com/img", false)), [["https://images.gamebanana.com/img/a.jpg"; 2]]);
+        assert!(pictures(&info("https://images.gamebanana.com.mal.fr", false)).is_empty());
+        assert!(pictures(&info("https://images.gamebanana.com/img", true)).is_empty());
+    }
+
+    #[test]
+    fn sizes_skip_refused_files() {
+        let file = |size: u64, ok: &str, exe: bool| json!({"_nFilesize": size, "_sAnalysisResult": ok, "_bContainsExe": exe});
+        assert_eq!(sizes(&json!({"_aFiles": [file(9, "ok", false), file(4, "ok", false), file(1, "ok", true), file(99, "warning", false)]})), Some((4, 9)));
+        assert_eq!(sizes(&json!({})), None);
+    }
+
+    #[test]
+    fn only_idle_listed_mods_are_tidied() {
+        let m = |id: &str, on| Mod { id: id.into(), name: String::new(), detail: String::new(), on, bytes: 0, dir: PathBuf::new() };
+        assert!(m("12", Some(false)).idle());
+        // Actif, ajouté à la main, ou pas installé : jamais.
+        assert!(![m("12", Some(true)), m("", Some(false)), m("local-plage", Some(false)), m("12", None)].iter().any(Mod::idle));
     }
 }

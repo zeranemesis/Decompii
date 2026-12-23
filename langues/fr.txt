@@ -707,7 +707,6 @@ Nom du thème
 À {0}
 Nintendo 64 : les cartouches .z64, .n64 et .v64 rejoignent la bibliothèque avec ultranative ; leurs jaquettes et leurs sauvegardes suivent
 Sur PC, tes jeux se compilent d'avance dès qu'ils sont trouvés, un à la fois ; tout s'arrête quand tu lances un jeu et reprend ensuite
-Sur PC, le bandeau anime la bannière du jeu 3DS choisi avec son jingle, montre celle des disques GameCube avec leur description, et l'image large des jeux Steam
 Traduit le code MIPS du jeu en code natif à chaque lancement, en quelques secondes.
 En pause : le PC est sur batterie.
 En pause : il reste moins de 10 Go sur le disque.
@@ -770,3 +769,20 @@ Galaxie
 Or
 Pass de combat gratuit : joue, relève les défis du jour et de la semaine, et gagne 30 récompenses ; tes amis voient ton cadre et ton titre ; rien à acheter, rien n'expire
 Titre de joueur
+Tes mods prennent {0} : les jeux qui en ont le plus sont en premier
+jusqu'à {0}
+Mods de ce jeu : {0}
+Supprimer les mods désactivés ({0}) ? Tu pourras les réinstaller depuis GameBanana.
+{0} de libérés
+Nettoyer
+Changer de disque
+Image {0} sur {1}
+Pas de description.
+Retour aux mods
+Pas assez de place : il faut environ {0}, il reste {1}.
+Joue {0} minutes à {1}
+Joue {0} minutes sur {1}
+Essaie un nouveau jeu {0} minutes
+Joue {0} minutes après 18 h
+encore {0} h
+Mods : chacun a sa page, avec ses images et sa description ; la place qu'ils prennent, un nettoyage en un geste et le choix du disque

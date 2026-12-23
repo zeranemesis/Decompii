@@ -707,7 +707,6 @@ Name des Designs
 An {0}
 Nintendo 64: Module als .z64, .n64 und .v64 laufen jetzt über ultranative; mit Covern und Spielständen
 Auf dem PC werden deine Spiele vorab kompiliert, sobald sie gefunden sind, eins nach dem anderen; beim Spielstart hält alles an und geht danach weiter
-Auf dem PC zeigt der Banner die animierte Grafik des 3DS-Spiels mit Jingle, das Banner der GameCube-Disc mit Beschreibung und das Breitbild von Steam-Spielen
 Übersetzt den MIPS-Code des Spiels bei jedem Start in nativen Code, in wenigen Sekunden.
 Pause: Der PC läuft auf Akku.
 Pause: Weniger als 10 GB frei auf dem Laufwerk.
@@ -770,3 +769,20 @@ Galaxie
 Gold
 Kostenloser Battle Pass: spielen, Tages- und Wochenaufgaben schaffen, 30 Belohnungen verdienen; Freunde sehen Rahmen und Titel; nichts zu kaufen, nichts läuft ab
 Spielertitel
+Deine Mods belegen {0}: Spiele mit den meisten stehen vorn
+bis zu {0}
+Mods dieses Spiels: {0}
+Deaktivierte Mods löschen ({0})? Du kannst sie über GameBanana neu installieren.
+{0} freigegeben
+Aufräumen
+Laufwerk ändern
+Bild {0} von {1}
+Keine Beschreibung.
+Zurück zu den Mods
+Zu wenig Platz: etwa {0} nötig, {1} frei.
+Spiele {1}: {0} Min.
+Spiele {0} Min. auf {1}
+Teste ein neues Spiel {0} Min.
+Spiele {0} Minuten nach 18 Uhr
+noch {0} Std.
+Mods: jeder hat eine eigene Seite mit Bildern und Beschreibung; belegter Platz, Aufräumen auf einen Klick und Wahl des Laufwerks

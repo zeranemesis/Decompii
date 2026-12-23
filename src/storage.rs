@@ -141,9 +141,12 @@ pub fn space(dir: &Path) -> Option<(u64, u64)> {
 
 // shortcut: pas de jauge sous Linux ni macOS ; l'ajouter quand les moteurs y tourneront.
 #[cfg(not(any(windows, target_os = "android")))]
-fn space(_: &Path) -> Option<(u64, u64)> {
+pub fn space(_: &Path) -> Option<(u64, u64)> {
     None
 }
+
+#[cfg(target_os = "android")]
+pub use crate::android::space;
 
 #[cfg(test)]
 mod tests {
