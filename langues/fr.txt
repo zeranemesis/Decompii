@@ -400,8 +400,8 @@ Choisis-les dans Musique : la maison à côté d'un morceau le fait tourner ici
 Musique des menus
 Choisir
 Images en ligne
-Demande à GameTDB les jaquettes, et à Mii Studio (Nintendo) le dessin des Mii
-Demande à GameTDB, Steam et libretro (GitHub) jaquettes et disques, à GameBanana la page des mods, à Mii Studio (Nintendo) le dessin des Mii
+Demande à GameTDB/RetroAchievements les jaquettes, et à Mii Studio (Nintendo) le dessin des Mii
+Demande à GameTDB, RetroAchievements, Steam et libretro (GitHub) jaquettes et disques, à GameBanana la page des mods, à Mii Studio (Nintendo) le dessin des Mii
 Partager mon activité
 Tes amis acceptés voient ton jeu en cours, tes temps de jeu et tes succès RetroAchievements.
 Relais de secours
@@ -764,7 +764,7 @@ Néon
 Minuit
 Galaxie
 Or
-Pass de combat gratuit : joue, relève les défis du jour et de la semaine, et gagne 30 récompenses ; tes amis voient ton cadre et ton titre ; rien à acheter, rien n'expire
+Pass de combat gratuit : joue, relève les défis du jour et de la semaine, et gagne 30 récompenses ; tes amis voient ta carte et tes derniers succès ; rien à acheter, rien n'expire
 Titre de joueur
 Tes mods prennent {0} : les jeux qui en ont le plus sont en premier
 jusqu'à {0}
@@ -793,3 +793,26 @@ Sauvegardes
 Les mods se posent sur les jeux Nintendo 3DS et GameCube. Installe leur moteur, puis ajoute tes jeux.
 Pas encore de musique
 Les musiques viennent de tes jeux Nintendo 3DS et GameCube : ajoute leur dossier.
+Profil
+Mon profil
+Ma carte
+Tout se gagne dans le pass de combat, et tes amis voient ta carte.
+Derniers jeux
+Derniers succès
+Pas encore de succès partagés
+Aucun succès depuis un an
+Aucun
+Relié à {0}
+Délier
+Relie ton compte RetroAchievements : tes amis verront tes derniers succès. Ta clé d'API web ne sert qu'à lire, et reste sur cet appareil.
+Nom RetroAchievements
+Clé d'API web
+Relier
+Où est ma clé ?
+{0} pts
+Compte RetroAchievements relié
+RetroAchievements refuse ce nom ou cette clé
+RetroAchievements ne répond pas
+{0} a débloqué {1} ({2})
+{0} a débloqué {1} succès
+Bravo !

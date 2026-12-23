@@ -400,8 +400,8 @@ Suas músicas: {0}, ao acaso. Adicione mais em Música.
 Música dos menus
 Escolher
 Imagens online
-Pede as capas ao GameTDB e os desenhos dos Mii ao Mii Studio (Nintendo)
-Pede capas e discos ao GameTDB, ao Steam e à libretro (GitHub), a página de mods ao GameBanana e os desenhos dos Mii ao Mii Studio (Nintendo)
+Pede as capas ao GameTDB/RetroAchievements e os desenhos dos Mii ao Mii Studio (Nintendo)
+Pede capas e discos ao GameTDB, ao RetroAchievements, ao Steam e à libretro (GitHub), a página de mods ao GameBanana e os desenhos dos Mii ao Mii Studio (Nintendo)
 Compartilhar minha atividade
 Os amigos aceitos veem seu jogo atual, seus tempos de jogo e suas RetroAchievements.
 Retransmissores de apoio
@@ -764,7 +764,7 @@ Néon
 Meia-noite
 Galáxia
 Ouro
-Passe de batalha grátis: joga, cumpre os desafios do dia e da semana e ganha 30 recompensas; os amigos veem a tua moldura e o teu título; nada a comprar, nada expira
+Passe de batalha grátis: joga, cumpre os desafios do dia e da semana e ganha 30 recompensas; os amigos veem o teu cartão e as tuas últimas conquistas; nada a comprar, nada expira
 Título de jogador
 Os teus mods ocupam {0}: primeiro os jogos que têm mais
 até {0}
@@ -793,3 +793,26 @@ Jogos salvos
 Os mods são para jogos de Nintendo 3DS e GameCube. Instale o motor deles e adicione seus jogos.
 Ainda sem música
 A música vem dos seus jogos de Nintendo 3DS e GameCube: adicione a pasta deles.
+Perfil
+O meu perfil
+O meu cartão
+Tudo se ganha no passe de batalha, e os amigos veem o teu cartão.
+Últimos jogos
+Últimas conquistas
+Ainda sem conquistas partilhadas
+Nenhuma conquista no último ano
+Nenhum
+Ligado a {0}
+Desligar
+Liga a tua conta RetroAchievements: os amigos verão as tuas últimas conquistas. A tua chave de API web só serve para ler e fica neste aparelho.
+Nome RetroAchievements
+Chave de API web
+Ligar
+Onde está a minha chave?
+{0} pts
+Conta RetroAchievements ligada
+O RetroAchievements recusa este nome ou esta chave
+O RetroAchievements não responde
+{0} desbloqueou {1} ({2})
+{0} desbloqueou {1} conquistas
+Parabéns!

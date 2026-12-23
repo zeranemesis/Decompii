@@ -212,6 +212,9 @@ pub struct Pass {
     /// Le cadre et le titre portés ; 0 : aucun. Les amis les voient.
     pub frame: u8,
     pub title: u8,
+    /// La carte du profil : ses couleurs (rang dans `DUOS`) et son fond animé, à part du thème des menus.
+    pub color: u8,
+    pub effect: u8,
 }
 
 impl Pass {
@@ -235,7 +238,18 @@ impl Pass {
     }
 
     pub fn owns_color(&self, color: usize) -> bool {
-        REWARDS.iter().position(|r| *r == Color(color)).is_none_or(|n| n < level(self.xp).0)
+        self.owns(Color(color))
+    }
+
+    /// Ce que le pass n'offre pas est à tout le monde.
+    fn owns(&self, reward: Reward) -> bool {
+        REWARDS.iter().position(|r| *r == reward).is_none_or(|n| n < level(self.xp).0)
+    }
+
+    /// L'XP qui manque pour le palier de rang `n`.
+    fn missing(&self, n: usize) -> u32 {
+        let (tier, inside, wanted) = level(self.xp);
+        wanted - inside + (tier + 1..=n).map(cost).sum::<u32>()
     }
 }
 
@@ -393,6 +407,39 @@ pub fn effect(p: &Painter, rect: Rect, time: f32, color: Color32, which: u8) {
     }
 }
 
+/// Le fond de la carte d'un joueur. Les rangs viennent parfois d'une autre machine, ou d'une version plus récente.
+pub fn card(p: &Painter, r: Rect, radius: f32, color: u8, effect: u8) {
+    let (_, accent, second) = DUOS[if (color as usize) < DUOS.len() { color as usize } else { 0 }];
+    gradient(p, r, radius, [accent.lerp_to_gamma(Color32::BLACK, 0.5), second.lerp_to_gamma(Color32::BLACK, 0.68)]);
+    if (1..=EFFECTS.len()).contains(&(effect as usize)) {
+        let time = p.ctx().input(|i| i.time) as f32;
+        self::effect(&p.with_clip_rect(r.shrink(2.0).intersect(p.clip_rect())), r, time, accent, effect);
+    }
+}
+
+/// Une récompense en image, au milieu de `art`.
+fn draw_reward(p: &Painter, pal: &ui::Pal, art: Rect, reward: Reward, open: bool) {
+    let (c, r) = (art.center(), art.height() * 0.34);
+    match reward {
+        Color(i) => {
+            let (_, accent, second) = DUOS[i];
+            p.circle_filled(c, r, accent);
+            p.with_clip_rect(art.with_min_x(c.x).intersect(p.clip_rect())).circle_filled(c, r, second);
+        }
+        Frame(i) => {
+            p.circle_filled(c, r * 0.92, pal.text.gamma_multiply(0.14));
+            frame(p, c, r * 0.92, i);
+        }
+        Title(_) => {
+            star(p, c, 27.0, 0.0, pal.accent.gamma_multiply(if open { 1.0 } else { 0.6 }));
+        }
+        Effect(i) => {
+            gradient(p, art, 12.0, [pal.accent.lerp_to_gamma(Color32::BLACK, 0.55), pal.second.lerp_to_gamma(Color32::BLACK, 0.75)]);
+            effect(&p.with_clip_rect(art.intersect(p.clip_rect())), art, p.ctx().input(|i| i.time) as f32, pal.accent, i);
+        }
+    }
+}
+
 fn padlock(p: &Painter, c: Pos2, color: Color32) {
     p.circle_stroke(c - vec2(0.0, 5.0), 5.0, Stroke::new(2.2, color));
     p.rect_filled(Rect::from_center_size(c + vec2(0.0, 2.0), vec2(15.0, 11.0)), 3.0, color);
@@ -490,7 +537,7 @@ impl App {
         let left = area.with_max_x(area.left() + 342.0);
         self.ux.glass(ui.painter(), left, 28.0);
         self.pass_card(ui, left.shrink2(vec2(24.0, 18.0)));
-        let (tier, inside, wanted) = level(self.cfg.pass.xp);
+        let tier = level(self.cfg.pass.xp).0;
         scroll(ui, area.with_min_x(area.left() + 360.0), "pass", |ui, space| {
             let columns = ((space.width() + 12.0) / 142.0).floor().max(2.0) as usize;
             let step = vec2((space.width() + 12.0) / columns as f32, 144.0);
@@ -500,13 +547,76 @@ impl App {
                     if n < tier {
                         self.wear(reward);
                     } else {
-                        let missing = wanted - inside + (tier + 1..=n).map(cost).sum::<u32>();
-                        self.toast(tr!("Palier {0} : encore {1} XP", n + 1, missing));
+                        self.toast(tr!("Palier {0} : encore {1} XP", n + 1, self.cfg.pass.missing(n)));
                     }
                 }
             }
             ui.allocate_space(vec2(1.0, REWARDS.len().div_ceil(columns) as f32 * step.y + 8.0));
         });
+    }
+
+    /// Son profil : les cadres, titres, couleurs et fonds du pass, et rien de plus à choisir.
+    pub fn decorate(&mut self, ui: &Ui, at: &mut Pos2, width: f32) {
+        let pal = self.ux.pal;
+        let titles = (0..=TITLES.len() as u8).map(Title).collect();
+        let kinds: [(f32, Vec<Reward>); 4] = [(66.0, (0..=FRAMES.len() as u8).map(Frame).collect()), (168.0, titles), (66.0, (0..DUOS.len()).map(Color).collect()), (66.0, (0..=EFFECTS.len() as u8).map(Effect).collect())];
+        for (wide, rewards) in kinds {
+            text(ui.painter(), *at + vec2(4.0, 0.0), Align2::LEFT_TOP, sort(rewards[0]), 14.0, true, pal.text, width);
+            at.y += 26.0;
+            let (tall, columns) = (if wide > 100.0 { 40.0 } else { 58.0 }, ((width + 8.0) / (wide + 8.0)).floor().max(1.0) as usize);
+            for (i, &reward) in rewards.iter().enumerate() {
+                let r = Rect::from_min_size(*at + vec2((i % columns) as f32 * (wide + 8.0), (i / columns) as f32 * (tall + 8.0)), vec2(wide, tall));
+                self.decoration(ui, r, reward);
+            }
+            at.y += rewards.len().div_ceil(columns) as f32 * (tall + 8.0) + 10.0;
+        }
+        at.y += 8.0;
+    }
+
+    fn decoration(&mut self, ui: &Ui, r: Rect, reward: Reward) {
+        let (pal, pass) = (self.ux.pal, &self.cfg.pass);
+        let open = pass.owns(reward);
+        let (worn, none) = match reward {
+            Frame(n) => (pass.frame == n, n == 0),
+            Title(n) => (pass.title == n, n == 0),
+            Color(n) => (pass.color as usize == n, false),
+            Effect(n) => (pass.effect == n, n == 0),
+        };
+        let name = if none { tr!("Aucun") } else { reward_name(reward) };
+        let resp = self.ux.hit(ui, r, Id::unique(("carte", format!("{reward:?}"))), &format!("{}  ·  {name}", sort(reward)));
+        let p = ui.painter().with_clip_rect(ui.clip_rect().intersect(r.expand(3.0)));
+        gradient(&p, r, 14.0, if open { pal.plate } else { pal.plate.map(|c| c.gamma_multiply(0.45)) });
+        let words = matches!(reward, Title(_));
+        if none || words {
+            text(&p, r.center(), Align2::CENTER_CENTER, name, 13.0, true, if open { pal.text } else { pal.muted }, r.width() - if open { 14.0 } else { 52.0 });
+        } else {
+            draw_reward(&p, &pal, r.shrink(5.0), reward, open);
+        }
+        if !open {
+            if !words {
+                p.rect_filled(r, 14.0, pal.plate[1].gamma_multiply(0.55));
+            }
+            padlock(&p, if words { r.right_center() - vec2(16.0, 0.0) } else { r.center() }, pal.text);
+        }
+        p.rect_stroke(r, 14.0, if worn { Stroke::new(3.0, pal.accent) } else { Stroke::new(1.0, pal.edge) }, StrokeKind::Inside);
+        if resp.has_focus() {
+            self.ux.ring(ui, r, 14.0);
+        }
+        if !resp.clicked() {
+            return;
+        }
+        if let Some(n) = REWARDS.iter().position(|r| *r == reward).filter(|_| !open) {
+            return self.toast(tr!("Palier {0} : encore {1} XP", n + 1, self.cfg.pass.missing(n)));
+        }
+        let pass = &mut self.cfg.pass;
+        match reward {
+            Frame(n) => pass.frame = n,
+            Title(n) => pass.title = n,
+            Color(n) => pass.color = n as u8,
+            Effect(n) => pass.effect = n,
+        }
+        self.save();
+        self.tell_friends();
     }
 
     /// À gauche : le joueur, son palier, et ses défis.
@@ -566,24 +676,7 @@ impl App {
         gradient(&p, r, 18.0, if open { pal.plate } else { pal.plate.map(|c| c.gamma_multiply(0.45)) });
         let art = Rect::from_min_max(r.min + vec2(8.0, 26.0), r.max - vec2(8.0, 30.0));
         let c = art.center();
-        match reward {
-            Color(i) => {
-                let (_, accent, second) = DUOS[i];
-                p.circle_filled(c, 26.0, accent);
-                p.with_clip_rect(art.with_min_x(c.x).intersect(p.clip_rect())).circle_filled(c, 26.0, second);
-            }
-            Frame(i) => {
-                p.circle_filled(c, 24.0, pal.text.gamma_multiply(0.14));
-                frame(&p, c, 24.0, i);
-            }
-            Title(_) => {
-                star(&p, c, 27.0, 0.0, pal.accent.gamma_multiply(if open { 1.0 } else { 0.6 }));
-            }
-            Effect(i) => {
-                gradient(&p, art, 12.0, [pal.accent.lerp_to_gamma(Color32::BLACK, 0.55), pal.second.lerp_to_gamma(Color32::BLACK, 0.75)]);
-                effect(&p.with_clip_rect(art.intersect(p.clip_rect())), art, ui.input(|i| i.time) as f32, pal.accent, i);
-            }
-        }
+        draw_reward(&p, &pal, art, reward, open);
         if !open {
             p.rect_filled(art, 12.0, pal.plate[1].gamma_multiply(0.55));
             padlock(&p, c, pal.text);

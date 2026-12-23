@@ -400,8 +400,8 @@ Tus canciones: {0}, al azar. Añade más en Música.
 Música de los menús
 Elegir
 Imágenes en línea
-Pide las carátulas a GameTDB y los dibujos de los Mii a Mii Studio (Nintendo)
-Pide carátulas y discos a GameTDB, Steam y libretro (GitHub), la página de mods a GameBanana y los dibujos de los Mii a Mii Studio (Nintendo)
+Pide las carátulas a GameTDB/RetroAchievements y los dibujos de los Mii a Mii Studio (Nintendo)
+Pide carátulas y discos a GameTDB, RetroAchievements, Steam y libretro (GitHub), la página de mods a GameBanana y los dibujos de los Mii a Mii Studio (Nintendo)
 Compartir mi actividad
 Los amigos que has aceptado ven tu juego actual, tus tiempos de juego y tus logros de RetroAchievements.
 Repetidores de apoyo
@@ -764,7 +764,7 @@ Neón
 Medianoche
 Galaxia
 Oro
-Pase de batalla gratis: juega, supera los retos del día y de la semana y gana 30 recompensas; tus amigos ven tu marco y tu título; nada que comprar, nada caduca
+Pase de batalla gratis: juega, supera los retos del día y de la semana y gana 30 recompensas; tus amigos ven tu tarjeta y tus últimos logros; nada que comprar, nada caduca
 Título de jugador
 Tus mods ocupan {0}: primero los juegos que más tienen
 hasta {0}
@@ -793,3 +793,26 @@ Partidas guardadas
 Los mods son para juegos de Nintendo 3DS y GameCube. Instala su motor y añade tus juegos.
 Aún no hay música
 La música sale de tus juegos de Nintendo 3DS y GameCube: añade su carpeta.
+Perfil
+Mi perfil
+Mi tarjeta
+Todo se gana en el pase de batalla, y tus amigos ven tu tarjeta.
+Últimos juegos
+Últimos logros
+Aún no hay logros compartidos
+Ningún logro en el último año
+Ninguno
+Vinculado a {0}
+Desvincular
+Vincula tu cuenta de RetroAchievements: tus amigos verán tus últimos logros. Tu clave de API web solo sirve para leer y se queda en este dispositivo.
+Nombre de RetroAchievements
+Clave de API web
+Vincular
+¿Dónde está mi clave?
+{0} pts
+Cuenta de RetroAchievements vinculada
+RetroAchievements rechaza este nombre o esta clave
+RetroAchievements no responde
+{0} ha desbloqueado {1} ({2})
+{0} ha desbloqueado {1} logros
+¡Bravo!

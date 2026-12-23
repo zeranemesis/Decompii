@@ -400,8 +400,8 @@ Windows 拒絕複製：請再試一次，或手動抄寫代碼
 選單音樂
 選擇
 線上圖片
-向 GameTDB 取得封面，向 Mii Studio（任天堂）取得 Mii 圖像
-向 GameTDB、Steam 和 libretro (GitHub) 取得封面和光碟圖，向 GameBanana 取得模組頁面，向 Mii Studio（任天堂）取得 Mii 圖像
+向 GameTDB/RetroAchievements 取得封面，向 Mii Studio（任天堂）取得 Mii 圖像
+向 GameTDB、RetroAchievements、Steam 和 libretro (GitHub) 取得封面和光碟圖，向 GameBanana 取得模組頁面，向 Mii Studio（任天堂）取得 Mii 圖像
 分享我的動態
 你接受的好友能看到你正在玩的遊戲、遊戲時間和 RetroAchievements。
 備用中繼
@@ -764,7 +764,7 @@ GameCube 轉接器正被其他程式使用。
 午夜
 銀河
 黃金
-免費戰鬥通行證：遊玩、完成每日和每週挑戰，贏取 30 個獎勵；好友能看到你的邊框和稱號；無需購買，永不過期
+免費戰鬥通行證：遊玩、完成每日和每週挑戰，贏取 30 個獎勵；好友能看到你的名片和最近的成就；無需購買，永不過期
 稱號
 模組共佔用 {0}：佔用最多的遊戲排在最前
 最大 {0}
@@ -793,3 +793,26 @@ Game Boy、Color 和 Advance：開啟遊戲時將其程式碼翻譯為原生程�
 模組用於 Nintendo 3DS 和 GameCube 遊戲。先安裝它們的引擎，再加入遊戲。
 還沒有音樂
 音樂來自你的 Nintendo 3DS 和 GameCube 遊戲：請加入它們的資料夾。
+個人檔案
+我的個人檔案
+我的名片
+一切都來自戰鬥通行證，好友能看到你的名片。
+最近的遊戲
+最近的成就
+還沒有共享的成就
+一年內沒有成就
+無
+已連結 {0}
+取消連結
+連結你的 RetroAchievements 帳號：好友將看到你最近的成就。網頁 API 金鑰只用於讀取，並且只保存在此裝置上。
+RetroAchievements 名稱
+網頁 API 金鑰
+連結
+我的金鑰在哪裡？
+{0} 分
+已連結 RetroAchievements 帳號
+RetroAchievements 拒絕了此名稱或金鑰
+RetroAchievements 沒有回應
+{0} 解鎖了 {1}（{2}）
+{0} 解鎖了 {1} 個成就
+恭喜！

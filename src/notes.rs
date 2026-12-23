@@ -10,7 +10,7 @@ pub const NOTES: &[(&str, &[&str])] = &[
             later!("Accueil façon console : une grille d'icônes qui défile de côté, de une à six rangées, avec les vraies icônes des jeux 3DS et le bandeau du jeu choisi"),
             later!("Mode édition : prends une icône ou fais-la glisser où tu veux, crée des dossiers, choisis tes jeux, tes widgets et tes raccourcis"),
             later!("Thèmes : cinq fournis, et les tiens avec ton image et tes musiques, à renommer ou à offrir à un ami en ligne ; quatre jeux de sons pour l'interface"),
-            later!("Pass de combat gratuit : joue, relève les défis du jour et de la semaine, et gagne 30 récompenses ; tes amis voient ton cadre et ton titre ; rien à acheter, rien n'expire"),
+            later!("Pass de combat gratuit : joue, relève les défis du jour et de la semaine, et gagne 30 récompenses ; tes amis voient ta carte et tes derniers succès ; rien à acheter, rien n'expire"),
             later!("Nintendo 64, Game Boy et Master System : tes cartouches rejoignent la bibliothèque, avec leurs jaquettes et leurs sauvegardes"),
             later!("Mods : chacun a sa page, avec ses images et sa description ; la place qu'ils prennent, un nettoyage en un geste et le choix du disque"),
             later!("Sur PC, tes jeux se compilent d'avance dès qu'ils sont trouvés, un à la fois ; tout s'arrête quand tu lances un jeu et reprend ensuite"),

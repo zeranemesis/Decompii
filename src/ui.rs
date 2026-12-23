@@ -259,6 +259,11 @@ impl Ux {
     #[cfg(not(target_os = "android"))]
     #[allow(clippy::too_many_arguments)]
     fn edit(&mut self, ui: &mut Ui, rect: Rect, radius: f32, id: Id, value: &mut String, hint: &str, limit: usize) -> bool {
+        // egui ne donne pas le curseur à un champ hors de la vue : il se perdait en route. Une case prend sa place le temps d'y arriver.
+        if !ui.is_rect_visible(rect) {
+            self.hit(ui, rect, id, hint);
+            return false;
+        }
         // egui impose cette couleur au texte d'aide, quoi qu'on lui donne.
         ui.visuals_mut().weak_text_color = Some(self.pal.muted);
         let edit = eframe::egui::TextEdit::singleline(value)
@@ -278,6 +283,13 @@ impl Ux {
             self.reach(ui, rect, id);
             self.editing = true;
             self.ring(ui, rect, radius);
+            // Une seule ligne : haut et bas n'y servent à rien, sinon à en sortir. egui les garderait.
+            use eframe::egui::{FocusDirection, Key};
+            for (key, way) in [(Key::ArrowUp, FocusDirection::Up), (Key::ArrowDown, FocusDirection::Down)] {
+                if ui.input(|i| i.key_pressed(key)) {
+                    ui.memory_mut(|m| m.move_focus(way));
+                }
+            }
         }
         resp.lost_focus()
     }

@@ -400,8 +400,8 @@ Your songs: {0}, shuffled. Add more in Music.
 Menu music
 Choose
 Online images
-Asks GameTDB for covers, and Mii Studio (Nintendo) for Mii drawings
-Asks GameTDB, Steam and libretro (GitHub) for covers and discs, GameBanana for the mods page, Mii Studio (Nintendo) for Mii drawings
+Asks GameTDB/RetroAchievements for covers, and Mii Studio (Nintendo) for Mii drawings
+Asks GameTDB, RetroAchievements, Steam and libretro (GitHub) for covers and discs, GameBanana for the mods page, Mii Studio (Nintendo) for Mii drawings
 Share my activity
 Friends you accepted see your current game, your play times and your RetroAchievements.
 Backup relays
@@ -764,7 +764,7 @@ Neon
 Midnight
 Galaxy
 Gold
-Free battle pass: play, take on daily and weekly challenges, and earn 30 rewards; friends see your frame and title; nothing to buy, nothing expires
+Free battle pass: play, take on daily and weekly challenges, and earn 30 rewards; friends see your card and latest achievements; nothing to buy, nothing expires
 Player title
 Your mods take up {0}: games with the most come first
 up to {0}
@@ -793,3 +793,26 @@ Saves
 Mods go on Nintendo 3DS and GameCube games. Install their engine, then add your games.
 No music yet
 Music comes from your Nintendo 3DS and GameCube games: add their folder.
+Profile
+My profile
+My card
+Everything is earned in the battle pass, and your friends see your card.
+Latest games
+Latest achievements
+No shared achievements yet
+No achievements in the past year
+None
+Linked to {0}
+Unlink
+Link your RetroAchievements account: your friends will see your latest achievements. Your web API key is only used to read, and stays on this device.
+RetroAchievements name
+Web API key
+Link
+Where is my key?
+{0} pts
+RetroAchievements account linked
+RetroAchievements rejects this name or key
+RetroAchievements is not responding
+{0} unlocked {1} ({2})
+{0} unlocked {1} achievements
+Well done!

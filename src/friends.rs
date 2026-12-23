@@ -3,7 +3,7 @@
 //! Se trouver : DHT Mainline (celle de BitTorrent) sur Internet, mDNS sur le réseau local.
 //! S'authentifier : la poignée de main TLS prouve que l'autre détient la clé de son code ami.
 //! Un inconnu ne peut déposer qu'une demande ; tout autre message reste sans réponse.
-use crate::library::{read_saved, write_atomic};
+use crate::{library::{read_saved, write_atomic}, profile::{self, Trophy}};
 pub use iroh::EndpointId;
 use iroh::{
     Endpoint, RelayMode, SecretKey,
@@ -22,6 +22,8 @@ use tokio::{sync::{Notify, oneshot}, task::JoinSet, time::timeout};
 
 const ALPN: &[u8] = b"decompii/amis/1";
 const MAX_MSG: usize = 4096;
+/// Une réponse à notre question peut être plus longue : la liste des succès.
+const MAX_REPLY: usize = 64 * 1024;
 /// Longueur d'un message, en caractères : tient toujours dans `MAX_MSG`.
 pub const MAX_TEXT: usize = 500;
 /// shortcut: on garde les derniers messages de chaque ami ; passer à un fichier par ami pour tout garder.
@@ -44,6 +46,14 @@ pub struct Status {
     pub frame: u8,
     #[serde(default)]
     pub title: u8,
+    /// Les couleurs et le fond de sa carte, gagnés aussi dans le pass.
+    #[serde(default)]
+    pub color: u8,
+    #[serde(default)]
+    pub effect: u8,
+    /// Change avec ses succès : l'ami les redemande alors, au lieu de les recevoir à chaque cycle. 0 : aucun.
+    #[serde(default)]
+    pub book: u32,
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug)]
@@ -76,6 +86,8 @@ enum Msg {
     Received,
     /// Un thème offert : couleurs, fond, vagues, sons ; ni image ni musiques, qui restent chez l'expéditeur.
     Theme { theme: crate::style::Theme },
+    /// Vide, une question ; pleine, sa réponse. Posée seulement à qui annonce un `Status::book`.
+    Trophies { list: Vec<Trophy> },
 }
 
 /// Ce qu'un contact attend du joueur.
@@ -84,6 +96,8 @@ pub enum Why {
     Message,
     Invite,
     Request,
+    /// Il vient de gagner un succès : de quoi le féliciter.
+    Trophy,
 }
 
 pub type Caller = (EndpointId, Why);
@@ -128,6 +142,11 @@ pub struct Friend {
     /// Son dernier Mii connu, montré même hors ligne.
     #[serde(default)]
     pub mii: Option<String>,
+    /// Ses derniers succès, montrés même hors ligne, et le `Status::book` d'où ils viennent.
+    #[serde(default)]
+    pub trophies: Arc<Vec<Trophy>>,
+    #[serde(default)]
+    book: u32,
     /// Quand il a demandé : la plus vieille demande laisse sa place quand il y en a trop.
     #[serde(default)]
     asked: i64,
@@ -145,7 +164,7 @@ pub struct Friend {
 impl Friend {
     fn new(name: String, state: State) -> Self {
         let asked = chrono::Utc::now().timestamp_millis();
-        Friend { name, state, mii: None, asked, seen: None, status: Status::default(), words: Gate::default(), looks: Gate::default() }
+        Friend { name, state, mii: None, trophies: Default::default(), book: 0, asked, seen: None, status: Status::default(), words: Gate::default(), looks: Gate::default() }
     }
     pub fn online(&self) -> bool {
         self.state == State::Friend && self.seen.is_some_and(|t| t.elapsed() < STALE)
@@ -174,6 +193,9 @@ pub struct Note {
     /// Faux tant que l'ami n'a pas accusé réception.
     pub sent: bool,
     pub text: String,
+    /// Un succès de l'ami, montré avec son image.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub trophy: Option<Trophy>,
 }
 
 #[derive(Serialize, Deserialize, Default)]
@@ -186,8 +208,9 @@ impl Chat {
     fn push(&mut self, note: Note) {
         self.notes.push(note);
         // Un message qui attend encore de partir ne s'efface jamais.
+        // Les succès s'effacent avant les mots.
         if self.notes.len() > MAX_NOTES
-            && let Some(old) = self.notes.iter().position(|n| n.sent)
+            && let Some(old) = self.notes.iter().position(|n| n.trophy.is_some()).or_else(|| self.notes.iter().position(|n| n.sent))
         {
             self.notes.remove(old);
         }
@@ -199,6 +222,7 @@ type Chats = BTreeMap<EndpointId, Chat>;
 struct Shared {
     path: PathBuf,
     me: Mutex<(String, Status)>,
+    trophies: Mutex<Vec<Trophy>>,
     friends: Mutex<Friends>,
     chats: Mutex<Chats>,
     /// Conversation affichée : ses messages sont lus en arrivant.
@@ -274,6 +298,7 @@ impl Social {
         let shared = Shared {
             path,
             me: Mutex::new((clean(name, 24), Status::default())),
+            trophies: Mutex::default(),
             friends: Mutex::new(friends),
             chats: Mutex::new(chats),
             reading: Mutex::default(),
@@ -339,7 +364,18 @@ impl Social {
         lock(&self.shared.friends).values_mut().for_each(|f| f.seen = None);
     }
 
-    pub fn set_me(&self, name: &str, status: Status) {
+    /// Ce que voient les amis.
+    pub fn me(&self) -> Status {
+        lock(&self.shared.me).1.clone()
+    }
+
+    pub fn set_me(&self, name: &str, mut status: Status, trophies: &[Trophy]) {
+        use std::hash::{Hash, Hasher};
+        let trophies = profile::tidy(trophies.to_vec());
+        let mut stamp = std::hash::DefaultHasher::new();
+        trophies.hash(&mut stamp);
+        status.book = if trophies.is_empty() { 0 } else { (stamp.finish() as u32).max(1) };
+        *lock(&self.shared.trophies) = trophies;
         *lock(&self.shared.me) = (clean(name, 24), status.tidy());
         self.shared.wake.notify_one();
     }
@@ -422,7 +458,7 @@ impl Social {
         let now = chrono::Utc::now();
         // Toujours croissant, même si l'horloge recule.
         let number = chat.notes.iter().filter(|n| n.mine).map(|n| n.number + 1).max().unwrap_or(0).max(now.timestamp_micros());
-        chat.push(Note { number, at: now.timestamp(), mine: true, sent: false, text });
+        chat.push(Note { number, at: now.timestamp(), mine: true, sent: false, text, trophy: None });
         self.shared.save_chats(&chats);
         drop(chats);
         let sh = self.shared.clone();
@@ -494,7 +530,7 @@ async fn serve(sh: Arc<Shared>, incoming: Incoming) -> Option<()> {
         tx.write_all(&serde_json::to_vec(&reply).ok()?).await.ok()?;
         tx.finish().ok()?;
         // Seul un ami peut garder la connexion ouverte entre deux cycles.
-        idle = if matches!(reply, Msg::Presence { .. }) { STALE } else { WAIT };
+        idle = if matches!(reply, Msg::Presence { .. } | Msg::Trophies { .. }) { STALE } else { WAIT };
     }
 }
 
@@ -516,7 +552,7 @@ async fn ask(conn: &Connection, msg: &Msg) -> Option<Msg> {
         let (mut tx, mut rx) = conn.open_bi().await.ok()?;
         tx.write_all(&serde_json::to_vec(msg).ok()?).await.ok()?;
         tx.finish().ok()?;
-        serde_json::from_slice(&rx.read_to_end(MAX_MSG).await.ok()?).ok()
+        serde_json::from_slice(&rx.read_to_end(MAX_REPLY).await.ok()?).ok()
     };
     timeout(Duration::from_secs(8), exchange).await.ok()?
 }
@@ -547,7 +583,7 @@ impl Shared {
             return false;
         }
         let read = *lock(&self.reading) == Some(id);
-        chat.push(Note { number, at: chrono::Utc::now().timestamp(), mine: false, sent: true, text });
+        chat.push(Note { number, at: chrono::Utc::now().timestamp(), mine: false, sent: true, text, trophy: None });
         chat.unread += u32::from(!read);
         self.save_chats(&chats);
         !read
@@ -603,13 +639,52 @@ impl Shared {
             Some(Msg::Presence { name, status }) => {
                 // Retiré pendant l'échange : ne pas garder de connexion vers lui.
                 if self.befriend(id, &name, Some(status)) {
-                    lock(&self.conns).insert(id, conn);
+                    lock(&self.conns).insert(id, conn.clone());
+                    self.fetch_trophies(id, &conn).await;
                     self.deliver(id).await;
                 }
             }
             _ => drop(lock(&self.conns).remove(&id)),
         }
         Some(())
+    }
+
+    /// Ses succès, seulement quand ils ont changé.
+    async fn fetch_trophies(&self, id: EndpointId, conn: &Connection) {
+        let Some(book) = lock(&self.friends).get(&id).filter(|f| f.status.book != f.book).map(|f| f.status.book) else { return };
+        let list = match book {
+            0 => vec![], // il ne les partage plus
+            _ => match ask(conn, &Msg::Trophies { list: vec![] }).await {
+                Some(Msg::Trophies { list }) => profile::tidy(list),
+                _ => return,
+            },
+        };
+        let mut friends = lock(&self.friends);
+        let Some(f) = friends.get_mut(&id) else { return };
+        let fresh = profile::fresh(&f.trophies, &list);
+        let news = match fresh[..] {
+            [] => None,
+            [t] => Some(tr!("{0} a débloqué {1} ({2})", f.name, t.title, t.game)),
+            ref all => Some(tr!("{0} a débloqué {1} succès", f.name, all.len())),
+        };
+        // Une liste qui change sans arrêt n'inonde pas l'écran d'annonces.
+        let news = news.filter(|_| f.looks.pass(5, Duration::from_secs(600)));
+        if news.is_some() {
+            // Dans la conversation aussi, du plus ancien au plus récent, sans compter comme un message à lire.
+            let mut chats = lock(&self.chats);
+            let chat = chats.entry(id).or_default();
+            let now = chrono::Utc::now();
+            for (k, t) in fresh.into_iter().take(5).rev().enumerate() {
+                chat.push(Note { number: -now.timestamp_micros() - k as i64, at: t.at, mine: false, sent: true, text: t.title.clone(), trophy: Some(t.clone()) });
+            }
+            self.save_chats(&chats);
+        }
+        (f.trophies, f.book) = (Arc::new(list), book);
+        self.save(&friends);
+        drop(friends);
+        if let Some(news) = news {
+            (self.notify)(news, Some((id, Why::Trophy)));
+        }
     }
 
     /// Met à jour un contact que *nous* avons choisi ; refuse tous les autres.
@@ -696,6 +771,7 @@ impl Shared {
                 }
                 Some(Msg::Received)
             }
+            Msg::Trophies { .. } => self.heard(id).map(|_| Msg::Trophies { list: lock(&self.trophies).clone() }),
             Msg::Received => None,
         }
     }
@@ -775,7 +851,11 @@ mod tests {
 
         let played = Played { title: "Luigi's Mansion".into(), secs: 7800, done: 12, total: 52 };
         let look = crate::mii::Mii::generic().look();
-        tom.social.set_me("Tom", Status { mii: Some(look.clone()), playing: Some("Star Fox 64".into()), games: vec![played; 9], frame: 3, title: 200 });
+        // Le pire cas : trente succès aux textes les plus longs, bien au-delà d'un message ordinaire.
+        let trophies = vec![Trophy { title: "あ".repeat(60), about: "い".repeat(140), game: "う".repeat(60), badge: "108302".into(), points: 5, at: 1 }; 40];
+        tom.social.set_me("Tom", Status { mii: Some(look.clone()), playing: Some("Star Fox 64".into()), games: vec![played; 9], frame: 3, title: 200, color: 9, effect: 2, book: 0 }, &trophies);
+        until("succès reçus", &[&lea], || lea.see(&tom).unwrap().trophies.len() == profile::MOST).await;
+        assert_eq!(lea.see(&tom).unwrap().trophies[0], trophies[0]);
         let seen = || lea.see(&tom).unwrap().status().cloned().unwrap_or_default();
         until("jeu en cours visible", &[&tom], || seen().playing.as_deref() == Some("Star Fox 64")).await;
         assert_eq!(lea.see(&tom).unwrap().mii, Some(look));
@@ -810,13 +890,23 @@ mod tests {
         assert!(tom.social.unread().is_empty() && !tom.got("Lea : un"));
 
         // Une inconnue qui connaît le code ne reçoit ni présence, ni droit d'inviter ou d'écrire.
-        for msg in [eve.social.shared.presence(), Msg::Invite { game: "x".into() }, Msg::Chat { number: 1, text: "x".into() }, Msg::Theme { theme: Default::default() }] {
+        for msg in [eve.social.shared.presence(), Msg::Invite { game: "x".into() }, Msg::Chat { number: 1, text: "x".into() }, Msg::Theme { theme: Default::default() }, Msg::Trophies { list: vec![] }] {
             let conn = eve.ep.connect(tom.social.id(), ALPN).await.unwrap();
             assert!(ask(&conn, &msg).await.is_none());
         }
         assert!(tom.see(&eve).is_none() && !tom.got("Eve"));
 
         assert_eq!(load::<Chats>(&tom.dir.join("messages.json"), &|_, _| ()).unwrap()[&lea.social.id()].notes.len(), 3, "gardés sur le disque");
+        // Un succès de plus : elle l'apprend, et lui seul.
+        assert!(!lea.got("a débloqué"), "la première liste ne s'annonce pas");
+        let newer = Trophy { title: "Premier tour".into(), game: "Mario Kart 64".into(), at: 2, ..Trophy::default() };
+        tom.social.set_me("Tom", Status::default(), &[newer, trophies[0].clone()]);
+        until("succès annoncé", &[&lea], || lea.got("Tom a débloqué Premier tour (Mario Kart 64)")).await;
+        let kept = lea.social.notes(&tom.social.id());
+        assert!(kept.last().unwrap().trophy.as_ref().is_some_and(|t| t.title == "Premier tour") && lea.social.unread().is_empty(), "gardé dans la conversation");
+        // Il coupe le partage : ses succès disparaissent chez elle aussi.
+        tom.social.set_me("Tom", Status::default(), &[]);
+        until("succès retirés", &[&lea], || lea.see(&tom).unwrap().trophies.is_empty()).await;
         tom.social.remove(lea.social.id());
         assert!(texts(&tom, &lea).is_empty() && load::<Chats>(&tom.dir.join("messages.json"), &|_, _| ()).unwrap().is_empty());
         tokio::time::sleep(Duration::from_millis(300)).await;
@@ -875,7 +965,7 @@ mod tests {
 
         // Un ami bavard : il finit par attendre, et n'efface pas ce qui n'est pas encore parti.
         social.accept(real);
-        lock(&sh.chats).entry(real).or_default().push(Note { number: 1, at: 0, mine: true, sent: false, text: "à toi".into() });
+        lock(&sh.chats).entry(real).or_default().push(Note { number: 1, at: 0, mine: true, sent: false, text: "à toi".into(), trophy: None });
         let heard = (0..100).filter(|n| sh.handle(real, Msg::Chat { number: *n, text: "spam".into() }).is_some()).count();
         assert!((30..40).contains(&heard), "{heard} : 30, et un de plus toutes les deux secondes si la machine est lente");
         assert!((1000..1300).all(|n| sh.receive(real, n, "spam".into())));

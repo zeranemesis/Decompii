@@ -400,8 +400,8 @@ TV와 컨트롤러용 전체 화면 회전 목록입니다. 어디서나 F11 또
 메뉴 음악
 고르기
 온라인 이미지
-커버는 GameTDB에, Mii 그림은 Mii Studio(Nintendo)에 요청합니다
-커버와 디스크는 GameTDB, Steam, libretro (GitHub)에, 모드 페이지는 GameBanana에, Mii 그림은 Mii Studio(Nintendo)에 요청합니다
+커버는 GameTDB/RetroAchievements에, Mii 그림은 Mii Studio(Nintendo)에 요청합니다
+커버와 디스크는 GameTDB, RetroAchievements, Steam, libretro (GitHub)에, 모드 페이지는 GameBanana에, Mii 그림은 Mii Studio(Nintendo)에 요청합니다
 내 활동 공유
 수락한 친구가 현재 게임, 플레이 시간, RetroAchievements를 볼 수 있습니다.
 보조 중계 서버
@@ -764,7 +764,7 @@ GameCube 어댑터가 연결되어 있지만 WinUSB 드라이버가 없습니다
 자정
 은하
 골드
-무료 배틀 패스: 플레이하고 일일·주간 도전을 달성해 보상 30개를 획득. 테두리와 칭호는 친구에게도 표시. 구매도 기한도 없음
+무료 배틀 패스: 플레이하고 일일·주간 도전을 달성해 보상 30개를 획득. 카드와 최근 도전 과제는 친구에게도 표시. 구매도 기한도 없음
 칭호
 모드 사용 공간 {0}: 많은 게임부터 표시
 최대 {0}
@@ -793,3 +793,26 @@ Decompii의 새 버전을 자동으로 설치합니다. 게임 중에는 하지 
 모드는 닌텐도 3DS와 게임큐브 게임에 적용됩니다. 엔진을 설치한 뒤 게임을 추가하세요.
 아직 음악이 없습니다
 음악은 닌텐도 3DS와 게임큐브 게임에서 가져옵니다. 폴더를 추가하세요.
+프로필
+내 프로필
+내 카드
+모두 배틀 패스에서 얻으며, 친구에게 내 카드가 보입니다.
+최근 게임
+최근 도전 과제
+아직 공유된 도전 과제가 없습니다
+지난 1년간 도전 과제 없음
+없음
+{0} 연결됨
+연결 해제
+RetroAchievements 계정을 연결하면 친구가 최근 도전 과제를 볼 수 있습니다. 웹 API 키는 읽기에만 쓰이며 이 기기에만 남습니다.
+RetroAchievements 이름
+웹 API 키
+연결
+내 키는 어디에?
+{0}점
+RetroAchievements 계정을 연결했습니다
+RetroAchievements가 이 이름이나 키를 거부했습니다
+RetroAchievements가 응답하지 않습니다
+{0} 님이 {1} 달성 ({2})
+{0} 님이 도전 과제 {1}개 달성
+축하해!

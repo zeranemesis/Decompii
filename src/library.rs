@@ -122,6 +122,8 @@ pub struct Config {
     pub stats: BTreeMap<String, Stat>,
     #[serde(default)]
     pub pass: crate::pass::Pass,
+    #[serde(default)]
+    pub retro: crate::profile::Retro,
     /// Le bouton de manette choisi pour chaque action (voir `pad::ACTIONS`).
     pub pad: BTreeMap<String, String>,
 }
@@ -155,6 +157,7 @@ impl Default for Config {
             favourites: BTreeSet::new(),
             stats: BTreeMap::new(),
             pass: Default::default(),
+            retro: Default::default(),
             pad: BTreeMap::new(),
         }
     }

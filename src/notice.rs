@@ -1,5 +1,5 @@
 //! Notification Windows à laquelle on répond sans ouvrir Decompii.
-use crate::{Event, chat::{COMING, LATER, WAVE}, friends::{Caller, EndpointId, Why}, langue::t};
+use crate::{Event, chat::{BRAVO, COMING, LATER, WAVE}, friends::{Caller, EndpointId, Why}, langue::t};
 use std::{cell::RefCell, collections::VecDeque, path::Path, sync::Arc};
 use windows::{
     Data::Xml::Dom::XmlDocument,
@@ -29,6 +29,7 @@ fn xml(text: &str, why: Why, face: Option<&Path>) -> String {
     let field = format!(r#"<input id="mot" type="text" placeHolderContent="{}"/>{}"#, escape(tr!("Répondre")), button(tr!("Envoyer"), "dire", r#" hint-inputId="mot""#));
     let actions = match why {
         Why::Message => field + &say(t(WAVE)),
+        Why::Trophy => field + &say(t(BRAVO)),
         Why::Invite => field + &say(t(COMING)) + &say(t(LATER)),
         Why::Request => button(tr!("Accepter"), "oui", "") + &button(tr!("Refuser"), "non", ""),
     };
@@ -110,7 +111,7 @@ mod tests {
     #[test]
     fn windows_reads_our_notifications() {
         let nasty = "Tom <&\"'> : </text><action content=\"piège\"/> 👋";
-        for (why, actions) in [(Why::Message, 2), (Why::Invite, 3), (Why::Request, 2)] {
+        for (why, actions) in [(Why::Message, 2), (Why::Invite, 3), (Why::Request, 2), (Why::Trophy, 2)] {
             let doc = XmlDocument::new().unwrap();
             doc.LoadXml(&HSTRING::from(xml(nasty, why, Some(Path::new(r"C:\a & b\visage.png"))))).unwrap();
             assert_eq!(doc.GetElementsByTagName(&HSTRING::from("action")).unwrap().Length().unwrap(), actions);

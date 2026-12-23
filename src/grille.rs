@@ -135,6 +135,22 @@ impl App {
         self.save();
     }
 
+    /// À l'ouverture de Decompii, les tuiles de l'accueil surgissent l'une après l'autre ; `rank` : leur tour.
+    pub fn arrive(&mut self, ui: &mut Ui, r: Rect, rank: f32, draw: impl FnOnce(&mut Self, &mut Ui)) {
+        let t = ((self.arrival - rank.clamp(0.0, 14.0) * 0.055) / 0.42).clamp(0.0, 1.0);
+        if t >= 1.0 || self.tab != Tab::Home {
+            return draw(self, ui);
+        }
+        // Un peu trop grande, puis à sa taille : le petit rebond des menus de console.
+        let u = t - 1.0;
+        let size = 0.45 + 0.55 * (1.0 + 2.9 * u * u * u + 1.9 * u * u);
+        let shift = r.center().to_vec2() * (1.0 - size) + vec2(0.0, 30.0 * u * u);
+        ui.with_visual_transform(eframe::egui::emath::TSTransform::new(shift, size), |ui| {
+            ui.set_opacity((t * 2.5).min(1.0));
+            draw(self, ui);
+        });
+    }
+
     pub fn home_grid(&mut self, ui: &mut Ui, area: Rect, games: &[Game]) {
         let (slots, cells) = self.grid_slots(games);
         if slots != self.cfg.style.grid {
@@ -171,7 +187,7 @@ impl App {
                     break; // une seule rangée, et la place du bandeau : le reste attend un widget plus petit
                 }
                 let r = Rect::from_min_max(pos2(right - w, top), pos2(right, top + band));
-                self.widget_tile(ui, r, games, id);
+                self.arrive(ui, r, (r.left() - area.left()) / unit, |app, ui| app.widget_tile(ui, r, games, id));
                 if editing {
                     self.badges(ui, r, &format!("widget:{id}"), true);
                 }
@@ -254,9 +270,10 @@ impl App {
                 }
                 let held = self.grid_held.as_deref() == Some(key.as_str());
                 self.touched = None;
-                match cells.get(&key) {
-                    Some(Cell::Game(g)) if folder.is_none() => self.icon_tile(ui, r, &games[*g]),
-                    Some(Cell::Folder(n)) => self.folder_tile(ui, r, *n, games),
+                let rank = (r.left() - view.left()) / step + row as f32;
+                self.arrive(ui, r, rank, |app, ui| match cells.get(&key) {
+                    Some(Cell::Game(g)) if folder.is_none() => app.icon_tile(ui, r, &games[*g]),
+                    Some(Cell::Folder(n)) => app.folder_tile(ui, r, *n, games),
                     Some(cell) if folder.is_none() => {
                         let cell = match cell {
                             Cell::Console(e, c) => Cell::Console(e, *c),
@@ -265,15 +282,15 @@ impl App {
                             Cell::AddFolder => Cell::AddFolder,
                             _ => Cell::Customize,
                         };
-                        self.cell(ui, r, games, cell, &[]);
+                        app.cell(ui, r, games, cell, &[]);
                     }
                     _ => {
                         // Dans un dossier : ses jeux.
                         if let Some(game) = key.strip_prefix("jeu:").and_then(|k| games.iter().find(|g| g.key == k)) {
-                            self.icon_tile(ui, r, game);
+                            app.icon_tile(ui, r, game);
                         }
                     }
-                }
+                });
                 if held {
                     p.rect_stroke(r.expand(5.0), radius(side) + 4.0, Stroke::new(3.0, pal.second), StrokeKind::Outside);
                 }

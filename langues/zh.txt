@@ -400,8 +400,8 @@ Windows 拒绝复制：请重试，或手动抄写代码
 菜单音乐
 选择
 在线图片
-向 GameTDB 获取封面，向 Mii Studio（任天堂）获取 Mii 图像
-向 GameTDB、Steam 和 libretro (GitHub) 获取封面和光盘图，向 GameBanana 获取模组页面，向 Mii Studio（任天堂）获取 Mii 图像
+向 GameTDB/RetroAchievements 获取封面，向 Mii Studio（任天堂）获取 Mii 图像
+向 GameTDB、RetroAchievements、Steam 和 libretro (GitHub) 获取封面和光盘图，向 GameBanana 获取模组页面，向 Mii Studio（任天堂）获取 Mii 图像
 分享我的动态
 你接受的好友能看到你正在玩的游戏、游戏时间和 RetroAchievements。
 备用中继
@@ -764,7 +764,7 @@ GameCube 转接器正被其他程序使用。
 午夜
 银河
 黄金
-免费战斗通行证：游玩、完成每日和每周挑战，赢取 30 个奖励；好友能看到你的边框和称号；无需购买，永不过期
+免费战斗通行证：游玩、完成每日和每周挑战，赢取 30 个奖励；好友能看到你的名片和最近的成就；无需购买，永不过期
 称号
 模组共占用 {0}：占用最多的游戏排在最前
 最大 {0}
@@ -793,3 +793,26 @@ Game Boy、Color 和 Advance：打开游戏时将其代码翻译为原生代码�
 模组用于 Nintendo 3DS 和 GameCube 游戏。先安装它们的引擎，再添加游戏。
 还没有音乐
 音乐来自你的 Nintendo 3DS 和 GameCube 游戏：请添加它们的文件夹。
+资料
+我的资料
+我的名片
+一切都来自战斗通行证，好友能看到你的名片。
+最近的游戏
+最近的成就
+还没有共享的成就
+一年内没有成就
+无
+已关联 {0}
+取消关联
+关联你的 RetroAchievements 账号：好友将看到你最近的成就。网页 API 密钥只用于读取，并且只保存在此设备上。
+RetroAchievements 名称
+网页 API 密钥
+关联
+我的密钥在哪里？
+{0} 分
+已关联 RetroAchievements 账号
+RetroAchievements 拒绝了此名称或密钥
+RetroAchievements 没有响应
+{0} 解锁了 {1}（{2}）
+{0} 解锁了 {1} 个成就
+恭喜！

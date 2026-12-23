@@ -2,6 +2,7 @@
 use crate::{
     App,
     friends::{EndpointId, Friend, MAX_TEXT},
+    profile::Trophy,
     ui::{AMBER, CORAL, GREEN, Kind, gradient, text},
 };
 use chrono::{DateTime, Local};
@@ -10,9 +11,10 @@ use eframe::egui::{Align2, Color32, FontId, Id, Key, Rect, ScrollArea, Ui, UiBui
 pub const WAVE: &str = later!("Coucou ! 👋");
 /// Les réponses toutes faites à une invitation.
 pub const COMING: &str = later!("J'arrive !");
+pub const BRAVO: &str = later!("Bravo !");
 pub const LATER: &str = later!("Pas maintenant");
 
-fn when(at: i64) -> String {
+pub fn when(at: i64) -> String {
     let Some(at) = DateTime::from_timestamp(at, 0).map(|d| d.with_timezone(&Local)) else { return String::new() };
     let today = at.date_naive() == Local::now().date_naive();
     at.format(if today { "%H:%M" } else { "%d/%m  %H:%M" }).to_string()
@@ -109,6 +111,13 @@ impl App {
                 let start = ui.cursor().min;
                 let mut y = start.y + 6.0;
                 for (i, note) in notes.iter().enumerate() {
+                    if let Some(t) = &note.trophy {
+                        // Son succès, avec son image ; le jeu à la place de l'explication, que son profil donne.
+                        let r = Rect::from_min_size(pos2(start.x + 6.0, y), vec2((list.width() * 0.8).min(520.0), 62.0));
+                        self.trophy(ui, r, i, &Trophy { about: t.game.clone(), ..t.clone() });
+                        y = r.bottom() + 16.0;
+                        continue;
+                    }
                     let ink = if note.mine { Color32::from_rgb(28, 22, 46) } else { pal.text };
                     let words = ui.painter().layout(note.text.clone(), FontId::proportional(15.0), ink, list.width() * 0.66);
                     let size = words.size() + vec2(28.0, 18.0);

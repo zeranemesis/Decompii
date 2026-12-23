@@ -54,7 +54,7 @@ d'abord. Lancer un jeu arrête tout ; la suite reprend quand il se ferme. Rien n
 | Stockage | Place restante, place prise par jeu, et libération de ce qui se refabrique |
 | Moteurs | Installation et mises à jour depuis GitHub |
 | Pass | Pass de combat gratuit : XP en jouant et avec les succès, défis du jour et de la semaine, 30 récompenses (couleurs, cadres, titres, fonds animés) sans date limite |
-| Amis | Ajout par code, messages et coucou, réponse depuis la notification, Mii sur la jaquette du jeu en cours, temps de jeu et succès |
+| Amis | Ajout par code, messages et coucou, réponse depuis la notification, Mii sur la jaquette du jeu en cours ; profil de chacun : carte décorée avec le pass (cadre, titre, couleurs, fond animé), derniers jeux et derniers succès |
 | Réglages | En cinq rubriques : affichage et son, jeux et manette, sauvegardes, en ligne, système |
 
 Au lancement, le boîtier du jeu s'ouvre et son disque d'origine descend dans la fente (une carte 3DS s'enclenche).
@@ -210,6 +210,8 @@ python android/apk.py moteur.apk AndroidManifest.xml decompii.apk
 - **Game Boy et Master System** : Windows seulement ; un `.gb`, `.gbc`, `.gba` ou `.sms`, ou un `.zip` qui n'en contient qu'un. La jaquette vient du nom du fichier.
   Réglages et succès sont dans le menu du jeu (Échap). Les mods se choisissent dans le lanceur du moteur et ne se
   lancent que de là. Pas de juke-box.
+- **Succès montrés aux amis** : le détail vient de RetroAchievements. Dans Amis → Personnaliser, donne ton nom et ta clé d'API web
+  (page Settings du site) : elle ne sert qu'à lire, reste dans `config.json`, en clair, et n'est envoyée qu'à RetroAchievements.
 - **RetroAchievements** : annoncés par Decompii pour la GameCube seulement. Tu te connectes dans le menu du jeu (F1). dolnative n'annonce le décompte qu'au
   démarrage du jeu, donc un succès débloqué apparaît au lancement suivant.
 - **Juke-box** : les morceaux d'au moins 25 secondes. Ceux que la console joue note à note sont rejoués sans écho ni filtres,

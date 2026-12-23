@@ -113,6 +113,11 @@ pub fn scroll(ui: &mut Ui, area: Rect, salt: &str, content: impl FnOnce(&mut Ui,
 
 impl App {
     pub fn screen(&mut self, ui: &mut Ui, area: Rect) {
+        // Ni caché près de l'horloge, ni sous les nouveautés : l'arrivée des tuiles attend d'être vue.
+        if self.tab == Tab::Home && self.arrival < 2.0 && !self.hidden && !self.notes_open {
+            self.arrival += ui.input(|i| i.stable_dt.min(0.034));
+            ui.ctx().request_repaint();
+        }
         if self.on_rail() {
             return self.rail(ui, area);
         }
@@ -196,7 +201,7 @@ impl App {
     }
 
     /// Big Picture : tous les jeux sur une rangée, les derniers joués puis les favoris d'abord, et le choisi en grand.
-    fn rail(&mut self, ui: &Ui, area: Rect) {
+    fn rail(&mut self, ui: &mut Ui, area: Rect) {
         let games = self.games.clone();
         let id = |g: &Game| Id::unique(("jeu", &g.key));
         let focused = ui.memory(|m| m.focused());
@@ -222,23 +227,25 @@ impl App {
         for (i, (game, size)) in row.iter().zip(sizes).enumerate() {
             let rect = Rect::from_min_size(pos2(x, floor - size.y), size);
             x += size.x + 26.0;
-            let (r, clicked, focus) = self.tile(ui, rect, id(game), &self.called(game));
-            if clicked {
-                self.open_sheet(game);
-            }
-            if ui.is_rect_visible(r) {
-                let wall = self.artwork(ui.painter(), r, 16.0, game);
-                self.faces(ui.painter(), r, game);
-                if i == at {
-                    self.next_wall = Some(wall);
+            self.arrive(ui, rect, i as f32 - at as f32 + 1.0, |app, ui| {
+                let (r, clicked, focus) = app.tile(ui, rect, id(game), &app.called(game));
+                if clicked {
+                    app.open_sheet(game);
                 }
-            }
-            if focus {
-                self.ux.ring(ui, r, 16.0);
-                if ui.input(|i| i.key_pressed(Key::F)) {
-                    self.toggle_favourite(&game.key);
+                if ui.is_rect_visible(r) {
+                    let wall = app.artwork(ui.painter(), r, 16.0, game);
+                    app.faces(ui.painter(), r, game);
+                    if i == at {
+                        app.next_wall = Some(wall);
+                    }
                 }
-            }
+                if focus {
+                    app.ux.ring(ui, r, 16.0);
+                    if ui.input(|i| i.key_pressed(Key::F)) {
+                        app.toggle_favourite(&game.key);
+                    }
+                }
+            });
         }
 
         let (game, pal, p) = (row[at], self.ux.pal, ui.painter());
@@ -440,7 +447,8 @@ impl App {
                     rect = Rect::from_min_size(space.min + vec2(slide("x", rect.left() - space.left()), slide("y", rect.top() - space.top())), rect.size());
                 }
                 self.touched = None;
-                self.cell(ui, rect, games, cell, &parts);
+                let rank = (rect.left() - space.left() + rect.top() - space.top()) / 170.0;
+                self.arrive(ui, rect, rank, |app, ui| app.cell(ui, rect, games, cell, &parts));
                 if let (Some((group, key)), Some((id, clicked, focus))) = (spot, self.touched) {
                     if self.arranging.as_ref().is_some_and(|mode| mode.follow && mode.held.as_ref().is_some_and(|h| h.id == id)) {
                         self.ux.follow();
@@ -1010,10 +1018,17 @@ impl App {
         let mut friends = self.social.friends();
         let chat = self.chat.and_then(|id| friends.iter().find(|(f, _)| *f == id).cloned());
         // Ni le curseur ni Échap n'arrivent dans un champ de texte : il retiendrait LB, RB et Page suivante.
-        self.ux.first.get_or_insert(Id::unique(if chat.is_some() { "retour amis" } else { "en ligne" }));
+        self.ux.first.get_or_insert(Id::unique(if chat.is_some() { "retour amis" } else if self.profile.is_some() { "retour profil" } else { "en ligne" }));
         self.my_card(ui, left.shrink(24.0));
         if let Some((id, friend)) = chat {
             return self.chat_screen(ui, area.with_min_x(area.left() + 360.0), id, &friend);
+        }
+        if let Some(id) = self.profile {
+            let friend = friends.iter().find(|(f, _)| *f == id).map(|(_, f)| f.clone());
+            if friend.is_some() || id == self.social.id() {
+                return self.profile_screen(ui, area.with_min_x(area.left() + 360.0), id, friend.as_ref());
+            }
+            self.profile = None; // retiré entre-temps
         }
         let rank = |f: &Friend| match f.state {
             State::Incoming => 0,
@@ -1026,13 +1041,28 @@ impl App {
         let unread = self.social.unread();
         scroll(ui, area.with_min_x(area.left() + 360.0), "amis", |ui, space| {
             if friends.is_empty() {
-                let c = space.center() - vec2(0.0, 50.0);
+                let c = space.center();
                 ui::icon(ui.painter(), c, 34.0, ui::Icon::Smile, pal.muted);
                 text(ui.painter(), c + vec2(0.0, 66.0), Align2::CENTER_CENTER, tr!("Pas encore d'amis ici"), 20.0, true, pal.text, space.width());
                 let hint = tr!("Échangez vos codes, puis passez tous les deux en ligne.");
                 text(ui.painter(), c + vec2(0.0, 94.0), Align2::CENTER_CENTER, hint, 14.0, false, pal.muted, space.width());
             }
             let asking: Vec<EndpointId> = friends.iter().filter(|(_, f)| f.state == State::Incoming).map(|(id, _)| *id).collect();
+            // Sa propre carte d'abord, telle que les amis la voient.
+            let me = self.social.me();
+            let r = Rect::from_min_size(space.min, vec2(space.width(), 88.0));
+            let p = &ui.painter().clone();
+            crate::pass::card(p, r, 22.0, me.color, me.effect);
+            self.portrait(p, r.left_center() + vec2(44.0, 0.0), 29.0, self.social.id().as_bytes(), me.mii.as_deref(), false);
+            crate::pass::frame(p, r.left_center() + vec2(44.0, 0.0), 29.0, me.frame);
+            let name = text(p, r.left_center() + vec2(92.0, -11.0), Align2::LEFT_CENTER, &self.cfg.name, 18.0, true, Color32::WHITE, r.width() - 270.0);
+            let worn = crate::pass::title(me.title);
+            text(p, name.left_center() + vec2(0.0, 24.0), Align2::LEFT_CENTER, if worn.is_empty() { tr!("Mon profil") } else { worn }, 14.0, true, Color32::from_white_alpha(225), r.width() - 270.0);
+            let slot = Rect::from_min_size(pos2(r.right() - 164.0, r.center().y - 20.0), vec2(148.0, 40.0));
+            if self.ux.sign(ui, slot, Id::unique(("profil", &self.social.id())), &format!("{}  ·  {}", tr!("Mon profil"), tr!("Personnaliser")), tr!("Personnaliser"), Kind::Primary) {
+                self.open_profile(self.social.id());
+            }
+            let space = space.with_min_y(space.top() + 100.0);
             let top = if asking.len() > 2 { 54.0 } else { 0.0 };
             if top > 0.0 {
                 let label = tr!("Refuser les {0} demandes", asking.len());
@@ -1044,9 +1074,12 @@ impl App {
                 let r = Rect::from_min_size(space.min + vec2(0.0, top + i as f32 * 100.0), vec2(space.width(), 88.0));
                 let p = &ui.painter().clone();
                 gradient(p, r, 22.0, pal.plate);
-                self.portrait(p, r.left_center() + vec2(40.0, 0.0), 29.0, id.as_bytes(), friend.mii.as_deref(), !friend.online());
-                let name = text(p, r.left_center() + vec2(80.0, -24.0), Align2::LEFT_CENTER, &friend.name, 17.0, true, pal.text, 260.0);
                 let shared = friend.status().cloned().unwrap_or_default();
+                if friend.online() {
+                    crate::pass::card(p, Rect::from_min_size(r.min, vec2(80.0, r.height())), 22.0, shared.color, shared.effect);
+                }
+                self.portrait(p, r.left_center() + vec2(40.0, 0.0), 29.0, id.as_bytes(), friend.mii.as_deref(), !friend.online());
+                let name = text(p, r.left_center() + vec2(92.0, -24.0), Align2::LEFT_CENTER, &friend.name, 17.0, true, pal.text, 230.0);
                 crate::pass::frame(p, r.left_center() + vec2(40.0, 0.0), 29.0, shared.frame);
                 text(p, name.right_center() + vec2(12.0, 0.0), Align2::LEFT_CENTER, crate::pass::title(shared.title), 13.0, true, pal.ink(pal.accent), 200.0);
                 let now = shared.playing.as_ref().map(|title| {
@@ -1060,12 +1093,12 @@ impl App {
                     (State::Friend, None) if friend.online() => (tr!("En ligne").into(), GREEN),
                     (State::Friend, None) => (tr!("Hors ligne").into(), pal.muted),
                 };
-                p.circle_filled(r.left_center() + vec2(86.0, 1.0), 5.0, dot);
-                let room = r.width() - 98.0 - 140.0;
-                text(p, r.left_center() + vec2(98.0, 1.0), Align2::LEFT_CENTER, &status, 13.0, false, pal.text, if friend.state == State::Incoming { room - 122.0 } else { room });
+                p.circle_filled(r.left_center() + vec2(98.0, 1.0), 5.0, dot);
+                let room = r.width() - 110.0 - 140.0;
+                text(p, r.left_center() + vec2(110.0, 1.0), Align2::LEFT_CENTER, &status, 13.0, false, pal.text, if friend.state == State::Outgoing { room } else { room - 122.0 });
                 let recent: Vec<String> = shared.games.iter().filter(|g| Some(&g.title) != shared.playing.as_ref()).take(2).map(|g: &Played| format!("{} ({})", g.title, record(g.secs, g.done, g.total))).collect();
                 if !recent.is_empty() {
-                    text(p, r.left_center() + vec2(80.0, 24.0), Align2::LEFT_CENTER, &tr!("Récemment : {0}", recent.join(", ")), 12.5, false, pal.muted, room + 18.0);
+                    text(p, r.left_center() + vec2(92.0, 24.0), Align2::LEFT_CENTER, &tr!("Récemment : {0}", recent.join(", ")), 12.5, false, pal.muted, room - 104.0);
                 }
                 let slot = |n: f32| Rect::from_min_size(pos2(r.right() - 6.0 - n * 122.0, r.center().y - 20.0), vec2(112.0, 40.0));
                 if friend.state == State::Incoming {
@@ -1085,9 +1118,12 @@ impl App {
                     if self.ux.button(ui, slot(1.0), Id::unique(("discuter", id)), &label, kind) {
                         self.open_chat(*id);
                     }
+                    if self.ux.sign(ui, slot(2.0), Id::unique(("profil", id)), &format!("{}  ·  {}", friend.name, tr!("Profil")), tr!("Profil"), Kind::Plain) {
+                        self.open_profile(*id);
+                    }
                 }
             }
-            ui.allocate_space(vec2(1.0, top + friends.len() as f32 * 100.0 + 20.0));
+            ui.allocate_space(vec2(1.0, 100.0 + top + friends.len() as f32 * 100.0 + 20.0));
         });
     }
 
@@ -1429,7 +1465,7 @@ impl App {
                 }
             }
         }
-        let images = if cfg!(target_os = "android") { tr!("Demande à GameTDB les jaquettes, et à Mii Studio (Nintendo) le dessin des Mii") } else { tr!("Demande à GameTDB, Steam et libretro (GitHub) jaquettes et disques, à GameBanana la page des mods, à Mii Studio (Nintendo) le dessin des Mii") };
+        let images = if cfg!(target_os = "android") { tr!("Demande à GameTDB/RetroAchievements les jaquettes, et à Mii Studio (Nintendo) le dessin des Mii") } else { tr!("Demande à GameTDB, RetroAchievements, Steam et libretro (GitHub) jaquettes et disques, à GameBanana la page des mods, à Mii Studio (Nintendo) le dessin des Mii") };
         if self.option(ui, at, (tr!("Images en ligne"), images), "jaquettes", self.cfg.fetch_covers) {
             self.cfg.fetch_covers = !self.cfg.fetch_covers;
             self.covers.retain(|_, c| c.is_some());

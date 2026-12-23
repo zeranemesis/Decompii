@@ -33,6 +33,7 @@ mod notice;
 mod opening;
 mod pad;
 mod pass;
+mod profile;
 #[cfg(not(target_os = "android"))]
 mod padview;
 mod places;
@@ -175,6 +176,8 @@ enum Event {
     #[cfg(not(target_os = "android"))]
     Live(String, Option<banner::Banner>),
     Release(&'static str, Result<Release, String>),
+    /// Les succès RetroAchievements du joueur (voir `profile.rs`).
+    Trophies { user: String, key: String, linking: bool, found: Result<Vec<profile::Trophy>, String> },
     Downloaded(&'static str, f32),
     /// Où en est la mise à jour de Decompii lui-même.
     Updated(updating::State),
@@ -396,6 +399,10 @@ struct App {
     /// Ami dont la conversation est ouverte, et le message en cours d'écriture.
     chat: Option<EndpointId>,
     draft: String,
+    /// Le profil ouvert, le sien compris, et le compte RetroAchievements en cours de saisie : nom, clé.
+    profile: Option<EndpointId>,
+    retro_draft: [String; 2],
+    asked_trophies: Instant,
     mii: Option<mii::Mii>,
     atelier: Option<atelier::Atelier>,
     /// Sans icône près de l'horloge, fermer la fenêtre quitte pour de bon.
@@ -403,6 +410,8 @@ struct App {
     /// L'ami annoncé par la dernière notification Windows.
     caller: Option<EndpointId>,
     hidden: bool,
+    /// Depuis combien de secondes les tuiles de l'accueil arrivent (voir `grille::arrive`).
+    arrival: f32,
     /// Messages non lus annoncés par l'icône.
     told: u32,
     /// La question « quitter ? » est posée, et la réponse est oui.
@@ -556,6 +565,9 @@ impl App {
             friend_code: String::new(),
             chat: None,
             draft: String::new(),
+            profile: None,
+            retro_draft: Default::default(),
+            asked_trophies: Instant::now(),
             mii: mii::load(),
             atelier: None,
             tray: None,
@@ -563,6 +575,7 @@ impl App {
             quick: None,
             players: vec![],
             hidden: false,
+            arrival: 0.0,
             told: 0,
             leaving: false,
             dual: false,
@@ -823,14 +836,15 @@ impl App {
     }
 
     fn tell_friends(&self) {
-        let mut status = Status { mii: self.mii.as_ref().map(mii::Mii::look), frame: self.cfg.pass.frame, title: self.cfg.pass.title, ..Status::default() };
+        let mut status = Status { mii: self.mii.as_ref().map(mii::Mii::look), frame: self.cfg.pass.frame, title: self.cfg.pass.title, color: self.cfg.pass.color, effect: self.cfg.pass.effect, ..Status::default() };
         if self.cfg.share {
             status.playing = self.running.as_ref().filter(|r| r.progress.playing).map(|r| r.title.clone());
             let mut played: Vec<_> = self.games.iter().filter_map(|g| Some((g, self.cfg.stats.get(&g.key).filter(|s| s.last > 0)?))).collect();
             played.sort_by_key(|(_, s)| std::cmp::Reverse(s.last));
             status.games = played.into_iter().map(|(g, s)| Played { title: g.title.clone(), secs: s.secs, done: s.done, total: s.total }).collect();
         }
-        self.social.set_me(&self.cfg.name, status);
+        let trophies: &[profile::Trophy] = if self.cfg.share { &self.cfg.retro.trophies } else { &[] };
+        self.social.set_me(&self.cfg.name, status, trophies);
     }
 
     fn want_cover(&mut self, game: &Game) {
@@ -1266,7 +1280,7 @@ impl App {
                             tray.notify(&text, from, face.as_deref());
                             self.caller = Some(from.0);
                         }
-                        self.sound(sounds::Cue::Message);
+                        self.sound(if from.is_some_and(|(_, why)| why == friends::Why::Trophy) { sounds::Cue::Trophy } else { sounds::Cue::Message });
                     }
                     self.call(text, from);
                 }
@@ -1309,8 +1323,12 @@ impl App {
                         self.save();
                     }
                     library::keep_list(&self.dir, &games);
+                    if self.games.is_empty() && !games.is_empty() {
+                        self.arrival = 0.0; // les premiers jeux trouvés
+                    }
                     self.games = Arc::new(games);
                     self.tell_friends();
+                    self.refresh_trophies();
                     self.measure();
                     #[cfg(windows)]
                     self.plan_builds();
@@ -1366,6 +1384,7 @@ impl App {
                         self.toast(tr!("Mise à jour disponible : {0} {1}", id, rel.tag));
                     }
                 }
+                Event::Trophies { user, key, linking, found } => self.got_trophies(user, key, linking, found),
                 Event::Look => {
                     self.tried.clear();
                     for engine in ENGINES.iter().filter(|e| !cfg!(target_os = "android") && self.cfg.engines.contains_key(e.id)) {
@@ -1438,6 +1457,7 @@ impl App {
                     let Some(r) = self.running.take() else { continue };
                     self.note_build(&r);
                     self.pass_played(&r.key, played.as_secs());
+                    self.refresh_trophies();
                     self.cfg.stats.entry(r.key).or_default().secs += played.as_secs();
                     if let Some(e) = error.filter(|_| r.stopped.is_none()) {
                         self.toast(if r.engine == STEAM.id { format!("{} : {e}", r.title) } else { tr!("{0} s'est arrêté : {1}\nSon journal s'ouvre depuis sa fiche.", r.title, e) });
@@ -1491,6 +1511,7 @@ impl App {
         (self.tab, self.console, self.sheet, self.mods) = (tab, None, None, None);
         (self.confirm, self.chat, self.styling, self.placing, self.reading, self.mapping) = (None, None, false, false, false, false);
         self.home_editing = None;
+        self.profile = None;
         self.pad.testing = false;
         self.pad.waiting = None;
         if tab != Tab::Games {
@@ -1553,7 +1574,7 @@ impl App {
             } else {
                 self.ux.refocus = Some(Id::unique(("jeu", &page.game.key)));
             }
-        } else if self.close_home_edit() || self.close_folder() || self.close_quick() || std::mem::take(&mut self.pad.testing) || self.close_album() || self.close_chat() || self.close_style() || self.close_places() || self.close_news() || self.close_notes() {
+        } else if self.close_home_edit() || self.close_folder() || self.close_quick() || std::mem::take(&mut self.pad.testing) || self.close_album() || self.close_chat() || self.close_profile() || self.close_style() || self.close_places() || self.close_news() || self.close_notes() {
         } else if self.tab == Tab::Games && !self.search.is_empty() {
             self.search.clear();
         } else if let Some(console) = self.console.take() {
@@ -2121,7 +2142,7 @@ impl App {
             let p = egui::Painter::new(ctx.clone(), egui::LayerId::new(egui::Order::Tooltip, place), screen);
             // La place du visage.
             let inset = if from.is_some() { 82.0 } else { 38.0 };
-            let wide = 598.0 - inset;
+            let wide = 598.0 - inset - if from.is_some_and(|(_, why)| why == friends::Why::Trophy) { 60.0 } else { 0.0 };
             let enter = (at.map_or(0.0, |at| at.elapsed().as_secs_f32()) * 6.0).min(1.0);
             let lines = p.layout(text.clone(), egui::FontId::new(14.0, FontFamily::Name("bold".into())), Color32::WHITE, wide).size().y.min(76.0);
             let room = if from.is_some() { 48.0 } else { 0.0 };
@@ -2134,7 +2155,12 @@ impl App {
                 p.circle_filled(pill.left_center() + vec2(22.0, 0.0), 5.0, self.ux.pal.accent);
                 continue;
             };
-            let look = friends.iter().find(|(i, _)| *i == id).and_then(|(_, f)| f.mii.as_deref());
+            let friend = friends.iter().find(|(i, _)| *i == id).map(|(_, f)| f);
+            let look = friend.and_then(|f| f.mii.as_deref());
+            // Le plus récent, en image, à droite.
+            if let Some(t) = friend.filter(|_| why == friends::Why::Trophy).and_then(|f| f.trophies.first()) {
+                self.draw_badge(&p, Rect::from_center_size(pill.right_center() - vec2(44.0, 0.0), vec2(52.0, 52.0)), &t.badge);
+            }
             self.portrait(&p, pill.left_center() + vec2(43.0, 0.0), 27.0, id.as_bytes(), look, false);
             // Le premier bouton de l'annonce du haut porte le nom que cherche le raccourci.
             let fresh = !toasts.iter().rev().take(i).any(|n| n.from.is_some());
@@ -2158,6 +2184,7 @@ impl App {
                 let choices = match why {
                     friends::Why::Message => vec![(tr!("Répondre"), Quick::Write), (tr!("Coucou"), Quick::Say(t(chat::WAVE).into()))],
                     friends::Why::Invite => vec![(t(chat::COMING), Quick::Say(t(chat::COMING).into())), (t(chat::LATER), Quick::Say(t(chat::LATER).into())), (tr!("Répondre"), Quick::Write)],
+                    friends::Why::Trophy => vec![(t(chat::BRAVO), Quick::Say(t(chat::BRAVO).into())), (tr!("Répondre"), Quick::Write)],
                     friends::Why::Request => vec![(tr!("Accepter"), Quick::Judge(true)), (tr!("Refuser"), Quick::Judge(false))],
                 };
                 for (n, (label, quick)) in choices.into_iter().enumerate() {
@@ -2197,6 +2224,11 @@ impl eframe::App for App {
     fn logic(&mut self, ctx: &Context, _: &mut eframe::Frame) {
         self.receive();
         self.keep_playing();
+        // Pendant une partie aussi : les amis l'apprennent sans attendre la fin.
+        if self.running.is_some() && self.asked_trophies.elapsed() > Duration::from_secs(180) {
+            self.asked_trophies = Instant::now();
+            self.refresh_trophies();
+        }
         self.warm_focused();
         #[cfg(not(target_os = "android"))]
         self.update_engines();

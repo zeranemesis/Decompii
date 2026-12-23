@@ -22,6 +22,8 @@ pub enum Cue {
     Back,
     Tab,
     Message,
+    /// Un ami gagne un succès.
+    Trophy,
     /// Deco : une syllabe de sa voix (0 à 6, du grave à l'aigu), une bulle qui s'ouvre, un pas, un atterrissage.
     Voice(u8),
     Pop,
@@ -165,6 +167,8 @@ fn render(cue: Cue) -> Vec<f32> {
             clack(&mut out, 0.0, 0.6, 0.12);
         }
         Cue::Message => [(0.0, 784.0), (0.1, 988.0), (0.2, 1319.0)].iter().for_each(|&(t, f)| note(&mut out, t, f, 0.14, 0.13)),
+        // Une montée qui se pose sur un accord : une petite fanfare.
+        Cue::Trophy => [(0.0, 659.0, 0.09), (0.09, 784.0, 0.09), (0.18, 1047.0, 0.1), (0.32, 1319.0, 0.24), (0.32, 1047.0, 0.24), (0.32, 1568.0, 0.24)].iter().for_each(|&(t, f, fade)| note(&mut out, t, f, fade, 0.12)),
         Cue::Case { card } => {
             // Le fermoir cède, le volet tourne et se pose à plat.
             clack(&mut out, OPEN.0, 1.0, 0.30);
@@ -200,7 +204,7 @@ mod tests {
 
     #[test]
     fn every_sound_is_heard_without_clipping() {
-        for cue in [Cue::Move, Cue::Press, Cue::Back, Cue::Tab, Cue::Message, Cue::Voice(0), Cue::Voice(6), Cue::Pop, Cue::Step, Cue::Land, Cue::Case { card: true }, Cue::Case { card: false }] {
+        for cue in [Cue::Move, Cue::Press, Cue::Back, Cue::Tab, Cue::Message, Cue::Trophy, Cue::Voice(0), Cue::Voice(6), Cue::Pop, Cue::Step, Cue::Land, Cue::Case { card: true }, Cue::Case { card: false }] {
             let sound = render(cue.clone());
             let top = loudest(&sound);
             assert!(sound.iter().all(|v| v.is_finite()) && top > 0.04 && top < 0.9, "{cue:?} : {top}");

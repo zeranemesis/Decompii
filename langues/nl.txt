@@ -400,8 +400,8 @@ Je nummers: {0}, willekeurig. Voeg er meer toe bij Muziek.
 Menumuziek
 Kiezen
 Online afbeeldingen
-Vraagt GameTDB om hoezen en Mii Studio (Nintendo) om de Mii-tekeningen
-Vraagt GameTDB, Steam en libretro (GitHub) om hoezen en schijven, GameBanana om de modpagina, Mii Studio (Nintendo) om de Mii-tekeningen
+Vraagt GameTDB/RetroAchievements om hoezen en Mii Studio (Nintendo) om de Mii-tekeningen
+Vraagt GameTDB, RetroAchievements, Steam en libretro (GitHub) om hoezen en schijven, GameBanana om de modpagina, Mii Studio (Nintendo) om de Mii-tekeningen
 Mijn activiteit delen
 Geaccepteerde vrienden zien je huidige spel, je speeltijden en je RetroAchievements.
 Reserverelais
@@ -764,7 +764,7 @@ Neon
 Middernacht
 Sterrenstelsel
 Goud
-Gratis battlepass: speel, haal de dag- en weekuitdagingen en verdien 30 beloningen; vrienden zien je lijst en titel; niets te koop, niets verloopt
+Gratis battlepass: speel, haal de dag- en weekuitdagingen en verdien 30 beloningen; vrienden zien je kaart en laatste prestaties; niets te koop, niets verloopt
 Spelerstitel
 Je mods nemen {0} in: spellen met de meeste staan vooraan
 tot {0}
@@ -793,3 +793,26 @@ Saves
 Mods zijn er voor Nintendo 3DS- en GameCube-games. Installeer hun engine en voeg dan je games toe.
 Nog geen muziek
 De muziek komt uit je Nintendo 3DS- en GameCube-games: voeg hun map toe.
+Profiel
+Mijn profiel
+Mijn kaart
+Alles verdien je in de battlepass, en je vrienden zien je kaart.
+Laatste games
+Laatste prestaties
+Nog geen gedeelde prestaties
+Geen prestaties in het afgelopen jaar
+Geen
+Gekoppeld aan {0}
+Ontkoppelen
+Koppel je RetroAchievements-account: je vrienden zien je laatste prestaties. Je web-API-sleutel dient alleen om te lezen en blijft op dit apparaat.
+RetroAchievements-naam
+Web-API-sleutel
+Koppelen
+Waar is mijn sleutel?
+{0} ptn
+RetroAchievements-account gekoppeld
+RetroAchievements weigert deze naam of sleutel
+RetroAchievements reageert niet
+{0} heeft {1} ontgrendeld ({2})
+{0} heeft {1} prestaties ontgrendeld
+Goed gedaan!

@@ -400,8 +400,8 @@ Deine Lieder: {0}, zufällig. Mehr davon unter Musik.
 Menümusik
 Auswählen
 Online-Bilder
-Fragt GameTDB nach Covern und Mii Studio (Nintendo) nach den Mii-Bildern
-Fragt GameTDB, Steam und libretro (GitHub) nach Covern und Discs, GameBanana nach der Mod-Seite, Mii Studio (Nintendo) nach den Mii-Bildern
+Fragt GameTDB/RetroAchievements nach Covern und Mii Studio (Nintendo) nach den Mii-Bildern
+Fragt GameTDB, RetroAchievements, Steam und libretro (GitHub) nach Covern und Discs, GameBanana nach der Mod-Seite, Mii Studio (Nintendo) nach den Mii-Bildern
 Meine Aktivität teilen
 Angenommene Freunde sehen dein laufendes Spiel, deine Spielzeiten und deine RetroAchievements.
 Ersatz-Relais
@@ -764,7 +764,7 @@ Neon
 Mitternacht
 Galaxie
 Gold
-Kostenloser Battle Pass: spielen, Tages- und Wochenaufgaben schaffen, 30 Belohnungen verdienen; Freunde sehen Rahmen und Titel; nichts zu kaufen, nichts läuft ab
+Kostenloser Battle Pass: spielen, Tages- und Wochenaufgaben schaffen, 30 Belohnungen verdienen; Freunde sehen deine Karte und letzten Erfolge; nichts zu kaufen, nichts läuft ab
 Spielertitel
 Deine Mods belegen {0}: Spiele mit den meisten stehen vorn
 bis zu {0}
@@ -793,3 +793,26 @@ Spielstände
 Mods gibt es für Nintendo-3DS- und GameCube-Spiele. Installiere ihre Engine und füge dann deine Spiele hinzu.
 Noch keine Musik
 Die Musik kommt aus deinen Nintendo-3DS- und GameCube-Spielen: Füge ihren Ordner hinzu.
+Profil
+Mein Profil
+Meine Karte
+Alles gibt es im Battle Pass, und deine Freunde sehen deine Karte.
+Letzte Spiele
+Letzte Erfolge
+Noch keine geteilten Erfolge
+Seit einem Jahr kein Erfolg
+Keine
+Verknüpft mit {0}
+Trennen
+Verknüpfe dein RetroAchievements-Konto: Deine Freunde sehen deine letzten Erfolge. Dein Web-API-Schlüssel dient nur zum Lesen und bleibt auf diesem Gerät.
+RetroAchievements-Name
+Web-API-Schlüssel
+Verknüpfen
+Wo ist mein Schlüssel?
+{0} Pkt.
+RetroAchievements-Konto verknüpft
+RetroAchievements lehnt Name oder Schlüssel ab
+RetroAchievements antwortet nicht
+{0} hat {1} freigeschaltet ({2})
+{0} hat {1} Erfolge freigeschaltet
+Glückwunsch!
