@@ -177,7 +177,7 @@ impl App {
                 }
             }
         }
-        if !cfg!(target_os = "android") && installed.is_some() && !engine.is_n64() && button(self, "mods", tr!("Mods"), Kind::Plain) {
+        if !cfg!(target_os = "android") && installed.is_some() && !engine.is_program() && button(self, "mods", tr!("Mods"), Kind::Plain) {
             return self.open_mods(game);
         }
         let liked = self.cfg.favourites.contains(&game.key);

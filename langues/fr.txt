@@ -316,7 +316,7 @@ Monter
 Rechercher un jeu
 Aucun jeu ne correspond
 Tes jeux 3DS recompilés pour cette console, sans émulateur.
-Tes jeux 3DS, GameCube et Nintendo 64 recompilés pour ton PC, sans émulateur. Choisis le dossier où ils sont déjà : rien n'est copié ni déplacé.
+Tes jeux 3DS, GameCube, Nintendo 64 et Master System recompilés pour ton PC, sans émulateur. Choisis le dossier où ils sont déjà : rien n'est copié ni déplacé.
 Ajouter des jeux
 Voir mes jeux
 Choisir mon dossier
@@ -416,7 +416,7 @@ Mes jeux et le moteur
 Ajouter des jeux, régler l'image, la langue et les codes : le menu des jeux 3DS
 Dossier par défaut
 Mes dossiers de jeux
-Tes copies : .3ds et .cci déchiffrés, disques GameCube .iso, .rvz, .zip, cartouches Nintendo 64 .z64, .n64, .v64…
+Tes copies : .3ds et .cci déchiffrés, disques GameCube .iso, .rvz, .zip, cartouches Nintendo 64 .z64, .n64, .v64, Master System .sms…
 Ajouter
 Dossiers du disque
 Facultatif : mettre ailleurs jeux compilés, disques convertis, mods ou copies de jeux
@@ -550,7 +550,7 @@ Aucune partie pour l'instant
 sur {0}  ·  RetroAchievements
 Salut ! Moi, c'est Deco. Bienvenue dans Decompii ! Je te fais visiter ?
 Ici, tes jeux 3DS ne sont pas émulés : ils sont recompilés pour tourner directement sur cette console. Plus fluides, et plus économes en batterie !
-Ici, tes jeux 3DS, GameCube et Nintendo 64 ne sont pas émulés : ils sont recompilés pour tourner directement sur ton PC. Les moteurs qui font ça s'installent ici, une seule fois.
+Ici, tes jeux 3DS, GameCube, Nintendo 64 et Master System ne sont pas émulés : ils sont recompilés pour tourner directement sur ton PC. Les moteurs qui font ça s'installent ici, une seule fois.
 Dans Jeux, toute ta collection t'attend, avec ses jaquettes et ses bannières animées. Range-la comme tu veux !
 Dans Musique, écoute les morceaux de tes jeux, et choisis ceux qui accompagnent les menus.
 Dans Amis, échange ton code avec tes amis pour vous voir en ligne, vous écrire et vous inviter à jouer.
@@ -704,9 +704,10 @@ Thème envoyé à {0}
 Ce thème
 Nom du thème
 À {0}
-Nintendo 64 : les cartouches .z64, .n64 et .v64 rejoignent la bibliothèque avec ultranative ; leurs jaquettes et leurs sauvegardes suivent
+Nintendo 64 et Master System : tes cartouches rejoignent la bibliothèque avec ultranative et segamark3native ; leurs jaquettes et leurs sauvegardes suivent
 Sur PC, tes jeux se compilent d'avance dès qu'ils sont trouvés, un à la fois ; tout s'arrête quand tu lances un jeu et reprend ensuite
 Traduit le code MIPS du jeu en code natif à chaque lancement, en quelques secondes.
+Traduit le code Z80 du jeu en code natif au moment où il s'ouvre.
 En pause : le PC est sur batterie.
 En pause : il reste moins de 10 Go sur le disque.
 Chaque jeu attend son premier lancement pour être compilé.

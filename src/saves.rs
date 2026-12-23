@@ -24,6 +24,10 @@ fn roots() -> Vec<(&'static str, PathBuf, fn(&Path) -> bool)> {
     if let Some(n64) = crate::engines::ENGINES.iter().find(|e| e.is_n64()) {
         found.push(("ultranative", n64.home().join("jeux"), |rel| rel.extension().is_some_and(|e| ["eep", "sra", "fla", "mpk"].iter().any(|x| e == *x))));
     }
+    // segamark3native : sauvegardes\<jeu>.sms.sav, et ses états .etat.
+    if let Some(sms) = crate::engines::ENGINES.iter().find(|e| e.is_sms()) {
+        found.push(("segamark3native", sms.home().join("sauvegardes"), |rel| rel.extension().is_some_and(|e| e == "sav" || e == "etat")));
+    }
     found
 }
 

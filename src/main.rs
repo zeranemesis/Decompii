@@ -1099,14 +1099,15 @@ impl App {
         let started = engines::launch_command(&self.cfg, game, &self.dir).and_then(|mut cmd| {
             let out = std::fs::create_dir_all(&logs).and_then(|()| File::create(&log)).map_err(|e| tr!("Journal impossible à créer : {0}", e))?;
             let err = out.try_clone().map_err(|e| e.to_string())?;
-            let missing = |e: std::io::Error| if game.engine.is_n64() { e.to_string() } else { tr!("Python 3 est introuvable : il fait tourner les outils du moteur").into() };
+            let missing = |e: std::io::Error| if game.engine.is_program() { e.to_string() } else { tr!("Python 3 est introuvable : il fait tourner les outils du moteur").into() };
             cmd.stdin(Stdio::null()).stdout(out).stderr(err).spawn().map_err(missing)
         });
         let child = match started {
             Ok(child) => child,
             Err(e) => return self.toast(e),
         };
-        let progress = Progress { label: tr!("Démarrage").into(), ..Progress::default() };
+        // segamark3native n'écrit rien : la partie commence avec lui.
+        let progress = Progress { label: tr!("Démarrage").into(), playing: game.engine.is_sms(), ..Progress::default() };
         self.running = Some(Running { key: game.key.clone(), title: game.title.clone(), engine: game.engine.id, pid: child.id(), progress: progress.clone(), stopped: None, since: Instant::now(), _wanted: Arc::default() });
         self.cfg.stats.entry(game.key.clone()).or_default().last = chrono::Utc::now().timestamp();
         self.save();

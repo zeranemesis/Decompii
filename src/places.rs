@@ -164,7 +164,7 @@ fn whereabouts(folder: &str) -> Option<PathBuf> {
     ENGINES.iter().find_map(|e| fs::read_link(e.home().join(folder)).ok()?.ancestors().nth(2).map(Path::to_path_buf))
 }
 
-/// Déplace ce dossier pour les moteurs qui en ont un ; ultranative ne garde rien de gros. `chosen` : le dossier choisi, qui en reçoit un par moteur.
+/// Déplace ce dossier pour les moteurs qui en ont un ; ultranative et segamark3native ne gardent rien de gros. `chosen` : le dossier choisi, qui en reçoit un par moteur.
 fn relocate_all(folder: &str, chosen: Option<&Path>, tell: impl Fn(f32)) -> Result<(), String> {
     let home = |e: &Engine| e.home().join(folder);
     let disk = |p: &Path| p.components().next().map(|c| c.as_os_str().to_ascii_uppercase());
@@ -175,7 +175,7 @@ fn relocate_all(folder: &str, chosen: Option<&Path>, tell: impl Fn(f32)) -> Resu
     }
     let far = |e: &Engine| disk(&real(e)) != disk(&dest(e).unwrap_or_else(|| home(e)));
     let total: u64 = ENGINES.iter().filter(|e| far(e)).map(|e| storage::weigh(&real(e))).sum();
-    let engines = || ENGINES.iter().filter(|e| !e.is_n64() && (folder != "discs" || e.id == "dolnative"));
+    let engines = || ENGINES.iter().filter(|e| !e.is_program() && (folder != "discs" || e.id == "dolnative"));
     let goal = chosen.map_or_else(|| ENGINES[0].home(), Path::to_path_buf);
     if let Some(room) = storage::disks([goal.as_path()].into_iter()).first().filter(|d| total > 0 && d.free < total + (1 << 30)) {
         return Err(tr!("Pas assez de place sur {0} : il faut {1} et il reste {2}", room.name, storage::size(total), storage::size(room.free)));

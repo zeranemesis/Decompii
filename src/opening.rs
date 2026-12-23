@@ -1,6 +1,7 @@
 //! Au lancement d'un jeu : son boîtier s'ouvre, le disque en sort et descend dans la fente ; une carte 3DS s'y enclenche.
 use crate::{
     App,
+    engines::Engine,
     library::Game,
     sounds::Cue,
     ui::{self, text},
@@ -176,7 +177,8 @@ fn disc(p: &Painter, c: Pos2, r: f32, spin: f32, scan: Option<TextureId>) {
     }
 }
 
-fn cartridge(p: &Painter, c: Pos2, r: f32, face: Option<(TextureId, Vec2)>, color: Color32, n64: bool) {
+fn cartridge(p: &Painter, c: Pos2, r: f32, face: Option<(TextureId, Vec2)>, color: Color32, engine: &Engine) {
+    let n64 = engine.is_n64();
     let body = Rect::from_center_size(c, vec2(r * 1.5, r * if n64 { 1.1 } else { 1.62 }));
     if n64 {
         // Grise, le dos arrondi, l'étiquette au milieu.
@@ -194,9 +196,13 @@ fn cartridge(p: &Painter, c: Pos2, r: f32, face: Option<(TextureId, Vec2)>, colo
         }
         return;
     }
+    // Noire et sans ergot pour la Master System.
+    let (shell, line) = if engine.is_sms() { (44, 74) } else { (226, 196) };
     p.rect_filled(body.translate(vec2(0.0, r * 0.06)).expand(2.0), r * 0.14, Color32::from_black_alpha(90));
-    p.rect_filled(body, r * 0.12, Color32::from_gray(226));
-    p.rect_filled(Rect::from_min_size(body.right_top() + vec2(-r * 0.15, r * 0.1), vec2(r * 0.24, r * 0.3)), r * 0.05, Color32::from_gray(226)); // l'ergot
+    p.rect_filled(body, r * 0.12, Color32::from_gray(shell));
+    if !engine.is_sms() {
+        p.rect_filled(Rect::from_min_size(body.right_top() + vec2(-r * 0.15, r * 0.1), vec2(r * 0.24, r * 0.3)), r * 0.05, Color32::from_gray(shell)); // l'ergot
+    }
     let label = Rect::from_min_max(body.min + vec2(r * 0.12, r * 0.34), body.max - vec2(r * 0.12, r * 0.14));
     match face {
         Some((tex, size)) => {
@@ -205,7 +211,7 @@ fn cartridge(p: &Painter, c: Pos2, r: f32, face: Option<(TextureId, Vec2)>, colo
         }
         None => drop(p.rect_filled(label, r * 0.06, color)),
     }
-    p.rect_filled(Rect::from_center_size(pos2(c.x, body.top() + r * 0.17), vec2(r * 0.9, r * 0.07)), r * 0.03, Color32::from_gray(196));
+    p.rect_filled(Rect::from_center_size(pos2(c.x, body.top() + r * 0.17), vec2(r * 0.9, r * 0.07)), r * 0.03, Color32::from_gray(line));
 }
 
 impl App {
@@ -248,7 +254,7 @@ impl App {
         self.ux.shadow(&p, shut, 10.0, 26);
         // Aux proportions d'origine : disque de 80 mm dans un boîtier de 135, carte de 35 dans un boîtier haut de 125.
         let card = game.engine.id != "dolnative";
-        let seat = if n64 { height * 0.18 } else if card { height * 35.0 / 125.0 / 1.5 } else { shut.width() * 80.0 / 135.0 / 2.0 };
+        let seat = if n64 { height * 0.18 } else if game.engine.is_sms() { height * 0.27 } else if card { height * 35.0 / 125.0 / 1.5 } else { shut.width() * 80.0 / 135.0 / 2.0 };
         let home = if n64 { shut.center() } else { tray(&p, shut, seat, card) };
         // La tranche, visible une fois ouvert.
         let spine = shut.width() * 0.07 * open;
@@ -276,7 +282,7 @@ impl App {
         let size = seat * (1.0 + 0.06 * lift);
         let above = p.with_clip_rect(screen.with_max_y(slot.center().y));
         if card {
-            cartridge(&above, at, size, face, color, n64);
+            cartridge(&above, at, size, face, color, game.engine);
         } else {
             let scan = self.covers.get(&format!("disque:{}", game.key)).and_then(Option::as_ref);
             disc(&above, at, size, 6.0 * step(t, 0.95, 1.9), scan.map(|c| c.tex.id()));

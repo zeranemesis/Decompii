@@ -23,7 +23,10 @@ pub fn urls(game: &Game) -> Vec<String> {
         return vec![game.cover.clone()];
     }
     if game.engine.is_n64() {
-        return n64_url(&game.cover).into_iter().collect();
+        return libretro("Nintendo_-_Nintendo_64", &game.cover).into_iter().collect();
+    }
+    if game.engine.is_sms() {
+        return libretro("Sega_-_Master_System_-_Mark_III", &game.cover).into_iter().collect();
     }
     if game.engine.id != "ctrnative" {
         return addresses(game, "wii/coverfullHQ", "png");
@@ -37,9 +40,9 @@ pub fn urls(game: &Game) -> Vec<String> {
     all
 }
 
-/// Les boîtes Nintendo 64 viennent de libretro, rangées par nom ; GameTDB n'a pas cette console.
-fn n64_url(name: &str) -> Option<String> {
-    let mut url = reqwest::Url::parse("https://raw.githubusercontent.com/libretro-thumbnails/Nintendo_-_Nintendo_64/master/Named_Boxarts/").ok()?;
+/// Les boîtes Nintendo 64 et Master System viennent de libretro, rangées par nom ; GameTDB n'a pas ces consoles.
+fn libretro(console: &str, name: &str) -> Option<String> {
+    let mut url = reqwest::Url::parse(&format!("https://raw.githubusercontent.com/libretro-thumbnails/{console}/master/Named_Boxarts/")).ok()?;
     url.path_segments_mut().ok()?.pop_if_empty().push(&format!("{name}.png"));
     (!name.is_empty()).then(|| url.into())
 }

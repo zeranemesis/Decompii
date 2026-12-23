@@ -486,7 +486,7 @@ impl App {
                 let body = if cfg!(target_os = "android") {
                     tr!("Tes jeux 3DS recompilés pour cette console, sans émulateur.")
                 } else {
-                    tr!("Tes jeux 3DS, GameCube et Nintendo 64 recompilés pour ton PC, sans émulateur. Choisis le dossier où ils sont déjà : rien n'est copié ni déplacé.")
+                    tr!("Tes jeux 3DS, GameCube, Nintendo 64 et Master System recompilés pour ton PC, sans émulateur. Choisis le dossier où ils sont déjà : rien n'est copié ni déplacé.")
                 };
                 let at = Rect::from_min_size(rect.left_bottom() + vec2(4.0, -42.0), vec2(230.0, 40.0));
                 // Plus petit si la traduction est longue : le texte s'arrête au-dessus du bouton.
@@ -899,16 +899,16 @@ impl App {
         let pal = self.ux.pal;
         let p = ui.painter().clone();
         gradient(&p, r, 26.0, pal.plate);
-        let badge = Rect::from_min_size(r.min + vec2(24.0, 24.0), Vec2::splat(88.0));
+        let badge = Rect::from_min_size(r.min + vec2(24.0, 24.0), Vec2::splat(56.0));
         let color = rgb(engine.color);
-        gradient(&p, badge, 22.0, [color.lerp_to_gamma(Color32::WHITE, 0.22), color.lerp_to_gamma(Color32::BLACK, 0.16)]);
-        self.logo(&p, badge.shrink(14.0), engine);
-        let (x, width) = (badge.right() + 18.0, r.right() - badge.right() - 42.0);
-        let name = text(&p, pos2(x, badge.top() + 2.0), Align2::LEFT_TOP, engine.console, 25.0, true, pal.text, width);
-        let console = name;
-        paragraph(&p, console.left_bottom() + vec2(0.0, 4.0), t(engine.about), 13.0, false, pal.muted, width, 3);
-
+        gradient(&p, badge, 16.0, [color.lerp_to_gamma(Color32::WHITE, 0.22), color.lerp_to_gamma(Color32::BLACK, 0.16)]);
+        self.logo(&p, badge.shrink(9.0), engine);
         let (left, width) = (r.left() + 24.0, r.width() - 48.0);
+        text(&p, badge.right_center() + vec2(14.0, 0.0), Align2::LEFT_CENTER, engine.console, 25.0, true, pal.text, r.right() - badge.right() - 32.0);
+        // Sous le logo, sur toute la largeur : la place d'un quatrième moteur.
+        paragraph(&p, badge.left_bottom() + vec2(0.0, 12.0), t(engine.about), 13.0, false, pal.muted, width, 3);
+        let below = badge.bottom() + 68.0;
+
         let installed = self.cfg.engines.get(engine.id).cloned();
         let release = self.releases.get(engine.id).cloned().flatten();
         let update = self.update_of(engine).is_some();
@@ -928,9 +928,9 @@ impl App {
         if let Some(missing) = self.missing.get(engine.id).filter(|m| !m.is_empty()) {
             note += &tr!(" Il manque sur ce PC : {0}.", missing.join(", "));
         }
-        let title = text(&p, pos2(left, badge.bottom() + 24.0), Align2::LEFT_TOP, &version, 19.0, true, if update { AMBER } else { pal.text }, width);
+        let title = text(&p, pos2(left, below + 10.0), Align2::LEFT_TOP, &version, 19.0, true, if update { AMBER } else { pal.text }, width);
         let at = title.left_bottom() + vec2(0.0, 8.0);
-        let mut flow = Flow { at: pos2(left, badge.bottom() + 158.0), left, width };
+        let mut flow = Flow { at: pos2(left, below + 134.0), left, width };
         let id = |what: &str| Id::unique(("moteur", engine.id, what));
         if let Some(&share) = self.installs.get(engine.id) {
             let label = if share > 0.0 && share < 1.0 { tr!("Téléchargement  {0} %", format!("{:.0}", share * 100.0)) } else { tr!("Installation…").into() };
@@ -1395,7 +1395,7 @@ impl App {
                 self.switch(Tab::Settings);
                 self.mapping = true;
             }
-            let slot = row(ui, tr!("Mes dossiers de jeux"), tr!("Tes copies : .3ds et .cci déchiffrés, disques GameCube .iso, .rvz, .zip, cartouches Nintendo 64 .z64, .n64, .v64…"));
+            let slot = row(ui, tr!("Mes dossiers de jeux"), tr!("Tes copies : .3ds et .cci déchiffrés, disques GameCube .iso, .rvz, .zip, cartouches Nintendo 64 .z64, .n64, .v64, Master System .sms…"));
             if self.ux.button(ui, slot, Id::unique("ajout dossier"), tr!("Ajouter"), Kind::Primary) {
                 self.pick(Pick::Games);
             }

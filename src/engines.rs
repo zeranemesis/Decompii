@@ -122,6 +122,25 @@ pub static ENGINES: &[Engine] = &[
             ("rumble", "N64_RUMBLE", "0"),
         ],
     },
+    // segamark3native non plus.
+    #[cfg(windows)]
+    Engine {
+        id: "segamark3native",
+        console: "Master System",
+        short: "SMS",
+        logo: include_bytes!("../assets/consoles/sms.png"),
+        color: [24, 112, 190],
+        box_ratio: 0.71,
+        about: later!("Traduit le code Z80 du jeu en code natif au moment où il s'ouvre."),
+        repo: "zeranemesis/segamark3native",
+        exts: &["sms"], // et dans un .zip, voir `library::identify`
+        script: "segamark3native.exe",
+        dirs_key: "dossier",
+        product: "",
+        from_source: false,
+        tools: &[],
+        vars: &[],
+    },
 ];
 
 /// Les jeux Steam n'ont pas de moteur : hors de `ENGINES`, rien ne s'installe ni ne se compile pour eux.
@@ -174,9 +193,17 @@ impl Engine {
         self.id == STEAM.id
     }
 
-    /// Un programme et non des scripts Python : rien à préparer avant de jouer.
     pub fn is_n64(&self) -> bool {
         self.id == "ultranative"
+    }
+
+    pub fn is_sms(&self) -> bool {
+        self.id == "segamark3native"
+    }
+
+    /// Un programme et non des scripts Python : rien à préparer avant de jouer.
+    pub fn is_program(&self) -> bool {
+        self.is_n64() || self.is_sms()
     }
 
     /// Là où le moteur range jeux compilés, sauvegardes et mods.
@@ -184,7 +211,7 @@ impl Engine {
         #[cfg(target_os = "android")]
         return crate::android::home();
         #[cfg(not(target_os = "android"))]
-        std::env::var_os("LOCALAPPDATA").map_or_else(|| PathBuf::from("."), PathBuf::from).join(if self.is_n64() { "n64native" } else { self.id })
+        std::env::var_os(if self.is_sms() { "APPDATA" } else { "LOCALAPPDATA" }).map_or_else(|| PathBuf::from("."), PathBuf::from).join(if self.is_n64() { "n64native" } else { self.id })
     }
 
     fn settings(&self) -> serde_json::Map<String, serde_json::Value> {
@@ -192,8 +219,8 @@ impl Engine {
     }
 
     pub fn known_dirs(&self) -> Vec<PathBuf> {
-        if self.is_n64() {
-            let kept = pairs(&self.home().join("menu.txt")).remove(self.dirs_key).unwrap_or_default();
+        if self.is_program() {
+            let kept = pairs(&self.home().join(if self.is_sms() { "reglages.txt" } else { "menu.txt" })).remove(self.dirs_key).unwrap_or_default();
             return kept.split(';').map(str::trim).filter(|d| !d.is_empty()).map(PathBuf::from).collect();
         }
         let listed = self.settings().get(self.dirs_key).and_then(|v| v.as_str()).unwrap_or_default().to_string();
@@ -292,7 +319,7 @@ impl Engine {
 
     #[cfg(not(target_os = "android"))]
     pub fn is_built(&self, game: &Game) -> bool {
-        if self.is_n64() {
+        if self.is_program() {
             return true; // compilé pendant qu'il démarre
         }
         let code = &game.code;
@@ -367,7 +394,7 @@ pub fn fetch_names(repo: &str, dir: &Path) -> Result<(), String> {
     fs::rename(&part, dir).map_err(|e| e.to_string())
 }
 
-/// Les réglages d'ultranative : « clé=valeur », une par ligne.
+/// Les réglages d'ultranative et de segamark3native : « clé=valeur », une par ligne.
 fn pairs(path: &Path) -> std::collections::HashMap<String, String> {
     let text = fs::read_to_string(path).unwrap_or_default();
     text.lines().filter_map(|l| l.split_once('=')).map(|(k, v)| (k.trim().into(), v.trim().into())).collect()
@@ -398,6 +425,12 @@ pub fn launch_command(cfg: &Config, game: &Game, data: &Path) -> Result<Command,
     if engine.is_n64() {
         fs::create_dir_all(engine.home().join("jeux").join(&game.code)).map_err(|e| e.to_string())?; // ses sauvegardes y vont
         return Ok(ultranative(engine, &installed.root, game));
+    }
+    if engine.is_sms() {
+        // Il lit lui-même ses réglages, plein écran compris.
+        let mut cmd = quiet(installed.root.join(engine.script));
+        cmd.current_dir(&installed.root).arg(&game.rom);
+        return Ok(cmd);
     }
     let mut cmd = engine.python(&installed.root, engine.script);
     cmd.arg(&game.rom);

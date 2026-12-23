@@ -410,7 +410,7 @@ impl App {
         let choices = || {
             // Un jeu à compiler d'abord n'est pas un défi de quinze minutes.
             let able = |g: &&Game| !g.encrypted && (cfg!(target_os = "android") || g.engine.is_steam() || cfg.engines.contains_key(g.engine.id));
-            let quick = |g: &&Game| g.engine.is_steam() || g.engine.is_n64() || cfg.built.contains_key(&g.key) || cfg.stats.get(&g.key).is_some_and(|s| s.secs > 0);
+            let quick = |g: &&Game| g.engine.is_steam() || g.engine.is_program() || cfg.built.contains_key(&g.key) || cfg.stats.get(&g.key).is_some_and(|s| s.secs > 0);
             let ready: Vec<&Game> = games.iter().filter(able).filter(quick).collect();
             let mut consoles: Vec<&'static str> = ready.iter().map(|g| g.engine.id).collect();
             consoles.sort_unstable();

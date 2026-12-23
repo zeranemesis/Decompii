@@ -3,7 +3,7 @@ name = "decompii"
 version = "0.6.0"
 edition = "2024"
 license = "MIT"
-description = "Launcher des recompilations statiques ctrnative, dolnative et ultranative, avec mods GameBanana et amis pair-à-pair"
+description = "Launcher des recompilations statiques ctrnative, dolnative, ultranative et segamark3native, avec mods GameBanana et amis pair-à-pair"
 
 [dependencies]
 chrono = { version = "0.4", default-features = false, features = ["clock"] }

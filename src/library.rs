@@ -5,10 +5,12 @@ use crate::{
 };
 use serde::{Deserialize, Serialize};
 use std::{
-    collections::{BTreeMap, BTreeSet, HashSet},
+    cmp::Reverse,
+    collections::{BTreeMap, BTreeSet, HashMap, HashSet},
     fs::{self, File},
     io::{self, Read, Seek, SeekFrom, Write},
     path::{Path, PathBuf},
+    sync::LazyLock,
 };
 
 #[derive(Clone)]
@@ -689,6 +691,51 @@ fn read_n64(engine: &'static Engine, rom: &Path, f: &mut impl Read) -> Option<Ga
     })
 }
 
+/// Ce qui reste d'un titre pour le comparer : ni ponctuation, ni majuscules, ni « The ».
+fn bare(title: &str) -> String {
+    let title = title.strip_prefix("The ").unwrap_or(title).replace(", The", "");
+    title.chars().filter(|c| c.is_alphanumeric()).flat_map(char::to_lowercase).collect()
+}
+
+/// Le nom de la boîte d'un jeu Master System, d'après celui de son fichier : ces cartouches ne disent pas leur titre.
+fn sms_box(name: &str) -> Option<&'static str> {
+    static BOXES: LazyLock<HashMap<String, Vec<&str>>> = LazyLock::new(|| {
+        let mut all: HashMap<String, Vec<&str>> = HashMap::new();
+        for name in include_str!("../assets/sms.txt").lines().filter(|l| !l.starts_with('#')) {
+            let title = name.split(" (").next().unwrap_or(name);
+            // « Hang On _ Safari Hunt » : deux jeux, ou un jeu et son autre nom ; « _ » remplace aussi « & ».
+            for title in [title].into_iter().chain(title.split(" _ ").filter(|t| *t != title)) {
+                all.entry(bare(title)).or_default().push(name);
+            }
+        }
+        all
+    });
+    let tags = |n: &str| n.split_once(" (").map_or(HashSet::new(), |(_, t)| t.split(|c: char| !c.is_alphanumeric()).filter(|t| !t.is_empty()).map(str::to_lowercase).collect());
+    let (title, mine) = (name.split(['(', '[']).next()?.trim(), tags(name));
+    let same = [title].into_iter().chain(title.split(" ~ ")).find_map(|t| BOXES.get(&bare(t)))?;
+    // La même région d'abord, puis le nom le plus simple.
+    same.iter().copied().max_by_key(|n| (tags(n).intersection(&mine).count(), Reverse(n.len())))
+}
+
+/// Un jeu Master System n'a pas d'en-tête sûr : son nom de fichier est son identité, comme pour segamark3native et ses sauvegardes.
+fn read_sms(rom: &Path, inner: &str) -> Option<Game> {
+    let engine = ENGINES.iter().find(|e| e.is_sms())?;
+    let name = rom.file_stem()?.to_string_lossy();
+    let title = title_from_name(Path::new(&format!("{name} ().sms")))?;
+    let cover = sms_box(&name).unwrap_or_default();
+    Some(Game {
+        key: format!("sms:{}", name.to_lowercase()),
+        english: title.clone(),
+        title,
+        cover: cover.into(),
+        engine,
+        rom: rom.into(),
+        inner: inner.into(),
+        code: String::new(),
+        encrypted: false,
+    })
+}
+
 /// L'en-tête d'un disque GameCube, aussi dans un RVZ/WIA (qui en garde une copie en clair).
 fn read_gc(engine: &'static Engine, rom: &Path, inner: &str, f: &mut impl Read) -> Option<Game> {
     let mut raw = [0; 0xD8];
@@ -748,10 +795,15 @@ fn identify(path: &Path) -> Option<Game> {
     match ext.as_str() {
         "3ds" | "cci" => read_3ds(engine, path, &mut file),
         "z64" | "n64" | "v64" => read_n64(engine, path, &mut file),
+        "sms" => read_sms(path, ""),
         "zip" => {
             let mut zip = zip::ZipArchive::new(file).ok()?;
             let disc = |n: &str| [".iso", ".gcm", ".rvz", ".wia", ".gcz", ".ciso"].iter().any(|e| n.to_lowercase().ends_with(e));
-            let name = zip.file_names().flatten().find(|n| disc(n))?.to_string();
+            let Some(name) = zip.file_names().flatten().find(|n| disc(n)).map(|n| n.to_string()) else {
+                // shortcut: un jeu par zip, celui que le moteur ouvre tout droit ; lire les collections en un seul zip si quelqu'un en a.
+                let games: Vec<_> = zip.file_names().flatten().filter(|n| n.to_lowercase().ends_with(".sms")).collect();
+                return (games.len() == 1).then(|| read_sms(path, &games[0]))?;
+            };
             read_gc(engine, path, &name, &mut zip.by_name(&name).ok()?)
         }
         "iso" | "gcm" | "rvz" | "wia" => read_gc(engine, path, "", &mut file),
@@ -838,6 +890,32 @@ pub fn scan(dirs: &[PathBuf]) -> Vec<Game> {
 
 #[cfg(test)]
 mod tests {
+    #[cfg(windows)]
+    #[test]
+    fn master_system_games_are_known_by_their_name() {
+        assert_eq!(super::sms_box("Fire & Forget II (Europe)"), Some("Fire _ Forget II (Europe)"));
+        assert_eq!(super::sms_box("Safari Hunt ~ Hang On (USA)"), super::sms_box("Hang On & Safari Hunt (USA)"));
+        assert_eq!(super::sms_box("Sonic The Hedgehog 2 (Europe) (Rev 1)"), Some("Sonic The Hedgehog 2 (Europe, Brazil) (En) (Rev 1)"));
+        assert_eq!(super::sms_box("Mon jeu maison"), None);
+
+        let dir = std::env::temp_dir().join(format!("decompii-sms-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let pack = |name: &str, inside: &[&str]| {
+            let mut zip = zip::ZipWriter::new(std::fs::File::create(dir.join(name)).unwrap());
+            inside.iter().for_each(|n| zip.start_file(*n, zip::write::SimpleFileOptions::default()).unwrap());
+            zip.finish().unwrap();
+        };
+        pack("Ninja, The (USA, Europe).zip", &["lisez-moi.txt", "a.SMS"]);
+        pack("collection.zip", &["a.sms", "b.sms"]);
+        std::fs::write(dir.join("ninja, the (USA, Europe).sms"), [0; 16]).unwrap();
+        let mut games = vec![];
+        super::walk(&dir, 0, &mut games);
+        std::fs::remove_dir_all(dir).unwrap();
+        // Le zip d'un seul jeu, et le même jeu posé seul : une identité ; une collection est laissée de côté.
+        assert_eq!(games.iter().map(|g| g.key.as_str()).collect::<Vec<_>>(), ["sms:ninja, the (usa, europe)"; 2]);
+        assert!(games.iter().any(|g| g.title == "The Ninja" && g.cover.starts_with("Ninja, The (") && g.engine.is_sms()));
+    }
+
     #[test]
     fn n64_cartridge_is_the_same_in_every_byte_order() {
         let mut head = [0u8; 0x40];
