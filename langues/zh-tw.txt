@@ -316,7 +316,7 @@ mods.py 已停止
 搜尋遊戲
 沒有符合的遊戲
 你的 3DS 遊戲，為這台主機重新編譯，不用模擬器。
-你的 3DS、GameCube、Nintendo 64 和 Master System 遊戲，為電腦重新編譯，不用模擬器。選擇遊戲所在的資料夾：不會複製或移動任何檔案。
+你的 Nintendo 和 Master System 遊戲，為電腦重新編譯，不用模擬器。選擇遊戲所在的資料夾：不會複製或移動任何檔案。
 新增遊戲
 查看我的遊戲
 選擇資料夾
@@ -416,7 +416,7 @@ Windows 拒絕複製：請再試一次，或手動抄寫代碼
 新增遊戲、設定畫面、語言與金手指：3DS 遊戲選單
 預設資料夾
 我的遊戲資料夾
-你的拷貝：解密的 .3ds 和 .cci，GameCube 光碟 .iso、.rvz、.zip，Nintendo 64 卡帶 .z64、.n64、.v64，Master System .sms……
+你的拷貝：解密的 .3ds 和 .cci，GameCube 光碟 .iso、.rvz、.zip，Nintendo 64 卡帶 .z64、.n64、.v64，Game Boy、Master System……
 新增
 磁碟資料夾
 選用：把已編譯的遊戲、轉換的光碟、模組或遊戲拷貝放到別處
@@ -550,7 +550,7 @@ Big Picture
 共 {0}  ·  RetroAchievements
 嗨！我是 Deco。歡迎來到 Decompii！要我帶你參觀嗎？
 在這裡，你的 3DS 遊戲不是模擬的：它們被重新編譯，直接在這台主機上執行。更流暢，也更省電！
-在這裡，你的 3DS、GameCube、Nintendo 64 和 Master System 遊戲不是模擬的：它們被重新編譯，直接在你的電腦上執行。負責這件事的引擎在這裡安裝，只要一次。
+在這裡，你的 Nintendo 和 Master System 遊戲不是模擬的：它們被重新編譯，直接在你的電腦上執行。負責這件事的引擎在這裡安裝，只要一次。
 在遊戲裡，你的整個收藏都在等你，還有封面和動態橫幅。想怎麼排就怎麼排！
 在音樂裡，聽聽你遊戲的曲子，並挑選在選單播放的曲目。
 在好友裡，和朋友交換代碼，就能看到彼此上線、互傳訊息並邀請對方一起玩。
@@ -704,7 +704,7 @@ Decompii 和引擎自動更新，可在設定中關閉；選單中直接讀取 G
 這個主題
 主題名稱
 給 {0}
-Nintendo 64 和 Master System：卡帶透過 ultranative 和 segamark3native 加入遊戲庫；包含封面與存檔
+Nintendo 64、Game Boy 和 Master System：卡帶加入遊戲庫，包含封面與存檔
 在 PC 上，找到遊戲後會逐一事先編譯；啟動遊戲時全部停止，之後再繼續
 每次啟動時，在幾秒內把遊戲的 MIPS 程式碼轉成原生程式碼。
 開啟遊戲時，把它的 Z80 程式碼轉成原生程式碼。
@@ -789,3 +789,4 @@ GameCube 轉接器正被其他程式使用。
 自動更新
 Decompii 和引擎會自動安裝新版本，絕不在遊戲時進行。
 Decompii 會自動安裝新版本，絕不在遊戲時進行。
+Game Boy、Color 和 Advance：開啟遊戲時將其程式碼翻譯為原生程式碼。

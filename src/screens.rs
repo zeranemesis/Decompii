@@ -145,12 +145,19 @@ impl App {
             Tab::Music => self.jukebox_screen(ui, area),
             Tab::Storage => self.storage(ui, area, &games),
             Tab::Engines => {
-                self.own_card(ui, Rect::from_min_size(area.min + vec2(24.0, 20.0), vec2(area.width() - 48.0, 62.0)));
-                let width = (area.width() - 24.0) / ENGINES.len() as f32 - 24.0;
-                for (i, engine) in ENGINES.iter().enumerate() {
-                    let left = area.left() + 24.0 + i as f32 * (width + 24.0);
-                    self.engine_card(ui, Rect::from_min_size(pos2(left, area.top() + 96.0), vec2(width, area.height() - 116.0)), engine);
-                }
+                scroll(ui, area, "moteurs", |ui, space| {
+                    self.own_card(ui, Rect::from_min_size(space.min, vec2(space.width(), 62.0)));
+                    const TALL: f32 = 296.0;
+                    let columns = (space.width() / 330.0).floor().clamp(1.0, ENGINES.len() as f32);
+                    let width = (space.width() + GAP) / columns - GAP;
+                    for (i, engine) in ENGINES.iter().enumerate() {
+                        let (x, y) = (i as f32 % columns, (i as f32 / columns).floor());
+                        let at = space.min + vec2(x * (width + GAP), 62.0 + GAP + y * (TALL + GAP));
+                        self.engine_card(ui, Rect::from_min_size(at, vec2(width, TALL)), engine);
+                    }
+                    let rows = (ENGINES.len() as f32 / columns).ceil();
+                    ui.allocate_space(vec2(1.0, 62.0 + rows * (TALL + GAP) + 16.0));
+                });
             }
             Tab::Pass => self.pass_screen(ui, area),
             Tab::Friends => self.friends(ui, area),
@@ -486,7 +493,7 @@ impl App {
                 let body = if cfg!(target_os = "android") {
                     tr!("Tes jeux 3DS recompilés pour cette console, sans émulateur.")
                 } else {
-                    tr!("Tes jeux 3DS, GameCube, Nintendo 64 et Master System recompilés pour ton PC, sans émulateur. Choisis le dossier où ils sont déjà : rien n'est copié ni déplacé.")
+                    tr!("Tes jeux Nintendo et Master System recompilés pour ton PC, sans émulateur. Choisis le dossier où ils sont déjà : rien n'est copié ni déplacé.")
                 };
                 let at = Rect::from_min_size(rect.left_bottom() + vec2(4.0, -42.0), vec2(230.0, 40.0));
                 // Plus petit si la traduction est longue : le texte s'arrête au-dessus du bouton.
@@ -905,15 +912,14 @@ impl App {
         let pal = self.ux.pal;
         let p = ui.painter().clone();
         gradient(&p, r, 26.0, pal.plate);
-        let badge = Rect::from_min_size(r.min + vec2(24.0, 24.0), Vec2::splat(56.0));
+        let badge = Rect::from_min_size(r.min + vec2(24.0, 20.0), Vec2::splat(56.0));
         let color = rgb(engine.color);
         gradient(&p, badge, 16.0, [color.lerp_to_gamma(Color32::WHITE, 0.22), color.lerp_to_gamma(Color32::BLACK, 0.16)]);
         self.logo(&p, badge.shrink(9.0), engine);
         let (left, width) = (r.left() + 24.0, r.width() - 48.0);
-        text(&p, badge.right_center() + vec2(14.0, 0.0), Align2::LEFT_CENTER, engine.console, 25.0, true, pal.text, r.right() - badge.right() - 32.0);
-        // Sous le logo, sur toute la largeur : la place d'un quatrième moteur.
-        paragraph(&p, badge.left_bottom() + vec2(0.0, 12.0), t(engine.about), 13.0, false, pal.muted, width, 3);
-        let below = badge.bottom() + 68.0;
+        let beside = r.right() - badge.right() - 32.0;
+        text(&p, badge.right_top() + vec2(14.0, 0.0), Align2::LEFT_TOP, engine.console, 23.0, true, pal.text, beside);
+        paragraph(&p, badge.left_bottom() + vec2(0.0, 10.0), t(engine.about), 13.0, false, pal.muted, width, 2);
 
         let installed = self.cfg.engines.get(engine.id).cloned();
         let release = self.releases.get(engine.id).cloned().flatten();
@@ -934,15 +940,15 @@ impl App {
         if let Some(missing) = self.missing.get(engine.id).filter(|m| !m.is_empty()) {
             note += &tr!(" Il manque sur ce PC : {0}.", missing.join(", "));
         }
-        let title = text(&p, pos2(left, below + 10.0), Align2::LEFT_TOP, &version, 19.0, true, if update { AMBER } else { pal.text }, width);
-        let at = title.left_bottom() + vec2(0.0, 8.0);
-        let mut flow = Flow { at: pos2(left, below + 134.0), left, width };
+        text(&p, badge.right_bottom() + vec2(14.0, 0.0), Align2::LEFT_BOTTOM, &version, 15.0, true, if update { AMBER } else { pal.muted }, beside);
+        let at = badge.left_bottom() + vec2(0.0, 54.0);
+        let mut flow = Flow { at: pos2(left, r.bottom() - 112.0), left, width };
         let id = |what: &str| Id::unique(("moteur", engine.id, what));
         if let Some(&share) = self.installs.get(engine.id) {
             let label = if share > 0.0 && share < 1.0 { tr!("Téléchargement  {0} %", format!("{:.0}", share * 100.0)) } else { tr!("Installation…").into() };
             progress_bar(&p, at + vec2(0.0, 6.0), width, (share > 0.0 && share < 1.0).then_some(share), &label, &pal);
         } else {
-            paragraph(&p, at, &note, 14.0, false, pal.muted, width, 4);
+            paragraph(&p, at, &note, 14.0, false, pal.text, width, 3);
             if let Some(Ok(rel)) = release
                 && (installed.is_none() || update)
             {
@@ -1406,7 +1412,7 @@ impl App {
                 self.switch(Tab::Settings);
                 self.mapping = true;
             }
-            let slot = row(ui, tr!("Mes dossiers de jeux"), tr!("Tes copies : .3ds et .cci déchiffrés, disques GameCube .iso, .rvz, .zip, cartouches Nintendo 64 .z64, .n64, .v64, Master System .sms…"));
+            let slot = row(ui, tr!("Mes dossiers de jeux"), tr!("Tes copies : .3ds et .cci déchiffrés, disques GameCube .iso, .rvz, .zip, cartouches Nintendo 64 .z64, .n64, .v64, Game Boy, Master System…"));
             if self.ux.button(ui, slot, Id::unique("ajout dossier"), tr!("Ajouter"), Kind::Primary) {
                 self.pick(Pick::Games);
             }

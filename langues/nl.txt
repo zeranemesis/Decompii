@@ -316,7 +316,7 @@ Omhoog
 Zoek een spel
 Geen spel gevonden
 Je 3DS-spellen opnieuw gecompileerd voor deze console, zonder emulator.
-Je 3DS-, GameCube-, Nintendo 64- en Master System-spellen opnieuw gecompileerd voor je pc, zonder emulator. Kies de map waar ze al staan: er wordt niets gekopieerd of verplaatst.
+Je Nintendo- en Master System-spellen opnieuw gecompileerd voor je pc, zonder emulator. Kies de map waar ze al staan: er wordt niets gekopieerd of verplaatst.
 Spellen toevoegen
 Mijn spellen bekijken
 Kies mijn map
@@ -416,7 +416,7 @@ Mijn spellen en de engine
 Games toevoegen, beeld, taal en cheats instellen: het menu van de 3DS-games
 Standaardmap
 Mijn spelmappen
-Je kopieën: ontsleutelde .3ds en .cci, GameCube-schijven .iso, .rvz, .zip, Nintendo 64-cartridges .z64, .n64, .v64, Master System .sms…
+Je kopieën: ontsleutelde .3ds en .cci, GameCube-schijven .iso, .rvz, .zip, Nintendo 64-cartridges .z64, .n64, .v64, Game Boy, Master System…
 Toevoegen
 Mappen op de schijf
 Optioneel: gecompileerde spellen, omgezette schijven, mods of spelkopieën elders bewaren
@@ -550,7 +550,7 @@ Nog niets gespeeld
 van {0}  ·  RetroAchievements
 Hoi! Ik ben Deco. Welkom bij Decompii! Zal ik je rondleiden?
 Hier worden je 3DS-games niet geëmuleerd: ze worden opnieuw gecompileerd om direct op deze console te draaien. Vloeiender, en zuiniger met de batterij!
-Hier worden je 3DS-, GameCube-, Nintendo 64- en Master System-games niet geëmuleerd: ze worden opnieuw gecompileerd om direct op je pc te draaien. De engines die dat doen installeer je hier, één keer.
+Hier worden je Nintendo- en Master System-games niet geëmuleerd: ze worden opnieuw gecompileerd om direct op je pc te draaien. De engines die dat doen installeer je hier, één keer.
 In Games wacht je hele collectie, met hoesjes en bewegende banners. Rangschik ze zoals je wilt!
 In Muziek luister je naar de nummers van je games en kies je welke in de menu's spelen.
 In Vrienden wissel je codes met je vrienden om elkaar online te zien, te schrijven en uit te nodigen om te spelen.
@@ -704,7 +704,7 @@ Thema verstuurd naar {0}
 Dit thema
 Naam van het thema
 Aan {0}
-Nintendo 64 en Master System: je cartridges komen in de bibliotheek via ultranative en segamark3native; met hoezen en saves
+Nintendo 64, Game Boy en Master System: je cartridges komen in de bibliotheek, met hoezen en saves
 Op pc worden je games vooraf gecompileerd zodra ze gevonden zijn, één voor één; alles stopt als je een game start en gaat daarna verder
 Vertaalt de MIPS-code van het spel bij elke start in enkele seconden naar native code.
 Vertaalt de Z80-code van het spel naar native code zodra het opent.
@@ -789,3 +789,4 @@ Mods: elk heeft een eigen pagina met afbeeldingen en beschrijving; de ruimte die
 Automatische updates
 Decompii en zijn engines installeren nieuwe versies zelf, nooit tijdens een spel.
 Decompii installeert nieuwe versies zelf, nooit tijdens een spel.
+Game Boy, Color en Advance: vertaalt de gamecode bij het openen naar native code.

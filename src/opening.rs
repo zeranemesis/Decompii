@@ -196,11 +196,11 @@ fn cartridge(p: &Painter, c: Pos2, r: f32, face: Option<(TextureId, Vec2)>, colo
         }
         return;
     }
-    // Noire et sans ergot pour la Master System.
-    let (shell, line) = if engine.is_sms() { (44, 74) } else { (226, 196) };
+    // Sans ergot hors de la 3DS : noire pour la Master System, grise pour la Game Boy.
+    let (shell, line) = if engine.is_sms() { (44, 74) } else if engine.by_name() { (158, 128) } else { (226, 196) };
     p.rect_filled(body.translate(vec2(0.0, r * 0.06)).expand(2.0), r * 0.14, Color32::from_black_alpha(90));
     p.rect_filled(body, r * 0.12, Color32::from_gray(shell));
-    if !engine.is_sms() {
+    if !engine.by_name() {
         p.rect_filled(Rect::from_min_size(body.right_top() + vec2(-r * 0.15, r * 0.1), vec2(r * 0.24, r * 0.3)), r * 0.05, Color32::from_gray(shell)); // l'ergot
     }
     let label = Rect::from_min_max(body.min + vec2(r * 0.12, r * 0.34), body.max - vec2(r * 0.12, r * 0.14));
@@ -254,7 +254,7 @@ impl App {
         self.ux.shadow(&p, shut, 10.0, 26);
         // Aux proportions d'origine : disque de 80 mm dans un boîtier de 135, carte de 35 dans un boîtier haut de 125.
         let card = game.engine.id != "dolnative";
-        let seat = if n64 { height * 0.18 } else if game.engine.is_sms() { height * 0.27 } else if card { height * 35.0 / 125.0 / 1.5 } else { shut.width() * 80.0 / 135.0 / 2.0 };
+        let seat = if n64 { height * 0.18 } else if game.engine.is_sms() { height * 0.27 } else if game.engine.by_name() { height * 0.22 } else if card { height * 35.0 / 125.0 / 1.5 } else { shut.width() * 80.0 / 135.0 / 2.0 };
         let home = if n64 { shut.center() } else { tray(&p, shut, seat, card) };
         // La tranche, visible une fois ouvert.
         let spine = shut.width() * 0.07 * open;

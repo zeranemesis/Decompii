@@ -141,6 +141,25 @@ pub static ENGINES: &[Engine] = &[
         tools: &[],
         vars: &[],
     },
+    // gb-recomp a la même forme.
+    #[cfg(windows)]
+    Engine {
+        id: "gb-recomp",
+        console: "Game Boy",
+        short: "GB",
+        logo: include_bytes!("../assets/consoles/gb.png"),
+        color: [104, 128, 36],
+        box_ratio: 1.0,
+        about: later!("Game Boy, Color et Advance : traduit le code du jeu en code natif au moment où il s'ouvre."),
+        repo: "zeranemesis/gb-recomp",
+        exts: &["gb", "gbc", "gba"],
+        script: "gb-recomp.exe",
+        dirs_key: "dossier",
+        product: "",
+        from_source: false,
+        tools: &[],
+        vars: &[],
+    },
 ];
 
 /// Les jeux Steam n'ont pas de moteur : hors de `ENGINES`, rien ne s'installe ni ne se compile pour eux.
@@ -201,9 +220,14 @@ impl Engine {
         self.id == "segamark3native"
     }
 
+    /// Ouvre le fichier du jeu tel quel, le connaît par son nom, et garde tout dans %APPDATA% : segamark3native, gb-recomp.
+    pub fn by_name(&self) -> bool {
+        self.is_sms() || self.id == "gb-recomp"
+    }
+
     /// Un programme et non des scripts Python : rien à préparer avant de jouer.
     pub fn is_program(&self) -> bool {
-        self.is_n64() || self.is_sms()
+        self.is_n64() || self.by_name()
     }
 
     /// Là où le moteur range jeux compilés, sauvegardes et mods.
@@ -211,7 +235,7 @@ impl Engine {
         #[cfg(target_os = "android")]
         return crate::android::home();
         #[cfg(not(target_os = "android"))]
-        std::env::var_os(if self.is_sms() { "APPDATA" } else { "LOCALAPPDATA" }).map_or_else(|| PathBuf::from("."), PathBuf::from).join(if self.is_n64() { "n64native" } else { self.id })
+        std::env::var_os(if self.by_name() { "APPDATA" } else { "LOCALAPPDATA" }).map_or_else(|| PathBuf::from("."), PathBuf::from).join(if self.is_n64() { "n64native" } else { self.id })
     }
 
     fn settings(&self) -> serde_json::Map<String, serde_json::Value> {
@@ -220,7 +244,7 @@ impl Engine {
 
     pub fn known_dirs(&self) -> Vec<PathBuf> {
         if self.is_program() {
-            let kept = pairs(&self.home().join(if self.is_sms() { "reglages.txt" } else { "menu.txt" })).remove(self.dirs_key).unwrap_or_default();
+            let kept = pairs(&self.home().join(if self.by_name() { "reglages.txt" } else { "menu.txt" })).remove(self.dirs_key).unwrap_or_default();
             return kept.split(';').map(str::trim).filter(|d| !d.is_empty()).map(PathBuf::from).collect();
         }
         let listed = self.settings().get(self.dirs_key).and_then(|v| v.as_str()).unwrap_or_default().to_string();
@@ -394,7 +418,7 @@ pub fn fetch_names(repo: &str, dir: &Path) -> Result<(), String> {
     fs::rename(&part, dir).map_err(|e| e.to_string())
 }
 
-/// Les réglages d'ultranative et de segamark3native : « clé=valeur », une par ligne.
+/// Les réglages d'ultranative, de segamark3native et de gb-recomp : « clé=valeur », une par ligne.
 fn pairs(path: &Path) -> std::collections::HashMap<String, String> {
     let text = fs::read_to_string(path).unwrap_or_default();
     text.lines().filter_map(|l| l.split_once('=')).map(|(k, v)| (k.trim().into(), v.trim().into())).collect()
@@ -426,7 +450,7 @@ pub fn launch_command(cfg: &Config, game: &Game, data: &Path) -> Result<Command,
         fs::create_dir_all(engine.home().join("jeux").join(&game.code)).map_err(|e| e.to_string())?; // ses sauvegardes y vont
         return Ok(ultranative(engine, &installed.root, game));
     }
-    if engine.is_sms() {
+    if engine.by_name() {
         // Il lit lui-même ses réglages, plein écran compris.
         let mut cmd = quiet(installed.root.join(engine.script));
         cmd.current_dir(&installed.root).arg(&game.rom);

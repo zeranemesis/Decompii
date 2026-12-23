@@ -316,7 +316,7 @@ Subir
 Buscar un juego
 Ningún juego coincide
 Tus juegos de 3DS recompilados para esta consola, sin emulador.
-Tus juegos de 3DS, GameCube, Nintendo 64 y Master System recompilados para tu PC, sin emulador. Elige la carpeta donde ya están: no se copia ni se mueve nada.
+Tus juegos de Nintendo y Master System recompilados para tu PC, sin emulador. Elige la carpeta donde ya están: no se copia ni se mueve nada.
 Añadir juegos
 Ver mis juegos
 Elegir mi carpeta
@@ -416,7 +416,7 @@ Mis juegos y el motor
 Añadir juegos, ajustar la imagen, el idioma y los trucos: el menú de juegos de 3DS
 Carpeta por defecto
 Mis carpetas de juegos
-Tus copias: .3ds y .cci descifrados, discos de GameCube .iso, .rvz, .zip, cartuchos de Nintendo 64 .z64, .n64, .v64, Master System .sms…
+Tus copias: .3ds y .cci descifrados, discos de GameCube .iso, .rvz, .zip, cartuchos de Nintendo 64 .z64, .n64, .v64, Game Boy, Master System…
 Añadir
 Carpetas del disco
 Opcional: guardar en otro sitio juegos compilados, discos convertidos, mods o copias de juegos
@@ -550,7 +550,7 @@ Aún no has jugado
 de {0}  ·  RetroAchievements
 ¡Hola! Soy Deco. ¡Bienvenido a Decompii! ¿Te enseño todo?
 Aquí tus juegos de 3DS no se emulan: se recompilan para funcionar directamente en esta consola. ¡Más fluidos y gastan menos batería!
-Aquí tus juegos de 3DS, GameCube, Nintendo 64 y Master System no se emulan: se recompilan para funcionar directamente en tu PC. Los motores que lo hacen se instalan aquí, una sola vez.
+Aquí tus juegos de Nintendo y Master System no se emulan: se recompilan para funcionar directamente en tu PC. Los motores que lo hacen se instalan aquí, una sola vez.
 En Juegos te espera toda tu colección, con portadas y banners animados. ¡Ordénala como quieras!
 En Música, escucha las canciones de tus juegos y elige las que suenan en los menús.
 En Amigos, intercambia tu código con tus amigos para veros en línea, escribiros e invitaros a jugar.
@@ -704,7 +704,7 @@ Tema enviado a {0}
 Este tema
 Nombre del tema
 Para {0}
-Nintendo 64 y Master System: tus cartuchos llegan a la biblioteca con ultranative y segamark3native; con carátulas y partidas guardadas
+Nintendo 64, Game Boy y Master System: tus cartuchos llegan a la biblioteca, con carátulas y partidas guardadas
 En PC, tus juegos se compilan por adelantado en cuanto se encuentran, de uno en uno; todo se detiene al iniciar un juego y sigue después
 Traduce el código MIPS del juego a código nativo en cada inicio, en unos segundos.
 Traduce el código Z80 del juego a código nativo al abrirlo.
@@ -789,3 +789,4 @@ Mods: cada uno tiene su página, con imágenes y descripción; el espacio que oc
 Actualizaciones automáticas
 Decompii y sus motores instalan solos las versiones nuevas, nunca durante una partida.
 Decompii instala solo las versiones nuevas, nunca durante una partida.
+Game Boy, Color y Advance: traduce el código del juego a código nativo al abrirlo.
