@@ -751,9 +751,10 @@ impl App {
             if left(self, "plus", "+", 50.0) {
                 self.zoom(true);
             }
-            if editing {
+            let room = bar.right() - x - 780.0;
+            if editing && room > 120.0 {
                 let hint = tr!("Choisis une icône, puis sa nouvelle case ; sur un dossier, un jeu y entre.");
-                text(ui.painter(), pos2(x + 6.0, bar.center().y), Align2::LEFT_CENTER, hint, 13.0, false, pal.muted, bar.width() - x + bar.left() - 780.0);
+                text(ui.painter(), pos2(x + 6.0, bar.center().y), Align2::LEFT_CENTER, hint, 13.0, false, pal.muted, room);
             }
         }
         let mut right = bar.right();

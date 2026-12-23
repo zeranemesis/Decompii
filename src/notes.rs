@@ -46,9 +46,13 @@ pub const NOTES: &[(&str, &[&str])] = &[
     ),
 ];
 
+/// Ce que seul le PC fait : une nouveauté qui en parle n'est pas montrée sur Android.
+const PC_ONLY: [&str; 3] = ["PC", "Nintendo 64", "GameCube"];
+
 /// Les nouveautés de cette version-ci.
-fn current() -> &'static [&'static str] {
-    NOTES.iter().find(|(v, _)| *v == updating::VERSION).map_or(&[], |(_, n)| n)
+fn current() -> Vec<&'static str> {
+    let notes = NOTES.iter().find(|(v, _)| *v == updating::VERSION).map_or(&[][..], |(_, n)| n);
+    notes.iter().copied().filter(|n| !cfg!(target_os = "android") || !PC_ONLY.iter().any(|w| n.contains(w))).collect()
 }
 
 impl App {
@@ -76,7 +80,7 @@ impl App {
         let (wide, width) = (760.0, 760.0 - 90.0);
         let measure = ctx.layer_painter(eframe::egui::LayerId::background());
         let lines: f32 = notes.iter().map(|n| measure.layout(crate::langue::t(n).into(), ui::font(15.5, false), pal_text(), width).size().y.min(3.0 * 22.0) + 10.0).sum();
-        let room = ctx.content_rect().height() - 40.0;
+        let room = self.upper.map_or(ctx.content_rect().height() - 40.0, |top| top.height() - ui::BAR - 16.0);
         let size = vec2(wide, (26.0 + 36.0 + 16.0 + lines + 96.0).min(room));
         let beside = ui::popup(ctx, "nouveautés", size, 150, self.upper, |ui, rect| {
             let (pal, p) = (self.ux.pal, ui.painter().clone());

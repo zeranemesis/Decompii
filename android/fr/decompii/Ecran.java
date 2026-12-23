@@ -285,11 +285,7 @@ public class Ecran extends NativeActivity {
         scene.addView(haut);
         // Trois bandeaux côte à côte, sur le grand écran comme sur le petit.
         scene.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> v.post(() -> {
-            if (r - l == or - ol) return; // sinon chaque réglage en relancerait un autre, sans fin
-            for (TextView text : bandeau) {
-                text.setMaxWidth((r - l) * (text == bandeau[2] ? 32 : 30) / 100);
-                text.setTextSize(r - l < 1500 ? 11 : 15); // l'heure doit tenir en entier
-            }
+            if (r - l != or - ol) largeurs(r - l); // sinon chaque réglage en relancerait un autre, sans fin
         }));
         for (int i = 0; i < bandeau.length; i++) {
             bandeau[i] = mots("", 15, 0xFF2B2B33, true);
@@ -317,6 +313,15 @@ public class Ecran extends NativeActivity {
             coin.addView(jauges);
             coin.addView(bandeau[i]);
             scene.addView(coin, place);
+        }
+        largeurs(scene.getWidth()); // la vue a souvent déjà sa taille : l'écouteur ne serait pas appelé
+    }
+
+    private void largeurs(int width) {
+        if (width == 0) return;
+        for (TextView text : bandeau) {
+            text.setMaxWidth(width * (text == bandeau[2] ? 32 : 30) / 100);
+            text.setTextSize(width < 1500 ? 11 : 15); // l'heure doit tenir en entier
         }
     }
 

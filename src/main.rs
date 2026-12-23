@@ -1973,7 +1973,7 @@ impl App {
                 self.atelier_screen(&mut above, top.with_min_y(top.top() + 30.0));
             } else if !main(self.tab) {
                 let wide = (top.width() - 48.0).min(1180.0);
-                let area = Rect::from_center_size(pos2(top.center().x, (top.top() + 62.0 + top.bottom() - 24.0) / 2.0), vec2(wide, top.height() - 86.0));
+                let area = Rect::from_center_size(pos2(top.center().x, (top.top() + ui::BAR + top.bottom() - 24.0) / 2.0), vec2(wide, top.height() - 86.0));
                 self.screen(&mut above, area);
             }
         }

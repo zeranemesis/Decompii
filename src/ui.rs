@@ -409,13 +409,18 @@ pub fn breadth(s: &str) -> f32 {
 
 /// Texte sur plusieurs lignes ; `rows` borne la hauteur.
 /// Une fenêtre au centre de l'écran ; `top` : l'autre écran, s'il y en a un. Vrai si on a touché à côté.
+/// La hauteur de la barre d'Android sur l'écran du haut.
+pub const BAR: f32 = 62.0;
+
 pub fn popup(ctx: &Context, name: &str, size: Vec2, veil: u8, top: Option<Rect>, show: impl FnOnce(&mut Ui, Rect)) -> bool {
     let (id, veil) = (Id::unique(name), Color32::from_black_alpha(veil));
     let Some(top) = top else {
         let modal = eframe::egui::Modal::new(id).backdrop_color(veil).frame(eframe::egui::Frame::NONE);
         return modal.show(ctx, |ui| { let (rect, _) = ui.allocate_exact_size(size, Sense::hover()); show(ui, rect) }).backdrop_response.clicked();
     };
-    let rect = Rect::from_center_size(top.center(), size);
+    // Une grande fenêtre descend sous la barre du haut, qui cacherait son titre.
+    let below = top.with_min_y(top.top() + BAR);
+    let rect = Rect::from_center_size(if size.y > top.height() - 2.0 * BAR { below.center() } else { top.center() }, size);
     eframe::egui::Area::new(id).order(eframe::egui::Order::Foreground).fixed_pos(rect.min).constrain(false).fade_in(false).show(ctx, |ui| {
         ui.set_clip_rect(top);
         ui.painter().rect_filled(top, 0.0, veil);
