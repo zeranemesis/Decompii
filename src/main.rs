@@ -178,6 +178,8 @@ enum Event {
     Downloaded(&'static str, f32),
     /// Où en est la mise à jour de Decompii lui-même.
     Updated(updating::State),
+    /// L'heure de regarder si les moteurs installés ont une nouvelle version.
+    Look,
     Installed(&'static str, Result<engines::Installed, String>),
     /// Ce qu'une copie ou un retour de sauvegardes a donné, à dire au joueur.
     Saves(Result<String, String>),
@@ -308,6 +310,12 @@ struct App {
     releases: HashMap<&'static str, Option<Result<Release, String>>>,
     installs: HashMap<&'static str, f32>,
     update: updating::State,
+    /// La prochaine version de Decompii s'installe-t-elle ? Lu par la tâche de `follow_updates`, que `look` réveille.
+    install_it: Arc<std::sync::atomic::AtomicBool>,
+    look: Arc<tokio::sync::Notify>,
+    /// Versions déjà tentées sans demander : un échec n'est pas répété sans fin.
+    #[cfg_attr(target_os = "android", allow(dead_code))]
+    tried: std::collections::HashSet<(&'static str, String)>,
     /// Se rouvrir une fois fermé, sur la nouvelle version.
     restart: bool,
     running: Option<Running>,
@@ -561,6 +569,9 @@ impl App {
             charged: None,
             warned: Default::default(),
             update: updating::State::Looking,
+            install_it: Arc::new(cfg.auto_update.into()),
+            look: Default::default(),
+            tried: Default::default(),
             #[cfg(target_os = "android")]
             apk_asked: false,
             restart: false,
@@ -905,21 +916,52 @@ impl App {
         }
         #[cfg(target_os = "android")]
         updating::clean_apk(&self.dir);
-        let (http, dir, send) = (self.http.clone(), self.dir.clone(), self.remote());
+        let (http, dir, send, install_it, look) = (self.http.clone(), self.dir.clone(), self.remote(), self.install_it.clone(), self.look.clone());
         self.rt.spawn(async move {
             // Trente secondes sans planter : la nouvelle version est bonne (voir `updating::roll_back`).
             tokio::time::sleep(Duration::from_secs(30)).await;
             updating::clean();
+            let mut done = false;
             loop {
-                let state = updating::update(&http, &dir).await;
-                let done = matches!(state, updating::State::Ready(_));
-                send(Event::Updated(state));
-                if done {
-                    break;
+                // Une fois installée, elle attend le redémarrage : seuls les moteurs sont encore suivis.
+                if !done {
+                    let state = updating::update(&http, &dir, install_it.load(std::sync::atomic::Ordering::Relaxed)).await;
+                    done = matches!(state, updating::State::Ready(_));
+                    send(Event::Updated(state));
                 }
-                tokio::time::sleep(Duration::from_secs(6 * 3600)).await;
+                let _ = tokio::time::timeout(Duration::from_secs(6 * 3600), look.notified()).await;
+                send(Event::Look);
             }
         });
+    }
+
+    /// Installe la nouvelle version de Decompii, demandée par le joueur ou parce qu'il vient de tout rendre automatique.
+    pub fn update_now(&mut self) {
+        self.install_it.store(true, std::sync::atomic::Ordering::Relaxed);
+        self.update = updating::State::Looking;
+        self.look.notify_one();
+    }
+
+    pub fn toggle_auto_update(&mut self) {
+        self.cfg.auto_update ^= true;
+        self.install_it.store(self.cfg.auto_update, std::sync::atomic::Ordering::Relaxed);
+        if self.cfg.auto_update && matches!(self.update, updating::State::Available(_)) {
+            self.update_now();
+        }
+        self.save();
+    }
+
+    /// Les moteurs aussi se mettent à jour seuls, un à la fois, et jamais pendant une partie.
+    #[cfg(not(target_os = "android"))]
+    fn update_engines(&mut self) {
+        if !self.cfg.auto_update || self.running.is_some() || self.opening.is_some() || !self.installs.is_empty() || self.busy() || self.quit {
+            return;
+        }
+        let next = ENGINES.iter().find_map(|e| Some((e, self.update_of(e)?.clone())).filter(|(_, rel)| !self.tried.contains(&(e.id, rel.tag.clone()))));
+        if let Some((engine, release)) = next {
+            self.tried.insert((engine.id, release.tag.clone()));
+            self.install(engine, release);
+        }
     }
 
     fn restart(&mut self) {
@@ -1305,13 +1347,29 @@ impl App {
                     }
                 }
                 Event::Release(id, result) => {
+                    let known = |r: &Option<Result<Release, String>>| r.as_ref().and_then(|r| r.as_ref().ok()).map(|r| r.tag.clone());
+                    let before = self.releases.get(id).and_then(known);
+                    if result.is_err() && before.is_some() {
+                        continue; // réseau coupé : ce qu'on savait reste vrai
+                    }
                     self.releases.insert(id, Some(result));
                     let engine = ENGINES.iter().find(|e| e.id == id);
-                    if let Some(rel) = engine.and_then(|e| self.update_of(e)) {
+                    if let Some(rel) = engine.and_then(|e| self.update_of(e)).filter(|rel| !self.cfg.auto_update && before.as_ref() != Some(&rel.tag)) {
                         self.toast(tr!("Mise à jour disponible : {0} {1}", id, rel.tag));
                     }
                 }
+                Event::Look => {
+                    self.tried.clear();
+                    for engine in ENGINES.iter().filter(|e| !cfg!(target_os = "android") && self.cfg.engines.contains_key(e.id)) {
+                        let http = self.http.clone();
+                        self.background(async move { Some(Event::Release(engine.id, engines::latest(&http, engine.repo, engine.from_source).await)) });
+                    }
+                }
                 Event::Updated(state) => {
+                    self.install_it.store(self.cfg.auto_update, std::sync::atomic::Ordering::Relaxed);
+                    if let (updating::State::Available(version), false) = (&state, matches!(self.update, updating::State::Available(_))) {
+                        self.toast(tr!("Mise à jour disponible : {0} {1}", "Decompii", version));
+                    }
                     if let updating::State::Ready(version) = &state {
                         if cfg!(target_os = "android") {
                             self.toast(tr!("Decompii {0} est téléchargé : il s'installe dès qu'aucun jeu n'est ouvert", version));
@@ -2132,6 +2190,8 @@ impl eframe::App for App {
         self.receive();
         self.keep_playing();
         self.warm_focused();
+        #[cfg(not(target_os = "android"))]
+        self.update_engines();
         #[cfg(windows)]
         self.keep_building();
         // Android : la nouvelle version s'installe d'elle-même, jamais pendant une partie (l'installation ferme l'appli).

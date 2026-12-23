@@ -14,7 +14,7 @@ pub const NOTES: &[(&str, &[&str])] = &[
             later!("Nintendo 64 et Master System : tes cartouches rejoignent la bibliothèque avec ultranative et segamark3native ; leurs jaquettes et leurs sauvegardes suivent"),
             later!("Mods : chacun a sa page, avec ses images et sa description ; la place qu'ils prennent, un nettoyage en un geste et le choix du disque"),
             later!("Sur PC, tes jeux se compilent d'avance dès qu'ils sont trouvés, un à la fois ; tout s'arrête quand tu lances un jeu et reprend ensuite"),
-            later!("Adaptateur GameCube lu directement dans les menus ; manettes PlayStation et Switch aussi, pour Select + Start ; et Decompii caché sollicite deux fois moins le processeur"),
+            later!("Mises à jour automatiques pour Decompii et ses moteurs, à couper dans Réglages ; adaptateur GameCube et manettes PlayStation et Switch lus directement dans les menus"),
         ],
     ),
     (

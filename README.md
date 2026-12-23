@@ -21,6 +21,9 @@ Ensuite il se met à jour tout seul : la nouvelle version, vérifiée par son em
 suite avec **Moteurs → Redémarrer**, et ses nouveautés s'affichent une fois. Sans installation, garde-le dans un dossier à toi,
 pas dans `Program Files`, où il n'a pas le droit d'écrire.
 
+Ses moteurs aussi se mettent à jour seuls, jamais pendant une partie. **Réglages → Mises à jour automatiques** coupe tout :
+les nouvelles versions sont alors seulement annoncées, et s'installent depuis **Moteurs**.
+
 Pour le compiler toi-même : `cargo run --release`.
 
 Au premier démarrage, Decompii te guide pour créer ton Mii, puis :

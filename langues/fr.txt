@@ -698,7 +698,7 @@ Lumière
 Accueil façon console : une grille d'icônes qui défile de côté, de une à six rangées, avec les vraies icônes des jeux 3DS et le bandeau du jeu choisi
 Mode édition : prends une icône ou fais-la glisser où tu veux, crée des dossiers, choisis tes jeux, tes widgets et tes raccourcis
 Thèmes : cinq fournis, et les tiens avec ton image et tes musiques, à renommer ou à offrir à un ami en ligne ; quatre jeux de sons pour l'interface
-Adaptateur GameCube lu directement dans les menus ; manettes PlayStation et Switch aussi, pour Select + Start ; et Decompii caché sollicite deux fois moins le processeur
+Mises à jour automatiques pour Decompii et ses moteurs, à couper dans Réglages ; adaptateur GameCube et manettes PlayStation et Switch lus directement dans les menus
 Thème envoyé à {0}
 {0} t'offre un thème
 Ce thème
@@ -786,3 +786,6 @@ Essaie un nouveau jeu {0} minutes
 Joue {0} minutes après 18 h
 encore {0} h
 Mods : chacun a sa page, avec ses images et sa description ; la place qu'ils prennent, un nettoyage en un geste et le choix du disque
+Mises à jour automatiques
+Decompii et ses moteurs s'installent seuls dès qu'une version sort, jamais pendant une partie.
+Decompii s'installe seul dès qu'une version sort, jamais pendant une partie.

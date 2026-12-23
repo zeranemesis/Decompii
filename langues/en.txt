@@ -698,7 +698,7 @@ Light
 Console-style home: an icon grid that scrolls sideways, one to six rows, with the 3DS games' real icons and a banner for the selected game
 Edit mode: pick up an icon or drag it anywhere, make folders, choose your games, widgets and shortcuts
 Themes: five built in, and your own with your picture and music, to rename or give to an online friend; four sound sets for the interface
-GameCube adapter read directly in the menus; PlayStation and Switch controllers too, for Select + Start; and hidden Decompii uses half as much processor
+Automatic updates for Decompii and its engines, with a switch in Settings; GameCube adapter and PlayStation and Switch controllers read directly in the menus
 Theme sent to {0}
 {0} gave you a theme
 This theme
@@ -786,3 +786,6 @@ Try a new game for {0} minutes
 Play {0} minutes after 6 pm
 {0} h left
 Mods: each one has its own page with pictures and description; see the space they use, clean up in one go and choose the drive
+Automatic updates
+Decompii and its engines install new versions by themselves, never during a game.
+Decompii installs new versions by itself, never during a game.

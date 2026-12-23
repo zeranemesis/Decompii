@@ -698,7 +698,7 @@ Licht
 Startscherm als op een console: een pictogrammenraster dat zijwaarts schuift, één tot zes rijen, met de echte pictogrammen van 3DS-games en een banner van de gekozen game
 Bewerkmodus: pak een pictogram op of sleep het waar je wilt, maak mappen, kies je games, widgets en snelkoppelingen
 Thema's: vijf ingebouwd, en je eigen met je afbeelding en muziek, te hernoemen of aan een online vriend te geven; vier geluidssets voor de interface
-GameCube-adapter direct gelezen in de menu's; PlayStation- en Switch-controllers ook, voor Select + Start; en verborgen Decompii gebruikt half zoveel processor
+Automatische updates voor Decompii en zijn engines, uit te zetten in Instellingen; GameCube-adapter en PlayStation- en Switch-controllers direct gelezen in de menu's
 Thema verstuurd naar {0}
 {0} geeft je een thema
 Dit thema
@@ -786,3 +786,6 @@ Probeer een nieuw spel {0} min
 Speel {0} minuten na 18.00 uur
 nog {0} u
 Mods: elk heeft een eigen pagina met afbeeldingen en beschrijving; de ruimte die ze innemen, opruimen in één keer en keuze van de schijf
+Automatische updates
+Decompii en zijn engines installeren nieuwe versies zelf, nooit tijdens een spel.
+Decompii installeert nieuwe versies zelf, nooit tijdens een spel.

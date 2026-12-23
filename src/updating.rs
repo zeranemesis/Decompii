@@ -14,6 +14,8 @@ pub const BACK: &str = "--revenu";
 pub enum State {
     Looking,
     Current,
+    /// Publiée, et le joueur a coupé les mises à jour automatiques : il la demande lui-même.
+    Available(String),
     /// Installée : il ne manque qu'un redémarrage.
     Ready(String),
     Failed(String),
@@ -25,8 +27,10 @@ fn newer(tag: &str, than: &str) -> bool {
     parts(tag).zip(parts(than)).is_some_and(|(a, b)| a > b)
 }
 
-pub async fn update(http: &reqwest::Client, dir: &Path) -> State {
+/// `install_it` : faux, elle est seulement annoncée.
+pub async fn update(http: &reqwest::Client, dir: &Path, install_it: bool) -> State {
     match latest(http, REPO, false).await {
+        Ok(rel) if newer(&rel.tag, VERSION) && !refused(&rel.tag) && !install_it => State::Available(rel.tag.trim_start_matches('v').into()),
         Ok(rel) if newer(&rel.tag, VERSION) && !refused(&rel.tag) => match install(http, &rel, dir).await {
             Ok(()) => State::Ready(rel.tag.trim_start_matches('v').into()),
             Err(e) => State::Failed(tr!("{0} n'a pas pu s'installer : {1}", rel.tag, e)),

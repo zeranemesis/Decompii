@@ -698,7 +698,7 @@ Luce
 Home in stile console: una griglia di icone che scorre di lato, da una a sei righe, con le vere icone dei giochi 3DS e un banner del gioco scelto
 Modalità modifica: prendi un'icona o trascinala dove vuoi, crea cartelle, scegli giochi, widget e scorciatoie
 Temi: cinque inclusi e i tuoi con la tua immagine e la tua musica, da rinominare o regalare a un amico online; quattro set di suoni per l'interfaccia
-Adattatore GameCube letto direttamente nei menu; anche i controller PlayStation e Switch, per Select + Start; e Decompii nascosto usa metà del processore
+Aggiornamenti automatici per Decompii e i suoi motori, disattivabili nelle Impostazioni; adattatore GameCube e controller PlayStation e Switch letti direttamente nei menu
 Tema inviato a {0}
 {0} ti regala un tema
 Questo tema
@@ -786,3 +786,6 @@ Prova un gioco nuovo {0} min
 Gioca {0} minuti dopo le 18
 ancora {0} h
 Mod: ognuno ha la sua pagina con immagini e descrizione; lo spazio occupato, la pulizia in un gesto e la scelta del disco
+Aggiornamenti automatici
+Decompii e i suoi motori installano da soli le nuove versioni, mai durante una partita.
+Decompii installa da solo le nuove versioni, mai durante una partita.

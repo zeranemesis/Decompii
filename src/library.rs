@@ -112,6 +112,8 @@ pub struct Config {
     pub engines: BTreeMap<String, Installed>,
     /// Version du moteur qui a compilé chaque jeu, pour le recompiler après une mise à jour.
     pub built: BTreeMap<String, String>,
+    /// Installer les nouvelles versions sans demander : Decompii et ses moteurs.
+    pub auto_update: bool,
     /// Compiler les jeux d'avance (voir `prep.rs`).
     pub prepare: bool,
     /// Version du moteur avec laquelle ce jeu a été compilé d'avance, ou a échoué ; vide : plus jamais d'office.
@@ -147,6 +149,7 @@ impl Default for Config {
             game_dirs: vec![],
             engines: BTreeMap::new(),
             built: BTreeMap::new(),
+            auto_update: true,
             prepare: true,
             prepared: BTreeMap::new(),
             favourites: BTreeSet::new(),

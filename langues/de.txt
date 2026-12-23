@@ -698,7 +698,7 @@ Licht
 Startbildschirm wie auf einer Konsole: ein seitlich scrollendes Symbolraster mit einer bis sechs Reihen, den echten Symbolen der 3DS-Spiele und einem Banner zum gewählten Spiel
 Bearbeitungsmodus: Symbole aufnehmen oder beliebig ziehen, Ordner anlegen, Spiele, Widgets und Verknüpfungen auswählen
 Designs: fünf mitgeliefert und eigene mit deinem Bild und deiner Musik, zum Umbenennen oder Verschenken an Freunde online; vier Klangsets für die Oberfläche
-GameCube-Adapter wird in den Menüs direkt gelesen, PlayStation- und Switch-Controller ebenso für Select + Start; das versteckte Decompii braucht nur halb so viel Prozessor
+Automatische Updates für Decompii und seine Engines, abschaltbar in den Einstellungen; GameCube-Adapter, PlayStation- und Switch-Controller direkt in den Menüs gelesen
 Design an {0} gesendet
 {0} schenkt dir ein Design
 Dieses Design
@@ -786,3 +786,6 @@ Teste ein neues Spiel {0} Min.
 Spiele {0} Minuten nach 18 Uhr
 noch {0} Std.
 Mods: jeder hat eine eigene Seite mit Bildern und Beschreibung; belegter Platz, Aufräumen auf einen Klick und Wahl des Laufwerks
+Automatische Updates
+Decompii und seine Engines installieren neue Versionen von selbst, nie während eines Spiels.
+Decompii installiert neue Versionen von selbst, nie während eines Spiels.

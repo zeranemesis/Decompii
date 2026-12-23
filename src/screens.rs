@@ -872,7 +872,9 @@ impl App {
         let button = Rect::from_min_size(pos2(r.right() - 182.0, r.center().y - 21.0), vec2(170.0, 42.0));
         let (note, ready) = match &self.update {
             updating::State::Looking => (tr!("Recherche d'une nouvelle version…").into(), false),
+            updating::State::Current if !self.cfg.auto_update => (tr!("À jour.").into(), false),
             updating::State::Current => (tr!("À jour. Les nouvelles versions s'installent toutes seules.").into(), false),
+            updating::State::Available(version) => (tr!("{0} est disponible. Tes jeux, sauvegardes et mods sont conservés.", version), false),
             updating::State::Ready(version) if cfg!(target_os = "android") => (tr!("La version {0} est téléchargée : Android demande ton accord pour l'installer. Tes jeux restent.", version), true),
             updating::State::Ready(version) => (tr!("La version {0} est installée, il ne manque qu'un redémarrage.", version), true),
             updating::State::Failed(e) => (e.clone(), false),
@@ -889,6 +891,10 @@ impl App {
         } else if ready {
             if self.ux.button(ui, button, Id::unique("redémarrer"), tr!("Redémarrer"), Kind::Primary) {
                 self.restart();
+            }
+        } else if matches!(self.update, updating::State::Available(_)) {
+            if self.ux.button(ui, button, Id::unique("mettre à jour"), tr!("Mettre à jour"), Kind::Primary) {
+                self.update_now();
             }
         } else if self.ux.button(ui, button, Id::unique("nouveautés"), tr!("Nouveautés"), Kind::Plain) {
             self.notes_open = true;
@@ -1337,6 +1343,11 @@ impl App {
         #[cfg(target_os = "android")]
         if self.ux.button(ui, row(ui, tr!("Mes jeux et le moteur"), tr!("Ajouter des jeux, régler l'image, la langue et les codes : le menu des jeux 3DS")), Id::unique("menu moteur"), tr!("Ouvrir"), Kind::Primary) {
             self.open_engine();
+        }
+        let note = if cfg!(target_os = "android") { tr!("Decompii s'installe seul dès qu'une version sort, jamais pendant une partie.") } else { tr!("Decompii et ses moteurs s'installent seuls dès qu'une version sort, jamais pendant une partie.") };
+        let (label, kind) = on_off(self.cfg.auto_update);
+        if self.ux.button(ui, row(ui, tr!("Mises à jour automatiques"), note), Id::unique("mises à jour"), label, kind) {
+            self.toggle_auto_update();
         }
         // Copiées seules avant chaque mise à jour d'un moteur ; ici, pour les emporter sur une autre machine.
         let slot = row(ui, tr!("Sauvegardes de jeu"), tr!("Copiées avant chaque mise à jour d'un moteur. Exporte-les pour les reprendre sur un autre appareil."));
