@@ -699,7 +699,6 @@ Luce
 Home in stile console: una griglia di icone che scorre di lato, da una a sei righe, con le vere icone dei giochi 3DS e un banner del gioco scelto
 Modalità modifica: prendi un'icona o trascinala dove vuoi, crea cartelle, scegli giochi, widget e scorciatoie
 Temi: cinque inclusi e i tuoi con la tua immagine e la tua musica, da rinominare o regalare a un amico online; quattro set di suoni per l'interfaccia
-Tutto a scelta in Impostazioni → Personalizza: griglia o sezioni, icone o copertine, banner, scorciatoie
 Adattatore GameCube letto direttamente nei menu; anche i controller PlayStation e Switch, per Select + Start; e Decompii nascosto usa metà del processore
 Tema inviato a {0}
 {0} ti regala un tema
@@ -721,3 +720,53 @@ Controller GameCube, porta {0}
 Premi i tasti: si illuminano e non fanno altro. Start + Z insieme, o Esc, per finire.
 L'adattatore GameCube è collegato, ma senza il driver WinUSB: installalo con Zadig scegliendo WUP-028.
 Un altro programma sta usando l'adattatore GameCube.
+Pass battaglia
+Pass
+Bronzo
+Argento
+Fogliame
+Costellazione
+Oro reale
+Fiamme
+Cristallo
+Arcobaleno
+Principiante
+Curioso
+Abituale
+Cacciatore di sfide
+Collezionista
+Appassionato
+Maratoneta
+Esperto
+Maestro del gioco
+Leggenda
+Bolle
+Neve
+Stelle
+Pixel
+Lucciole
+Aurora
+Gioca {0} minuti in totale
+Gioca a {0} giochi, 5 min ciascuno
+Gioca {0} minuti di fila
+Gioca {0} min ai tuoi preferiti
+Gioca in {0} giorni diversi
+Sfida completata! +{0} XP per questa partita
+Livello {0} raggiunto! Nuova ricompensa: {1}
+Livello {0}: mancano {1} XP
+Livello {0}  ·  {1}
+Livello {0} di {1}
+Pass completato!
+Sfide del giorno
+Sfide della settimana
+10 XP per minuto di gioco, contati quando esci dal gioco; {0} XP per ogni obiettivo RetroAchievements.
+Cornice
+Sfondo animato
+Ghiacciaio
+Rubino
+Neon
+Mezzanotte
+Galassia
+Oro
+Pass battaglia gratuito: gioca, completa le sfide del giorno e della settimana e ottieni 30 ricompense; gli amici vedono cornice e titolo; niente da comprare, niente scade
+Titolo giocatore

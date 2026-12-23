@@ -48,6 +48,7 @@ d'abord. Lancer un jeu arrête tout ; la suite reprend quand il se ferme. Rien n
 | Juke-box | Les musiques enregistrées dans tes jeux, à la suite ou au hasard, avec leur volume |
 | Stockage | Place restante, place prise par jeu, et libération de ce qui se refabrique |
 | Moteurs | Installation et mises à jour depuis GitHub |
+| Pass | Pass de combat gratuit : XP en jouant et avec les succès, défis du jour et de la semaine, 30 récompenses (couleurs, cadres, titres, fonds animés) sans date limite |
 | Amis | Ajout par code, messages et coucou, réponse depuis la notification, Mii sur la jaquette du jeu en cours, temps de jeu et succès |
 | Réglages | Personnalisation, Big Picture, partage, dossiers |
 

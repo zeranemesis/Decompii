@@ -508,6 +508,28 @@ pub fn waves(p: &Painter, rect: Rect, time: f32, color: Color32) {
     }
 }
 
+/// Des rideaux de lumière qui descendent du haut de l'écran.
+pub fn aurora(p: &Painter, rect: Rect, time: f32, color: Color32) {
+    for n in 0..3 {
+        let shift = n as f32;
+        let mut mesh = Mesh::default();
+        // Chaque rideau tire vers une autre teinte.
+        let tint = color.lerp_to_gamma([TEAL, GREEN, IRIS][n], 0.6);
+        for i in 0..=48u32 {
+            let x = i as f32 / 48.0;
+            let fold = (x * (7.0 + shift * 3.0) + time * (0.25 + shift * 0.08)).sin() * 0.5 + (x * 13.0 - time * 0.18 + shift).sin() * 0.3;
+            let px = rect.left() + x * rect.width();
+            let crest = rect.top() + (0.10 + shift * 0.09 + fold * 0.07) * rect.height();
+            let glow = tint.gamma_multiply(0.16 + 0.16 * (x * 21.0 + time * 0.7 + shift * 2.0).sin().abs());
+            mesh.colored_vertex(pos2(px, crest - rect.height() * 0.06), Color32::TRANSPARENT);
+            mesh.colored_vertex(pos2(px, crest), glow);
+            mesh.colored_vertex(pos2(px, crest + rect.height() * (0.45 + 0.08 * fold)), Color32::TRANSPARENT);
+        }
+        bands(&mut mesh, 3, 49, false);
+        p.add(Shape::mesh(mesh));
+    }
+}
+
 /// Visage tiré de la clé publique : chacun reconnaît un ami sans échanger d'image.
 pub fn avatar(p: &Painter, c: Pos2, r: f32, seed: &[u8; 32], dim: bool) {
     let hue = eframe::egui::ecolor::Hsva::new(seed[0] as f32 / 255.0, if dim { 0.12 } else { 0.52 }, if dim { 0.5 } else { 0.92 }, 1.0);
@@ -531,6 +553,7 @@ pub enum Icon {
     Banana,
     Note,
     Smile,
+    Star,
     Sliders,
     Power,
 }
@@ -589,6 +612,13 @@ pub fn icon(p: &Painter, c: Pos2, s: f32, which: Icon, color: Color32) {
             p.circle_filled(at(0.34, -0.22), s * 0.13, color);
             let smile = (0..=8).map(|i| i as f32 / 4.0 - 1.0).map(|t| at(t * 0.44, 0.22 + 0.24 * (1.0 - t * t))).collect();
             p.line(smile, line);
+        }
+        Icon::Star => {
+            let tip = |k: usize| {
+                let (a, far) = (-PI / 2.0 + k as f32 * PI / 5.0, if k.is_multiple_of(2) { 1.05 } else { 0.5 });
+                at(a.cos() * far, a.sin() * far)
+            };
+            p.add(Shape::closed_line((0..10).map(tip).collect(), line));
         }
         Icon::Power => {
             let arc = (0..=20).map(|i| (-0.5 + 0.18 + i as f32 / 20.0 * 1.64) * PI).map(|a| at(a.cos() * 0.9, a.sin() * 0.9)).collect();

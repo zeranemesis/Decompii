@@ -71,7 +71,7 @@ foreach ($langue in $langues) {
     $env:DECOMPII_DATA = $donnees; $env:DECOMPII_LANGUE = $langue; $env:DECOMPII_DEBORDS = $debords
     $config = Join-Path $donnees 'config.json'
     try {
-        # Fenêtre ordinaire, puis Big Picture : les 8 onglets, et le bas des Réglages.
+        # Fenêtre ordinaire, puis Big Picture : les 9 onglets, et le bas des Réglages.
         foreach ($grand in $false, $true) {
             $c = Get-Content $config -Raw -Encoding UTF8 | ConvertFrom-Json
             $c | Add-Member -Force big_picture $grand
@@ -80,13 +80,13 @@ foreach ($langue in $langues) {
             $p = Start-Process $Exe -PassThru
             try {
                 Start-Sleep $Attente; $h = Fenetre-De $p
-                for ($n = 0; $n -lt 8; $n++) {
+                for ($n = 0; $n -lt 9; $n++) {
                     Photographier $h (Join-Path $dossier "$prefixe$n.png")
                     Envoyer-Touche $h 0x22 0x51
                 }
                 Envoyer-Touche $h 0x21 0x49   # retour aux Réglages, le dernier onglet
                 for ($i = 0; $i -lt 30; $i++) { Envoyer-Touche $h 0x28 0x50 }   # flèche bas : la vue suit le curseur
-                Photographier $h (Join-Path $dossier "${prefixe}8.png")
+                Photographier $h (Join-Path $dossier "${prefixe}9.png")
             } finally {
                 Stop-Process -Id $p.Id -ErrorAction SilentlyContinue; $p.WaitForExit(10000) | Out-Null   # sinon la suivante passerait la main à celle-ci et se fermerait
                 Start-Sleep -Milliseconds 500

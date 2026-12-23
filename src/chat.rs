@@ -45,6 +45,7 @@ impl App {
         let head = area.with_max_y(area.top() + 52.0);
         let p = &ui.painter().clone();
         self.portrait(p, head.left_center() + vec2(26.0, 0.0), 25.0, id.as_bytes(), friend.mii.as_deref(), !friend.online());
+        crate::pass::frame(p, head.left_center() + vec2(26.0, 0.0), 23.0, friend.status().map_or(0, |s| s.frame));
         let slot = |n: f32| Rect::from_min_size(pos2(head.right() - n * 118.0 + 8.0, head.center().y - 20.0), vec2(110.0, 40.0));
         let room = slot(3.0).left() - head.left() - 76.0;
         let name = text(p, head.left_top() + vec2(64.0, 3.0), Align2::LEFT_TOP, &friend.name, 19.0, true, pal.text, room);

@@ -699,7 +699,6 @@ Licht
 Startbildschirm wie auf einer Konsole: ein seitlich scrollendes Symbolraster mit einer bis sechs Reihen, den echten Symbolen der 3DS-Spiele und einem Banner zum gewählten Spiel
 Bearbeitungsmodus: Symbole aufnehmen oder beliebig ziehen, Ordner anlegen, Spiele, Widgets und Verknüpfungen auswählen
 Designs: fünf mitgeliefert und eigene mit deinem Bild und deiner Musik, zum Umbenennen oder Verschenken an Freunde online; vier Klangsets für die Oberfläche
-Alles nach Wahl unter Einstellungen → Anpassen: Raster oder Bereiche, Symbole oder Cover, Banner, Verknüpfungen
 GameCube-Adapter wird in den Menüs direkt gelesen, PlayStation- und Switch-Controller ebenso für Select + Start; das versteckte Decompii braucht nur halb so viel Prozessor
 Design an {0} gesendet
 {0} schenkt dir ein Design
@@ -721,3 +720,53 @@ GameCube-Controller, Anschluss {0}
 Drücke die Tasten: Sie leuchten auf und tun sonst nichts. Start + Z zusammen oder Esc zum Beenden.
 Der GameCube-Adapter ist angeschlossen, aber ohne WinUSB-Treiber: Installiere ihn mit Zadig und wähle WUP-028.
 Der GameCube-Adapter wird von einem anderen Programm benutzt.
+Battle Pass
+Pass
+Bronze
+Silber
+Laub
+Sternbild
+Königsgold
+Flammen
+Kristall
+Regenbogen
+Neuling
+Neugierig
+Stammgast
+Missionsjäger
+Sammler
+Enthusiast
+Marathonspieler
+Experte
+Spielmeister
+Legende
+Blasen
+Schnee
+Sterne
+Pixel
+Glühwürmchen
+Polarlicht
+Spiele insgesamt {0} Minuten
+Spiele {0} Spiele, je 5 Minuten
+Spiele {0} Minuten am Stück
+Spiele {0} Minuten Favoriten
+Spiele an {0} Tagen
+Aufgabe geschafft! +{0} XP für diese Runde
+Stufe {0} erreicht! Neue Belohnung: {1}
+Stufe {0}: noch {1} XP
+Stufe {0}  ·  {1}
+Stufe {0} von {1}
+Pass geschafft!
+Tagesaufgaben
+Wochenaufgaben
+10 XP pro Spielminute, gezählt beim Beenden des Spiels; {0} XP pro RetroAchievements-Erfolg.
+Rahmen
+Animierter Hintergrund
+Gletscher
+Rubin
+Neon
+Mitternacht
+Galaxie
+Gold
+Kostenloser Battle Pass: spielen, Tages- und Wochenaufgaben schaffen, 30 Belohnungen verdienen; Freunde sehen Rahmen und Titel; nichts zu kaufen, nichts läuft ab
+Spielertitel

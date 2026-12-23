@@ -699,7 +699,6 @@ Lumière
 Accueil façon console : une grille d'icônes qui défile de côté, de une à six rangées, avec les vraies icônes des jeux 3DS et le bandeau du jeu choisi
 Mode édition : prends une icône ou fais-la glisser où tu veux, crée des dossiers, choisis tes jeux, tes widgets et tes raccourcis
 Thèmes : cinq fournis, et les tiens avec ton image et tes musiques, à renommer ou à offrir à un ami en ligne ; quatre jeux de sons pour l'interface
-Tout au choix dans Réglages → Personnaliser : grille ou rubriques, icônes ou jaquettes, bandeau, raccourcis
 Adaptateur GameCube lu directement dans les menus ; manettes PlayStation et Switch aussi, pour Select + Start ; et Decompii caché sollicite deux fois moins le processeur
 Thème envoyé à {0}
 {0} t'offre un thème
@@ -721,3 +720,53 @@ Manette GameCube, port {0}
 Appuie sur les boutons : ils s'allument et ne font rien d'autre. Start + Z ensemble, ou Échap, pour finir.
 L'adaptateur GameCube est branché, mais sans son pilote WinUSB : installe-le avec Zadig, en choisissant WUP-028.
 L'adaptateur GameCube est pris par un autre programme.
+Pass de combat
+Pass
+Bronze
+Argent
+Feuillage
+Constellation
+Or royal
+Flammes
+Cristal
+Arc-en-ciel
+Débutant
+Curieux
+Habitué
+Chasseur de défis
+Collectionneur
+Passionné
+Marathonien
+Expert
+Maître du jeu
+Légende
+Bulles
+Neige
+Étoiles
+Pixels
+Lucioles
+Aurore
+Joue {0} minutes en tout
+Joue à {0} jeux, 5 minutes chacun
+Joue {0} minutes d'affilée
+Joue {0} minutes à tes favoris
+Joue {0} jours différents
+Défi réussi ! +{0} XP pour cette partie
+Palier {0} atteint ! Nouvelle récompense : {1}
+Palier {0} : encore {1} XP
+Palier {0}  ·  {1}
+Palier {0} sur {1}
+Pass terminé !
+Défis du jour
+Défis de la semaine
+10 XP par minute de jeu, comptés quand tu quittes le jeu ; {0} XP par succès RetroAchievements.
+Cadre
+Fond animé
+Glacier
+Rubis
+Néon
+Minuit
+Galaxie
+Or
+Pass de combat gratuit : joue, relève les défis du jour et de la semaine, et gagne 30 récompenses ; tes amis voient ton cadre et ton titre ; rien à acheter, rien n'expire
+Titre de joueur

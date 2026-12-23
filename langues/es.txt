@@ -699,7 +699,6 @@ Luz
 Inicio estilo consola: una cuadrícula de iconos que se desplaza de lado, de una a seis filas, con los iconos reales de los juegos de 3DS y un banner del juego elegido
 Modo edición: toma un icono o arrástralo donde quieras, crea carpetas, elige tus juegos, widgets y accesos directos
 Temas: cinco incluidos y los tuyos con tu imagen y tu música, para renombrar o regalar a un amigo conectado; cuatro juegos de sonidos para la interfaz
-Todo a tu gusto en Ajustes → Personalizar: cuadrícula o secciones, iconos o portadas, banner, accesos directos
 Adaptador de GameCube leído directamente en los menús; también los mandos de PlayStation y Switch, para Select + Start; y Decompii oculto usa la mitad de procesador
 Tema enviado a {0}
 {0} te regala un tema
@@ -721,3 +720,53 @@ Mando de GameCube, puerto {0}
 Pulsa los botones: se iluminan y no hacen nada más. Start + Z a la vez, o Esc, para terminar.
 El adaptador de GameCube está conectado, pero sin su controlador WinUSB: instálalo con Zadig eligiendo WUP-028.
 Otro programa está usando el adaptador de GameCube.
+Pase de batalla
+Pase
+Bronce
+Plata
+Follaje
+Constelación
+Oro real
+Llamas
+Cristal
+Arcoíris
+Principiante
+Curioso
+Habitual
+Cazador de retos
+Coleccionista
+Apasionado
+Maratonista
+Experto
+Maestro del juego
+Leyenda
+Burbujas
+Nieve
+Estrellas
+Píxeles
+Luciérnagas
+Aurora
+Juega {0} minutos en total
+Juega a {0} juegos, 5 min cada uno
+Juega {0} minutos seguidos
+Juega {0} min a tus favoritos
+Juega {0} días distintos
+¡Reto superado! +{0} XP por esta partida
+¡Nivel {0} alcanzado! Nueva recompensa: {1}
+Nivel {0}: faltan {1} XP
+Nivel {0}  ·  {1}
+Nivel {0} de {1}
+¡Pase completado!
+Retos del día
+Retos de la semana
+10 XP por minuto de juego, contados al salir del juego; {0} XP por logro de RetroAchievements.
+Marco
+Fondo animado
+Glaciar
+Rubí
+Neón
+Medianoche
+Galaxia
+Oro
+Pase de batalla gratis: juega, supera los retos del día y de la semana y gana 30 recompensas; tus amigos ven tu marco y tu título; nada que comprar, nada caduca
+Título de jugador

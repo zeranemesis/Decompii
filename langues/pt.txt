@@ -699,7 +699,6 @@ Luz
 Início ao estilo de consola: uma grelha de ícones que desliza para o lado, de uma a seis filas, com os ícones reais dos jogos 3DS e uma faixa do jogo escolhido
 Modo de edição: pega num ícone ou arrasta-o para onde quiseres, cria pastas, escolhe os teus jogos, widgets e atalhos
 Temas: cinco incluídos e os teus com a tua imagem e as tuas músicas, para mudar o nome ou oferecer a um amigo online; quatro conjuntos de sons para a interface
-Tudo à escolha em Definições → Personalizar: grelha ou secções, ícones ou capas, faixa, atalhos
 Adaptador GameCube lido diretamente nos menus; comandos PlayStation e Switch também, para Select + Start; e o Decompii escondido usa metade do processador
 Tema enviado a {0}
 {0} oferece-te um tema
@@ -721,3 +720,53 @@ Comando GameCube, porta {0}
 Carrega nos botões: acendem-se e não fazem mais nada. Start + Z juntos, ou Esc, para terminar.
 O adaptador GameCube está ligado, mas sem o controlador WinUSB: instala-o com o Zadig, escolhendo WUP-028.
 Outro programa está a usar o adaptador GameCube.
+Passe de batalha
+Passe
+Bronze
+Prata
+Folhagem
+Constelação
+Ouro real
+Chamas
+Cristal
+Arco-íris
+Iniciante
+Curioso
+Habitual
+Caçador de desafios
+Colecionador
+Apaixonado
+Maratonista
+Especialista
+Mestre do jogo
+Lenda
+Bolhas
+Neve
+Estrelas
+Píxeis
+Vaga-lumes
+Aurora
+Joga {0} minutos no total
+Joga {0} jogos, 5 min cada
+Joga {0} minutos seguidos
+Joga {0} min aos teus favoritos
+Joga em {0} dias diferentes
+Desafio concluído! +{0} XP por esta partida
+Nível {0} alcançado! Nova recompensa: {1}
+Nível {0}: faltam {1} XP
+Nível {0}  ·  {1}
+Nível {0} de {1}
+Passe concluído!
+Desafios do dia
+Desafios da semana
+10 XP por minuto de jogo, contados ao sair do jogo; {0} XP por conquista RetroAchievements.
+Moldura
+Fundo animado
+Glaciar
+Rubi
+Néon
+Meia-noite
+Galáxia
+Ouro
+Passe de batalha grátis: joga, cumpre os desafios do dia e da semana e ganha 30 recompensas; os amigos veem a tua moldura e o teu título; nada a comprar, nada expira
+Título de jogador

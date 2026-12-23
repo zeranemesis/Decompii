@@ -102,7 +102,7 @@ impl App {
         if self.on_rail() {
             return self.rail(ui, area);
         }
-        self.ux.glass(ui.painter(), if self.tab == Tab::Friends { area.with_min_x(area.left() + 360.0) } else { area }, 28.0);
+        self.ux.glass(ui.painter(), if matches!(self.tab, Tab::Friends | Tab::Pass) { area.with_min_x(area.left() + 360.0) } else { area }, 28.0);
         if self.mods.is_some() {
             return self.mods_screen(ui, area);
         }
@@ -152,6 +152,7 @@ impl App {
                     self.engine_card(ui, Rect::from_min_size(pos2(left, area.top() + 96.0), vec2(width, area.height() - 116.0)), engine);
                 }
             }
+            Tab::Pass => self.pass_screen(ui, area),
             Tab::Friends => self.friends(ui, area),
             Tab::Settings if self.styling => scroll(ui, area, "personnaliser", |ui, space| self.style_screen(ui, space)),
             Tab::Settings if self.reading => scroll(ui, area, "messages reçus", |ui, space| self.news_screen(ui, space)),
@@ -992,8 +993,10 @@ impl App {
                 let p = &ui.painter().clone();
                 gradient(p, r, 22.0, pal.plate);
                 self.portrait(p, r.left_center() + vec2(40.0, 0.0), 29.0, id.as_bytes(), friend.mii.as_deref(), !friend.online());
-                text(p, r.left_center() + vec2(80.0, -24.0), Align2::LEFT_CENTER, &friend.name, 17.0, true, pal.text, 260.0);
+                let name = text(p, r.left_center() + vec2(80.0, -24.0), Align2::LEFT_CENTER, &friend.name, 17.0, true, pal.text, 260.0);
                 let shared = friend.status().cloned().unwrap_or_default();
+                crate::pass::frame(p, r.left_center() + vec2(40.0, 0.0), 29.0, shared.frame);
+                text(p, name.right_center() + vec2(12.0, 0.0), Align2::LEFT_CENTER, crate::pass::title(shared.title), 13.0, true, pal.ink(pal.accent), 200.0);
                 let now = shared.playing.as_ref().map(|title| {
                     let known = shared.games.iter().find(|g| g.title == *title);
                     known.map_or(tr!("Joue à {0}", title), |g| tr!("Joue à {0}  ·  {1}", title, record(g.secs, g.done, g.total)))
@@ -1041,7 +1044,8 @@ impl App {
         let row = |y: f32, h: f32| Rect::from_min_size(area.min + vec2(0.0, y), vec2(area.width(), h));
         let face = area.min + vec2(38.0, 36.0);
         let look = self.mii.as_ref().map(crate::mii::Mii::look);
-        self.portrait(&ui.painter().clone(), face, 38.0, self.social.id().as_bytes(), look.as_deref(), false);
+        self.portrait(&ui.painter().clone(), face, 34.0, self.social.id().as_bytes(), look.as_deref(), false);
+        crate::pass::frame(ui.painter(), face, 34.0, self.cfg.pass.frame);
         let name_rect = Rect::from_min_max(face + vec2(52.0, -38.0), pos2(area.right(), face.y - 1.0));
         let edit = Rect::from_min_max(face + vec2(52.0, 6.0), pos2(area.right(), face.y + 38.0));
         if self.ux.button(ui, edit, Id::unique("modifier mii"), if look.is_some() { tr!("Modifier mon Mii") } else { tr!("Créer mon Mii") }, Kind::Plain) {

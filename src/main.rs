@@ -31,6 +31,7 @@ mod musyx;
 mod notice;
 mod opening;
 mod pad;
+mod pass;
 #[cfg(not(target_os = "android"))]
 mod padview;
 mod places;
@@ -96,6 +97,7 @@ enum Tab {
     Music,
     Storage,
     Engines,
+    Pass,
     Friends,
     Settings,
 }
@@ -103,13 +105,14 @@ enum Tab {
 const BANANA: Color32 = Color32::from_rgb(250, 210, 66);
 
 /// Onglet, icône, nom, et nom court écrit sous l'icône.
-const TABS: [(Tab, Icon, &str, &str, Color32); 8] = [
+const TABS: [(Tab, Icon, &str, &str, Color32); 9] = [
     (Tab::Home, Icon::Home, later!("Accueil"), later!("Accueil"), IRIS),
     (Tab::Games, Icon::Pad, later!("Mes jeux"), later!("Jeux"), Color32::from_rgb(92, 178, 236)),
     (Tab::Mods, Icon::Banana, later!("Mods GameBanana"), later!("Mods"), BANANA),
     (Tab::Music, Icon::Note, later!("Juke-box"), later!("Musique"), Color32::from_rgb(214, 128, 232)),
     (Tab::Storage, Icon::Disk, later!("Stockage"), later!("Stockage"), ui::GREEN),
     (Tab::Engines, Icon::Box, later!("Moteurs et mises à jour"), later!("Moteurs"), ui::AMBER),
+    (Tab::Pass, Icon::Star, later!("Pass de combat"), later!("Pass"), Color32::from_rgb(168, 214, 92)),
     (Tab::Friends, Icon::Smile, later!("Amis"), later!("Amis"), TEAL),
     (Tab::Settings, Icon::Sliders, later!("Réglages"), later!("Réglages"), CORAL),
 ];
@@ -595,6 +598,7 @@ impl App {
             Ok("accueil") => app.open_part(arrange::PARTS[2]),
             Ok("edition") => app.arranging = Some(Default::default()),
             Ok("atelier") => app.open_atelier(false),
+            Ok("pass") => app.tab = Tab::Pass,
             Ok("perso") => (app.tab, app.styling) = (Tab::Settings, true),
             #[cfg(windows)]
             Ok("menu") => app.quick_menu = true,
@@ -799,7 +803,7 @@ impl App {
     }
 
     fn tell_friends(&self) {
-        let mut status = Status { mii: self.mii.as_ref().map(mii::Mii::look), ..Status::default() };
+        let mut status = Status { mii: self.mii.as_ref().map(mii::Mii::look), frame: self.cfg.pass.frame, title: self.cfg.pass.title, ..Status::default() };
         if self.cfg.share {
             status.playing = self.running.as_ref().filter(|r| r.progress.playing).map(|r| r.title.clone());
             let mut played: Vec<_> = self.games.iter().filter_map(|g| Some((g, self.cfg.stats.get(&g.key).filter(|s| s.last > 0)?))).collect();
@@ -1332,8 +1336,11 @@ impl App {
                 Event::Progress(p) => {
                     let Some(r) = &mut self.running else { continue };
                     let news = p.playing != r.progress.playing || p.achievements != r.progress.achievements;
+                    let mut fresh = 0;
                     if let Some((done, total)) = p.achievements {
                         let stat = self.cfg.stats.entry(r.key.clone()).or_default();
+                        // Au premier lancement, ceux gagnés ailleurs avant ne comptent pas.
+                        fresh = if stat.total > 0 { done.saturating_sub(stat.done) } else { 0 };
                         (stat.done, stat.total) = (done, total);
                     }
                     #[cfg(windows)]
@@ -1342,6 +1349,9 @@ impl App {
                         std::thread::spawn(move || window::fill_screen(pid));
                     }
                     r.progress = p;
+                    if fresh > 0 {
+                        self.pass_success(fresh);
+                    }
                     if news {
                         self.save();
                         self.tell_friends();
@@ -1359,6 +1369,7 @@ impl App {
                 Event::Exited { played, error } => {
                     let Some(r) = self.running.take() else { continue };
                     self.note_build(&r);
+                    self.pass_played(&r.key, played.as_secs());
                     self.cfg.stats.entry(r.key).or_default().secs += played.as_secs();
                     if let Some(e) = error.filter(|_| r.stopped.is_none()) {
                         self.toast(if r.engine == STEAM.id { format!("{} : {e}", r.title) } else { tr!("{0} s'est arrêté : {1}\nSon journal s'ouvre depuis sa fiche.", r.title, e) });
@@ -1674,7 +1685,7 @@ impl App {
             p.rect_filled(screen, 0.0, pal.bg[1].gamma_multiply(veil));
         }
         if style.waves {
-            ui::waves(p, screen, time, tint);
+            pass::effect(p, screen, time, tint, style.effect);
         }
     }
 
@@ -1784,6 +1795,7 @@ impl App {
         let (round, off) = (Rect::from_center_size(face, vec2(48.0, 48.0)), Rect::from_center_size(pos2(right.left() - 30.0, mid), vec2(44.0, 44.0)));
         let look = self.mii.as_ref().map(mii::Mii::look);
         self.portrait(p, face, 24.0, self.social.id().as_bytes(), look.as_deref(), false);
+        pass::frame(p, face, 24.0, self.cfg.pass.frame);
         let edit = self.corner(ui, round, "mon mii", tr!("Modifier mon Mii")).0;
         self.ux.glass(p, off, 22.0);
         let (quit, lit) = self.corner(ui, off, "bouton quitter", tr!("Quitter Decompii"));
@@ -1824,7 +1836,7 @@ impl App {
 
     /// La case d'un menu dans le dock.
     pub fn dock_cell(&self, screen: Rect, tab: Tab) -> Option<Rect> {
-        let (tabs, wide) = (tabs(), if self.dual { 112.0 } else { 80.0 });
+        let (tabs, wide) = (tabs(), if self.dual { 104.0 } else { 80.0 });
         let i = tabs.iter().position(|t| t.0 == tab)?;
         let bar = Rect::from_center_size(pos2(screen.center().x, screen.bottom() - 49.0), vec2(tabs.len() as f32 * wide + 32.0, if self.dual { 84.0 } else { 76.0 }));
         Some(Rect::from_center_size(pos2(bar.left() + 16.0 + (i as f32 + 0.5) * wide, bar.center().y), vec2(wide - if self.dual { 12.0 } else { 4.0 }, 64.0)))
@@ -1832,7 +1844,7 @@ impl App {
 
     fn dock(&mut self, ui: &Ui, screen: Rect) {
         let pal = self.ux.pal;
-        let (tabs, wide) = (tabs(), if self.dual { 112.0 } else { 80.0 });
+        let (tabs, wide) = (tabs(), if self.dual { 104.0 } else { 80.0 });
         let bar = Rect::from_center_size(pos2(screen.center().x, screen.bottom() - 49.0), vec2(tabs.len() as f32 * wide + 32.0, if self.dual { 84.0 } else { 76.0 }));
         self.ux.glass(ui.painter(), bar, 28.0);
         let names = if self.pad.used { [self.pad.label(Key::PageUp), self.pad.label(Key::PageDown)] } else { ["PgUp", "PgDn"] };
@@ -1967,7 +1979,7 @@ impl App {
             let (color, tones) = self.menu_tones();
             ui::gradient(above.painter(), top, 0.0, tones);
             if self.cfg.style.waves {
-                ui::waves(above.painter(), top, ctx.input(|i| i.time as f32), color);
+                pass::effect(above.painter(), top, ctx.input(|i| i.time as f32), color, self.cfg.style.effect);
             }
             if self.atelier.is_some() {
                 self.atelier_screen(&mut above, top.with_min_y(top.top() + 30.0));

@@ -699,7 +699,6 @@ Light
 Console-style home: an icon grid that scrolls sideways, one to six rows, with the 3DS games' real icons and a banner for the selected game
 Edit mode: pick up an icon or drag it anywhere, make folders, choose your games, widgets and shortcuts
 Themes: five built in, and your own with your picture and music, to rename or give to an online friend; four sound sets for the interface
-All up to you in Settings → Customize: grid or sections, icons or box art, banner, shortcuts
 GameCube adapter read directly in the menus; PlayStation and Switch controllers too, for Select + Start; and hidden Decompii uses half as much processor
 Theme sent to {0}
 {0} gave you a theme
@@ -721,3 +720,53 @@ GameCube controller, port {0}
 Press the buttons: they light up and do nothing else. Start + Z together, or Esc, to finish.
 The GameCube adapter is plugged in, but without its WinUSB driver: install it with Zadig, choosing WUP-028.
 Another program is using the GameCube adapter.
+Battle pass
+Pass
+Bronze
+Silver
+Foliage
+Constellation
+Royal gold
+Flames
+Crystal
+Rainbow
+Beginner
+Explorer
+Regular
+Challenge hunter
+Collector
+Enthusiast
+Marathoner
+Expert
+Game master
+Legend
+Bubbles
+Snow
+Stars
+Pixels
+Fireflies
+Aurora
+Play {0} minutes in total
+Play {0} games, 5 minutes each
+Play {0} minutes in a row
+Play your favourites for {0} min
+Play on {0} different days
+Challenge complete! +{0} XP for this session
+Tier {0} reached! New reward: {1}
+Tier {0}: {1} XP to go
+Tier {0}  ·  {1}
+Tier {0} of {1}
+Pass complete!
+Daily challenges
+Weekly challenges
+10 XP per minute played, counted when you quit the game; {0} XP per RetroAchievements achievement.
+Frame
+Animated background
+Glacier
+Ruby
+Neon
+Midnight
+Galaxy
+Gold
+Free battle pass: play, take on daily and weekly challenges, and earn 30 rewards; friends see your frame and title; nothing to buy, nothing expires
+Player title

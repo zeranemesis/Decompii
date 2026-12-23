@@ -10,7 +10,7 @@ use serde::{Deserialize, Serialize};
 use std::path::{Path, PathBuf};
 
 /// Nom, couleur des boutons, couleur d'appoint. Le curseur va de l'une à l'autre.
-const DUOS: [(&str, Color32, Color32); 8] = [
+pub const DUOS: [(&str, Color32, Color32); 14] = [
     (later!("Corail"), ui::CORAL, ui::TEAL),
     (later!("Océan"), Color32::from_rgb(96, 172, 246), Color32::from_rgb(84, 222, 220)),
     (later!("Forêt"), Color32::from_rgb(112, 200, 120), Color32::from_rgb(214, 214, 92)),
@@ -19,7 +19,17 @@ const DUOS: [(&str, Color32, Color32); 8] = [
     (later!("Cerise"), Color32::from_rgb(248, 116, 112), Color32::from_rgb(250, 186, 96)),
     (later!("Menthe"), Color32::from_rgb(92, 214, 182), Color32::from_rgb(130, 182, 250)),
     (later!("Ardoise"), Color32::from_rgb(176, 184, 204), Color32::from_rgb(150, 188, 228)),
+    // À partir d'ici, gagnées dans le pass (voir `pass.rs`).
+    (later!("Glacier"), Color32::from_rgb(150, 210, 240), Color32::from_rgb(180, 196, 250)),
+    (later!("Rubis"), Color32::from_rgb(250, 104, 138), Color32::from_rgb(255, 176, 128)),
+    (later!("Néon"), Color32::from_rgb(80, 222, 134), Color32::from_rgb(248, 130, 232)),
+    (later!("Minuit"), Color32::from_rgb(142, 158, 252), Color32::from_rgb(98, 226, 230)),
+    (later!("Galaxie"), Color32::from_rgb(208, 142, 252), Color32::from_rgb(116, 200, 255)),
+    (later!("Or"), Color32::from_rgb(240, 192, 70), Color32::from_rgb(250, 160, 84)),
 ];
+
+/// Les couleurs offertes à tous ; les suivantes se gagnent.
+pub const FREE: usize = 8;
 
 #[derive(Serialize, Deserialize, Clone, Copy, PartialEq, Debug, Default)]
 pub enum Back {
@@ -35,9 +45,11 @@ pub enum Back {
 pub struct Style {
     /// Clair ou sombre selon Windows.
     pub follow: bool,
-    colors: usize,
+    pub colors: usize,
     pub back: Back,
     pub waves: bool,
+    /// Le fond animé gagné dans le pass, à la place des vagues ; 0 : les vagues.
+    pub effect: u8,
     /// Boîtiers GameCube par rangée, dans une fenêtre ordinaire.
     covers: usize,
     pub consoles: bool,
@@ -86,6 +98,7 @@ pub struct Theme {
     pub colors: usize,
     pub back: Back,
     pub waves: bool,
+    pub effect: u8,
     pub dark: bool,
     pub chime: u8,
     /// Les musiques des menus, comme `Config::menu_songs` ; vide : celles du moment restent.
@@ -141,7 +154,7 @@ pub struct Look {
 }
 
 /// Les couleurs de fond d'une rubrique : celles des thèmes.
-pub const TINTS: usize = DUOS.len();
+pub const TINTS: usize = FREE;
 
 pub fn tint(i: usize) -> Option<Color32> {
     DUOS.get(i.checked_sub(1)?).map(|d| d.1)
@@ -173,7 +186,7 @@ pub fn read_art(dest: &Path) -> Option<ColorImage> {
 
 impl Default for Style {
     fn default() -> Style {
-        Style { follow: false, colors: 0, back: Back::Cover, waves: true, covers: 6, consoles: true, big_picture: true, recent: true, favourites: true, order: vec![], case: true, sounds: true, music: true, widgets: vec![], sections: vec![], sizes: Default::default(), looks: Default::default(), hidden: vec![], classic: false, grid: vec![], rows: 3, grid_icons: true, grid_banner: true, grid_tiles: false, chime: 0, themes: vec![] }
+        Style { follow: false, colors: 0, back: Back::Cover, waves: true, effect: 0, covers: 6, consoles: true, big_picture: true, recent: true, favourites: true, order: vec![], case: true, sounds: true, music: true, widgets: vec![], sections: vec![], sizes: Default::default(), looks: Default::default(), hidden: vec![], classic: false, grid: vec![], rows: 3, grid_icons: true, grid_banner: true, grid_tiles: false, chime: 0, themes: vec![] }
     }
 }
 
@@ -226,7 +239,7 @@ pub fn fill(image: eframe::egui::Vec2, screen: eframe::egui::Vec2) -> Rect {
 
 impl App {
     /// À refaire après chaque changement de thème ou de couleurs.
-    fn restyle(&mut self) {
+    pub fn restyle(&mut self) {
         self.ux.pal = self.cfg.style.pal(self.cfg.dark);
     }
 
@@ -265,6 +278,7 @@ impl App {
     fn apply_theme(&mut self, t: Theme, picture: Option<PathBuf>) {
         let style = &mut self.cfg.style;
         (style.colors, style.waves, style.chime, style.follow) = (t.colors.min(DUOS.len() - 1), t.waves, t.chime.min(3), false);
+        style.effect = t.effect;
         self.cfg.dark = t.dark;
         style.back = match (t.back, picture) {
             (Back::Picture, Some(from)) if std::fs::copy(&from, file(&self.dir)).is_ok() => Back::Picture,
@@ -290,7 +304,7 @@ impl App {
         if back == Back::Picture && (std::fs::create_dir_all(self.dir.join("fonds")).is_err() || std::fs::copy(file(&self.dir), theme_file(&self.dir, at)).is_err()) {
             back = Back::Colors;
         }
-        let theme = Theme { name: tr!("Mon thème {0}", n), colors: style.colors, back, waves: style.waves, dark: self.cfg.dark, chime: style.chime, songs: self.cfg.menu_songs.clone() };
+        let theme = Theme { name: tr!("Mon thème {0}", n), colors: style.colors, back, waves: style.waves, effect: style.effect, dark: self.cfg.dark, chime: style.chime, songs: self.cfg.menu_songs.clone() };
         self.toast(tr!("Thème enregistré : {0}", theme.name));
         self.cfg.style.themes.push(theme);
     }
@@ -346,10 +360,10 @@ impl App {
         for (i, (name, colors, back, waves, dark, chime)) in THEMES.into_iter().enumerate() {
             let on = {
                 let s = &self.cfg.style;
-                s.colors == colors && s.back == back && s.waves == waves && s.chime == chime && !s.follow && self.cfg.dark == dark
+                s.colors == colors && s.back == back && s.waves == waves && s.effect == 0 && s.chime == chime && !s.follow && self.cfg.dark == dark
             };
             if self.ux.button(ui, slot(at, i), Id::unique(("thèmes", i)), crate::langue::t(name), kind(on)) {
-                self.apply_theme(Theme { name: name.into(), colors, back, waves, dark, chime, songs: vec![] }, None);
+                self.apply_theme(Theme { name: name.into(), colors, back, waves, effect: 0, dark, chime, songs: vec![] }, None);
             }
         }
         let at = row(ui, tr!("Les miens"));
@@ -393,9 +407,12 @@ impl App {
         }
 
         let at = row(ui, tr!("Couleurs"));
-        for (i, (name, accent, second)) in DUOS.into_iter().enumerate() {
+        // Celles du pass n'apparaissent qu'une fois gagnées, ou offertes avec un thème.
+        let shown: Vec<usize> = (0..DUOS.len()).filter(|&i| i == self.cfg.style.colors || self.cfg.pass.owns_color(i)).collect();
+        for (k, &i) in shown.iter().enumerate() {
+            let (name, accent, second) = DUOS[i];
             let name = crate::langue::t(name);
-            let c = at + vec2(22.0 + i as f32 * 52.0, 0.0);
+            let c = at + vec2(22.0 + k as f32 * 52.0, 0.0);
             let cell = Rect::from_center_size(c, vec2(44.0, 44.0));
             let resp = self.ux.hit(ui, cell, Id::unique(("couleurs", i)), name);
             let p = ui.painter();
@@ -403,7 +420,7 @@ impl App {
             p.with_clip_rect(cell.with_min_x(c.x)).circle_filled(c, 16.0, second);
             if i == self.cfg.style.colors {
                 p.circle_filled(c, 5.5, pal.text);
-                text(p, at + vec2(440.0, 0.0), Align2::LEFT_CENTER, name, 15.0, true, pal.text, 200.0);
+                text(p, at + vec2(24.0 + shown.len() as f32 * 52.0, 0.0), Align2::LEFT_CENTER, name, 15.0, true, pal.text, 200.0);
             }
             if resp.has_focus() {
                 self.ux.ring(ui, cell.shrink(4.0), 18.0);
@@ -420,7 +437,7 @@ impl App {
                 if back == Back::Picture { self.pick(Pick::Backdrop) } else { self.cfg.style.back = back }
             }
         }
-        if self.ux.button(ui, slot(at, 4), Id::unique("vagues"), tr!("Vagues"), kind(self.cfg.style.waves)) {
+        if self.ux.button(ui, slot(at, 4), Id::unique("vagues"), crate::pass::effect_name(self.cfg.style.effect), kind(self.cfg.style.waves)) {
             self.cfg.style.waves ^= true;
         }
 

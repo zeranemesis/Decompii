@@ -39,6 +39,11 @@ pub struct Status {
     pub mii: Option<String>,
     pub playing: Option<String>,
     pub games: Vec<Played>,
+    /// Le cadre et le titre gagnés dans le pass (voir `pass.rs`) ; absents chez une version plus ancienne.
+    #[serde(default)]
+    pub frame: u8,
+    #[serde(default)]
+    pub title: u8,
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug)]
@@ -770,7 +775,7 @@ mod tests {
 
         let played = Played { title: "Luigi's Mansion".into(), secs: 7800, done: 12, total: 52 };
         let look = crate::mii::Mii::generic().look();
-        tom.social.set_me("Tom", Status { mii: Some(look.clone()), playing: Some("Star Fox 64".into()), games: vec![played; 9] });
+        tom.social.set_me("Tom", Status { mii: Some(look.clone()), playing: Some("Star Fox 64".into()), games: vec![played; 9], frame: 3, title: 200 });
         let seen = || lea.see(&tom).unwrap().status().cloned().unwrap_or_default();
         until("jeu en cours visible", &[&tom], || seen().playing.as_deref() == Some("Star Fox 64")).await;
         assert_eq!(lea.see(&tom).unwrap().mii, Some(look));
