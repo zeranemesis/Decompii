@@ -483,7 +483,6 @@ Slate
 This picture cannot be read: it must be a PNG, a JPEG or a WebP
 Background not saved: {0}
 Your background picture was not found
-Theme
 Dark
 Light
 System

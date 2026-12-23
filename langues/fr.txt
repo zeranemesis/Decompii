@@ -483,7 +483,6 @@ Ardoise
 Cette image ne se lit pas : il faut un PNG, un JPEG ou un WebP
 Fond non enregistré : {0}
 Ton image de fond est introuvable
-Thème
 Sombre
 Clair
 Système

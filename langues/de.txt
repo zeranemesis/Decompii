@@ -483,7 +483,6 @@ Schiefer
 Dieses Bild ist nicht lesbar: Nötig ist PNG, JPEG oder WebP
 Hintergrund nicht gespeichert: {0}
 Dein Hintergrundbild wurde nicht gefunden
-Design
 Dunkel
 Hell
 System

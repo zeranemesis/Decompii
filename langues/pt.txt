@@ -483,7 +483,6 @@ Ardósia
 Não foi possível ler esta imagem: use PNG, JPEG ou WebP
 Fundo não salvo: {0}
 Sua imagem de fundo não foi encontrada
-Tema
 Escuro
 Claro
 Sistema

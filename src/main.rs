@@ -24,6 +24,7 @@ mod jaudio;
 mod jukebox;
 mod library;
 mod mii;
+mod modpage;
 mod mods;
 mod music;
 mod musyx;
@@ -71,7 +72,7 @@ use engines::{ENGINES, Engine, Progress, Release, STEAM};
 use langue::t;
 use jukebox::{Albums, Jukebox, Place};
 use library::{Config, Game};
-use sheet::ModsPage;
+use modpage::ModsPage;
 use storage::{Disk, Usage};
 use style::Back;
 use std::{

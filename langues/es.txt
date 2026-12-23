@@ -483,7 +483,6 @@ Pizarra
 Esta imagen no se puede leer: debe ser PNG, JPEG o WebP
 Fondo no guardado: {0}
 No se encuentra tu imagen de fondo
-Tema
 Oscuro
 Claro
 Sistema

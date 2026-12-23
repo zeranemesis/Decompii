@@ -483,7 +483,6 @@ Leisteen
 Deze afbeelding is niet leesbaar: het moet een PNG, JPEG of WebP zijn
 Achtergrond niet opgeslagen: {0}
 Je achtergrondafbeelding is niet gevonden
-Thema
 Donker
 Licht
 Systeem

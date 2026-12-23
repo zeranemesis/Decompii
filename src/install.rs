@@ -201,22 +201,6 @@ pub fn uninstall() {
     MessageDialog::new().set_title("Decompii").set_description(tr!("Decompii est désinstallé.")).set_level(MessageLevel::Info).show();
 }
 
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn the_icon_is_a_png_inside_an_ico() {
-        let path = std::env::temp_dir().join(format!("decompii-icone-{}.ico", std::process::id()));
-        icon(&path).unwrap();
-        let ico = std::fs::read(&path).unwrap();
-        let _ = std::fs::remove_file(&path);
-        assert_eq!(&ico[..6], &[0, 0, 1, 0, 1, 0]);
-        assert_eq!(u32::from_le_bytes(ico[14..18].try_into().unwrap()) as usize, ico.len() - 22);
-        assert_eq!(&ico[22..26], b"\x89PNG");
-    }
-}
-
 /// Les choix de l'écran d'installation.
 pub struct Setup {
     startup: bool,
@@ -304,5 +288,21 @@ impl crate::App {
                 self.ux.refocus = self.ux.first;
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_icon_is_a_png_inside_an_ico() {
+        let path = std::env::temp_dir().join(format!("decompii-icone-{}.ico", std::process::id()));
+        icon(&path).unwrap();
+        let ico = std::fs::read(&path).unwrap();
+        let _ = std::fs::remove_file(&path);
+        assert_eq!(&ico[..6], &[0, 0, 1, 0, 1, 0]);
+        assert_eq!(u32::from_le_bytes(ico[14..18].try_into().unwrap()) as usize, ico.len() - 22);
+        assert_eq!(&ico[22..26], b"\x89PNG");
     }
 }

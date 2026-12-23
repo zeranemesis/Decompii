@@ -61,8 +61,8 @@ Les jeux **Steam** installés apparaissent tout seuls, avec les jaquettes que St
 manquent sont demandées à ses serveurs. C'est Steam qui les lance, les met à jour et règle leur plein écran : Decompii suit le
 temps de jeu et prévient tes amis. Un jeu installé pendant que Decompii est ouvert apparaît quand sa fenêtre est rouverte.
 
-Les jeux 3DS, GameCube et Nintendo 64 s'ouvrent en plein écran. Pour revenir à une fenêtre : F11 dans un jeu 3DS ou Nintendo 64, F1 puis « Plein écran » dans un jeu
-GameCube. La fiche d'un jeu en cours permet de l'arrêter : sa fenêtre est d'abord priée de se fermer, et l'arrêt forcé n'est
+Les jeux 3DS, GameCube et Nintendo 64 s'ouvrent en plein écran. Pour revenir à une fenêtre : F11 dans un jeu 3DS ou
+Nintendo 64, F1 puis « Plein écran » dans un jeu GameCube. La fiche d'un jeu en cours permet de l'arrêter : sa fenêtre est d'abord priée de se fermer, et l'arrêt forcé n'est
 proposé que s'il ne répond pas. **Voir le journal** ouvre ce que le moteur a écrit à la dernière partie, utile après un plantage.
 
 ## Langues
@@ -75,8 +75,8 @@ les a. Une traduction à corriger : `langues/<code>.txt`, une ligne par texte, d
 
 **Réglages → Personnaliser** : thèmes (Nuit, Plage, Sous-bois, Arcade, Matin, ou les tiens avec **Enregistrer**, qui
 gardent aussi ton image et tes musiques de menu ; choisis-en un pour le renommer, le supprimer ou l'offrir à un ami en
-ligne, sans image ni musiques), clair, sombre ou comme Windows, huit couples de couleurs, fond (jaquette
-floutée, couleurs ou ta propre image), vagues, sons de l'interface (clochette, bulle, bois, rétro), taille des jaquettes,
+ligne, sans image ni musiques), clair, sombre ou comme Windows, huit couples de couleurs
+(et ceux gagnés dans le pass), fond (jaquette floutée, couleurs ou ta propre image), vagues, sons de l'interface (clochette, bulle, bois, rétro), taille des jaquettes,
 contenu de l'accueil, animation du boîtier. Chaque choix s'applique aussitôt. Ton image est copiée dans le dossier de
 Decompii (`fond.jpg`, `fonds/`) et ne part nulle part.
 
@@ -96,10 +96,8 @@ souris ou au doigt : n'importe quelle case, même vide ou plus loin. Posé sur u
 **Jeux et tuiles** choisit ce qui apparaît dans la grille. La croix (ou F / X) retire une icône ; un dossier défait rend
 ses jeux.
 
-**Réglages → Personnaliser → Disposition** revient à l'accueil en rubriques :
-
-**R** (Y à la manette), ou **Réglages → Personnaliser → Ranger**, ouvre le mode
-édition. Les tuiles frémissent :
+**Réglages → Personnaliser → Disposition** revient à l'accueil en rubriques. **R** (Y à la manette), ou **Réglages →
+Personnaliser → Ranger**, y ouvre le mode édition. Les tuiles frémissent :
 
 - **déplacer** : prends une tuile avec Entrée ou en la faisant glisser, pose-la ailleurs ; Échap annule, puis termine ;
 - **retirer** : la croix sur la tuile, ou F (X à la manette) ;
@@ -116,6 +114,19 @@ ordre devient le tri « mon rangement », que Big Picture reprend.
 Facultatif : **Réglages → Dossiers du disque** déplace jeux compilés, disques convertis et mods, par exemple sur un autre
 disque. Un lien reste à leur ancienne place, donc les moteurs et leurs menus continuent de les trouver. Les sauvegardes ne
 bougent pas. Pour tes copies de jeux, seul le dossier change : les fichiers déjà là restent où ils sont, et restent lus.
+
+## Mods (PC)
+
+Choisis un mod pour voir ses images, sa description et sa taille avant de l'installer. En haut : la place que prennent les
+mods du jeu et celle qui reste sur leur disque. **Nettoyer** supprime les mods désactivés venus de GameBanana, après
+confirmation ; ceux que tu as ajoutés toi-même restent. **Changer de disque** ouvre le réglage ci-dessus.
+
+## Pass de combat
+
+Gratuit, sans date limite, et rien de ce que Decompii offrait déjà n'est derrière un palier. Une minute de jeu vaut 10 XP
+(4 heures au plus par partie), un succès RetroAchievements 100, un défi du jour 100, un défi de la semaine 400. Les trois
+défis du jour sont tirés au sort dans ta bibliothèque, sans reprendre ceux de la veille. Les 30 récompenses sont des couleurs,
+des cadres de portrait, des titres et des fonds animés ; tes amis voient ton cadre et ton titre.
 
 ## Ton Mii
 

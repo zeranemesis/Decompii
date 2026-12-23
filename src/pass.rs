@@ -150,7 +150,7 @@ impl Round {
 
 /// Ce que la bibliothèque permet : jamais « joue à cinq jeux » à qui n'en a que deux.
 #[derive(Default)]
-struct Shelf {
+struct Choices {
     owned: usize,
     /// Les jeux prêts à lancer dont le titre tient dans un défi.
     ready: Vec<(String, String)>,
@@ -161,9 +161,9 @@ struct Shelf {
 }
 
 /// Les sortes de défis possibles, chacune avec ses variantes.
-fn kinds(shelf: &Shelf, week: bool) -> Vec<Vec<Goal>> {
+fn kinds(choices: &Choices, week: bool) -> Vec<Vec<Goal>> {
     let some = |make: fn(u32) -> Goal, day: &[u32], long: &[u32]| if week { long } else { day }.iter().map(|n| make(*n)).collect::<Vec<_>>();
-    let games = some(Goal::Games, &[2, 3, 4], &[4, 5, 6, 7]).into_iter().filter(|g| g.wanted() as usize <= shelf.owned).collect();
+    let games = some(Goal::Games, &[2, 3, 4], &[4, 5, 6, 7]).into_iter().filter(|g| g.wanted() as usize <= choices.owned).collect();
     let minutes: &[u32] = if week { &[60, 90, 120] } else { &[10, 15, 20, 25] };
     let each = |make: &dyn Fn(u32) -> Goal| minutes.iter().map(|n| make(*n)).collect::<Vec<_>>();
     let mut all = vec![
@@ -172,10 +172,10 @@ fn kinds(shelf: &Shelf, week: bool) -> Vec<Vec<Goal>> {
         some(Goal::Evening, &[10, 15, 20, 30], &[60, 90, 120]),
         games,
         if week { some(Goal::Days, &[], &[3, 4, 5]) } else { vec![] },
-        if shelf.favourites { some(Goal::Favourite, &[10, 15, 20, 30], &[60, 90, 120]) } else { vec![] },
-        if shelf.fresh { some(Goal::New, &[5, 10, 15], &[30, 45, 60]) } else { vec![] },
-        shelf.ready.iter().flat_map(|(key, title)| each(&|n| Goal::Game(key.clone(), title.clone(), n))).collect(),
-        shelf.consoles.iter().flat_map(|id| each(&|n| Goal::Console(id.to_string(), n))).collect(),
+        if choices.favourites { some(Goal::Favourite, &[10, 15, 20, 30], &[60, 90, 120]) } else { vec![] },
+        if choices.fresh { some(Goal::New, &[5, 10, 15], &[30, 45, 60]) } else { vec![] },
+        choices.ready.iter().flat_map(|(key, title)| each(&|n| Goal::Game(key.clone(), title.clone(), n))).collect(),
+        choices.consoles.iter().flat_map(|id| each(&|n| Goal::Console(id.to_string(), n))).collect(),
     ];
     all.retain(|k| !k.is_empty());
     all
@@ -216,11 +216,11 @@ pub struct Pass {
 
 impl Pass {
     /// Un nouveau jour ou une nouvelle semaine apporte ses défis.
-    fn renew(&mut self, day: i32, shelf: impl Fn() -> Shelf) {
+    fn renew(&mut self, day: i32, choices: impl Fn() -> Choices) {
         // Le jour 1 du calendrier était un lundi.
         for (round, at, week) in [(&mut self.today, day, false), (&mut self.week, (day - 1) / 7, true)] {
             if round.at != at || round.goals.is_empty() {
-                *round = Round { at, goals: draw(at, kinds(&shelf(), week), &round.goals), ..Round::default() };
+                *round = Round { at, goals: draw(at, kinds(&choices(), week), &round.goals), ..Round::default() };
             }
         }
     }
@@ -407,7 +407,7 @@ impl App {
     /// Les défis du jour, tirés dans ce que le joueur peut vraiment lancer.
     fn pass_renew(&mut self) {
         let (games, cfg) = (&self.games, &self.cfg);
-        let shelf = || {
+        let choices = || {
             // Un jeu à compiler d'abord n'est pas un défi de quinze minutes.
             let able = |g: &&Game| !g.encrypted && (cfg!(target_os = "android") || g.engine.is_steam() || cfg.engines.contains_key(g.engine.id));
             let quick = |g: &&Game| g.engine.is_steam() || g.engine.is_n64() || cfg.built.contains_key(&g.key) || cfg.stats.get(&g.key).is_some_and(|s| s.secs > 0);
@@ -415,7 +415,7 @@ impl App {
             let mut consoles: Vec<&'static str> = ready.iter().map(|g| g.engine.id).collect();
             consoles.sort_unstable();
             consoles.dedup();
-            Shelf {
+            Choices {
                 owned: games.iter().filter(able).count(),
                 favourites: ready.iter().any(|g| cfg.favourites.contains(&g.key)),
                 fresh: games.iter().filter(able).any(|g| cfg.stats.get(&g.key).is_none_or(|s| s.secs == 0)),
@@ -424,7 +424,7 @@ impl App {
             }
         };
         let mut pass = self.cfg.pass.clone();
-        pass.renew(Self::pass_day(), shelf);
+        pass.renew(Self::pass_day(), choices);
         self.cfg.pass = pass;
     }
 
@@ -642,22 +642,22 @@ mod tests {
         assert_eq!([level(16_000), level(u32::MAX)], [(30, 0, 0); 2]);
     }
 
-    fn shelf(owned: usize) -> Shelf {
+    fn choices(owned: usize) -> Choices {
         let ready = (0..owned).map(|n| (format!("jeu{n}"), format!("Jeu {n}"))).collect();
-        Shelf { owned, ready, consoles: if owned > 5 { vec!["ctrnative", "dolnative"] } else { vec![] }, favourites: owned > 5, fresh: owned > 0 }
+        Choices { owned, ready, consoles: if owned > 5 { vec!["ctrnative", "dolnative"] } else { vec![] }, favourites: owned > 5, fresh: owned > 0 }
     }
 
     #[test]
     fn a_challenge_pays_once_and_comes_back_the_next_day() {
         let day = 739_000;
         let mut pass = Pass::default();
-        pass.renew(day, || shelf(50));
+        pass.renew(day, || choices(50));
         (pass.today.goals, pass.week.goals) = (vec![Goal::Total(30), Goal::Game("b".into(), "B".into(), 15), Goal::Console("steam".into(), 40)], vec![Goal::Days(2)]);
         assert_eq!(pass.played("a", 20 * 60, &["steam"], day), (200, 0));
         assert_eq!(pass.played("b", 15 * 60, &["favori"], day), (150 + 2 * DAILY, 2));
         assert_eq!(pass.played("b", 60, &["favori"], day), (10, 0), "déjà payés");
         // Le même jour de la semaine : un nouveau jour, pas une nouvelle semaine.
-        pass.renew(day + 1, || shelf(50));
+        pass.renew(day + 1, || choices(50));
         assert!(pass.today.won.is_empty() && pass.week.days.len() == 1);
         // Une nuit oubliée est bornée.
         assert!(pass.played("c", 20 * 3600, &[], day + 1).0 <= 2400 + 3 * DAILY + 3 * WEEKLY);
@@ -669,7 +669,7 @@ mod tests {
             let mut before: Vec<Goal> = vec![];
             let mut seen = vec![];
             for at in 739_000..739_365 {
-                let goals = draw(at, kinds(&shelf(owned), week), &before);
+                let goals = draw(at, kinds(&choices(owned), week), &before);
                 assert_eq!(goals.len(), 3);
                 assert!(!goals.iter().any(|g| before.contains(g)), "{before:?} {goals:?}");
                 assert!(!goals.iter().any(|g| matches!(g, Goal::Games(n) if *n as usize > owned)));

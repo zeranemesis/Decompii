@@ -862,7 +862,10 @@ mod tests {
     fn open(bytes: &[u8]) -> File {
         let path = std::env::temp_dir().join(format!("decompii-cseq-{}-{:?}", std::process::id(), std::thread::current().id()));
         std::fs::write(&path, bytes).unwrap();
-        File::open(path).unwrap()
+        let file = File::open(&path).unwrap();
+        // Le système garde le contenu tant que le fichier est ouvert.
+        std::fs::remove_file(path).unwrap();
+        file
     }
 
     #[test]

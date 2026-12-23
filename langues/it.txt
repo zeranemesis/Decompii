@@ -483,7 +483,6 @@ Ardesia
 Questa immagine non si legge: serve un PNG, un JPEG o un WebP
 Sfondo non salvato: {0}
 La tua immagine di sfondo non si trova
-Tema
 Scuro
 Chiaro
 Sistema
