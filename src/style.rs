@@ -75,6 +75,9 @@ pub struct Style {
     pub hidden: Vec<String>,
     /// L'accueil en rubriques, au lieu de la grille d'icônes (voir `grille.rs`).
     pub classic: bool,
+    /// En fenêtre : tous les jeux sur une rangée qui défile, comme Big Picture. Et Big Picture en grille d'icônes.
+    pub rail: bool,
+    pub big_grid: bool,
     /// Les cases de la grille, colonne après colonne ; une chaîne vide est une case libre.
     pub grid: Vec<String>,
     /// Rangées d'icônes, de 1 (grandes) à 6 (petites).
@@ -186,7 +189,7 @@ pub fn read_art(dest: &Path) -> Option<ColorImage> {
 
 impl Default for Style {
     fn default() -> Style {
-        Style { follow: false, colors: 0, back: Back::Cover, waves: true, effect: 0, covers: 6, consoles: true, big_picture: true, recent: true, favourites: true, order: vec![], case: true, sounds: true, music: true, widgets: vec![], sections: vec![], sizes: Default::default(), looks: Default::default(), hidden: vec![], classic: false, grid: vec![], rows: 3, grid_icons: true, grid_banner: true, grid_tiles: false, chime: 0, themes: vec![] }
+        Style { follow: false, colors: 0, back: Back::Cover, waves: true, effect: 0, covers: 6, consoles: true, big_picture: true, recent: true, favourites: true, order: vec![], case: true, sounds: true, music: true, widgets: vec![], sections: vec![], sizes: Default::default(), looks: Default::default(), hidden: vec![], classic: false, rail: false, big_grid: false, grid: vec![], rows: 3, grid_icons: true, grid_banner: true, grid_tiles: false, chime: 0, themes: vec![] }
     }
 }
 
@@ -457,12 +460,20 @@ impl App {
         }
 
         let at = row(ui, tr!("Disposition"));
-        for (i, (name, classic)) in [(tr!("Grille d'icônes"), false), (tr!("Rubriques"), true)].into_iter().enumerate() {
-            if self.ux.button(ui, slot(at, i), Id::unique(("disposition", i)), name, kind(self.cfg.style.classic == classic)) {
-                self.cfg.style.classic = classic;
+        let now = (self.cfg.style.classic, self.cfg.style.rail);
+        let homes = [(tr!("Grille d'icônes"), (false, false)), (tr!("Rubriques"), (true, false)), (tr!("Défilement"), (false, true))];
+        for (i, (name, home)) in homes.into_iter().enumerate() {
+            if self.ux.button(ui, slot(at, i), Id::unique(("disposition", i)), name, kind(now == home)) {
+                (self.cfg.style.classic, self.cfg.style.rail) = home;
             }
         }
-        if !self.cfg.style.classic {
+        let at = row(ui, "Big Picture");
+        for (i, (name, grid)) in [(tr!("Grille d'icônes"), true), (tr!("Défilement"), false)].into_iter().enumerate() {
+            if self.ux.button(ui, slot(at, i), Id::unique(("disposition big picture", i)), name, kind(self.cfg.style.big_grid == grid)) {
+                self.cfg.style.big_grid = grid;
+            }
+        }
+        if now == (false, false) || self.cfg.style.big_grid {
             let at = row(ui, tr!("Grille"));
             let style = &mut self.cfg.style;
             let parts = [(tr!("Icônes des jeux"), &mut style.grid_icons), (tr!("Bandeau"), &mut style.grid_banner), (tr!("Raccourcis"), &mut style.grid_tiles)];
@@ -478,7 +489,7 @@ impl App {
             *on ^= self.ux.button(ui, slot(at, i), Id::unique(("accueil", i)), name, kind(*on));
         }
         if self.ux.button(ui, slot(at, 4), Id::unique("ranger"), tr!("Ranger"), Kind::Plain) {
-            self.switch(if self.cfg.big_picture { Tab::Games } else { Tab::Home });
+            self.switch(if self.railed() { Tab::Games } else { Tab::Home });
             self.toggle_arranging();
         }
 

@@ -49,6 +49,7 @@ mod style;
 mod synth;
 mod tray;
 mod ui;
+mod surprises;
 mod updating;
 mod widgets;
 mod grille;
@@ -177,7 +178,7 @@ enum Event {
     Live(String, Option<banner::Banner>),
     Release(&'static str, Result<Release, String>),
     /// Les succès RetroAchievements du joueur (voir `profile.rs`).
-    Trophies { user: String, key: String, linking: bool, found: Result<Vec<profile::Trophy>, String> },
+    Trophies { linking: bool, asked: String, found: Result<profile::News, profile::Refusal> },
     Downloaded(&'static str, f32),
     /// Où en est la mise à jour de Decompii lui-même.
     Updated(updating::State),
@@ -402,7 +403,9 @@ struct App {
     /// Le profil ouvert, le sien compris, et le compte RetroAchievements en cours de saisie : nom, clé.
     profile: Option<EndpointId>,
     retro_draft: [String; 2],
-    asked_trophies: Instant,
+    asked_trophies: Option<Instant>,
+    /// La connexion à RetroAchievements attend sa réponse.
+    linking: bool,
     mii: Option<mii::Mii>,
     atelier: Option<atelier::Atelier>,
     /// Sans icône près de l'horloge, fermer la fenêtre quitte pour de bon.
@@ -436,6 +439,7 @@ struct App {
     quick_menu: bool,
     charged: Option<Instant>,
     warned: std::collections::HashSet<String>,
+    surprises: surprises::Surprises,
     /// Dernière fois que quelque chose a bougé à l'écran.
     stirred: Instant,
     /// Heure de la dernière image et total des pauses : l'horloge des animations s'arrête avec elles.
@@ -567,7 +571,8 @@ impl App {
             draft: String::new(),
             profile: None,
             retro_draft: Default::default(),
-            asked_trophies: Instant::now(),
+            asked_trophies: None,
+            linking: false,
             mii: mii::load(),
             atelier: None,
             tray: None,
@@ -596,6 +601,7 @@ impl App {
             #[cfg(target_os = "android")]
             apk_asked: false,
             restart: false,
+            surprises: Default::default(),
             stirred: Instant::now(),
             seen: 0.0,
             paused: 0.0,
@@ -631,6 +637,7 @@ impl App {
             Ok("accueil") => app.open_part(arrange::PARTS[2]),
             Ok("edition") => app.arranging = Some(Default::default()),
             Ok("atelier") => app.open_atelier(false),
+            Ok("deco") => app.surprise(surprises::Surprise::Code),
             Ok("pass") => app.tab = Tab::Pass,
             Ok("perso") => (app.tab, app.styling) = (Tab::Settings, true),
             #[cfg(windows)]
@@ -1328,7 +1335,7 @@ impl App {
                     }
                     self.games = Arc::new(games);
                     self.tell_friends();
-                    self.refresh_trophies();
+                    self.refresh_trophies(None);
                     self.measure();
                     #[cfg(windows)]
                     self.plan_builds();
@@ -1384,7 +1391,7 @@ impl App {
                         self.toast(tr!("Mise à jour disponible : {0} {1}", id, rel.tag));
                     }
                 }
-                Event::Trophies { user, key, linking, found } => self.got_trophies(user, key, linking, found),
+                Event::Trophies { linking, asked, found } => self.got_trophies(linking, asked, found),
                 Event::Look => {
                     self.tried.clear();
                     for engine in ENGINES.iter().filter(|e| !cfg!(target_os = "android") && self.cfg.engines.contains_key(e.id)) {
@@ -1457,7 +1464,7 @@ impl App {
                     let Some(r) = self.running.take() else { continue };
                     self.note_build(&r);
                     self.pass_played(&r.key, played.as_secs());
-                    self.refresh_trophies();
+                    self.refresh_trophies(Some(r.engine));
                     self.cfg.stats.entry(r.key).or_default().secs += played.as_secs();
                     if let Some(e) = error.filter(|_| r.stopped.is_none()) {
                         self.toast(if r.engine == STEAM.id { format!("{} : {e}", r.title) } else { tr!("{0} s'est arrêté : {1}\nSon journal s'ouvre depuis sa fiche.", r.title, e) });
@@ -1628,6 +1635,11 @@ impl App {
     }
 
     fn ask_to_leave(&mut self, ctx: &Context) {
+        // Le menu de la console ne se ferme pas : il cède la place à celui d'Android.
+        #[cfg(target_os = "android")]
+        if self.leaving && android::is_menu() && android::call("autres", &[]).is_some_and(|a| !a.is_empty()) {
+            self.leaving = false;
+        }
         if !self.leaving {
             return;
         }
@@ -1665,6 +1677,49 @@ impl App {
         }
     }
 
+    /// Une seule fois, l'accueil et les nouveautés passés ; ensuite, c'est dans les réglages.
+    #[cfg(target_os = "android")]
+    fn asking_menu(&self) -> bool {
+        !self.cfg.menu_asked && self.tour.is_none() && self.atelier.is_none() && self.sheet.is_none() && !self.notes_open && !self.leaving
+    }
+
+    #[cfg(target_os = "android")]
+    fn ask_menu(&mut self, ctx: &Context) {
+        if !self.asking_menu() {
+            return;
+        }
+        (self.ux.first, self.ux.last) = (None, None);
+        let mut answer = android::is_menu().then_some(false);
+        let beside = ui::popup(ctx, "menu de la console ?", vec2(600.0, 236.0), 150, self.upper, |ui, rect| {
+            let (pal, p) = (self.ux.pal, ui.painter().clone());
+            self.ux.shadow(&p, rect, 30.0, 24);
+            ui::gradient(&p, rect, 30.0, [pal.plate[1], pal.bg[0]]);
+            let (question, note) = (tr!("Faire de Decompii le menu de la console ?"), tr!("Il s'ouvrira à l'allumage et avec le bouton Accueil. Son bouton d'arrêt mènera au menu d'Android, avec tes autres applications."));
+            let title = ui::text(&p, rect.min + vec2(32.0, 28.0), Align2::LEFT_TOP, question, 24.0, true, pal.text, 536.0);
+            self.ux.spoken = format!("{question} {note}");
+            ui::paragraph(&p, title.left_bottom() + vec2(0.0, 10.0), note, 15.0, false, pal.muted, 536.0, 3);
+            let slot = |i: f32| Rect::from_min_size(pos2(rect.left() + 32.0 + i * 184.0, rect.bottom() - 66.0), vec2(168.0, 46.0));
+            if self.ux.button(ui, slot(0.0), Id::unique("menu oui"), tr!("Oui"), ui::Kind::Primary) {
+                answer = Some(true);
+            }
+            if self.ux.button(ui, slot(1.0), Id::unique("menu non"), tr!("Non"), ui::Kind::Plain) {
+                answer = Some(false);
+            }
+        });
+        if beside {
+            answer = answer.or(Some(false));
+        }
+        if let Some(yes) = answer {
+            self.cfg.menu_asked = true;
+            self.save();
+            if yes {
+                android::call("devenirMenu", &["demander"]);
+            }
+        } else if !self.ux.aside && self.ux.last.is_none() && self.ux.refocus.is_none() {
+            self.ux.refocus = self.ux.first;
+        }
+    }
+
     fn toggle_big(&mut self) {
         self.cfg.big_picture = !self.cfg.big_picture;
         self.save();
@@ -1672,10 +1727,18 @@ impl App {
     }
 
     fn on_rail(&self) -> bool {
-        self.cfg.big_picture && self.tab == Tab::Home && !self.games.is_empty()
+        self.railed() && self.tab == Tab::Home && !self.games.is_empty()
+    }
+
+    /// L'accueil montre-t-il les jeux sur une rangée qui défile ?
+    fn railed(&self) -> bool {
+        if self.cfg.big_picture { !self.cfg.style.big_grid } else { self.cfg.style.rail }
     }
 
     fn shortcuts(&mut self) {
+        if !self.ux.was_editing() && self.tour.is_none() && self.atelier.is_none() && !self.leaving {
+            self.follow_code();
+        }
         let pressed = |k| self.ctx.input(|i| i.key_pressed(k));
         // L'annonce qui attend une réponse prend le curseur, où qu'il soit.
         if pressed(Key::T) && !self.ux.was_editing() && self.toasts.iter().any(|n| n.from.is_some()) {
@@ -1695,6 +1758,14 @@ impl App {
         }
         if esc {
             self.cue = Some(sounds::Cue::Back);
+        }
+        #[cfg(target_os = "android")]
+        if self.asking_menu() {
+            if esc {
+                self.cfg.menu_asked = true;
+                self.save();
+            }
+            return;
         }
         if self.leaving {
             self.leaving = !esc;
@@ -1904,8 +1975,8 @@ impl App {
 
     fn title(&self) -> String {
         let label = match self.ux.label.as_str() {
-            _ if self.on_rail() && self.pad.used => &tr!("Big Picture  ·  {0} pour quitter", self.pad.label(Key::F11)),
-            _ if self.on_rail() => tr!("Big Picture  ·  F11 pour quitter"),
+            _ if self.cfg.big_picture && self.on_rail() && self.pad.used => &tr!("Big Picture  ·  {0} pour quitter", self.pad.label(Key::F11)),
+            _ if self.cfg.big_picture && self.on_rail() => tr!("Big Picture  ·  F11 pour quitter"),
             "" => "Decompii",
             label => label,
         };
@@ -2046,7 +2117,7 @@ impl App {
             self.base = self.tab;
         }
         let menu = self.atelier.is_some() || !main(self.tab);
-        self.ux.fenced = menu || self.sheet.is_some() || self.leaving || self.tour.is_some();
+        self.ux.fenced = menu || self.sheet.is_some() || self.leaving || self.tour.is_some() || self.asking_menu();
         let real = std::mem::replace(&mut self.tab, self.base);
         self.screen(ui, Rect::from_min_max(screen.min + vec2(24.0, 18.0), screen.max - vec2(24.0, 100.0)));
         // Un jeu touché en bas ferme le menu du haut : sa fiche prend la place.
@@ -2081,12 +2152,15 @@ impl App {
         }
         self.show_sheet(&ctx);
         self.ask_to_leave(&ctx);
+        #[cfg(target_os = "android")]
+        self.ask_menu(&ctx);
         #[cfg(windows)]
         self.show_quick(&ctx);
         if self.tour.is_none() {
             self.show_notes(&ctx);
         }
         self.draw_opening(top);
+        self.draw_surprise(&ctx, top);
         self.draw_toasts(top);
         self.announce(&ctx);
         self.ux.end(&ctx);
@@ -2225,9 +2299,10 @@ impl eframe::App for App {
         self.receive();
         self.keep_playing();
         // Pendant une partie aussi : les amis l'apprennent sans attendre la fin.
-        if self.running.is_some() && self.asked_trophies.elapsed() > Duration::from_secs(180) {
-            self.asked_trophies = Instant::now();
-            self.refresh_trophies();
+        if let Some(engine) = self.running.as_ref().map(|r| r.engine)
+            && self.asked_trophies.is_none_or(|at| at.elapsed() > Duration::from_secs(180))
+        {
+            self.refresh_trophies(Some(engine));
         }
         self.warm_focused();
         #[cfg(not(target_os = "android"))]
@@ -2367,12 +2442,15 @@ impl eframe::App for App {
         self.tour_overlay(ui, screen);
         self.show_sheet(&ctx);
         self.ask_to_leave(&ctx);
+        #[cfg(target_os = "android")]
+        self.ask_menu(&ctx);
         #[cfg(windows)]
         self.show_quick(&ctx);
         if self.tour.is_none() {
             self.show_notes(&ctx);
         }
         self.draw_opening(screen);
+        self.draw_surprise(&ctx, screen);
         self.draw_toasts(screen);
         self.announce(&ctx);
         self.ux.end(&ctx);

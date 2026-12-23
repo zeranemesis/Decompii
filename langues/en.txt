@@ -800,19 +800,29 @@ Everything is earned in the battle pass, and your friends see your card.
 Latest games
 Latest achievements
 No shared achievements yet
-No achievements in the past year
+No achievements yet
 None
 Linked to {0}
 Unlink
-Link your RetroAchievements account: your friends will see your latest achievements. Your web API key is only used to read, and stays on this device.
-RetroAchievements name
-Web API key
-Link
-Where is my key?
+Log in to RetroAchievements: your friends will see your latest achievements. Your password is used once and is not saved.
+Username
+Password
+Log in
+Logging in...
 {0} pts
 RetroAchievements account linked
-RetroAchievements rejects this name or key
+RetroAchievements rejects this username or password
 RetroAchievements is not responding
 {0} unlocked {1} ({2})
 {0} unlocked {1} achievements
 Well done!
+RetroAchievements asks you to log in again
+Enter your username and password
+Make Decompii the console's home screen?
+It will open at power-on and with the Home button. Its power button will lead to the Android home screen, with your other apps.
+Console home screen
+Carousel
+You know the code! Then let's dance!
+Hey, that tickles!
+Looking for me? Here I am!
+Huh? No, no, I wasn't asleep!

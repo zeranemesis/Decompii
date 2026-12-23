@@ -5,6 +5,7 @@ use crate::{
     sounds::Cue,
     ui::{self, AMBER, CORAL, INK, IRIS, Kind, TEAL, paragraph, text},
 };
+use chrono::Datelike;
 use eframe::egui::{Align2, Color32, Id, Painter, Pos2, Rect, Sense, Shape, Stroke, Ui, pos2, vec2};
 use std::{
     f32::consts::{PI, TAU},
@@ -108,18 +109,88 @@ impl Tour {
 /// La posture de Deco à un instant : décalage, saut, écrasement, angle des bras (0 : à droite, positif vers le bas),
 /// pas de marche, et où il regarde.
 #[derive(Default)]
-struct Pose {
-    hop: f32,
-    squash: f32,
-    arms: [f32; 2],
-    talk: bool,
-    happy: bool,
-    stride: f32,
-    look: f32,
+pub struct Pose {
+    pub hop: f32,
+    pub squash: f32,
+    pub arms: [f32; 2],
+    pub talk: bool,
+    pub happy: bool,
+    pub stride: f32,
+    pub look: f32,
+}
+
+/// Les lettres dites après `age` secondes, et s'il parle encore.
+pub fn sentences_voice(words: &str, age: f32) -> (usize, bool) {
+    let all = words.chars().count();
+    let typed = ((age * SPEED).max(0.0) as usize).min(all);
+    (typed, age > 0.0 && typed < all)
+}
+
+/// Des confettis sur tout l'écran.
+pub fn confetti(p: &Painter, screen: Rect, t: f32, accent: Color32) {
+    for k in 0..40 {
+        let fx = ((k as f32 * 12.9898).sin() * 43758.547).fract().abs();
+        let phase = (t * (0.18 + fx * 0.12) + fx * 3.0) % 1.0;
+        let at = pos2(screen.left() + fx * screen.width() + (t * 2.0 + k as f32).sin() * 10.0, screen.top() + phase * screen.height());
+        let colors = [CORAL, AMBER, TEAL, IRIS, accent];
+        p.rect_filled(Rect::from_center_size(at, vec2(8.0, 4.0 + (t * 6.0 + k as f32).sin().abs() * 6.0)), 1.5, colors[k % colors.len()]);
+    }
+}
+
+/// Le chapeau du jour : bonnet en décembre, sorcière à Halloween, cotillon au Nouvel An.
+#[derive(Clone, Copy, PartialEq, Debug)]
+enum Hat {
+    Santa,
+    Witch,
+    Party,
+}
+
+fn hat_of(month: u32, day: u32) -> Option<Hat> {
+    match (month, day) {
+        (12, 31) | (1, 1) => Some(Hat::Party),
+        (12, _) => Some(Hat::Santa),
+        (10, 25..) => Some(Hat::Witch),
+        _ => None,
+    }
+}
+
+/// `at` : le milieu du haut de sa coque.
+fn hat(p: &Painter, at: Pos2, s: f32, t: f32, hat: Hat) {
+    let sway = (t * 2.2).sin() * s * 0.015;
+    let (half, tip, color, brim) = match hat {
+        Hat::Santa => (0.2, vec2(s * 0.24 + sway, -s * 0.2), Color32::from_rgb(214, 48, 58), Color32::WHITE),
+        Hat::Witch => (0.15, vec2(s * 0.05 + sway, -s * 0.34), Color32::from_rgb(70, 46, 110), AMBER),
+        Hat::Party => (0.14, vec2(sway, -s * 0.3), TEAL, AMBER),
+    };
+    let (left, right, tip) = (at - vec2(half * s, 0.0), at + vec2(half * s, 0.0), at + tip);
+    if hat == Hat::Santa {
+        // Le haut du bonnet plie, puis retombe sur le côté.
+        let bend = at + vec2(s * 0.06, -s * 0.27);
+        p.add(Shape::convex_polygon(vec![left, bend, right], color, Stroke::NONE));
+        p.add(Shape::convex_polygon(vec![bend, tip, right], color, Stroke::NONE));
+        p.circle_filled(tip, s * 0.055, brim);
+    } else {
+        p.add(Shape::convex_polygon(vec![left, tip, right], color, Stroke::NONE));
+    }
+    let band = |wide: f32, tall: f32, color| p.rect_filled(Rect::from_center_size(at, vec2(wide * s, tall * s)), tall * s / 2.0, color);
+    match hat {
+        Hat::Santa => band(0.46, 0.08, brim),
+        Hat::Witch => {
+            band(0.62, 0.05, color);
+            p.rect_filled(Rect::from_center_size(at - vec2(0.0, s * 0.045), vec2(s * 0.27, s * 0.035)), 0.0, brim)
+        }
+        Hat::Party => {
+            for k in 1..4 {
+                let c = at + (tip - at) * (k as f32 * 0.22);
+                p.circle_filled(c, s * 0.022 * (1.2 - k as f32 * 0.2), CORAL);
+            }
+            p.circle_filled(tip, s * 0.045, brim)
+        }
+    };
 }
 
 /// Deco : une console de poche, son visage sur l'écran.
-fn deco(p: &Painter, foot: Pos2, s: f32, t: f32, body: Color32, glow: Color32, pose: &Pose) {
+pub fn deco(p: &Painter, foot: Pos2, s: f32, t: f32, body: Color32, glow: Color32, pose: &Pose) {
     let bob = (t * 2.2).sin() * s * 0.015 + pose.stride.sin().abs() * s * 0.03;
     let up = pose.hop * s;
     p.add(Shape::ellipse_filled(foot, vec2(s * 0.3 * (1.0 - pose.hop.min(1.0) * 0.6), s * 0.045), Color32::from_black_alpha(80)));
@@ -141,12 +212,19 @@ fn deco(p: &Painter, foot: Pos2, s: f32, t: f32, body: Color32, glow: Color32, p
         p.line_segment([shoulder, hand], arm);
         p.circle_filled(hand, s * 0.04, body);
     }
-    let tip = pos2(c.x + s * 0.06 - pose.look * s * 0.05, shell.top() - s * 0.13);
-    p.line_segment([pos2(c.x + s * 0.03, shell.top()), tip], Stroke::new(s * 0.018, dark));
-    p.circle_filled(tip, s * 0.05 * (1.0 + (t * 4.0).sin().abs() * 0.25), glow.gamma_multiply(0.35));
-    p.circle_filled(tip, s * 0.032, glow);
+    let today = chrono::Local::now();
+    let worn = hat_of(today.month(), today.day());
+    if worn.is_none() {
+        let tip = pos2(c.x + s * 0.06 - pose.look * s * 0.05, shell.top() - s * 0.13);
+        p.line_segment([pos2(c.x + s * 0.03, shell.top()), tip], Stroke::new(s * 0.018, dark));
+        p.circle_filled(tip, s * 0.05 * (1.0 + (t * 4.0).sin().abs() * 0.25), glow.gamma_multiply(0.35));
+        p.circle_filled(tip, s * 0.032, glow);
+    }
     p.rect_filled(shell, s * 0.1, body);
     p.rect_filled(Rect::from_min_size(shell.min + vec2(s * 0.05, s * 0.025), vec2(s * 0.3, s * 0.03)), s * 0.015, Color32::from_white_alpha(60));
+    if let Some(worn) = worn {
+        hat(p, shell.center_top(), s, t, worn);
+    }
     let screen = Rect::from_min_size(shell.min + vec2(s * 0.06, s * 0.07), vec2(shell.width() - s * 0.12, s * 0.34 * squash));
     p.rect_filled(screen, s * 0.05, INK);
     let eyes = screen.center() - vec2(0.0, s * 0.03) + vec2(pose.look * s * 0.03, 0.0);
@@ -197,7 +275,7 @@ fn sparkle(p: &Painter, c: Pos2, r: f32, color: Color32) {
 }
 
 /// Un rebond qui dépasse un peu avant de se poser, de 0 à 1.
-fn spring(x: f32) -> f32 {
+pub fn spring(x: f32) -> f32 {
     let x = x.clamp(0.0, 1.0);
     1.0 + 2.7 * (x - 1.0).powi(3) + 1.7 * (x - 1.0).powi(2)
 }
@@ -366,13 +444,7 @@ impl App {
                     pose.happy = !talking;
                     pose.hop = (t * 5.0).sin().abs() * 0.15;
                     pose.arms = [up_l, up_r];
-                    for k in 0..40 {
-                        let fx = ((k as f32 * 12.9898).sin() * 43758.547).fract().abs();
-                        let phase = (t * (0.18 + fx * 0.12) + fx * 3.0) % 1.0;
-                        let at = pos2(screen.left() + fx * screen.width() + (t * 2.0 + k as f32).sin() * 10.0, screen.top() + phase * screen.height());
-                        let colors = [CORAL, AMBER, TEAL, IRIS, pal.accent];
-                        p.rect_filled(Rect::from_center_size(at, vec2(8.0, 4.0 + (t * 6.0 + k as f32).sin().abs() * 6.0)), 1.5, colors[k % colors.len()]);
-                    }
+                    confetti(&p, screen, t, pal.accent);
                 }
             }
         }
@@ -468,6 +540,11 @@ mod tests {
         assert_eq!(sentences("3.5 ou 3. Non"), ["3.5 ou 3.", "Non"]);
         let opens = openings(&["ab", "cd"]);
         assert!(opens[1] > opens[0] + 2.0 / SPEED);
+    }
+
+    #[test]
+    fn deco_dresses_for_the_day() {
+        assert_eq!([(12, 23), (12, 31), (1, 1), (1, 2), (10, 24), (10, 31)].map(|(m, d)| hat_of(m, d)), [Some(Hat::Santa), Some(Hat::Party), Some(Hat::Party), None, None, Some(Hat::Witch)]);
     }
 
     #[test]

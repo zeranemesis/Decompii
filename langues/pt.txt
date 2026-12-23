@@ -800,19 +800,29 @@ Tudo se ganha no passe de batalha, e os amigos veem o teu cartão.
 Últimos jogos
 Últimas conquistas
 Ainda sem conquistas partilhadas
-Nenhuma conquista no último ano
+Nenhuma conquista por enquanto
 Nenhum
 Ligado a {0}
 Desligar
-Liga a tua conta RetroAchievements: os amigos verão as tuas últimas conquistas. A tua chave de API web só serve para ler e fica neste aparelho.
-Nome RetroAchievements
-Chave de API web
-Ligar
-Onde está a minha chave?
+Entra no RetroAchievements: os teus amigos verão as tuas últimas conquistas. A palavra-passe é usada uma só vez e não é guardada.
+Nome de utilizador
+Palavra-passe
+Entrar
+A entrar...
 {0} pts
 Conta RetroAchievements ligada
-O RetroAchievements recusa este nome ou esta chave
+O RetroAchievements recusa este utilizador ou palavra-passe
 O RetroAchievements não responde
 {0} desbloqueou {1} ({2})
 {0} desbloqueou {1} conquistas
 Parabéns!
+O RetroAchievements pede que entres de novo
+Escreve o teu utilizador e palavra-passe
+Fazer do Decompii o menu da consola?
+Abrirá ao ligar e com o botão Início. O seu botão de desligar levará ao menu do Android, com as tuas outras aplicações.
+Menu da consola
+Carrossel
+Conheces o código! Então vamos dançar!
+Ei, isso faz cócegas!
+Procuras-me? Estou aqui!
+Hã? Não, não, eu não estava a dormir!

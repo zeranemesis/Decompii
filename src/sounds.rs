@@ -10,6 +10,8 @@ use std::{
 };
 
 const RATE: u32 = 44_100;
+/// La sortie reste ouverte un moment : rouverte à chaque fois, elle avalait le premier son. Moins longtemps sur batterie.
+const IDLE: Duration = Duration::from_secs(if cfg!(target_os = "android") { 10 } else { 300 });
 
 /// Le jeu de sons choisi dans Personnaliser (0 clochette, 1 bulle, 2 bois, 3 rétro), lu à chaque note.
 pub static CHIME: std::sync::atomic::AtomicU8 = std::sync::atomic::AtomicU8::new(0);
@@ -22,6 +24,8 @@ pub enum Cue {
     Back,
     Tab,
     Message,
+    /// Les tuiles de l'accueil surgissent, une note chacune.
+    Arrive,
     /// Un ami gagne un succès.
     Trophy,
     /// Deco : une syllabe de sa voix (0 à 6, du grave à l'aigu), une bulle qui s'ouvre, un pas, un atterrissage.
@@ -43,7 +47,7 @@ pub fn speaker() -> Sender<Cue> {
         let mut out = None;
         let mut _tune: Option<Player> = None;
         loop {
-            let next = if out.is_some() { rx.recv_timeout(Duration::from_secs(10)) } else { rx.recv().map_err(|_| RecvTimeoutError::Disconnected) };
+            let next = if out.is_some() { rx.recv_timeout(IDLE) } else { rx.recv().map_err(|_| RecvTimeoutError::Disconnected) };
             match next {
                 Ok(cue) => {
                     if out.is_none() {
@@ -140,7 +144,7 @@ fn render(cue: Cue) -> Vec<f32> {
     let mut out = vec![];
     match cue {
         Cue::Tune(_) => {}
-        Cue::Move => note(&mut out, 0.0, 1180.0, 0.016, 0.07),
+        Cue::Move => note(&mut out, 0.0, 1180.0, 0.032, 0.15),
         Cue::Press => [(0.0, 784.0), (0.055, 1175.0)].iter().for_each(|&(t, f)| note(&mut out, t, f, 0.05, 0.13)),
         Cue::Back => [(0.0, 784.0), (0.055, 523.0)].iter().for_each(|&(t, f)| note(&mut out, t, f, 0.045, 0.12)),
         Cue::Tab => [(0.0, 659.0), (0.0, 988.0)].iter().for_each(|&(t, f)| note(&mut out, t, f, 0.035, 0.08)),
@@ -167,6 +171,11 @@ fn render(cue: Cue) -> Vec<f32> {
             clack(&mut out, 0.0, 0.6, 0.12);
         }
         Cue::Message => [(0.0, 784.0), (0.1, 988.0), (0.2, 1319.0)].iter().for_each(|&(t, f)| note(&mut out, t, f, 0.14, 0.13)),
+        // Cinq notes qui montent en boucle, au pas des tuiles, de plus en plus douces.
+        Cue::Arrive => [523.0, 587.0, 659.0, 784.0, 880.0, 1047.0, 1175.0, 1319.0, 1568.0].iter().enumerate().for_each(|(i, f)| {
+            let i = i as f32;
+            note(&mut out, 0.04 + i * 0.085, *f, 0.05 + i * 0.012, 0.085 - i * 0.004);
+        }),
         // Une montée qui se pose sur un accord : une petite fanfare.
         Cue::Trophy => [(0.0, 659.0, 0.09), (0.09, 784.0, 0.09), (0.18, 1047.0, 0.1), (0.32, 1319.0, 0.24), (0.32, 1047.0, 0.24), (0.32, 1568.0, 0.24)].iter().for_each(|&(t, f, fade)| note(&mut out, t, f, fade, 0.12)),
         Cue::Case { card } => {
@@ -204,7 +213,7 @@ mod tests {
 
     #[test]
     fn every_sound_is_heard_without_clipping() {
-        for cue in [Cue::Move, Cue::Press, Cue::Back, Cue::Tab, Cue::Message, Cue::Trophy, Cue::Voice(0), Cue::Voice(6), Cue::Pop, Cue::Step, Cue::Land, Cue::Case { card: true }, Cue::Case { card: false }] {
+        for cue in [Cue::Move, Cue::Press, Cue::Back, Cue::Tab, Cue::Message, Cue::Arrive, Cue::Trophy, Cue::Voice(0), Cue::Voice(6), Cue::Pop, Cue::Step, Cue::Land, Cue::Case { card: true }, Cue::Case { card: false }] {
             let sound = render(cue.clone());
             let top = loudest(&sound);
             assert!(sound.iter().all(|v| v.is_finite()) && top > 0.04 && top < 0.9, "{cue:?} : {top}");

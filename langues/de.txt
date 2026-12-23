@@ -800,19 +800,29 @@ Alles gibt es im Battle Pass, und deine Freunde sehen deine Karte.
 Letzte Spiele
 Letzte Erfolge
 Noch keine geteilten Erfolge
-Seit einem Jahr kein Erfolg
+Noch keine Erfolge
 Keine
 Verknüpft mit {0}
 Trennen
-Verknüpfe dein RetroAchievements-Konto: Deine Freunde sehen deine letzten Erfolge. Dein Web-API-Schlüssel dient nur zum Lesen und bleibt auf diesem Gerät.
-RetroAchievements-Name
-Web-API-Schlüssel
-Verknüpfen
-Wo ist mein Schlüssel?
+Melde dich bei RetroAchievements an: Deine Freunde sehen deine letzten Erfolge. Dein Passwort wird nur einmal verwendet und nicht gespeichert.
+Benutzername
+Passwort
+Anmelden
+Anmeldung...
 {0} Pkt.
 RetroAchievements-Konto verknüpft
-RetroAchievements lehnt Name oder Schlüssel ab
+RetroAchievements lehnt Benutzername oder Passwort ab
 RetroAchievements antwortet nicht
 {0} hat {1} freigeschaltet ({2})
 {0} hat {1} Erfolge freigeschaltet
 Glückwunsch!
+RetroAchievements verlangt eine neue Anmeldung
+Gib Benutzername und Passwort ein
+Decompii zum Menü der Konsole machen?
+Es öffnet sich beim Einschalten und mit der Home-Taste. Sein Ausschaltknopf führt zum Android-Menü mit deinen anderen Apps.
+Menü der Konsole
+Karussell
+Du kennst den Code! Dann wird getanzt!
+He, das kitzelt!
+Suchst du mich? Hier bin ich!
+Hä? Nein, nein, ich habe nicht geschlafen!

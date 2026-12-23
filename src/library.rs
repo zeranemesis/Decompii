@@ -124,6 +124,8 @@ pub struct Config {
     pub pass: crate::pass::Pass,
     #[serde(default)]
     pub retro: crate::profile::Retro,
+    /// Android : la question du menu de la console a eu sa réponse.
+    pub menu_asked: bool,
     /// Le bouton de manette choisi pour chaque action (voir `pad::ACTIONS`).
     pub pad: BTreeMap<String, String>,
 }
@@ -158,6 +160,7 @@ impl Default for Config {
             stats: BTreeMap::new(),
             pass: Default::default(),
             retro: Default::default(),
+            menu_asked: false,
             pad: BTreeMap::new(),
         }
     }

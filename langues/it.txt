@@ -800,19 +800,29 @@ Tutto si ottiene nel pass battaglia, e gli amici vedono la tua carta.
 Ultimi giochi
 Ultimi obiettivi
 Ancora nessun obiettivo condiviso
-Nessun obiettivo nell'ultimo anno
+Ancora nessun obiettivo
 Nessuno
 Collegato a {0}
 Scollega
-Collega il tuo account RetroAchievements: gli amici vedranno i tuoi ultimi obiettivi. La chiave API web serve solo a leggere e resta su questo dispositivo.
-Nome RetroAchievements
-Chiave API web
-Collega
-Dov'è la mia chiave?
+Accedi a RetroAchievements: i tuoi amici vedranno i tuoi ultimi obiettivi. La password viene usata una sola volta e non viene salvata.
+Nome utente
+Password
+Accedi
+Accesso...
 {0} pt
 Account RetroAchievements collegato
-RetroAchievements rifiuta questo nome o questa chiave
+RetroAchievements rifiuta nome utente o password
 RetroAchievements non risponde
 {0} ha sbloccato {1} ({2})
 {0} ha sbloccato {1} obiettivi
 Bravo!
+RetroAchievements chiede di accedere di nuovo
+Inserisci nome utente e password
+Fare di Decompii il menu della console?
+Si aprirà all'accensione e con il tasto Home. Il suo pulsante di spegnimento porterà al menu di Android, con le altre app.
+Menu della console
+Carosello
+Conosci il codice! Allora si balla!
+Ehi, mi fai il solletico!
+Mi cerchi? Sono qui!
+Eh? No, no, non dormivo!

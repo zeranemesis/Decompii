@@ -117,6 +117,11 @@ pub fn call(name: &str, args: &[&str]) -> Option<String> {
     run().inspect_err(|e| log(&format!("{name} : {e}"))).ok()
 }
 
+/// Decompii remplace-t-il le menu d'Android ?
+pub fn is_menu() -> bool {
+    call("menu", &[]).is_some_and(|a| !a.is_empty())
+}
+
 // ---- manette et doigts ----
 
 fn signal(s: Signal) {
@@ -293,7 +298,7 @@ pub fn project(ui: &egui::Ui, top: Rect) {
     let mut layers = vec![ui.layer_id()];
     layers.extend(ctx.memory(|m| m.layer_ids().collect::<Vec<_>>()).into_iter().filter(|l| *l != ui.layer_id()));
     // Peintes sans être des zones d'egui.
-    layers.extend(["messages", "boîtier"].map(|name| LayerId::new(Order::Tooltip, Id::unique(name))));
+    layers.extend(["messages", "boîtier", "surprise"].map(|name| LayerId::new(Order::Tooltip, Id::unique(name))));
     layers.sort_by_key(|l| l.order);
     let away = -top.min.to_vec2();
     let mut shapes = vec![];
@@ -473,8 +478,8 @@ pub fn dress(pal: &Pal) {
 }
 
 /// Ouvre la saisie d'Android, avec son clavier ; `typed` rendra le texte.
-pub fn ask(id: egui::Id, hint: &str, value: &str, limit: usize) {
-    call("ecrire", &[&id.value().to_string(), hint, value, &limit.to_string()]);
+pub fn ask(id: egui::Id, hint: &str, value: &str, limit: usize, secret: bool) {
+    call("ecrire", &[&id.value().to_string(), hint, value, &limit.to_string(), if secret { "oui" } else { "" }]);
 }
 
 pub fn typed(id: egui::Id) -> Option<String> {

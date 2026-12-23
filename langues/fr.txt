@@ -800,19 +800,29 @@ Tout se gagne dans le pass de combat, et tes amis voient ta carte.
 Derniers jeux
 Derniers succès
 Pas encore de succès partagés
-Aucun succès depuis un an
+Aucun succès pour l'instant
 Aucun
 Relié à {0}
 Délier
-Relie ton compte RetroAchievements : tes amis verront tes derniers succès. Ta clé d'API web ne sert qu'à lire, et reste sur cet appareil.
-Nom RetroAchievements
-Clé d'API web
-Relier
-Où est ma clé ?
+Connecte-toi à RetroAchievements : tes amis verront tes derniers succès. Ton mot de passe sert une seule fois et n'est pas enregistré.
+Identifiant
+Mot de passe
+Se connecter
+Connexion...
 {0} pts
 Compte RetroAchievements relié
-RetroAchievements refuse ce nom ou cette clé
+RetroAchievements refuse cet identifiant ou ce mot de passe
 RetroAchievements ne répond pas
 {0} a débloqué {1} ({2})
 {0} a débloqué {1} succès
 Bravo !
+RetroAchievements demande de te reconnecter
+Donne ton identifiant et ton mot de passe
+Faire de Decompii le menu de la console ?
+Il s'ouvrira à l'allumage et avec le bouton Accueil. Son bouton d'arrêt mènera au menu d'Android, avec tes autres applications.
+Menu de la console
+Défilement
+Tu connais le code ! Alors, on danse !
+Hé, ça chatouille !
+Tu me cherches ? Je suis là !
+Hein ? Non, non, je ne dormais pas !

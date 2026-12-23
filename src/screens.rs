@@ -114,7 +114,10 @@ pub fn scroll(ui: &mut Ui, area: Rect, salt: &str, content: impl FnOnce(&mut Ui,
 impl App {
     pub fn screen(&mut self, ui: &mut Ui, area: Rect) {
         // Ni caché près de l'horloge, ni sous les nouveautés : l'arrivée des tuiles attend d'être vue.
-        if self.tab == Tab::Home && self.arrival < 2.0 && !self.hidden && !self.notes_open {
+        if self.opens_on() && self.arrival < 2.0 && !self.hidden && !self.notes_open {
+            if self.arrival == 0.0 && !self.games.is_empty() {
+                self.sound(crate::sounds::Cue::Arrive);
+            }
             self.arrival += ui.input(|i| i.stable_dt.min(0.034));
             ui.ctx().request_repaint();
         }
@@ -137,7 +140,7 @@ impl App {
         let games = self.games.clone();
         match self.tab {
             Tab::Home if self.home_editing.is_some() => scroll(ui, area, "rubrique", |ui, space| self.part_editor(ui, space)),
-            Tab::Home if !self.cfg.style.classic && !games.is_empty() => self.home_grid(ui, area, &games),
+            Tab::Home if (!self.cfg.style.classic || self.cfg.big_picture) && !games.is_empty() => self.home_grid(ui, area, &games),
             Tab::Home => self.grid(ui, area, "accueil", &games, self.home_cells(&games)),
             Tab::Games => {
                 let console = self.console;
@@ -200,7 +203,7 @@ impl App {
         }
     }
 
-    /// Big Picture : tous les jeux sur une rangée, les derniers joués puis les favoris d'abord, et le choisi en grand.
+    /// Le défilement : tous les jeux sur une rangée, les derniers joués puis les favoris d'abord, et le choisi en grand.
     fn rail(&mut self, ui: &mut Ui, area: Rect) {
         let games = self.games.clone();
         let id = |g: &Game| Id::unique(("jeu", &g.key));
@@ -1377,7 +1380,10 @@ impl App {
                 self.drawer = i;
             }
         }
-        text(ui.painter(), left.left_bottom() + vec2(12.0, 0.0), Align2::LEFT_BOTTOM, &format!("Decompii {}", updating::VERSION), 13.0, false, pal.muted, left.width() - 24.0);
+        let version = text(ui.painter(), left.left_bottom() + vec2(12.0, 0.0), Align2::LEFT_BOTTOM, &format!("Decompii {}", updating::VERSION), 13.0, false, pal.muted, left.width() - 24.0);
+        if ui.input(|i| i.pointer.primary_clicked() && i.pointer.interact_pos().is_some_and(|at| version.expand(14.0).contains(at))) {
+            self.poke();
+        }
         let drawer = self.drawer;
         scroll(ui, area.with_min_x(area.left() + drawers_width(area)), &format!("réglages {drawer}"), |ui, space| {
             text(ui.painter(), space.min + vec2(4.0, 0.0), Align2::LEFT_TOP, t(DRAWERS[drawer].1), 22.0, true, pal.text, space.width());
@@ -1543,6 +1549,10 @@ impl App {
         let note = if cfg!(target_os = "android") { tr!("Decompii s'installe seul dès qu'une version sort, jamais pendant une partie.") } else { tr!("Decompii et ses moteurs s'installent seuls dès qu'une version sort, jamais pendant une partie.") };
         if self.option(ui, at, (tr!("Mises à jour automatiques"), note), "mises à jour", self.cfg.auto_update) {
             self.toggle_auto_update();
+        }
+        #[cfg(target_os = "android")]
+        if self.option(ui, at, (tr!("Menu de la console"), tr!("Il s'ouvrira à l'allumage et avec le bouton Accueil. Son bouton d'arrêt mènera au menu d'Android, avec tes autres applications.")), "menu de la console", crate::android::is_menu()) {
+            crate::android::call("devenirMenu", &[""]);
         }
         #[cfg(windows)]
         {

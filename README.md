@@ -94,7 +94,8 @@ haut s'en charge) ; les widgets choisis sont à sa droite. Les disques GameCube 
 leur bannière dans la grille, et en grand dans le bandeau avec l'éditeur et la description du disque ; un disque dans
 un zip est lu une fois, en arrière-plan. Un jeu Steam y montre son image large et son logo.
 **Réglages → Personnaliser → Grille** : icônes ou jaquettes, bandeau, raccourcis (consoles, Big Picture, ajouter un
-dossier) parmi les jeux.
+dossier) parmi les jeux. Au-dessus, **Disposition** choisit l'accueil en fenêtre (grille, rubriques ou défilement) et **Big Picture**
+celui du plein écran (grille ou défilement).
 
 En mode édition (**Modifier**, ou R / Y à la manette), choisis une icône puis sa nouvelle case, ou fais-la glisser à la
 souris ou au doigt : n'importe quelle case, même vide ou plus loin. Posé sur un dossier, un jeu y entre. **Nouveau dossier** en crée un, que l'on nomme et colore ;
@@ -150,6 +151,8 @@ cours reste ouvert. Si Decompii n'est pas au premier plan, un message, une invit
 notification Windows : réponds directement dedans, ou clique dessus pour ouvrir la conversation. Sinon, Decompii l'annonce
 lui-même, avec les mêmes réponses rapides. Rien ne s'affiche pendant une partie. Une annonce ratée se relit dans **Réglages → Derniers messages**.
 
+Et Deco, qui fait la visite du premier lancement, cache quelques surprises.
+
 **Big Picture** : F11, ou Select à la manette.
 
 | | Clavier | Manette |
@@ -199,6 +202,8 @@ python android/apk.py moteur.apk AndroidManifest.xml decompii.apk
 - Deux écrans : les jeux sur l'un ; sur l'autre la bannière animée du jeu avec son air, les fiches, les menus et les messages.
   **Réglages → Choisir ses jeux** les intervertit. Les jeux à deux écrans gardent toujours leur disposition d'origine.
 - **Musique** : la maison à côté d'un morceau le fait tourner dans les menus. Il laisse la place à l'air du jeu choisi.
+- **Menu de la console** : Decompii propose une fois de remplacer le menu d'Android ; ensuite, c'est dans Réglages → Système. Son bouton d'arrêt
+  ouvre alors le menu d'avant, avec les autres applications.
 - Pas de GameCube, de Nintendo 64, de Game Boy ni de Master System (leurs moteurs n'ont pas de version Android), ni de mods.
 - Une mise à jour de ctrnative seul, proposée par son menu, retire Decompii : réinstalle ensuite l'APK de Decompii. Tes jeux restent.
 
@@ -210,8 +215,9 @@ python android/apk.py moteur.apk AndroidManifest.xml decompii.apk
 - **Game Boy et Master System** : Windows seulement ; un `.gb`, `.gbc`, `.gba` ou `.sms`, ou un `.zip` qui n'en contient qu'un. La jaquette vient du nom du fichier.
   Réglages et succès sont dans le menu du jeu (Échap). Les mods se choisissent dans le lanceur du moteur et ne se
   lancent que de là. Pas de juke-box.
-- **Succès montrés aux amis** : le détail vient de RetroAchievements. Dans Amis → Personnaliser, donne ton nom et ta clé d'API web
-  (page Settings du site) : elle ne sert qu'à lire, reste dans `config.json`, en clair, et n'est envoyée qu'à RetroAchievements.
+- **Succès montrés aux amis** : le détail vient de RetroAchievements. Dans Amis → Personnaliser, connecte-toi avec ton
+  identifiant et ton mot de passe : il sert une fois et n'est pas enregistré. Le jeton reçu en échange reste dans `config.json`,
+  en clair, et n'est envoyé qu'à RetroAchievements. Le site ne donne pas les dates : un succès porte celle où Decompii le découvre.
 - **RetroAchievements** : annoncés par Decompii pour la GameCube seulement. Tu te connectes dans le menu du jeu (F1). dolnative n'annonce le décompte qu'au
   démarrage du jeu, donc un succès débloqué apparaît au lancement suivant.
 - **Juke-box** : les morceaux d'au moins 25 secondes. Ceux que la console joue note à note sont rejoués sans écho ni filtres,

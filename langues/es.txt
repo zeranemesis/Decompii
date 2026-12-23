@@ -800,19 +800,29 @@ Todo se gana en el pase de batalla, y tus amigos ven tu tarjeta.
 Últimos juegos
 Últimos logros
 Aún no hay logros compartidos
-Ningún logro en el último año
+Ningún logro por ahora
 Ninguno
 Vinculado a {0}
 Desvincular
-Vincula tu cuenta de RetroAchievements: tus amigos verán tus últimos logros. Tu clave de API web solo sirve para leer y se queda en este dispositivo.
-Nombre de RetroAchievements
-Clave de API web
-Vincular
-¿Dónde está mi clave?
+Inicia sesión en RetroAchievements: tus amigos verán tus últimos logros. Tu contraseña se usa una sola vez y no se guarda.
+Usuario
+Contraseña
+Iniciar sesión
+Conectando...
 {0} pts
 Cuenta de RetroAchievements vinculada
-RetroAchievements rechaza este nombre o esta clave
+RetroAchievements rechaza este usuario o contraseña
 RetroAchievements no responde
 {0} ha desbloqueado {1} ({2})
 {0} ha desbloqueado {1} logros
 ¡Bravo!
+RetroAchievements pide que vuelvas a iniciar sesión
+Escribe tu usuario y tu contraseña
+¿Hacer de Decompii el menú de la consola?
+Se abrirá al encender y con el botón Inicio. Su botón de apagado llevará al menú de Android, con tus otras aplicaciones.
+Menú de la consola
+Carrusel
+¡Te sabes el código! ¡Pues a bailar!
+¡Eh, me haces cosquillas!
+¿Me buscas? ¡Aquí estoy!
+¿Eh? ¡No, no, no estaba durmiendo!

@@ -800,19 +800,29 @@ Game Boy、Color 和 Advance：打开游戏时将其代码翻译为原生代码�
 最近的游戏
 最近的成就
 还没有共享的成就
-一年内没有成就
+还没有成就
 无
 已关联 {0}
 取消关联
-关联你的 RetroAchievements 账号：好友将看到你最近的成就。网页 API 密钥只用于读取，并且只保存在此设备上。
-RetroAchievements 名称
-网页 API 密钥
-关联
-我的密钥在哪里？
+登录 RetroAchievements：好友会看到你最近的成就。密码只使用一次，不会保存。
+用户名
+密码
+登录
+正在登录...
 {0} 分
 已关联 RetroAchievements 账号
-RetroAchievements 拒绝了此名称或密钥
+RetroAchievements 拒绝了该用户名或密码
 RetroAchievements 没有响应
 {0} 解锁了 {1}（{2}）
 {0} 解锁了 {1} 个成就
 恭喜！
+RetroAchievements 要求你重新登录
+请输入用户名和密码
+将 Decompii 设为主机主菜单？
+开机时和按主页键时会打开。它的关闭按钮会进入 Android 主屏幕，那里有你的其他应用。
+主机主菜单
+滚动列表
+你知道秘技！那就跳舞吧！
+嘿，好痒！
+在找我吗？我在这儿！
+嗯？没有没有，我没睡着！

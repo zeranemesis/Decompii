@@ -9,8 +9,12 @@ import android.content.ClipData;
 import android.content.ClipboardManager;
 import android.content.Intent;
 import android.content.IntentFilter;
+import android.content.pm.ActivityInfo;
 import android.content.pm.PackageInstaller;
+import android.content.pm.PackageManager;
+import android.content.pm.ResolveInfo;
 import android.app.PendingIntent;
+import android.app.role.RoleManager;
 import android.graphics.Canvas;
 import android.graphics.Color;
 import android.graphics.Paint;
@@ -28,6 +32,7 @@ import android.os.BatteryManager;
 import android.os.Build;
 import android.os.Bundle;
 import android.text.InputFilter;
+import android.text.InputType;
 import android.text.TextUtils;
 import android.view.Display;
 import android.view.Gravity;
@@ -424,6 +429,7 @@ public class Ecran extends NativeActivity {
     @Override
     protected void onResume() {
         super.onResume();
+        menu = accueil().equals(getPackageName());
         if (haut != null) haut.onResume();
     }
 
@@ -582,6 +588,47 @@ public class Ecran extends NativeActivity {
         return "";
     }
 
+    private static final Intent ACCUEIL = new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME);
+    /** Relu à chaque retour : les réglages d'Android peuvent l'avoir changé. */
+    private volatile boolean menu;
+
+    private String accueil() {
+        ResolveInfo now = getPackageManager().resolveActivity(ACCUEIL, PackageManager.MATCH_DEFAULT_ONLY);
+        return now == null ? "" : now.activityInfo.packageName;
+    }
+
+    /** Decompii est-il le menu de la console ? */
+    public String menu() {
+        return menu ? "oui" : "";
+    }
+
+    /** Android montre sa propre demande, ou sa page de réglage : lui seul peut changer de menu. */
+    public String devenirMenu(String ask) {
+        if (!menu) getPreferences(MODE_PRIVATE).edit().putString("ancien menu", accueil()).apply();
+        runOnUiThread(() -> {
+            if (!ask.isEmpty() && Build.VERSION.SDK_INT >= 29) {
+                startActivityForResult(getSystemService(RoleManager.class).createRequestRoleIntent(RoleManager.ROLE_HOME), 3);
+            } else {
+                startActivity(new Intent(android.provider.Settings.ACTION_HOME_SETTINGS));
+            }
+        });
+        return "";
+    }
+
+    /** Le menu d'Android, avec les autres applications : celui d'avant, sinon le premier trouvé. */
+    public String autres() {
+        String before = getPreferences(MODE_PRIVATE).getString("ancien menu", "");
+        ActivityInfo found = null;
+        for (ResolveInfo one : getPackageManager().queryIntentActivities(ACCUEIL, PackageManager.MATCH_DEFAULT_ONLY)) {
+            // Priorité négative : l'écran d'attente d'Android, pas un menu.
+            if (one.priority < 0 || one.activityInfo.packageName.equals(getPackageName())) continue;
+            if (found == null || one.activityInfo.packageName.equals(before)) found = one.activityInfo;
+        }
+        if (found == null) return "";
+        startActivity(new Intent(ACCUEIL).setClassName(found.packageName, found.name).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+        return "oui";
+    }
+
     public String quitter() {
         runOnUiThread(this::finishAndRemoveTask);
         return "";
@@ -664,11 +711,12 @@ public class Ecran extends NativeActivity {
         return box;
     }
 
-    public String ecrire(String id, String hint, String value, String limit) {
+    public String ecrire(String id, String hint, String value, String limit, String secret) {
         runOnUiThread(() -> {
             Window home = fenetre(true); // sous les doigts, avec le clavier
             EditText edit = new EditText(home.getContext());
             edit.setSingleLine();
+            if (!secret.isEmpty()) edit.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD);
             edit.setImeOptions(EditorInfo.IME_ACTION_DONE | EditorInfo.IME_FLAG_NO_EXTRACT_UI);
             edit.setFilters(new InputFilter[] {new InputFilter.LengthFilter(Integer.parseInt(limit))});
             edit.setText(value);

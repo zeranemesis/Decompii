@@ -800,19 +800,29 @@ Alles verdien je in de battlepass, en je vrienden zien je kaart.
 Laatste games
 Laatste prestaties
 Nog geen gedeelde prestaties
-Geen prestaties in het afgelopen jaar
+Nog geen prestaties
 Geen
 Gekoppeld aan {0}
 Ontkoppelen
-Koppel je RetroAchievements-account: je vrienden zien je laatste prestaties. Je web-API-sleutel dient alleen om te lezen en blijft op dit apparaat.
-RetroAchievements-naam
-Web-API-sleutel
-Koppelen
-Waar is mijn sleutel?
+Log in bij RetroAchievements: je vrienden zien je laatste prestaties. Je wachtwoord wordt één keer gebruikt en niet bewaard.
+Gebruikersnaam
+Wachtwoord
+Inloggen
+Inloggen...
 {0} ptn
 RetroAchievements-account gekoppeld
-RetroAchievements weigert deze naam of sleutel
+RetroAchievements weigert deze gebruikersnaam of dit wachtwoord
 RetroAchievements reageert niet
 {0} heeft {1} ontgrendeld ({2})
 {0} heeft {1} prestaties ontgrendeld
 Goed gedaan!
+RetroAchievements vraagt je opnieuw in te loggen
+Vul je gebruikersnaam en wachtwoord in
+Decompii het menu van de console maken?
+Het opent bij het aanzetten en met de Home-knop. De uitknop leidt naar het Android-menu met je andere apps.
+Menu van de console
+Carrousel
+Je kent de code! Dan gaan we dansen!
+Hé, dat kietelt!
+Zoek je mij? Hier ben ik!
+Hè? Nee, nee, ik sliep niet!

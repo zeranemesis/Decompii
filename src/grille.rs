@@ -135,10 +135,15 @@ impl App {
         self.save();
     }
 
-    /// À l'ouverture de Decompii, les tuiles de l'accueil surgissent l'une après l'autre ; `rank` : leur tour.
+    /// La page sur laquelle Decompii s'ouvre : « Mes jeux » avec deux écrans.
+    pub fn opens_on(&self) -> bool {
+        self.tab == if self.dual { Tab::Games } else { Tab::Home }
+    }
+
+    /// À l'ouverture de Decompii, les tuiles de la première page surgissent l'une après l'autre ; `rank` : leur tour.
     pub fn arrive(&mut self, ui: &mut Ui, r: Rect, rank: f32, draw: impl FnOnce(&mut Self, &mut Ui)) {
         let t = ((self.arrival - rank.clamp(0.0, 14.0) * 0.055) / 0.42).clamp(0.0, 1.0);
-        if t >= 1.0 || self.tab != Tab::Home {
+        if t >= 1.0 || !self.opens_on() {
             return draw(self, ui);
         }
         // Un peu trop grande, puis à sa taille : le petit rebond des menus de console.

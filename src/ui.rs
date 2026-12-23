@@ -234,6 +234,16 @@ impl Ux {
 
     /// Champ de texte ; renvoie vrai quand la saisie est terminée et a changé quelque chose.
     pub fn field(&mut self, ui: &mut Ui, rect: Rect, id: Id, value: &mut String, hint: &str, limit: usize) -> bool {
+        self.entry(ui, rect, id, value, hint, limit, false)
+    }
+
+    /// Un mot de passe : des points à la place des lettres.
+    pub fn secret(&mut self, ui: &mut Ui, rect: Rect, id: Id, value: &mut String, hint: &str, limit: usize) -> bool {
+        self.entry(ui, rect, id, value, hint, limit, true)
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    fn entry(&mut self, ui: &mut Ui, rect: Rect, id: Id, value: &mut String, hint: &str, limit: usize, secret: bool) -> bool {
         let radius = 14.0;
         ui.painter().rect_filled(rect, radius, self.pal.plate[1]);
         ui.painter().rect_stroke(rect, radius, Stroke::new(1.0, self.pal.edge), StrokeKind::Inside);
@@ -241,24 +251,33 @@ impl Ux {
         #[cfg(target_os = "android")]
         {
             let resp = self.hit(ui, rect, id, hint);
-            let (shown, ink) = if value.is_empty() { (hint, self.pal.muted) } else { (&**value, self.pal.text) };
+            let dots = "•".repeat(if secret { value.chars().count() } else { 0 });
+            let (shown, ink) = match () {
+                _ if value.is_empty() => (hint, self.pal.muted),
+                _ if secret => (&*dots, self.pal.text),
+                _ => (&**value, self.pal.text),
+            };
             text(ui.painter(), rect.left_center() + vec2(14.0, 0.0), Align2::LEFT_CENTER, shown, 15.0, false, ink, rect.width() - 28.0);
             if resp.has_focus() {
                 self.ring(ui, rect, radius);
             }
             if resp.clicked() {
                 crate::android::dress(&self.pal);
-                crate::android::ask(id, hint, value, limit);
+                crate::android::ask(id, hint, value, limit, secret);
             }
-            crate::android::typed(id).map(|new| *value = new).is_some()
+            let Some(new) = crate::android::typed(id) else { return false };
+            *value = new;
+            // La fenêtre de saisie a pris le curseur, et la page est remontée : elle revient à ce champ.
+            self.refocus = Some(id);
+            true
         }
         #[cfg(not(target_os = "android"))]
-        self.edit(ui, rect, radius, id, value, hint, limit)
+        self.edit(ui, rect, radius, id, value, hint, limit, secret)
     }
 
     #[cfg(not(target_os = "android"))]
     #[allow(clippy::too_many_arguments)]
-    fn edit(&mut self, ui: &mut Ui, rect: Rect, radius: f32, id: Id, value: &mut String, hint: &str, limit: usize) -> bool {
+    fn edit(&mut self, ui: &mut Ui, rect: Rect, radius: f32, id: Id, value: &mut String, hint: &str, limit: usize, secret: bool) -> bool {
         // egui ne donne pas le curseur à un champ hors de la vue : il se perdait en route. Une case prend sa place le temps d'y arriver.
         if !ui.is_rect_visible(rect) {
             self.hit(ui, rect, id, hint);
@@ -270,6 +289,7 @@ impl Ux {
             .id(id)
             .hint_text(hint)
             .char_limit(limit)
+            .password(secret)
             .font(FontId::proportional(15.0))
             .text_color(self.pal.text)
             .frame(eframe::egui::Frame::NONE)

@@ -23,6 +23,11 @@ ACTIVITIES = """
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.HOME" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
         </activity>
         <activity android:name="fr.decompii.Ecran" android:process=":decompii" android:exported="false"
             android:theme="@android:style/Theme.DeviceDefault.NoActionBar.Fullscreen" android:taskAffinity="fr.decompii"
@@ -31,6 +36,15 @@ ACTIVITIES = """
             <meta-data android:name="android.app.lib_name" android:value="decompii" />
         </activity>
     </application>"""
+
+
+QUERIES = """<queries>
+        <intent>
+            <action android:name="android.intent.action.MAIN" />
+            <category android:name="android.intent.category.HOME" />
+        </intent>
+    </queries>
+    """
 
 
 def run(*cmd, **more):
@@ -43,6 +57,8 @@ def manifest(text):
     for wanted in ("INTERNET", "ACCESS_NETWORK_STATE"):
         if f"permission.{wanted}\"" not in text:
             text = text.replace("<application", f'<uses-permission android:name="android.permission.{wanted}" />\n    <application', 1)
+    # Pour retrouver le menu d'Android quand Decompii prend sa place.
+    text = text.replace("<application", QUERIES + "<application", 1)
     text = re.sub(r'(<application[^>]*?android:label=)"[^"]*"', r'\1"Decompii" android:icon="@mipmap/icone"', text, count=1)
     return text.replace("</application>", ACTIVITIES.lstrip("\n"), 1)
 
