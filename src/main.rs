@@ -361,6 +361,11 @@ struct App {
     /// L'image de fond du joueur, et l'écran « Personnaliser » ouvert dans les réglages.
     backdrop: Option<TextureHandle>,
     styling: bool,
+    /// La rubrique ouverte dans Réglages (voir `screens::DRAWERS`).
+    drawer: usize,
+    /// À l'image d'avant, le curseur était dans leur colonne ; la souris était sur l'une d'elles.
+    in_drawers: bool,
+    hovered_drawer: bool,
     /// La page d'une rubrique de l'accueil ouverte, par sa clé (voir `home.rs`).
     home_editing: Option<String>,
     /// Les images de fond des rubriques, et celle pour qui une image est en train d'être choisie.
@@ -529,6 +534,9 @@ impl App {
             next_wall: None,
             backdrop: None,
             styling: false,
+            drawer: 0,
+            in_drawers: false,
+            hovered_drawer: false,
             home_editing: None,
             part_art: HashMap::new(),
             art_for: None,

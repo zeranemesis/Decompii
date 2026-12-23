@@ -790,3 +790,9 @@ Automatic updates
 Decompii and its engines install new versions by themselves, never during a game.
 Decompii installs new versions by itself, never during a game.
 Game Boy, Color and Advance: translates the game's code into native code as it opens.
+Display and sound
+Games and controller
+Saves
+Mods go on Nintendo 3DS and GameCube games. Install their engine, then add your games.
+No music yet
+Music comes from your Nintendo 3DS and GameCube games: add their folder.

@@ -85,6 +85,20 @@ pub fn consoles(games: &[Game]) -> impl Iterator<Item = Cell> {
     ENGINES.iter().chain([&STEAM]).map(move |e| (e, count(e))).filter(|(_, n)| *n > 0).map(|(e, n)| Cell::Console(e, n))
 }
 
+/// Les rubriques des Réglages.
+const DRAWERS: [(ui::Icon, &str, Color32); 5] = [
+    (ui::Icon::Screen, later!("Affichage et son"), CORAL),
+    (ui::Icon::Pad, later!("Jeux et manette"), TEAL),
+    (ui::Icon::Disk, later!("Sauvegardes"), AMBER),
+    (ui::Icon::Smile, later!("En ligne"), ui::GREEN),
+    (ui::Icon::Sliders, later!("Système"), ui::IRIS),
+];
+
+/// Leur colonne et l'espace qui suit.
+fn drawers_width(area: Rect) -> f32 {
+    (area.width() * 0.26).clamp(210.0, 300.0)
+}
+
 /// Contenu défilant dans un panneau de verre.
 pub fn scroll(ui: &mut Ui, area: Rect, salt: &str, content: impl FnOnce(&mut Ui, Rect)) {
     let inner = area.shrink(8.0);
@@ -102,7 +116,16 @@ impl App {
         if self.on_rail() {
             return self.rail(ui, area);
         }
-        self.ux.glass(ui.painter(), if matches!(self.tab, Tab::Friends | Tab::Pass) { area.with_min_x(area.left() + 360.0) } else { area }, 28.0);
+        // Une colonne à gauche, et le reste à droite.
+        let aside = match self.tab {
+            Tab::Friends | Tab::Pass => 360.0,
+            Tab::Settings if !(self.styling || self.reading || self.placing || self.mapping) => drawers_width(area),
+            _ => 0.0,
+        };
+        if self.tab == Tab::Settings && aside > 0.0 {
+            self.ux.glass(ui.painter(), area.with_max_x(area.left() + aside - 18.0), 28.0);
+        }
+        self.ux.glass(ui.painter(), area.with_min_x(area.left() + aside), 28.0);
         if self.mods.is_some() {
             return self.mods_screen(ui, area);
         }
@@ -138,6 +161,12 @@ impl App {
                 }
                 self.grid(ui, area, console.map_or("jeux", |c| c.id), &games, cells);
             }
+            Tab::Mods if !games.iter().any(|g| self.moddable(g.engine)) => {
+                let hint = tr!("Les mods se posent sur les jeux Nintendo 3DS et GameCube. Installe leur moteur, puis ajoute tes jeux.");
+                if self.nothing(ui, area, ui::Icon::Banana, tr!("Aucun de tes jeux n'accepte encore de mods"), hint, tr!("Moteurs")) {
+                    self.switch(Tab::Engines);
+                }
+            }
             Tab::Mods => {
                 let cells = self.mods_cells(&games);
                 self.grid(ui, area, "jeux moddables", &games, cells);
@@ -166,7 +195,7 @@ impl App {
             Tab::Settings if self.placing => scroll(ui, area, "dossiers", |ui, space| self.places_screen(ui, space)),
             #[cfg(not(target_os = "android"))]
             Tab::Settings if self.mapping => scroll(ui, area, "manette", |ui, space| self.pad_screen(ui, space)),
-            Tab::Settings => scroll(ui, area, "réglages", |ui, space| self.settings(ui, space)),
+            Tab::Settings => self.settings(ui, area),
         }
     }
 
@@ -309,18 +338,29 @@ impl App {
     }
 
     /// Les jeux dont le moteur installé accepte des mods, ceux qui en ont déjà d'abord.
+    fn moddable(&self, e: &Engine) -> bool {
+        self.cfg.engines.get(e.id).is_some_and(|i| e.handles_mods(&i.root))
+    }
+
+    /// Un écran sans rien : ce qui manque, et le bouton qui y remédie.
+    pub fn nothing(&mut self, ui: &Ui, area: Rect, icon: ui::Icon, title: &str, hint: &str, label: &str) -> bool {
+        let (pal, c) = (self.ux.pal, area.center() - vec2(0.0, 80.0));
+        ui::icon(ui.painter(), c, 34.0, icon, pal.muted);
+        text(ui.painter(), c + vec2(0.0, 66.0), Align2::CENTER_CENTER, title, 20.0, true, pal.text, area.width() - 48.0);
+        text(ui.painter(), c + vec2(0.0, 96.0), Align2::CENTER_CENTER, hint, 14.0, false, pal.muted, area.width() - 48.0);
+        self.ux.button(ui, Rect::from_center_size(c + vec2(0.0, 150.0), vec2(280.0, 46.0)), Id::unique("remède"), label, Kind::Primary)
+    }
+
     fn mods_cells(&self, games: &[Game]) -> Vec<Cell> {
-        let able = |e: &Engine| self.cfg.engines.get(e.id).is_some_and(|i| e.handles_mods(&i.root));
-        let mut shown: Vec<usize> = (0..games.len()).filter(|&i| able(games[i].engine)).collect();
+        let mut shown: Vec<usize> = (0..games.len()).filter(|&i| self.moddable(games[i].engine)).collect();
         shown.sort_by_key(|&i| std::cmp::Reverse(self.mods_size(&games[i])));
-        let title = if shown.is_empty() { tr!("Aucun de tes jeux n'accepte encore de mods") } else { tr!("Choisis un jeu pour voir ses mods sur GameBanana") };
-        let mut cells = vec![Cell::Title(title.into())];
+        let mut cells = vec![Cell::Title(tr!("Choisis un jeu pour voir ses mods sur GameBanana").into())];
         let all: u64 = shown.iter().map(|&i| self.mods_size(&games[i])).sum();
         if all > 0 {
             cells.push(Cell::Title(tr!("Tes mods prennent {0} : les jeux qui en ont le plus sont en premier", size(all))));
         }
         cells.extend(shown.into_iter().map(Cell::Game));
-        for e in ENGINES.iter().filter(|e| !able(e) && games.iter().any(|g| g.engine.id == e.id)) {
+        for e in ENGINES.iter().filter(|e| !e.is_program() && !self.moddable(e) && games.iter().any(|g| g.engine.id == e.id)) {
             let why = if self.cfg.engines.contains_key(e.id) { tr!("la version installée ne gère pas encore les mods") } else { tr!("moteur à installer d'abord") };
             cells.push(Cell::Title(format!("{} : {why}", e.console)));
         }
@@ -863,7 +903,7 @@ impl App {
                 self.free(game);
             }
         } else {
-            if !cfg!(target_os = "android") && self.cfg.engines.contains_key(game.engine.id) && self.ux.button(ui, slot(2.0), id("mods"), tr!("Mods"), Kind::Plain) {
+            if !cfg!(target_os = "android") && !game.engine.is_program() && self.cfg.engines.contains_key(game.engine.id) && self.ux.button(ui, slot(2.0), id("mods"), tr!("Mods"), Kind::Plain) {
                 self.open_mods(game);
             }
             if u.freeable() > 0 && self.ux.button(ui, slot(1.0), id("libérer"), tr!("Libérer"), Kind::Plain) {
@@ -912,14 +952,16 @@ impl App {
         let pal = self.ux.pal;
         let p = ui.painter().clone();
         gradient(&p, r, 26.0, pal.plate);
-        let badge = Rect::from_min_size(r.min + vec2(24.0, 20.0), Vec2::splat(56.0));
+        // Un bandeau à la couleur de la console, son logo à gauche : la plupart sont tout en longueur.
+        let band = Rect::from_min_size(r.min + vec2(10.0, 10.0), vec2(r.width() - 20.0, 70.0));
         let color = rgb(engine.color);
-        gradient(&p, badge, 16.0, [color.lerp_to_gamma(Color32::WHITE, 0.22), color.lerp_to_gamma(Color32::BLACK, 0.16)]);
-        self.logo(&p, badge.shrink(9.0), engine);
+        gradient(&p, band, 18.0, [color.lerp_to_gamma(Color32::WHITE, 0.22), color.lerp_to_gamma(Color32::BLACK, 0.16)]);
+        let logo = Rect::from_min_size(band.min + vec2(16.0, 12.0), vec2((band.width() * 0.4).min(130.0), 46.0));
+        self.logo(&p, logo, engine);
         let (left, width) = (r.left() + 24.0, r.width() - 48.0);
-        let beside = r.right() - badge.right() - 32.0;
-        text(&p, badge.right_top() + vec2(14.0, 0.0), Align2::LEFT_TOP, engine.console, 23.0, true, pal.text, beside);
-        paragraph(&p, badge.left_bottom() + vec2(0.0, 10.0), t(engine.about), 13.0, false, pal.muted, width, 2);
+        let (aside, beside) = (band.right_center() - vec2(16.0, 0.0), band.right() - logo.right() - 32.0);
+        text(&p, aside - vec2(0.0, 11.0), Align2::RIGHT_CENTER, engine.console, 19.0, true, Color32::WHITE, beside);
+        paragraph(&p, pos2(left, band.bottom() + 10.0), t(engine.about), 13.0, false, pal.muted, width, 2);
 
         let installed = self.cfg.engines.get(engine.id).cloned();
         let release = self.releases.get(engine.id).cloned().flatten();
@@ -940,8 +982,8 @@ impl App {
         if let Some(missing) = self.missing.get(engine.id).filter(|m| !m.is_empty()) {
             note += &tr!(" Il manque sur ce PC : {0}.", missing.join(", "));
         }
-        text(&p, badge.right_bottom() + vec2(14.0, 0.0), Align2::LEFT_BOTTOM, &version, 15.0, true, if update { AMBER } else { pal.muted }, beside);
-        let at = badge.left_bottom() + vec2(0.0, 54.0);
+        text(&p, aside + vec2(0.0, 13.0), Align2::RIGHT_CENTER, &version, 14.0, update, Color32::from_white_alpha(if update { 255 } else { 215 }), beside);
+        let at = pos2(left, band.bottom() + 52.0);
         let mut flow = Flow { at: pos2(left, r.bottom() - 112.0), left, width };
         let id = |what: &str| Id::unique(("moteur", engine.id, what));
         if let Some(&share) = self.installs.get(engine.id) {
@@ -1270,114 +1312,218 @@ impl App {
         ui.allocate_space(vec2(1.0, y + 58.0 - space.top()));
     }
 
-    fn settings(&mut self, ui: &mut Ui, space: Rect) {
+    /// Les réglages rangés par rubrique : la liste à gauche, la rubrique ouverte à droite.
+    fn settings(&mut self, ui: &mut Ui, area: Rect) {
         let pal = self.ux.pal;
-        let mut y = space.top();
-        let mut row = |ui: &Ui, title: &str, detail: &str| {
-            let r = Rect::from_min_size(pos2(space.left(), y), vec2(space.width(), 64.0));
-            y += 76.0;
-            gradient(ui.painter(), r, 20.0, pal.plate);
-            text(ui.painter(), r.left_center() + vec2(22.0, -11.0), Align2::LEFT_CENTER, title, 16.0, true, pal.text, 500.0);
-            text(ui.painter(), r.left_center() + vec2(22.0, 12.0), Align2::LEFT_CENTER, detail, 13.0, false, pal.muted, (space.width() - 180.0).min(780.0));
-            // Place du bouton, à droite.
-            Rect::from_min_max(pos2(r.right() - 144.0, r.center().y - 20.0), pos2(r.right() - 14.0, r.center().y + 20.0))
-        };
-        let on_off = |on| if on { (tr!("Activé"), Kind::Primary) } else { (tr!("Désactivé"), Kind::Plain) };
+        let left = area.with_max_x(area.left() + drawers_width(area) - 18.0).shrink(16.0);
+        let id = |i: usize| Id::unique(("rubrique", i));
+        self.ux.first.get_or_insert(id(self.drawer));
+        // Les flèches ouvrent la rubrique où elles arrivent ; venues de la droite, elles retrouvent celle qui est ouverte.
+        let focused = (0..DRAWERS.len()).find(|&i| ui.memory(|m| m.has_focus(id(i))));
+        let was_inside = std::mem::replace(&mut self.in_drawers, focused.is_some());
+        if let Some(i) = focused.filter(|&i| i != self.drawer && !ui.input(|inp| inp.pointer.is_moving() || inp.pointer.any_down())) {
+            if was_inside && !self.hovered_drawer {
+                self.drawer = i;
+            } else if !was_inside {
+                ui.memory_mut(|m| m.request_focus(id(self.drawer)));
+            }
+        }
+        self.hovered_drawer = false;
+        for (i, (icon, name, color)) in DRAWERS.into_iter().enumerate() {
+            let r = Rect::from_min_size(left.min + vec2(0.0, i as f32 * 62.0), vec2(left.width(), 54.0));
+            let resp = self.ux.hit(ui, r, id(i), t(name));
+            self.hovered_drawer |= resp.hovered();
+            let open = self.drawer == i;
+            if open {
+                gradient(ui.painter(), r, 18.0, [color.gamma_multiply(0.42), color.gamma_multiply(0.26)]);
+            }
+            let ink = if open { pal.ink(color) } else { pal.muted };
+            ui::icon(ui.painter(), r.left_center() + vec2(28.0, 0.0), 11.0, icon, ink);
+            text(ui.painter(), r.left_center() + vec2(54.0, 0.0), Align2::LEFT_CENTER, t(name), 16.0, true, if open { pal.text } else { pal.muted }, r.width() - 66.0);
+            if resp.has_focus() {
+                self.ux.ring(ui, r, 18.0);
+            }
+            if resp.clicked() {
+                self.drawer = i;
+            }
+        }
+        text(ui.painter(), left.left_bottom() + vec2(12.0, 0.0), Align2::LEFT_BOTTOM, &format!("Decompii {}", updating::VERSION), 13.0, false, pal.muted, left.width() - 24.0);
+        let drawer = self.drawer;
+        scroll(ui, area.with_min_x(area.left() + drawers_width(area)), &format!("réglages {drawer}"), |ui, space| {
+            text(ui.painter(), space.min + vec2(4.0, 0.0), Align2::LEFT_TOP, t(DRAWERS[drawer].1), 22.0, true, pal.text, space.width());
+            let mut at = Rect::from_min_max(space.min + vec2(0.0, 44.0), space.max);
+            match drawer {
+                0 => self.look_settings(ui, &mut at),
+                1 => self.games_settings(ui, &mut at),
+                2 => self.saves_settings(ui, &mut at),
+                3 => self.online_settings(ui, &mut at),
+                _ => self.system_settings(ui, &mut at),
+            }
+            ui.allocate_space(vec2(1.0, at.top() - space.top() + 16.0));
+        });
+    }
 
-        let slot = row(ui, tr!("Apparence"), tr!("Thème, couleurs, fond, taille des jaquettes et contenu de l'accueil"));
-        if self.ux.button(ui, slot, Id::unique("apparence"), tr!("Personnaliser"), Kind::Primary) {
+    /// Une ligne de réglage, en haut de `at`, qui descend d'autant ; `room` : la place gardée à droite.
+    fn line(&self, ui: &Ui, at: &mut Rect, title: &str, detail: &str, room: f32) -> Rect {
+        let pal = self.ux.pal;
+        let width = at.width() - 22.0 - room;
+        let two = ui.painter().layout_no_wrap(detail.into(), ui::font(13.0, false), pal.muted).size().x > width;
+        let r = Rect::from_min_size(at.min, vec2(at.width(), if two { 84.0 } else { 66.0 }));
+        at.min.y = r.bottom() + 12.0;
+        gradient(ui.painter(), r, 20.0, pal.plate);
+        text(ui.painter(), r.min + vec2(22.0, 11.0), Align2::LEFT_TOP, title, 16.0, true, pal.text, width);
+        paragraph(ui.painter(), r.min + vec2(22.0, 36.0), detail, 13.0, false, pal.muted, width, if two { 2 } else { 1 });
+        r
+    }
+
+    /// Un réglage qui ouvre ou lance quelque chose.
+    fn action(&mut self, ui: &Ui, at: &mut Rect, (title, detail): (&str, &str), id: impl std::hash::Hash + std::fmt::Debug, label: &str, kind: Kind) -> bool {
+        let r = self.line(ui, at, title, detail, 172.0);
+        self.ux.button(ui, Rect::from_center_size(pos2(r.right() - 84.0, r.center().y), vec2(140.0, 42.0)), Id::unique(id), label, kind)
+    }
+
+    /// Un réglage à deux positions : toute la ligne le bascule.
+    fn option(&mut self, ui: &Ui, at: &mut Rect, (title, detail): (&str, &str), id: &str, on: bool) -> bool {
+        let r = self.line(ui, at, title, detail, 100.0);
+        let state = if on { tr!("Activé") } else { tr!("Désactivé") };
+        let resp = self.ux.hit(ui, r, Id::unique(id), &format!("{title}  ·  {state}"));
+        let pal = self.ux.pal;
+        let p = ui.painter();
+        let slide = ui.ctx().animate_bool_with_time(Id::unique((id, "glisse")), on, 0.14);
+        let track = Rect::from_center_size(pos2(r.right() - 50.0, r.center().y), vec2(56.0, 30.0));
+        p.rect_filled(track, 15.0, pal.text.gamma_multiply(0.14).lerp_to_gamma(pal.accent, slide));
+        p.rect_stroke(track, 15.0, eframe::egui::Stroke::new(1.0, pal.edge), eframe::egui::StrokeKind::Inside);
+        p.circle_filled(pos2(track.left() + 15.0 + 26.0 * slide, track.center().y), 11.0, Color32::WHITE);
+        if resp.has_focus() {
+            self.ux.ring(ui, r, 20.0);
+        }
+        resp.clicked()
+    }
+
+    fn look_settings(&mut self, ui: &Ui, at: &mut Rect) {
+        if self.action(ui, at, (tr!("Apparence"), tr!("Thème, couleurs, fond, taille des jaquettes et contenu de l'accueil")), "apparence", tr!("Personnaliser"), Kind::Primary) {
             self.switch(Tab::Settings);
             self.styling = true;
         }
         #[cfg(target_os = "android")]
         if self.dual {
-            let slot = row(ui, tr!("Choisir ses jeux"), tr!("Dans Decompii. Un jeu à deux écrans garde sa disposition."));
+            let r = self.line(ui, at, tr!("Choisir ses jeux"), tr!("Dans Decompii. Un jeu à deux écrans garde sa disposition."), 312.0);
             for (i, (name, up)) in [(tr!("En haut"), true), (tr!("En bas"), false)].into_iter().enumerate() {
-                let slot = slot.translate(vec2(i as f32 * 142.0 - 142.0, 0.0));
+                let slot = Rect::from_center_size(pos2(r.right() - 226.0 + i as f32 * 142.0, r.center().y), vec2(130.0, 42.0));
                 if self.ux.button(ui, slot, Id::unique(("écran", i)), name, if self.flipped == up { Kind::Primary } else { Kind::Plain }) && self.flipped != up {
                     self.flipped = up;
                     crate::android::call("ecrans", &[if up { "oui" } else { "" }]);
                 }
             }
         }
-        let slot = row(ui, "Big Picture", if cfg!(target_os = "android") { tr!("Tes jeux en grand, sur une rangée. Select, de partout.") } else { tr!("Plein écran et carrousel, pour la télé et la manette. F11 ou Select, de partout.") });
-        let (label, kind) = on_off(self.cfg.big_picture);
-        if self.ux.button(ui, slot, Id::unique("big picture"), label, kind) {
+        let big = if cfg!(target_os = "android") { tr!("Tes jeux en grand, sur une rangée. Select, de partout.") } else { tr!("Plein écran et carrousel, pour la télé et la manette. F11 ou Select, de partout.") };
+        if self.option(ui, at, ("Big Picture", big), "big picture", self.cfg.big_picture) {
             self.toggle_big();
         }
-        let count = self.cfg.menu_songs.len();
-        let detail = match count {
-            0 => tr!("Choisis-les dans Musique : la maison à côté d'un morceau le fait tourner ici").into(),
-            n => tr!("{0} morceau{1} à toi, au hasard. Ajoutes-en dans Musique.", n, if n > 1 { "x" } else { "" }),
-        };
-        let slot = row(ui, tr!("Musique des menus"), &detail);
-        let (label, kind) = if count == 0 { (tr!("Choisir"), Kind::Primary) } else { on_off(self.cfg.style.music) };
-        if self.ux.button(ui, slot, Id::unique("musique des menus"), label, kind) {
-            if count == 0 {
-                self.switch(Tab::Music);
-            } else {
-                self.cfg.style.music ^= true;
-                self.save();
+        match self.cfg.menu_songs.len() {
+            0 => {
+                let detail = tr!("Choisis-les dans Musique : la maison à côté d'un morceau le fait tourner ici");
+                if self.action(ui, at, (tr!("Musique des menus"), detail), "musique des menus", tr!("Choisir"), Kind::Plain) {
+                    self.switch(Tab::Music);
+                }
+            }
+            n => {
+                let detail = tr!("{0} morceau{1} à toi, au hasard. Ajoutes-en dans Musique.", n, if n > 1 { "x" } else { "" });
+                if self.option(ui, at, (tr!("Musique des menus"), &detail), "musique des menus", self.cfg.style.music) {
+                    self.cfg.style.music ^= true;
+                    self.save();
+                }
             }
         }
-        let slot = row(ui, tr!("Images en ligne"), if cfg!(target_os = "android") { tr!("Demande à GameTDB les jaquettes, et à Mii Studio (Nintendo) le dessin des Mii") } else { tr!("Demande à GameTDB, Steam et libretro (GitHub) jaquettes et disques, à GameBanana la page des mods, à Mii Studio (Nintendo) le dessin des Mii") });
-        let (label, kind) = on_off(self.cfg.fetch_covers);
-        if self.ux.button(ui, slot, Id::unique("jaquettes"), label, kind) {
+        let images = if cfg!(target_os = "android") { tr!("Demande à GameTDB les jaquettes, et à Mii Studio (Nintendo) le dessin des Mii") } else { tr!("Demande à GameTDB, Steam et libretro (GitHub) jaquettes et disques, à GameBanana la page des mods, à Mii Studio (Nintendo) le dessin des Mii") };
+        if self.option(ui, at, (tr!("Images en ligne"), images), "jaquettes", self.cfg.fetch_covers) {
             self.cfg.fetch_covers = !self.cfg.fetch_covers;
             self.covers.retain(|_, c| c.is_some());
             self.save();
         }
-        let slot = row(ui, tr!("Partager mon activité"), tr!("Tes amis acceptés voient ton jeu en cours, tes temps de jeu et tes succès RetroAchievements."));
-        let (label, kind) = on_off(self.cfg.share);
-        if self.ux.button(ui, slot, Id::unique("partage"), label, kind) {
+    }
+
+    #[cfg(target_os = "android")]
+    fn games_settings(&mut self, ui: &Ui, at: &mut Rect) {
+        if self.action(ui, at, (tr!("Mes jeux et le moteur"), tr!("Ajouter des jeux, régler l'image, la langue et les codes : le menu des jeux 3DS")), "menu moteur", tr!("Ouvrir"), Kind::Primary) {
+            self.open_engine();
+        }
+    }
+
+    #[cfg(not(target_os = "android"))]
+    fn games_settings(&mut self, ui: &Ui, at: &mut Rect) {
+        if self.action(ui, at, (tr!("Mes dossiers de jeux"), tr!("Tes copies : .3ds et .cci déchiffrés, disques GameCube .iso, .rvz, .zip, cartouches Nintendo 64 .z64, .n64, .v64, Game Boy, Master System…")), "ajout dossier", tr!("Ajouter"), Kind::Primary) {
+            self.pick(Pick::Games);
+        }
+        for dir in self.cfg.game_dirs.clone() {
+            if self.action(ui, at, (&dir.file_name().unwrap_or(dir.as_os_str()).to_string_lossy(), &dir.to_string_lossy()), ("retirer dossier", &dir), tr!("Retirer"), Kind::Plain) {
+                self.cfg.game_dirs.retain(|d| *d != dir);
+                self.save();
+                self.rescan();
+            }
+        }
+        let usual = self.cfg.games_dir(&self.dir);
+        if self.action(ui, at, (tr!("Dossier par défaut"), &usual.to_string_lossy()), "ouvrir jeux", tr!("Ouvrir"), Kind::Plain) {
+            self.open_games_dir();
+        }
+        #[cfg(windows)]
+        if self.option(ui, at, (tr!("Compiler les jeux d'avance"), &self.builds_note()), "compiler d'avance", self.cfg.prepare) {
+            self.cfg.prepare ^= true;
+            self.save();
+        }
+        if self.action(ui, at, (tr!("Dossiers du disque"), tr!("Facultatif : mettre ailleurs jeux compilés, disques convertis, mods ou copies de jeux")), "dossiers", tr!("Choisir"), Kind::Plain) {
+            self.open_places();
+        }
+        let pads = self.pad.pads();
+        let detail = if pads.is_empty() {
+            tr!("Aucune manette branchée. Choisis ici le bouton de chaque action.").to_string()
+        } else {
+            pads.iter().enumerate().map(|(i, (name, _))| format!("{} {name}", crate::battery::player(i as u8 + 1))).collect::<Vec<_>>().join("  ·  ")
+        };
+        if self.action(ui, at, (tr!("Manette"), &detail), "manette", tr!("Boutons"), Kind::Plain) {
+            self.switch(Tab::Settings);
+            self.mapping = true;
+        }
+    }
+
+    /// Copiées seules avant chaque mise à jour d'un moteur ; ici, pour les emporter sur une autre machine.
+    fn saves_settings(&mut self, ui: &Ui, at: &mut Rect) {
+        if self.action(ui, at, (tr!("Sauvegardes de jeu"), tr!("Copiées avant chaque mise à jour d'un moteur. Exporte-les pour les reprendre sur un autre appareil.")), "exporter sauvegardes", tr!("Exporter"), Kind::Plain) {
+            self.export_saves(None);
+        }
+        if self.action(ui, at, (tr!("Reprendre des sauvegardes"), tr!("Une copie exportée par Decompii ; celles d'ici sont copiées avant d'être remplacées.")), "importer sauvegardes", tr!("Importer"), Kind::Plain) {
+            self.pick(Pick::SavesIn);
+        }
+    }
+
+    fn online_settings(&mut self, ui: &Ui, at: &mut Rect) {
+        if self.option(ui, at, (tr!("Partager mon activité"), tr!("Tes amis acceptés voient ton jeu en cours, tes temps de jeu et tes succès RetroAchievements.")), "partage", self.cfg.share) {
             self.cfg.share = !self.cfg.share;
             self.save();
             self.tell_friends();
         }
-        let slot = row(ui, tr!("Relais de secours"), tr!("Utiles si ta box bloque le direct ; ils ne voient que du chiffré. Sans eux, ton adresse IP est publiée."));
-        let (label, kind) = on_off(self.cfg.relays);
-        if self.ux.button(ui, slot, Id::unique("relais"), label, kind) {
+        if self.option(ui, at, (tr!("Relais de secours"), tr!("Utiles si ta box bloque le direct ; ils ne voient que du chiffré. Sans eux, ton adresse IP est publiée.")), "relais", self.cfg.relays) {
             self.cfg.relays = !self.cfg.relays;
             self.save();
             self.go_online();
         }
-        let slot = row(ui, tr!("Derniers messages"), tr!("Les annonces et les erreurs passées en haut de l'écran, en entier"));
-        if self.ux.button(ui, slot, Id::unique("derniers messages"), tr!("Relire"), Kind::Plain) {
-            self.switch(Tab::Settings);
-            self.reading = true;
-        }
-        #[cfg(target_os = "android")]
-        if self.ux.button(ui, row(ui, tr!("Mes jeux et le moteur"), tr!("Ajouter des jeux, régler l'image, la langue et les codes : le menu des jeux 3DS")), Id::unique("menu moteur"), tr!("Ouvrir"), Kind::Primary) {
-            self.open_engine();
-        }
+    }
+
+    fn system_settings(&mut self, ui: &Ui, at: &mut Rect) {
         let note = if cfg!(target_os = "android") { tr!("Decompii s'installe seul dès qu'une version sort, jamais pendant une partie.") } else { tr!("Decompii et ses moteurs s'installent seuls dès qu'une version sort, jamais pendant une partie.") };
-        let (label, kind) = on_off(self.cfg.auto_update);
-        if self.ux.button(ui, row(ui, tr!("Mises à jour automatiques"), note), Id::unique("mises à jour"), label, kind) {
+        if self.option(ui, at, (tr!("Mises à jour automatiques"), note), "mises à jour", self.cfg.auto_update) {
             self.toggle_auto_update();
-        }
-        // Copiées seules avant chaque mise à jour d'un moteur ; ici, pour les emporter sur une autre machine.
-        let slot = row(ui, tr!("Sauvegardes de jeu"), tr!("Copiées avant chaque mise à jour d'un moteur. Exporte-les pour les reprendre sur un autre appareil."));
-        if self.ux.button(ui, slot, Id::unique("exporter sauvegardes"), tr!("Exporter"), Kind::Plain) {
-            self.export_saves(None);
-        }
-        let slot = row(ui, tr!("Reprendre des sauvegardes"), tr!("Une copie exportée par Decompii ; celles d'ici sont copiées avant d'être remplacées."));
-        if self.ux.button(ui, slot, Id::unique("importer sauvegardes"), tr!("Importer"), Kind::Plain) {
-            self.pick(Pick::SavesIn);
         }
         #[cfg(windows)]
         {
             let on = crate::install::starts_with_windows();
-            let slot = row(ui, tr!("Lancer au démarrage de Windows"), tr!("Caché près de l'horloge : tes amis et leurs messages arrivent dès l'allumage."));
-            let (label, kind) = on_off(on);
-            if self.ux.button(ui, slot, Id::unique("au démarrage"), label, kind)
+            if self.option(ui, at, (tr!("Lancer au démarrage de Windows"), tr!("Caché près de l'horloge : tes amis et leurs messages arrivent dès l'allumage.")), "au démarrage", on)
                 && let Err(e) = crate::install::start_with_windows(!on)
             {
                 self.toast(e);
             }
-            let slot = row(ui, tr!("Mode console"), tr!("À l'allumage du PC, Decompii s'ouvre en Big Picture, en plein écran. Select + Start, tenus : menu rapide et veille."));
             let active = self.cfg.console && on;
-            let (label, kind) = on_off(active);
-            if self.ux.button(ui, slot, Id::unique("mode console"), label, kind) {
+            if self.option(ui, at, (tr!("Mode console"), tr!("À l'allumage du PC, Decompii s'ouvre en Big Picture, en plein écran. Select + Start, tenus : menu rapide et veille.")), "mode console", active) {
                 self.cfg.console = !active;
                 // Sans démarrage avec Windows, le mode console n'aurait rien à faire.
                 if self.cfg.console && !on
@@ -1388,60 +1534,16 @@ impl App {
                 self.save();
             }
             if crate::install::running_installed() {
-                let slot = row(ui, tr!("Installation"), &crate::install::home().to_string_lossy());
-                if self.ux.button(ui, slot, Id::unique("désinstaller"), tr!("Désinstaller"), Kind::Plain) {
+                if self.action(ui, at, (tr!("Installation"), &crate::install::home().to_string_lossy()), "désinstaller", tr!("Désinstaller"), Kind::Plain) {
                     let _ = std::process::Command::new(crate::install::exe()).arg(crate::install::UNINSTALL).spawn();
                 }
-            } else {
-                let slot = row(ui, tr!("Installation"), tr!("Pas encore installé : menu Démarrer, raccourci, désinstallation par Windows"));
-                if self.ux.button(ui, slot, Id::unique("installer"), tr!("Installer"), Kind::Primary) {
-                    self.setup = Some(crate::install::Setup::default());
-                }
+            } else if self.action(ui, at, (tr!("Installation"), tr!("Pas encore installé : menu Démarrer, raccourci, désinstallation par Windows")), "installer", tr!("Installer"), Kind::Primary) {
+                self.setup = Some(crate::install::Setup::default());
             }
         }
-        #[cfg(not(target_os = "android"))]
-        {
-            let pads = self.pad.pads();
-            let detail = if pads.is_empty() {
-                tr!("Aucune manette branchée. Choisis ici le bouton de chaque action.").to_string()
-            } else {
-                pads.iter().enumerate().map(|(i, (name, _))| format!("{} {name}", crate::battery::player(i as u8 + 1))).collect::<Vec<_>>().join("  ·  ")
-            };
-            let slot = row(ui, tr!("Manette"), &detail);
-            if self.ux.button(ui, slot, Id::unique("manette"), tr!("Boutons"), Kind::Plain) {
-                self.switch(Tab::Settings);
-                self.mapping = true;
-            }
-            let slot = row(ui, tr!("Mes dossiers de jeux"), tr!("Tes copies : .3ds et .cci déchiffrés, disques GameCube .iso, .rvz, .zip, cartouches Nintendo 64 .z64, .n64, .v64, Game Boy, Master System…"));
-            if self.ux.button(ui, slot, Id::unique("ajout dossier"), tr!("Ajouter"), Kind::Primary) {
-                self.pick(Pick::Games);
-            }
-            #[cfg(windows)]
-            {
-                let slot = row(ui, tr!("Compiler les jeux d'avance"), &self.builds_note());
-                let (label, kind) = on_off(self.cfg.prepare);
-                if self.ux.button(ui, slot, Id::unique("compiler d'avance"), label, kind) {
-                    self.cfg.prepare ^= true;
-                    self.save();
-                }
-            }
-            let slot = row(ui, tr!("Dossiers du disque"), tr!("Facultatif : mettre ailleurs jeux compilés, disques convertis, mods ou copies de jeux"));
-            if self.ux.button(ui, slot, Id::unique("dossiers"), tr!("Choisir"), Kind::Plain) {
-                self.open_places();
-            }
-            for dir in self.cfg.game_dirs.clone() {
-                let slot = row(ui, &dir.file_name().unwrap_or(dir.as_os_str()).to_string_lossy(), &dir.to_string_lossy());
-                if self.ux.button(ui, slot, Id::unique(("retirer dossier", &dir)), tr!("Retirer"), Kind::Plain) {
-                    self.cfg.game_dirs.retain(|d| *d != dir);
-                    self.save();
-                    self.rescan();
-                }
-            }
-            let slot = row(ui, tr!("Dossier par défaut"), &self.cfg.games_dir(&self.dir).to_string_lossy());
-            if self.ux.button(ui, slot, Id::unique("ouvrir jeux"), tr!("Ouvrir"), Kind::Plain) {
-                self.open_games_dir();
-            }
+        if self.action(ui, at, (tr!("Derniers messages"), tr!("Les annonces et les erreurs passées en haut de l'écran, en entier")), "derniers messages", tr!("Relire"), Kind::Plain) {
+            self.switch(Tab::Settings);
+            self.reading = true;
         }
-        ui.allocate_space(vec2(1.0, y - space.top() + 16.0));
     }
 }

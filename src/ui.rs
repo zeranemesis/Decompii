@@ -556,6 +556,7 @@ pub enum Icon {
     Star,
     Sliders,
     Power,
+    Screen,
 }
 
 /// Icônes du dock, dessinées.
@@ -624,6 +625,10 @@ pub fn icon(p: &Painter, c: Pos2, s: f32, which: Icon, color: Color32) {
             let arc = (0..=20).map(|i| (-0.5 + 0.18 + i as f32 / 20.0 * 1.64) * PI).map(|a| at(a.cos() * 0.9, a.sin() * 0.9)).collect();
             p.line(arc, line);
             p.line_segment([at(0.0, -1.05), at(0.0, -0.1)], line);
+        }
+        Icon::Screen => {
+            p.rect_stroke(rect(-1.05, -0.8, 1.05, 0.5), s * 0.25, line, StrokeKind::Middle);
+            p.line_segment([at(-0.45, 0.9), at(0.45, 0.9)], line);
         }
         Icon::Sliders => {
             for (y, x) in [(-0.62, 0.35), (0.0, -0.4), (0.62, 0.15)] {

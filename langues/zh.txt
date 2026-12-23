@@ -790,3 +790,9 @@ GameCube 转接器正被其他程序使用。
 Decompii 和引擎会自动安装新版本，绝不在游戏时进行。
 Decompii 会自动安装新版本，绝不在游戏时进行。
 Game Boy、Color 和 Advance：打开游戏时将其代码翻译为原生代码。
+显示与声音
+游戏与手柄
+存档
+模组用于 Nintendo 3DS 和 GameCube 游戏。先安装它们的引擎，再添加游戏。
+还没有音乐
+音乐来自你的 Nintendo 3DS 和 GameCube 游戏：请添加它们的文件夹。

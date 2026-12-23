@@ -103,7 +103,9 @@ impl App {
         let body = Rect::from_min_max(pos2(r.left() + 20.0, r.top() + 56.0), r.max - vec2(20.0, 16.0));
         let side = pos2(r.right() - 20.0 - body.height() / 2.0 + if narrow { 1000.0 } else { 0.0 }, body.center().y - 10.0);
         let track = pal.text.gamma_multiply(0.12);
-        let big = |s: &str, c: Color32| text(&p, body.left_top(), Align2::LEFT_TOP, s, 34.0, true, c, body.width() - aside);
+        // Une rangée d'icônes de plus fait des widgets plus bas : le chiffre se tasse, la ligne du dessous reste entière.
+        let k = (body.height() / 64.0).min(1.0);
+        let big = |s: &str, c: Color32| text(&p, body.left_top(), Align2::LEFT_TOP, s, 34.0 * k, true, c, body.width() - aside);
         let small = |y: f32, s: &str, width: f32| text(&p, pos2(body.left(), y), Align2::LEFT_TOP, s, 14.0, false, pal.muted, width);
         let round = body.height() / 2.0 - 4.0;
         match id {
@@ -112,7 +114,7 @@ impl App {
                 let now = chrono::Local::now();
                 let day = crate::langue::t(DAYS[now.weekday().num_days_from_monday() as usize]);
                 big(&now.format("%H:%M").to_string(), pal.text);
-                small(body.top() + 46.0, &format!("{day} {}", now.format("%d/%m/%Y")), body.width() - aside);
+                small(body.top() + 46.0 * k, &format!("{day} {}", now.format("%d/%m/%Y")), body.width() - aside);
                 // Le cadran : les heures, puis les deux aiguilles.
                 let face = side + vec2(0.0, 10.0);
                 p.circle_filled(face, round, pal.text.gamma_multiply(0.06));
@@ -134,7 +136,7 @@ impl App {
             }
             "batteries" if self.charges.is_empty() => {
                 big("—", pal.muted);
-                small(body.top() + 46.0, tr!("Aucune batterie à afficher"), body.width());
+                small(body.top() + 46.0 * k, tr!("Aucune batterie à afficher"), body.width());
             }
             "batteries" => {
                 // Un anneau par batterie, de gauche à droite.
@@ -173,7 +175,7 @@ impl App {
                     }
                     _ => {
                         big(tr!("Silence"), pal.muted);
-                        small(body.top() + 46.0, tr!("Ouvrir le juke-box"), body.width());
+                        small(body.top() + 46.0 * k, tr!("Ouvrir le juke-box"), body.width());
                     }
                 }
             }
@@ -184,17 +186,17 @@ impl App {
                     Some((i, secs)) => {
                         let art = Rect::from_center_size(side + vec2(0.0, 10.0), vec2(round * 2.0, round * 2.0) * 0.95);
                         self.artwork(&p, art, 10.0, &games[i]);
-                        small(body.top() + 46.0, &tr!("Le plus joué : {0} ({1})", games[i].title, crate::screens::duration(secs)), if narrow { body.width() } else { body.width() - art.width() - 16.0 });
+                        small(body.top() + 46.0 * k, &tr!("Le plus joué : {0} ({1})", games[i].title, crate::screens::duration(secs)), if narrow { body.width() } else { body.width() - art.width() - 16.0 });
                     }
                     None => {
-                        small(body.top() + 46.0, tr!("Aucune partie pour l'instant"), body.width());
+                        small(body.top() + 46.0 * k, tr!("Aucune partie pour l'instant"), body.width());
                     }
                 }
             }
             "succes" => {
                 let (done, all) = games.iter().filter_map(|g| self.cfg.stats.get(&g.key)).fold((0, 0), |(d, a), s| (d + s.done, a + s.total));
                 big(&done.to_string(), pal.text);
-                small(body.top() + 46.0, &tr!("sur {0}  ·  RetroAchievements", all), body.width() - aside);
+                small(body.top() + 46.0 * k, &tr!("sur {0}  ·  RetroAchievements", all), body.width() - aside);
                 let part = if all > 0 { done as f32 / all as f32 } else { 0.0 };
                 let at = side + vec2(0.0, 10.0);
                 gauge(&p, at, round - 4.0, part, 8.0, color, track);
@@ -204,7 +206,7 @@ impl App {
                 let friends = self.social.friends();
                 let online: Vec<_> = friends.iter().filter(|(_, f)| f.online()).collect();
                 big(&online.len().to_string(), if online.is_empty() { pal.muted } else { pal.text });
-                small(body.top() + 46.0, if online.is_empty() { tr!("Personne en ligne") } else { tr!("en ligne") }, body.width() - aside);
+                small(body.top() + 46.0 * k, if online.is_empty() { tr!("Personne en ligne") } else { tr!("en ligne") }, body.width() - aside);
                 // Les Mii qui se chevauchent, chacun avec sa pastille verte.
                 for (i, (id, f)) in online.iter().take(if narrow { 0 } else { 4 }).enumerate() {
                     let at = pos2(body.right() - 26.0 - i as f32 * 30.0, side.y + 10.0);
@@ -230,7 +232,10 @@ impl App {
                 "musique" => self.switch(Tab::Music),
                 "amis" => self.switch(Tab::Friends),
                 "stockage" => self.switch(Tab::Storage),
-                "batteries" => self.switch(Tab::Settings),
+                "batteries" => {
+                    self.drawer = 1; // la manette
+                    self.switch(Tab::Settings);
+                }
                 _ => self.switch(Tab::Games),
             }
         }
@@ -240,14 +245,15 @@ impl App {
     fn storage_widget(&self, p: &Painter, body: Rect, at: Pos2, r: f32, color: Color32, track: Color32) {
         let pal = self.ux.pal;
         let aside = if at.x > body.right() { 0.0 } else { 110.0 };
+        let k = (body.height() / 64.0).min(1.0);
         let dir = self.cfg.games_dir(&self.dir);
         let Some(disk) = crate::storage::disks(std::iter::once(dir.as_path())).into_iter().next() else {
             text(p, body.left_top(), Align2::LEFT_TOP, tr!("Espace libre inconnu"), 14.0, false, pal.muted, body.width());
             return;
         };
         let used = 1.0 - disk.free as f32 / disk.total.max(1) as f32;
-        text(p, body.left_top(), Align2::LEFT_TOP, &tr!("{0} Go libres", disk.free >> 30), 34.0, true, pal.text, body.width() - aside);
-        text(p, body.left_top() + vec2(0.0, 46.0), Align2::LEFT_TOP, &tr!("sur {0} Go, disque {1}", disk.total >> 30, disk.name), 14.0, false, pal.muted, body.width() - aside);
+        text(p, body.left_top(), Align2::LEFT_TOP, &tr!("{0} Go libres", disk.free >> 30), 34.0 * k, true, pal.text, body.width() - aside);
+        text(p, body.left_top() + vec2(0.0, 46.0 * k), Align2::LEFT_TOP, &tr!("sur {0} Go, disque {1}", disk.total >> 30, disk.name), 14.0, false, pal.muted, body.width() - aside);
         gauge(p, at, r, used, 8.0, if used > 0.9 { CORAL } else { color }, track);
         text(p, at, Align2::CENTER_CENTER, &format!("{} %", (used * 100.0).round()), 16.0, true, pal.text, r * 2.0);
     }

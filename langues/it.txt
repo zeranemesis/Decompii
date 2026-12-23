@@ -790,3 +790,9 @@ Aggiornamenti automatici
 Decompii e i suoi motori installano da soli le nuove versioni, mai durante una partita.
 Decompii installa da solo le nuove versioni, mai durante una partita.
 Game Boy, Color e Advance: traduce il codice del gioco in codice nativo all'apertura.
+Schermo e audio
+Giochi e controller
+Salvataggi
+Le mod sono per i giochi Nintendo 3DS e GameCube. Installa il loro motore, poi aggiungi i tuoi giochi.
+Ancora nessuna musica
+La musica viene dai tuoi giochi Nintendo 3DS e GameCube: aggiungi la loro cartella.

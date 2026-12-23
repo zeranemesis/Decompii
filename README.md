@@ -55,7 +55,7 @@ d'abord. Lancer un jeu arrête tout ; la suite reprend quand il se ferme. Rien n
 | Moteurs | Installation et mises à jour depuis GitHub |
 | Pass | Pass de combat gratuit : XP en jouant et avec les succès, défis du jour et de la semaine, 30 récompenses (couleurs, cadres, titres, fonds animés) sans date limite |
 | Amis | Ajout par code, messages et coucou, réponse depuis la notification, Mii sur la jaquette du jeu en cours, temps de jeu et succès |
-| Réglages | Personnalisation, Big Picture, partage, dossiers |
+| Réglages | En cinq rubriques : affichage et son, jeux et manette, sauvegardes, en ligne, système |
 
 Au lancement, le boîtier du jeu s'ouvre et son disque d'origine descend dans la fente (une carte 3DS s'enclenche).
 Jaquettes et disques viennent de [GameTDB](https://www.gametdb.com), à partir du seul code du jeu, et les boîtes Nintendo 64

@@ -312,6 +312,13 @@ impl App {
         let list = if self.jukebox.now.is_some() { area.with_max_y(bar.top()) } else { area };
         match self.jukebox.open.clone().and_then(|key| games.iter().find(|g| g.key == key)) {
             Some(game) => self.album(ui, list, game),
+            // Tout est lu, et rien n'attend dans une copie compressée.
+            None if self.jukebox.albums.as_ref().is_some_and(|a| a.values().all(|a| a.as_ref().is_some_and(|songs| songs.is_empty()))) => {
+                let hint = tr!("Les musiques viennent de tes jeux Nintendo 3DS et GameCube : ajoute leur dossier.");
+                if self.nothing(ui, list, ui::Icon::Note, tr!("Pas encore de musique"), hint, tr!("Ajouter un dossier de jeux")) {
+                    self.pick(crate::Pick::Games);
+                }
+            }
             None => {
                 let cells = self.jukebox_cells(&games);
                 self.grid(ui, list, "jukebox", &games, cells);
