@@ -2295,10 +2295,10 @@ impl App {
         }
         let menu = self.atelier.is_some() || !main(self.tab);
         self.ux.fenced = menu || self.sheet.is_some() || self.leaving || self.tour.is_some() || self.asking_menu();
-        let real = std::mem::replace(&mut self.tab, self.base);
+        let (real, had) = (std::mem::replace(&mut self.tab, self.base), self.sheet.is_some());
         self.screen(ui, Rect::from_min_max(screen.min + vec2(24.0, 18.0), screen.max - vec2(24.0, 100.0)));
-        // Un jeu touché en bas ferme le menu du haut : sa fiche prend la place.
-        if self.tab == self.base && self.sheet.is_none() {
+        // Un jeu touché en bas ferme le menu du haut : sa fiche prend la place. Une fiche venue de ce menu y revient.
+        if self.tab == self.base && (had || self.sheet.is_none()) {
             self.tab = real;
         }
         self.dock(ui, screen);
