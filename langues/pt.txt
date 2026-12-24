@@ -839,3 +839,6 @@ Os meus sons
 Põe aqui o teu próprio som de arranque para uma consola, em .wav ou .mp3: 3ds, gc, n64, sms, md ou gb. Por exemplo, gc.wav para a GameCube. Sem ficheiro, o Decompii toca o dele.
 Tirar do arranque da consola
 Tocar ao ligar a consola
+Apoiar o Decompii
+O Decompii é gratuito e continuará a ser. Um donativo não desbloqueia nada: é só um obrigado, em buymeacoffee.com.
+Oferecer um café

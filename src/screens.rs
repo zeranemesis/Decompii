@@ -1588,5 +1588,8 @@ impl App {
             self.switch(Tab::Settings);
             self.reading = true;
         }
+        if self.action(ui, at, (tr!("Soutenir Decompii"), tr!("Decompii est gratuit et le restera. Un don ne débloque rien : c'est juste un merci, sur buymeacoffee.com.")), "don", tr!("Offrir un café"), Kind::Plain) {
+            self.ctx.open_url(OpenUrl::new_tab(updating::TIP));
+        }
     }
 }

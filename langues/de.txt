@@ -839,3 +839,6 @@ Meine Töne
 Lege hier deinen eigenen Startton für eine Konsole ab, als .wav oder .mp3: 3ds, gc, n64, sms, md oder gb. Zum Beispiel gc.wav für den GameCube. Ohne Datei spielt Decompii seinen eigenen.
 Vom Konsolenstart entfernen
 Beim Start der Konsole spielen
+Decompii unterstützen
+Decompii ist und bleibt kostenlos. Eine Spende schaltet nichts frei: Sie ist nur ein Dankeschön, auf buymeacoffee.com.
+Kaffee spenden

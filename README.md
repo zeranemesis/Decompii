@@ -239,6 +239,11 @@ faut à certaines éditions de jeux GameCube que dolnative ne connaît pas ; Dec
 **Réglages → Sauvegardes de jeu** les exporte en un .zip, à importer sur un autre PC ou sur Android. Si une nouvelle version
 de Decompii plante au démarrage, la précédente reprend sa place toute seule.
 
+## Soutenir
+
+Decompii est gratuit et le restera. Si tu veux dire merci : [offrir un café](https://buymeacoffee.com/zeranemesir). Un don ne
+débloque rien.
+
 ## Licence et marques
 
 Le code est sous [licence MIT](LICENSE). Elle ne couvre ni la police Rounded M+ (licence OFL, dans `assets/fonts`), ni les logos des

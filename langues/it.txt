@@ -839,3 +839,6 @@ I miei suoni
 Metti qui il tuo suono di avvio per una console, in .wav o .mp3: 3ds, gc, n64, sms, md o gb. Per esempio gc.wav per il GameCube. Senza file, Decompii usa il suo.
 Togli dall'avvio della console
 Suona all'avvio della console
+Sostieni Decompii
+Decompii è gratuito e lo resterà. Una donazione non sblocca nulla: è solo un grazie, su buymeacoffee.com.
+Offri un caffè

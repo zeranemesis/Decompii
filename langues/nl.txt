@@ -839,3 +839,6 @@ Mijn geluiden
 Zet hier je eigen opstartgeluid voor een console, als .wav of .mp3: 3ds, gc, n64, sms, md of gb. Bijvoorbeeld gc.wav voor de GameCube. Zonder bestand speelt Decompii zijn eigen geluid.
 Weghalen bij het opstarten
 Afspelen bij het opstarten van de console
+Decompii steunen
+Decompii is gratis en blijft dat. Een donatie ontgrendelt niets: het is gewoon een bedankje, op buymeacoffee.com.
+Trakteer op koffie

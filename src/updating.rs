@@ -4,6 +4,8 @@ use std::fs;
 use std::path::Path;
 
 pub const REPO: &str = "zeranemesis/Decompii";
+/// La page de dons de son auteur. Elle s'ouvre dans le navigateur : aucun paiement ne passe par Decompii.
+pub const TIP: &str = "https://buymeacoffee.com/zeranemesir";
 pub const VERSION: &str = env!("CARGO_PKG_VERSION");
 /// Suivi du numéro du programme à laisser finir avant de s'ouvrir.
 pub const AFTER: &str = "--apres";

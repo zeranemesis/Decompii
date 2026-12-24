@@ -839,3 +839,6 @@ My sounds
 Put your own startup sound for a console here, as .wav or .mp3: 3ds, gc, n64, sms, md or gb. For example gc.wav for the GameCube. Without a file, Decompii plays its own.
 Remove from console startup
 Play at console startup
+Support Decompii
+Decompii is free and always will be. A tip unlocks nothing: it is just a thank-you, on buymeacoffee.com.
+Buy a coffee
