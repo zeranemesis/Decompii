@@ -316,7 +316,7 @@ impl App {
             None if self.jukebox.albums.as_ref().is_some_and(|a| a.values().all(|a| a.as_ref().is_some_and(|songs| songs.is_empty()))) => {
                 let hint = tr!("Les musiques viennent de tes jeux Nintendo 3DS et GameCube : ajoute leur dossier.");
                 if self.nothing(ui, list, ui::Icon::Note, tr!("Pas encore de musique"), hint, tr!("Ajouter un dossier de jeux")) {
-                    self.pick(crate::Pick::Games);
+                    self.pick(crate::Pick::Games(""));
                 }
             }
             None => {

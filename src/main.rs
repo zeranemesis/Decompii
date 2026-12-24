@@ -128,7 +128,8 @@ fn tabs() -> Vec<(Tab, Icon, &'static str, &'static str, Color32)> {
 /// Ce que le joueur choisit dans une fenêtre de Windows.
 #[derive(Clone, Copy)]
 enum Pick {
-    Games,
+    /// La console dont le moteur s'installe, sinon vide.
+    Games(&'static str),
     /// Numéro de la ligne et son nom, dans « Dossiers du disque ».
     Place(usize, &'static str),
     Backdrop,
@@ -746,7 +747,8 @@ impl App {
     fn pick(&self, what: Pick) {
         let dialog = self.dialogs.clone();
         let found: std::pin::Pin<Box<dyn Future<Output = Option<rfd::FileHandle>> + Send>> = match what {
-            Pick::Games => Box::pin(dialog.set_title(tr!("Dossier de tes jeux")).pick_folder()),
+            Pick::Games("") => Box::pin(dialog.set_title(tr!("Dossier de tes jeux")).pick_folder()),
+            Pick::Games(console) => Box::pin(dialog.set_title(format!("{} ({console})", tr!("Dossier de tes jeux"))).pick_folder()),
             Pick::Place(_, name) => Box::pin(dialog.set_title(name).pick_folder()),
             Pick::Backdrop | Pick::PartArt => Box::pin(dialog.set_title(tr!("Ton image de fond")).add_filter(tr!("Images"), &["png", "jpg", "jpeg", "webp"]).pick_file()),
             Pick::Mii => Box::pin(dialog.set_title(tr!("Un Mii de ta 3DS, ou son CFL_DB.dat")).pick_file()),
@@ -1023,6 +1025,11 @@ impl App {
         if self.installs.insert(engine.id, 0.0).is_some() {
             return;
         }
+        // Première installation : où sont les jeux de cette console, si aucun n'est encore trouvé.
+        #[cfg(not(target_os = "android"))]
+        if !self.cfg.engines.contains_key(engine.id) && !self.games.iter().any(|g| g.engine.id == engine.id) {
+            self.pick(Pick::Games(engine.console));
+        }
         #[cfg(windows)]
         self.stop_building();
         let (http, root, tx, ctx, dir) = (self.http.clone(), self.dir.join("moteurs"), self.tx.clone(), self.ctx.clone(), self.dir.clone());
@@ -1259,7 +1266,7 @@ impl App {
         while let Ok(event) = self.rx.try_recv() {
             match event {
                 Event::Picked(what, path) => match what {
-                    Pick::Games => self.add_folder(path),
+                    Pick::Games(_) => self.add_folder(path),
                     Pick::Place(i, _) => self.change_place(i, Some(path)),
                     Pick::Backdrop => self.take_backdrop(path),
                     Pick::PartArt => self.take_part_art(path),

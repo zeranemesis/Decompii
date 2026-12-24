@@ -561,7 +561,7 @@ impl App {
                 }
                 #[cfg(not(target_os = "android"))]
                 if self.ux.button(ui, at, Id::unique("ouvrir jeux"), tr!("Choisir mon dossier"), Kind::Primary) {
-                    self.pick(Pick::Games);
+                    self.pick(Pick::Games(""));
                 }
             }
             Cell::AddFolder => {
@@ -571,7 +571,7 @@ impl App {
                 }
                 #[cfg(not(target_os = "android"))]
                 if self.action_tile(ui, rect, tr!("Ajouter un dossier de jeux"), TEAL, "+") {
-                    self.pick(Pick::Games);
+                    self.pick(Pick::Games(""));
                 }
             }
             Cell::BigPicture => {
@@ -1492,7 +1492,7 @@ impl App {
     #[cfg(not(target_os = "android"))]
     fn games_settings(&mut self, ui: &Ui, at: &mut Rect) {
         if self.action(ui, at, (tr!("Mes dossiers de jeux"), tr!("Tes copies : .3ds et .cci déchiffrés, disques GameCube .iso, .rvz, .zip, cartouches Nintendo 64 .z64, .n64, .v64, Game Boy, Mega Drive…")), "ajout dossier", tr!("Ajouter"), Kind::Primary) {
-            self.pick(Pick::Games);
+            self.pick(Pick::Games(""));
         }
         for dir in self.cfg.game_dirs.clone() {
             if self.action(ui, at, (&dir.file_name().unwrap_or(dir.as_os_str()).to_string_lossy(), &dir.to_string_lossy()), ("retirer dossier", &dir), tr!("Retirer"), Kind::Plain) {
