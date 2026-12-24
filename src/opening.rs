@@ -109,9 +109,20 @@ fn lid(p: &Painter, shut: Rect, turn: f32, face: Option<TextureId>, color: Color
 }
 
 /// Le fond du boîtier. Rend le centre du logement du disque ou de la carte.
-fn tray(p: &Painter, shut: Rect, seat: f32, card: bool) -> Pos2 {
+fn tray(p: &Painter, shut: Rect, seat: f32, card: bool, sega: bool) -> Pos2 {
     let at = |u: f32, v: f32| shut.lerp_inside(vec2(u, v));
     let gray = Color32::from_gray;
+    if sega {
+        // Noir, et vide autour d'un cadre qui serre la cartouche.
+        patch(p, &at, (0.0, 0.0), (1.0, 1.0), 0.04, gray(50));
+        patch(p, &at, (0.02, 0.015), (0.98, 0.985), 0.03, gray(31));
+        let nest = Rect::from_center_size(at(0.5, 0.5), vec2(2.06, 1.36) * seat);
+        p.rect(nest, 6.0, gray(20), Stroke::new(2.0, gray(62)), StrokeKind::Inside);
+        for (u, v) in [(0.2, 0.09), (0.8, 0.09), (0.2, 0.91), (0.8, 0.91)] {
+            patch(p, &at, (u - 0.07, v - 0.012), (u + 0.07, v + 0.012), 0.5, gray(56));
+        }
+        return nest.center();
+    }
     if card {
         patch(p, &at, (0.0, 0.0), (1.0, 1.0), 0.04, gray(186));
         patch(p, &at, (0.02, 0.015), (0.98, 0.985), 0.03, gray(218));
@@ -196,8 +207,30 @@ fn cartridge(p: &Painter, c: Pos2, r: f32, face: Option<(TextureId, Vec2)>, colo
         }
         return;
     }
-    // Sans ergot hors de la 3DS : noire pour la Master System, grise pour la Game Boy.
-    let (shell, line) = if engine.is_sms() { (44, 74) } else if engine.by_name() { (158, 128) } else { (226, 196) };
+    if engine.is_sega() {
+        // Plus large que haute ; les épaules de celle de la Mega Drive sont arrondies, sa tranche est striée.
+        let mega = engine.is_mega_drive();
+        let body = Rect::from_center_size(c, vec2(r * 1.9, r * 1.2));
+        let [top, low] = [if mega { 0.3 } else { 0.08 }, 0.06].map(|k| (r * k) as u8);
+        let round = eframe::egui::CornerRadius { nw: top, ne: top, sw: low, se: low };
+        p.rect_filled(body.translate(vec2(0.0, r * 0.06)).expand(2.0), round, Color32::from_black_alpha(110));
+        p.rect(body, round, Color32::from_gray(38), Stroke::new(1.5, Color32::from_gray(78)), StrokeKind::Inside);
+        for i in 0..4 {
+            let y = if mega { body.bottom() - r * (0.06 + 0.045 * i as f32) } else { body.top() + r * (0.06 + 0.045 * i as f32) };
+            p.hline(body.x_range().shrink(r * 0.16), y, Stroke::new(1.5, Color32::from_gray(66)));
+        }
+        let label = Rect::from_center_size(body.center() + vec2(0.0, r * if mega { -0.06 } else { 0.1 }), vec2(r * 1.36, r * 0.86));
+        match face {
+            Some((tex, size)) => {
+                let fill = label.size() / size;
+                ui::picture(p, label, r * 0.05, tex, Rect::from_center_size(pos2(0.5, 0.5), fill / fill.max_elem()), Color32::WHITE);
+            }
+            None => drop(p.rect_filled(label, r * 0.05, color)),
+        }
+        return;
+    }
+    // Sans ergot hors de la 3DS : grise pour la Game Boy.
+    let (shell, line) = if engine.by_name() { (158, 128) } else { (226, 196) };
     p.rect_filled(body.translate(vec2(0.0, r * 0.06)).expand(2.0), r * 0.14, Color32::from_black_alpha(90));
     p.rect_filled(body, r * 0.12, Color32::from_gray(shell));
     if !engine.by_name() {
@@ -243,9 +276,9 @@ impl App {
         let face = cover.map(|c| (c.tex.id(), c.tex.resolution_vec2()));
         let [r, g, b] = game.engine.color;
         let color = Color32::from_rgb(r, g, b);
-        // Une boîte de Nintendo 64 est en carton : elle reste fermée, et la cartouche en sort par le bas.
-        let n64 = game.engine.is_n64();
-        let (open, lift, fall) = (if n64 { 0.0 } else { step(t, OPEN.0, OPEN.1) }, step(t, LIFT.0, LIFT.1), step(t, FALL.0, FALL.1));
+        // Une boîte en carton reste fermée, et la cartouche en sort par le bas.
+        let (carton, sega) = (game.engine.cardboard(), game.engine.is_sega());
+        let (open, lift, fall) = (if carton { 0.0 } else { step(t, OPEN.0, OPEN.1) }, step(t, LIFT.0, LIFT.1), step(t, FALL.0, FALL.1));
 
         let height = 400.0 * (screen.height() / 720.0).min(1.0) * (0.92 + 0.08 * step(t, 0.0, 0.3));
         let ratio = face.map_or(game.engine.box_ratio, |(_, s)| (s.x / s.y).clamp(0.6, 1.5));
@@ -254,14 +287,14 @@ impl App {
         self.ux.shadow(&p, shut, 10.0, 26);
         // Aux proportions d'origine : disque de 80 mm dans un boîtier de 135, carte de 35 dans un boîtier haut de 125.
         let card = game.engine.id != "dolnative";
-        let seat = if n64 { height * 0.18 } else if game.engine.is_sms() { height * 0.27 } else if game.engine.by_name() { height * 0.22 } else if card { height * 35.0 / 125.0 / 1.5 } else { shut.width() * 80.0 / 135.0 / 2.0 };
-        let home = if n64 { shut.center() } else { tray(&p, shut, seat, card) };
+        let seat = if game.engine.is_n64() { height * 0.18 } else if sega { height * 0.3 } else if game.engine.by_name() { height * 0.22 } else if card { height * 35.0 / 125.0 / 1.5 } else { shut.width() * 80.0 / 135.0 / 2.0 };
+        let home = if carton { shut.center() } else { tray(&p, shut, seat, card, sega) };
         // La tranche, visible une fois ouvert.
         let spine = shut.width() * 0.07 * open;
-        p.rect_filled(Rect::from_min_max(shut.left_top() - vec2(spine, 0.0), shut.left_bottom()), 0.0, Color32::from_gray(if card { 176 } else { 22 }));
+        p.rect_filled(Rect::from_min_max(shut.left_top() - vec2(spine, 0.0), shut.left_bottom()), 0.0, Color32::from_gray(if card && !sega { 176 } else { 22 }));
 
         // La fente : ce qui y descend disparaît derrière son bord.
-        let slot = Rect::from_center_size(pos2(screen.center().x + if n64 { 0.0 } else { height * ratio * 0.5 } + home.x - shut.center().x, screen.bottom() - 74.0), vec2(seat * if card { 1.9 } else { 2.4 }, 12.0));
+        let slot = Rect::from_center_size(pos2(screen.center().x + if carton { 0.0 } else { height * ratio * 0.5 } + home.x - shut.center().x, screen.bottom() - 74.0), vec2(seat * if card { 1.9 } else { 2.4 }, 12.0));
         let slot_light = step(t, 0.9, 1.2);
         if card {
             // Le bord de la console, où la carte s'enfonce.
@@ -276,7 +309,7 @@ impl App {
 
         let from = home - vec2(0.0, 12.0 * lift);
         // Le disque est avalé. La carte s'arrête à mi-corps, puis une poussée l'enclenche et elle remonte d'un rien.
-        let push = seat * (0.62 * lock - 0.07 * step(t, CLICK.1, CLICK.1 + 0.07));
+        let push = seat * (if sega { 0.36 } else { 0.62 } * lock - 0.07 * step(t, CLICK.1, CLICK.1 + 0.07));
         let to = pos2(slot.center().x, slot.center().y + if card { push } else { seat * 1.15 });
         let at = from.lerp(to, fall * fall);
         let size = seat * (1.0 + 0.06 * lift);
@@ -288,11 +321,11 @@ impl App {
             disc(&above, at, size, 6.0 * step(t, 0.95, 1.9), scan.map(|c| c.tex.id()));
         }
         // Par-dessus : fermé, le volet cache le disque.
-        if let (true, Some((tex, size))) = (n64, face) {
+        if let (true, Some((tex, size))) = (carton, face) {
             let depth = shut.height() * ui::CARTON;
             ui::carton(&p, Rect::from_min_max(shut.left_top() - vec2(0.0, depth), shut.right_bottom() + vec2(depth, 0.0)), tex, size);
         } else {
-            lid(&p, shut.translate(vec2(-spine, 0.0)), open * 0.96, face.map(|f| f.0), color, card);
+            lid(&p, shut.translate(vec2(-spine, 0.0)), open * 0.96, face.map(|f| f.0), color, card && !sega);
         }
         if self.dual {
             return; // le bandeau porte déjà le titre

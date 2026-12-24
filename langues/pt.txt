@@ -129,9 +129,6 @@ Download interrompido: {0}
 Pacote maior que o anunciado, instalação recusada
 SHA-256 incorreto, instalação recusada
 Arquivo compactado ilegível: {0}
-git não encontrado: ele serve para baixar este motor
-git: {0}
-falha
 Seus arquivos continuam em {0}: {1}
 O motor está em uso: feche os jogos e o menu dele e tente de novo
 Anônimo
@@ -316,7 +313,7 @@ Subir
 Procurar um jogo
 Nenhum jogo encontrado
 Seus jogos de 3DS recompilados para este console, sem emulador.
-Seus jogos de Nintendo e Master System recompilados para o seu PC, sem emulador. Escolha a pasta onde eles já estão: nada é copiado nem movido.
+Seus jogos de Nintendo e Sega recompilados para o seu PC, sem emulador. Escolha a pasta onde eles já estão: nada é copiado nem movido.
 Adicionar jogos
 Ver meus jogos
 Escolher a pasta
@@ -413,7 +410,7 @@ Meus jogos e o motor
 Adicionar jogos, ajustar a imagem, o idioma e os truques: o menu dos jogos 3DS
 Pasta padrão
 Minhas pastas de jogos
-Suas cópias: .3ds e .cci descriptografados, discos de GameCube .iso, .rvz, .zip, cartuchos de Nintendo 64 .z64, .n64, .v64, Game Boy, Master System…
+Suas cópias: .3ds e .cci descriptografados, discos de GameCube .iso, .rvz, .zip, cartuchos de Nintendo 64 .z64, .n64, .v64, Game Boy, Mega Drive…
 Adicionar
 Pastas do disco
 Opcional: guardar em outro lugar jogos compilados, discos convertidos, mods ou cópias de jogos
@@ -501,7 +498,6 @@ Sons
 Redefinir tudo
 Abrir o Decompii
 Não foi possível instalar {0}: {1}
-pacote ausente
 Tamanho
 ,
 Armazenamento interno
@@ -547,7 +543,7 @@ Ainda sem jogos
 de {0}  ·  RetroAchievements
 Olá! Eu sou o Deco. Bem-vindo ao Decompii! Queres uma visita?
 Aqui, os teus jogos 3DS não são emulados: são recompilados para correrem diretamente nesta consola. Mais fluidos e poupam bateria!
-Aqui, os teus jogos Nintendo e Master System não são emulados: são recompilados para correrem diretamente no teu PC. Os motores que fazem isso instalam-se aqui, uma só vez.
+Aqui, os teus jogos Nintendo e Sega não são emulados: são recompilados para correrem diretamente no teu PC. Os motores que fazem isso instalam-se aqui, uma só vez.
 Em Jogos, toda a tua coleção espera por ti, com capas e banners animados. Organiza-a como quiseres!
 Em Música, ouve as faixas dos teus jogos e escolhe as que tocam nos menus.
 Em Amigos, troca o teu código com os amigos para se verem online, escreverem e convidarem para jogar.
@@ -701,7 +697,7 @@ Tema enviado a {0}
 Este tema
 Nome do tema
 Para {0}
-Nintendo 64, Game Boy e Master System: seus cartuchos chegam à biblioteca, com capas e jogos salvos
+Nintendo 64, Game Boy, Master System e Mega Drive: seus cartuchos chegam à biblioteca, com capas e jogos salvos
 No PC, os teus jogos são compilados com antecedência assim que são encontrados, um de cada vez; tudo para quando inicias um jogo e continua depois
 Traduz o código MIPS do jogo para código nativo a cada início, em poucos segundos.
 Traduz o código Z80 do jogo para código nativo ao abri-lo.
@@ -837,3 +833,4 @@ Temporada 2
 Em breve
 Em uso
 Desbloqueado
+Traduz o código 68000 do jogo para código nativo ao abri-lo.

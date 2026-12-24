@@ -129,9 +129,6 @@ Download unterbrochen: {0}
 Paket größer als angekündigt, Installation verweigert
 Falsche SHA-256-Prüfsumme, Installation verweigert
 Archiv nicht lesbar: {0}
-git wurde nicht gefunden: Damit wird diese Engine heruntergeladen
-git: {0}
-Fehler
 Deine Dateien bleiben in {0}: {1}
 Die Engine wird gerade benutzt: Schließe ihre Spiele und ihr Menü und versuche es erneut
 Anonym
@@ -316,7 +313,7 @@ Nach oben
 Spiel suchen
 Kein passendes Spiel
 Deine 3DS-Spiele, neu kompiliert für diese Konsole, ohne Emulator.
-Deine Nintendo- und Master-System-Spiele, neu kompiliert für deinen PC, ohne Emulator. Wähle den Ordner, in dem sie schon liegen: Nichts wird kopiert oder verschoben.
+Deine Nintendo- und Sega-Spiele, neu kompiliert für deinen PC, ohne Emulator. Wähle den Ordner, in dem sie schon liegen: Nichts wird kopiert oder verschoben.
 Spiele hinzufügen
 Meine Spiele ansehen
 Ordner wählen
@@ -413,7 +410,7 @@ Meine Spiele und die Engine
 Spiele hinzufügen, Bild, Sprache und Cheats einstellen: das Menü der 3DS-Spiele
 Standardordner
 Meine Spieleordner
-Deine Kopien: entschlüsselte .3ds und .cci, GameCube-Discs .iso, .rvz, .zip, Nintendo-64-Module .z64, .n64, .v64, Game Boy, Master System …
+Deine Kopien: entschlüsselte .3ds und .cci, GameCube-Discs .iso, .rvz, .zip, Nintendo-64-Module .z64, .n64, .v64, Game Boy, Mega Drive …
 Hinzufügen
 Ordner auf dem Laufwerk
 Optional: kompilierte Spiele, umgewandelte Discs, Mods oder Spielkopien woanders ablegen
@@ -501,7 +498,6 @@ Töne
 Alles zurücksetzen
 Decompii öffnen
 {0} konnte nicht installiert werden: {1}
-Paket fehlt
 Größe
 ,
 Interner Speicher
@@ -547,7 +543,7 @@ Noch nichts gespielt
 von {0}  ·  RetroAchievements
 Hallo! Ich bin Deco. Willkommen bei Decompii! Soll ich dich herumführen?
 Hier werden deine 3DS-Spiele nicht emuliert: Sie werden neu kompiliert und laufen direkt auf dieser Konsole. Flüssiger und akkuschonender!
-Hier werden deine Nintendo- und Master-System-Spiele nicht emuliert: Sie werden neu kompiliert und laufen direkt auf deinem PC. Die Engines dafür installierst du hier, nur einmal.
+Hier werden deine Nintendo- und Sega-Spiele nicht emuliert: Sie werden neu kompiliert und laufen direkt auf deinem PC. Die Engines dafür installierst du hier, nur einmal.
 In Spiele wartet deine ganze Sammlung, mit Covern und animierten Bannern. Ordne sie, wie du willst!
 In Musik hörst du die Stücke deiner Spiele und wählst die, die in den Menüs laufen.
 In Freunde tauschst du Codes mit deinen Freunden, um euch online zu sehen, zu schreiben und zum Spielen einzuladen.
@@ -701,7 +697,7 @@ Design an {0} gesendet
 Dieses Design
 Name des Designs
 An {0}
-Nintendo 64, Game Boy und Master System: deine Module kommen in die Bibliothek, mit Covern und Spielständen
+Nintendo 64, Game Boy, Master System und Mega Drive: deine Module kommen in die Bibliothek, mit Covern und Spielständen
 Auf dem PC werden deine Spiele vorab kompiliert, sobald sie gefunden sind, eins nach dem anderen; beim Spielstart hält alles an und geht danach weiter
 Übersetzt den MIPS-Code des Spiels bei jedem Start in nativen Code, in wenigen Sekunden.
 Übersetzt den Z80-Code des Spiels beim Öffnen in nativen Code.
@@ -837,3 +833,4 @@ Saison 2
 Demnächst
 Angelegt
 Freigeschaltet
+Übersetzt den 68000-Code des Spiels beim Öffnen in nativen Code.

@@ -27,8 +27,6 @@ pub struct Engine {
     dirs_key: &'static str,
     /// Fichier présent dans le cache d'un jeu une fois compilé.
     product: &'static str,
-    /// Publié sans paquet compilé : on prend ses sources avec git.
-    pub from_source: bool,
     tools: &'static [&'static str],
     /// Réglages du joueur (menu.json) → variable lue par le jeu, et valeur par défaut qu'on ne passe pas.
     vars: &'static [(&'static str, &'static str, &'static str)],
@@ -48,7 +46,6 @@ pub static ENGINES: &[Engine] = &[
         script: "tools/ctrn.py",
         dirs_key: "roms",
         product: "module.dll",
-        from_source: false,
         tools: &["python", "clang"],
         vars: &[
             ("language", "CTRN_LANG", "auto"),
@@ -78,11 +75,13 @@ pub static ENGINES: &[Engine] = &[
         script: "tools/dolnative.py",
         dirs_key: "folders",
         product: "dolnative.exe",
-        from_source: true,
-        tools: &["python", "clang", "cmake", "ninja", "git", "Visual Studio"],
+        tools: &[], // Python et compilateur compris dans son paquet
         vars: &[
             ("scale", "DOLN_SCALE", "1"),
             ("aspect", "DOLN_ASPECT", "fit"),
+            ("side_fill", "DOLN_SIDES", "fill"),
+            ("backend", "DOLN_BACKEND", "d3d12"),
+            ("language", "DOLN_LANG", "auto"),
             ("msaa", "DOLN_MSAA", "1"),
             ("anisotropy", "DOLN_ANISOTROPY", "1"),
             ("fullscreen", "DOLN_FULLSCREEN", "0"),
@@ -111,7 +110,6 @@ pub static ENGINES: &[Engine] = &[
         script: "ultranative.exe",
         dirs_key: "roms",
         product: "",
-        from_source: false,
         tools: &[],
         // Toutes passées, comme le fait son menu : voir `ultranative`.
         vars: &[
@@ -137,7 +135,24 @@ pub static ENGINES: &[Engine] = &[
         script: "segamark3native.exe",
         dirs_key: "dossier",
         product: "",
-        from_source: false,
+        tools: &[],
+        vars: &[],
+    },
+    // mk-1601native aussi.
+    #[cfg(windows)]
+    Engine {
+        id: "mk-1601native",
+        console: "Mega Drive",
+        short: "MD",
+        logo: include_bytes!("../assets/consoles/md.png"),
+        color: [150, 34, 44],
+        box_ratio: 0.71,
+        about: later!("Traduit le code 68000 du jeu en code natif au moment où il s'ouvre."),
+        repo: "zeranemesis/mk-1601native",
+        exts: &["md", "gen", "smd", "68k", "bin"], // les deux extrêmes servent à bien d'autres fichiers, voir `library::mega_drive`
+        script: "mk-1601native.exe",
+        dirs_key: "dossier",
+        product: "",
         tools: &[],
         vars: &[],
     },
@@ -156,7 +171,6 @@ pub static ENGINES: &[Engine] = &[
         script: "gb-recomp.exe",
         dirs_key: "dossier",
         product: "",
-        from_source: false,
         tools: &[],
         vars: &[],
     },
@@ -176,7 +190,6 @@ pub static STEAM: Engine = Engine {
     script: "",
     dirs_key: "",
     product: "",
-    from_source: false,
     tools: &[],
     vars: &[],
 };
@@ -198,6 +211,11 @@ fn git() -> Command {
     cmd
 }
 
+fn on_path(tool: &str) -> bool {
+    let exe = format!("{tool}{}", std::env::consts::EXE_SUFFIX);
+    std::env::split_paths(&std::env::var_os("PATH").unwrap_or_default()).any(|d| d.join(&exe).is_file())
+}
+
 /// Programme sans fenêtre de console.
 pub fn quiet(program: impl AsRef<std::ffi::OsStr>) -> Command {
     #[allow(unused_mut)]
@@ -216,13 +234,23 @@ impl Engine {
         self.id == "ultranative"
     }
 
-    pub fn is_sms(&self) -> bool {
-        self.id == "segamark3native"
+    pub fn is_mega_drive(&self) -> bool {
+        self.id == "mk-1601native"
     }
 
-    /// Ouvre le fichier du jeu tel quel, le connaît par son nom, et garde tout dans %APPDATA% : segamark3native, gb-recomp.
+    /// Vendus dans une boîte en carton, et non dans un boîtier qui s'ouvre.
+    pub fn cardboard(&self) -> bool {
+        self.is_n64() || self.id == "gb-recomp"
+    }
+
+    /// Boîtier noir en plastique, cartouche noire et large.
+    pub fn is_sega(&self) -> bool {
+        self.id == "segamark3native" || self.is_mega_drive()
+    }
+
+    /// Ouvre le fichier du jeu tel quel, le connaît par son nom, et garde tout dans %APPDATA% : segamark3native, mk-1601native, gb-recomp.
     pub fn by_name(&self) -> bool {
-        self.is_sms() || self.id == "gb-recomp"
+        self.is_sega() || self.id == "gb-recomp"
     }
 
     /// Un programme et non des scripts Python : rien à préparer avant de jouer.
@@ -253,17 +281,12 @@ impl Engine {
 
     /// Lent (il lance Python) : à appeler en arrière-plan.
     pub fn missing_tools(&self) -> Vec<&'static str> {
-        let path = std::env::var_os("PATH").unwrap_or_default();
         let found = |tool: &str| {
             // Windows fournit un faux python.exe, qui ne fait qu'ouvrir sa boutique : seul un vrai sait dire sa version.
             if tool == "python" {
                 return quiet(PYTHON).arg("--version").output().is_ok_and(|out| out.status.success());
             }
-            let exe = format!("{tool}{}", std::env::consts::EXE_SUFFIX);
-            std::env::split_paths(&path).any(|d| d.join(&exe).is_file())
-                || tool == "clang" && Path::new(LLVM).join(&exe).is_file()
-                || tool == "Visual Studio"
-                    && std::env::var_os("ProgramFiles(x86)").is_some_and(|p| Path::new(&p).join("Microsoft Visual Studio/Installer/vswhere.exe").is_file())
+            on_path(tool) || tool == "clang" && Path::new(LLVM).join(format!("clang{}", std::env::consts::EXE_SUFFIX)).is_file()
         };
         self.tools.iter().copied().filter(|t| !found(t)).collect()
     }
@@ -274,7 +297,9 @@ impl Engine {
 
     /// Une commande python d'un outil du moteur, avec les réglages du joueur dans l'environnement.
     fn python(&self, root: &Path, script: &str) -> Command {
-        let mut cmd = quiet(PYTHON);
+        // dolnative apporte le sien.
+        let own = root.join("python/python.exe");
+        let mut cmd = quiet(if own.is_file() { own } else { PYTHON.into() });
         cmd.arg("-u").arg(root.join(script)).current_dir(root).env("PYTHONIOENCODING", "utf-8");
         let path = std::env::var_os("PATH").unwrap_or_default();
         if let Ok(path) = std::env::join_paths([LLVM.into()].into_iter().chain(std::env::split_paths(&path))) {
@@ -396,10 +421,13 @@ const DECOMPS: [(&str, &str); 10] = [
     ("GP7", "mariopartyrd/marioparty7"),
 ];
 
-/// Le dépôt des noms de ce jeu et sa place ici.
-pub fn names_of(game: &Game, data: &Path) -> Option<(&'static str, PathBuf)> {
+/// Le dépôt des noms de ce jeu et sa place ici. Rien quand dolnative les a déjà pour cette édition, ni sans git pour les prendre.
+pub fn names_of(cfg: &Config, game: &Game, data: &Path) -> Option<(&'static str, PathBuf)> {
     let (_, repo) = DECOMPS.iter().find(|(code, _)| game.engine.id == "dolnative" && game.code.starts_with(code))?;
-    Some((repo, data.join("decomps").join(repo.rsplit('/').next()?)))
+    let (dir, own) = (data.join("decomps").join(repo.rsplit('/').next()?), cfg.engines.get("dolnative")?.root.join("tools/names"));
+    let mine = format!("{}-", game.code);
+    let known = fs::read_dir(own).into_iter().flatten().flatten().any(|e| e.file_name().to_string_lossy().starts_with(&mine));
+    (!known && (dir.is_dir() || on_path("git"))).then_some((*repo, dir))
 }
 
 /// Seulement `config/` : des listes de noms, et non le code du jeu.
@@ -418,7 +446,7 @@ pub fn fetch_names(repo: &str, dir: &Path) -> Result<(), String> {
     fs::rename(&part, dir).map_err(|e| e.to_string())
 }
 
-/// Les réglages d'ultranative, de segamark3native et de gb-recomp : « clé=valeur », une par ligne.
+/// Les réglages d'ultranative, de segamark3native, de mk-1601native et de gb-recomp : « clé=valeur », une par ligne.
 fn pairs(path: &Path) -> std::collections::HashMap<String, String> {
     let text = fs::read_to_string(path).unwrap_or_default();
     text.lines().filter_map(|l| l.split_once('=')).map(|(k, v)| (k.trim().into(), v.trim().into())).collect()
@@ -430,6 +458,9 @@ fn ultranative(engine: &Engine, root: &Path, game: &Game) -> Command {
     let chosen = pairs(&dir.join("reglages.txt"));
     let mut cmd = quiet(root.join(engine.script));
     cmd.current_dir(root).arg("--moteur").arg(&game.rom).arg("--dir").arg(dir).env("N64_PLEIN", "1");
+    // Ses textures et ses codes. shortcut: un correctif change le jeu et son dossier, que seul son menu sait nommer : il se lance de là.
+    let mods = pairs(&engine.home().join("menu.txt")).remove("mods").map_or_else(|| engine.home().join("mods"), PathBuf::from);
+    cmd.arg("--mods").arg(mods.join(&game.code)).args(["--correctifs", ""]);
     cmd.envs(engine.vars.iter().map(|(key, var, default)| (*var, chosen.get(*key).map_or(*default, String::as_str).to_string())));
     cmd
 }
@@ -451,22 +482,26 @@ pub fn launch_command(cfg: &Config, game: &Game, data: &Path) -> Result<Command,
         return Ok(ultranative(engine, &installed.root, game));
     }
     if engine.by_name() {
-        // Il lit lui-même ses réglages, plein écran compris.
+        // Il lit lui-même ses réglages, plein écran compris ; celui-ci part d'une fenêtre tant que le joueur n'a rien choisi.
+        let settings = engine.home().join("reglages.txt");
+        if engine.is_mega_drive() && !settings.exists() {
+            let _ = fs::create_dir_all(engine.home()).and_then(|()| fs::write(settings, "plein_ecran=1\n"));
+        }
         let mut cmd = quiet(installed.root.join(engine.script));
         cmd.current_dir(&installed.root).arg(&game.rom);
         return Ok(cmd);
     }
     let mut cmd = engine.python(&installed.root, engine.script);
     cmd.arg(&game.rom);
-    if let Some((_, names)) = names_of(game, data).filter(|(_, dir)| dir.is_dir()) {
+    if let Some((_, names)) = names_of(cfg, game, data).filter(|(_, dir)| dir.is_dir()) {
         cmd.arg("--decomp").arg(names);
     }
     let host = installed.root.join("ctrnative.exe");
     if engine.id == "ctrnative" && host.is_file() {
         cmd.arg("--host").arg(host);
     }
-    // ctrn.py sait seul ce qu'une nouvelle version change ; dolnative garde l'ancien programme si on ne le dit pas.
-    if engine.id == "dolnative" && cfg.built.get(&game.key).is_some_and(|v| *v != installed.version) {
+    // ctrn.py et le paquet de dolnative savent seuls ce qu'une nouvelle version change ; ses sources, il faut le leur dire.
+    if engine.id == "dolnative" && !installed.root.join("engine").is_dir() && cfg.built.get(&game.key).is_some_and(|v| *v != installed.version) {
         cmd.arg("--rebuild");
     }
     // ctrnative n'a pas ce réglage : voir `window.rs`.
@@ -543,6 +578,8 @@ impl Progress {
         } else if line.starts_with("compiled ") {
             self.done += 1;
             step(tr!("Compilation"), (self.todo > 0).then(|| (self.done as f32 / self.todo as f32).min(1.0)));
+        } else if let Some((Ok(done), Ok(todo))) = line.split_once('/').map(|(a, b)| (a.parse::<f32>(), b.parse::<f32>())) {
+            step(tr!("Compilation"), Some((done / todo.max(1.0)).min(1.0)));
         } else if let Some(rest) = line.strip_prefix("[ctrn] GPU pipelines ") {
             step(tr!("Préparation des shaders"), rest.split('%').next().and_then(|n| n.parse::<f32>().ok()).map(|p| p / 100.0));
         } else if line.starts_with("[host]") || line.starts_with("[code] ") && line.contains(", compilé en ") {
@@ -555,9 +592,11 @@ impl Progress {
                 "compilation" => tr!("Compilation"),
                 "disc conversion" => tr!("Conversion du disque"),
                 n if n.starts_with("extracting ") => tr!("Extraction du disque"),
-                "model meshes" => tr!("Modèles du jeu"),
+                "model meshes" | "game display lists" => tr!("Modèles du jeu"),
+                "sound routines" => tr!("Sons"),
+                n if n.starts_with("program ") => tr!("Traduction du code"),
                 "mods" => tr!("Préparation des mods"),
-                n if n.starts_with("names from ") || n == "OS names" || n == "function list" => tr!("Noms des fonctions"),
+                n if n.starts_with("names ") || n == "OS names" || n == "function list" => tr!("Noms des fonctions"),
                 other => other,
             };
             step(label, None);
@@ -587,44 +626,41 @@ struct GithubRelease {
 #[derive(Clone)]
 pub struct Release {
     pub tag: String,
-    /// Paquet et son SHA-256 ; `None` : les sources, à cette version.
-    pub package: Option<(Asset, String)>,
+    /// Paquet et son SHA-256.
+    pub package: (Asset, String),
 }
 
 impl Release {
     pub fn replaces(&self, installed: &Installed) -> bool {
-        let same_package = self.package.as_ref().is_none_or(|(_, sha)| *sha == installed.digest);
-        self.tag != installed.version || !same_package
+        self.tag != installed.version || self.package.1 != installed.digest
     }
 }
 
 /// Le paquet de cette plateforme : le zip pour Windows, l'APK pour Android.
 const PACKAGE: (&str, &str) = if cfg!(target_os = "android") { ("android", ".apk") } else { ("windows", ".zip") };
 
-fn choose(releases: Vec<GithubRelease>, from_source: bool) -> Result<Release, String> {
-    let windows = |a: &&Asset| a.name.contains(PACKAGE.0) && a.name.ends_with(PACKAGE.1);
-    let usable = |r: &&GithubRelease| from_source || r.assets.iter().any(|a| windows(&a));
+fn choose(releases: Vec<GithubRelease>) -> Result<Release, String> {
+    // mk-1601native ne nomme pas Windows, sa seule plateforme.
+    let mine = |r: &GithubRelease| {
+        let zips: Vec<_> = r.assets.iter().filter(|a| a.name.ends_with(PACKAGE.1)).collect();
+        zips.iter().find(|a| a.name.contains(PACKAGE.0)).or(zips.first().filter(|_| cfg!(windows) && zips.len() == 1)).map(|a| (*a).clone())
+    };
+    let usable = |r: &&GithubRelease| mine(r).is_some();
     // Une version stable passe avant une préversion, même plus récente.
     let found = releases.iter().filter(|r| !r.prerelease).find(usable).or_else(|| releases.iter().find(usable));
-    let release = found.ok_or(if cfg!(target_os = "android") { tr!("Aucune version publiée pour Android") } else { tr!("Aucune version publiée pour Windows") })?;
-    let package = match release.assets.iter().find(windows) {
-        Some(asset) => {
-            let sha = asset.digest.as_deref().and_then(|d| d.strip_prefix("sha256:")).ok_or(tr!("Paquet sans empreinte, impossible à vérifier"))?;
-            Some((asset.clone(), sha.to_lowercase()))
-        }
-        None => None,
-    };
-    Ok(Release { tag: release.tag_name.clone(), package })
+    let (release, asset) = found.and_then(|r| Some((r, mine(r)?))).ok_or(if cfg!(target_os = "android") { tr!("Aucune version publiée pour Android") } else { tr!("Aucune version publiée pour Windows") })?;
+    let sha = asset.digest.as_deref().and_then(|d| d.strip_prefix("sha256:")).ok_or(tr!("Paquet sans empreinte, impossible à vérifier"))?.to_lowercase();
+    Ok(Release { tag: release.tag_name.clone(), package: (asset, sha) })
 }
 
-pub async fn latest(http: &reqwest::Client, repo: &str, from_source: bool) -> Result<Release, String> {
+pub async fn latest(http: &reqwest::Client, repo: &str) -> Result<Release, String> {
     let url = format!("https://api.github.com/repos/{}/releases?per_page=10", repo);
     let resp = http.get(url).send().await.map_err(|_| tr!("GitHub est injoignable"))?;
     if resp.status() == 403 || resp.status() == 429 {
         return Err(tr!("Limite de requêtes GitHub atteinte, réessaie dans une heure").into());
     }
     let body = resp.error_for_status().map_err(|e| e.to_string())?.bytes().await.map_err(|e| e.to_string())?;
-    choose(serde_json::from_slice(&body).map_err(|e| e.to_string())?, from_source)
+    choose(serde_json::from_slice(&body).map_err(|e| e.to_string())?)
 }
 
 /// Prépare la nouvelle version à côté, puis l'échange d'un coup avec l'ancienne.
@@ -632,19 +668,17 @@ pub async fn install(http: &reqwest::Client, engine: &'static Engine, rel: &Rele
     let (dir, fresh, part) = (base.join(engine.id), base.join(format!("{}.neuf", engine.id)), base.join(format!("{}.part", engine.id)));
     let _ = fs::remove_dir_all(&fresh); // d'une installation coupée
     fs::create_dir_all(base).map_err(|e| e.to_string())?;
-    if let Some((asset, sha)) = &rel.package {
-        fetch(http, asset, sha, &part, progress).await?;
-    }
-    let (source, tag, unpacked) = (rel.package.is_none(), rel.tag.clone(), fresh.clone());
+    let (asset, sha) = &rel.package;
+    fetch(http, asset, sha, &part, progress).await?;
+    let unpacked = fresh.clone();
     let result = tokio::task::spawn_blocking(move || {
-        if source { clone(engine, &tag, &unpacked)? } else { unzip(&part, &unpacked)? }
+        unzip(&part, &unpacked)?;
         swap(&find_root(engine, &unpacked).ok_or(tr!("Cette version n'a pas la forme attendue"))?, &dir)?;
         Ok::<_, String>(dir)
     });
     let result = result.await.map_err(|e| e.to_string())?;
     let _ = fs::remove_dir_all(&fresh);
-    let digest = rel.package.as_ref().map(|(_, sha)| sha.clone()).unwrap_or_default();
-    Ok(Installed { version: rel.tag.clone(), digest, root: result? })
+    Ok(Installed { version: rel.tag.clone(), digest: sha.clone(), root: result? })
 }
 
 pub async fn fetch(http: &reqwest::Client, asset: &Asset, sha: &str, part: &Path, progress: impl Fn(f32)) -> Result<(), String> {
@@ -676,19 +710,7 @@ fn unzip(part: &Path, dir: &Path) -> Result<(), String> {
     done
 }
 
-fn clone(engine: &Engine, tag: &str, dir: &Path) -> Result<(), String> {
-    let out = git()
-        .args(["clone", "--quiet", "--depth", "1", "--recurse-submodules", "--shallow-submodules"])
-        .arg(format!("--branch={tag}"))
-        .arg(format!("https://github.com/{}.git", engine.repo))
-        .arg(dir)
-        .output()
-        .map_err(|_| tr!("git est introuvable : il sert à télécharger ce moteur"))?;
-    let why = String::from_utf8_lossy(&out.stderr);
-    out.status.success().then_some(()).ok_or_else(|| tr!("git : {0}", why.lines().last().unwrap_or(tr!("échec"))))
-}
-
-/// Le paquet a un dossier de tête, les sources non.
+/// Le paquet a parfois un dossier de tête.
 fn find_root(engine: &Engine, dir: &Path) -> Option<PathBuf> {
     let inside = fs::read_dir(dir).ok()?.flatten().map(|e| e.path());
     [dir.to_path_buf()].into_iter().chain(inside).find(|d| engine.is_root(d))
@@ -747,11 +769,12 @@ mod tests {
     #[test]
     fn picks_the_release() {
         let zip = ["x-android-arm64.apk", "x-windows-x64.zip"];
-        let pick = |list, source| choose(list, source);
-        let found = pick(vec![release("v2-beta", true, &zip), release("v1", false, &zip)], false).unwrap();
-        assert_eq!((found.tag.as_str(), found.package.as_ref().unwrap().1.as_str()), ("v1", "ab"));
-        assert!(pick(vec![release("v1", false, &zip[..1])], false).is_err());
-        assert!(pick(vec![release("v3", true, &[])], true).unwrap().package.is_none());
+        let found = choose(vec![release("v2-beta", true, &zip), release("v1", false, &zip)]).unwrap();
+        assert_eq!((found.tag.as_str(), found.package.1.as_str()), ("v1", "ab"));
+        assert!(choose(vec![release("v1", false, &zip[..1])]).is_err());
+        // Un seul zip : c'est lui, même sans le nom de Windows ; entre deux, on ne devine pas.
+        assert_eq!(choose(vec![release("v3", false, &[]), release("v1", true, &["mk.zip", "mk.zip.sha256"])]).unwrap().package.0.name, "mk.zip");
+        assert!(choose(vec![release("v1", false, &["a.zip", "b.zip"])]).is_err());
 
         let have = |version: &str, digest: &str| Installed { version: version.into(), digest: digest.into(), root: PathBuf::new() };
         assert!(!found.replaces(&have("v1", "ab")));
@@ -818,6 +841,9 @@ mod tests {
         assert!(!p.playing && p.label == "Compilation");
         p.line("compilation: 212 s");
         assert!(p.playing);
+        p.line("  3/12");
+        assert!(!p.playing && p.share == Some(0.25));
+        p.line("compilation: 12 s");
         p.line("dolnative: RetroAchievements: Luigi's Mansion, 12/52 achievements");
         assert!(p.playing && p.achievements == Some((12, 52)));
         p.line("translation failed (exit 1): see build.log");

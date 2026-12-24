@@ -706,8 +706,9 @@ fn bare(title: &str) -> String {
     title.chars().filter(|c| c.is_alphanumeric()).flat_map(char::to_lowercase).collect()
 }
 
-/// Les boîtes de libretro, par extension de cartouche : le nom de leur collection, et leur liste.
-const SHELVES: [(&str, &str, &str); 4] = [
+/// Les boîtes de libretro, par extension de cartouche (« md » pour toutes celles d'une Mega Drive) : le nom de leur collection, et leur liste.
+const SHELVES: [(&str, &str, &str); 5] = [
+    ("md", "Sega_-_Mega_Drive_-_Genesis", include_str!("../assets/md.txt")),
     ("sms", "Sega_-_Master_System_-_Mark_III", include_str!("../assets/sms.txt")),
     ("gb", "Nintendo_-_Game_Boy", include_str!("../assets/gb.txt")),
     ("gbc", "Nintendo_-_Game_Boy_Color", include_str!("../assets/gbc.txt")),
@@ -740,11 +741,31 @@ fn box_of(ext: &str, name: &str) -> Option<String> {
     Some(format!("{}/{best}", SHELVES[shelf].1))
 }
 
+/// Une cartouche Mega Drive ? `.md` est aussi un texte, `.bin` n'importe quoi. Ni Mega-CD ni 32X : son moteur ne les a pas.
+fn mega_drive(ext: &str, file: &mut impl Read) -> bool {
+    let mut head = [0; 0x110];
+    if file.read_exact(&mut head).is_err() || [0, 16].iter().any(|&k| head[k..].starts_with(b"SEGADISCSYSTEM") || head[k..].starts_with(b"SEGABOOTDISC")) {
+        return false;
+    }
+    match ext {
+        "md" => head.contains(&0),
+        "bin" => !head[0x100..].starts_with(b"SEGA 32X") && [&b"SEGA"[..], b" SEGA", b"ESAG"].iter().any(|s| head[0x100..].starts_with(s)),
+        _ => true,
+    }
+}
+
+fn extension(name: &str) -> String {
+    Path::new(name).extension().map(|e| e.to_string_lossy().to_lowercase()).unwrap_or_default()
+}
+
 /// `game` : le fichier de la cartouche, dans le .zip ou non. Pas d'en-tête sûr : le nom posé sur le disque est l'identité du jeu,
 /// comme pour ces moteurs et leurs sauvegardes.
 fn read_by_name(rom: &Path, game: &str, inner: &str) -> Option<Game> {
-    let ext = Path::new(game).extension()?.to_str()?.to_lowercase();
+    let mut ext = extension(game);
     let engine = ENGINES.iter().find(|e| e.by_name() && e.exts.contains(&ext.as_str()))?;
+    if engine.is_mega_drive() {
+        ext = "md".into();
+    }
     let name = rom.file_stem()?.to_string_lossy();
     let title = title_from_name(Path::new(&format!("{name} ().{ext}")))?;
     let cover = box_of(&ext, &name).unwrap_or_default();
@@ -816,10 +837,10 @@ pub fn follow_keys(cfg: &mut Config, games: &[Game]) -> bool {
 fn identify(path: &Path) -> Option<Game> {
     let ext = path.extension()?.to_str()?.to_lowercase();
     let engine = ENGINES.iter().find(|e| e.exts.contains(&ext.as_str()))?;
-    if engine.by_name() {
-        return read_by_name(path, path.to_str()?, "");
-    }
     let mut file = File::open(path).ok()?;
+    if engine.by_name() {
+        return (!engine.is_mega_drive() || mega_drive(&ext, &mut file)).then(|| read_by_name(path, path.to_str()?, ""))?;
+    }
     match ext.as_str() {
         "3ds" | "cci" => read_3ds(engine, path, &mut file),
         "z64" | "n64" | "v64" => read_n64(engine, path, &mut file),
@@ -828,7 +849,9 @@ fn identify(path: &Path) -> Option<Game> {
             let disc = |n: &str| [".iso", ".gcm", ".rvz", ".wia", ".gcz", ".ciso"].iter().any(|e| n.to_lowercase().ends_with(e));
             let Some(name) = zip.file_names().flatten().find(|n| disc(n)).map(|n| n.to_string()) else {
                 // shortcut: un jeu par zip, celui que le moteur ouvre tout droit ; lire les collections en un seul zip si quelqu'un en a.
-                let games: Vec<_> = zip.file_names().flatten().filter(|n| SHELVES.iter().any(|(e, ..)| n.to_lowercase().ends_with(&format!(".{e}")))).collect();
+                let engine = |n: &str| ENGINES.iter().find(|e| e.by_name() && e.exts.contains(&extension(n).as_str()));
+                let mut games: Vec<_> = zip.file_names().flatten().filter(|n| engine(n).is_some()).map(|n| n.to_string()).collect();
+                games.retain(|n| !engine(n).is_some_and(Engine::is_mega_drive) || zip.by_name(n).is_ok_and(|mut f| mega_drive(&extension(n), &mut f)));
                 return (games.len() == 1).then(|| read_by_name(path, &games[0], &games[0]))?;
             };
             read_gc(engine, path, &name, &mut zip.by_name(&name).ok()?)
@@ -939,6 +962,15 @@ mod tests {
         pack("collection.zip", &["a.sms", "b.gba"]);
         pack("Metroid Fusion (Europe).zip", &["m.GBA"]);
         std::fs::write(dir.join("ninja, the (USA, Europe).sms"), [0; 16]).unwrap();
+        // Une cartouche Mega Drive se reconnaît à son en-tête, au milieu d'autres `.md` et `.bin`.
+        let mut rom = vec![0u8; 0x200];
+        rom[0x100..0x10F].copy_from_slice(b"SEGA MEGA DRIVE");
+        std::fs::write(dir.join("Sonic The Hedgehog (USA, Europe).bin"), &rom).unwrap();
+        std::fs::write(dir.join("LISEZ.md"), "Un texte. ".repeat(60)).unwrap();
+        std::fs::write(dir.join("piste.bin"), [0; 0x200]).unwrap();
+        rom[..14].copy_from_slice(b"SEGADISCSYSTEM");
+        std::fs::write(dir.join("mega cd.bin"), &rom).unwrap();
+        pack("Tetris (World).zip", &["LISEZ.md", "t.gb"]);
         let mut games = vec![];
         super::walk(&dir, 0, &mut games);
         std::fs::remove_dir_all(dir).unwrap();
@@ -946,7 +978,8 @@ mod tests {
         let mut keys: Vec<_> = games.iter().map(|g| (g.key.as_str(), g.engine.id)).collect();
         keys.sort();
         let ninja = ("sms:ninja, the (usa, europe)", "segamark3native");
-        assert_eq!(keys, [("gba:metroid fusion (europe)", "gb-recomp"), ninja, ninja]);
+        assert_eq!(keys, [("gb:tetris (world)", "gb-recomp"), ("gba:metroid fusion (europe)", "gb-recomp"), ("md:sonic the hedgehog (usa, europe)", "mk-1601native"), ninja, ninja]);
+        assert!(games.iter().any(|g| g.cover == "Sega_-_Mega_Drive_-_Genesis/Sonic The Hedgehog (USA, Europe)"));
         assert!(games.iter().any(|g| g.title == "The Ninja" && g.cover.starts_with("Sega_-_Master_System_-_Mark_III/Ninja, The (")));
     }
 

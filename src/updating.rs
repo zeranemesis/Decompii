@@ -29,7 +29,7 @@ fn newer(tag: &str, than: &str) -> bool {
 
 /// `install_it` : faux, elle est seulement annoncée.
 pub async fn update(http: &reqwest::Client, dir: &Path, install_it: bool) -> State {
-    match latest(http, REPO, false).await {
+    match latest(http, REPO).await {
         Ok(rel) if newer(&rel.tag, VERSION) && !refused(&rel.tag) && !install_it => State::Available(rel.tag.trim_start_matches('v').into()),
         Ok(rel) if newer(&rel.tag, VERSION) && !refused(&rel.tag) => match install(http, &rel, dir).await {
             Ok(()) => State::Ready(rel.tag.trim_start_matches('v').into()),
@@ -43,7 +43,7 @@ pub async fn update(http: &reqwest::Client, dir: &Path, install_it: bool) -> Sta
 /// Android : l'APK vérifié attend que l'utilisateur confirme son installation (voir `install_apk`).
 #[cfg(target_os = "android")]
 async fn install(http: &reqwest::Client, rel: &Release, dir: &Path) -> Result<(), String> {
-    let (asset, sha) = rel.package.as_ref().ok_or(tr!("paquet absent"))?;
+    let (asset, sha) = &rel.package;
     let part = dir.join("decompii.part");
     fetch(http, asset, sha, &part, |_| ()).await?;
     fs::rename(&part, apk(dir)).map_err(|e| e.to_string())
@@ -74,7 +74,7 @@ pub fn clean_apk(dir: &Path) {
 
 #[cfg(not(target_os = "android"))]
 async fn install(http: &reqwest::Client, rel: &Release, dir: &Path) -> Result<(), String> {
-    let (asset, sha) = rel.package.as_ref().ok_or(tr!("paquet absent"))?;
+    let (asset, sha) = &rel.package;
     let part = dir.join("decompii.part");
     fetch(http, asset, sha, &part, |_| ()).await?;
     let exe = std::env::current_exe().map_err(|e| e.to_string())?;

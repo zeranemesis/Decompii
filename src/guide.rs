@@ -29,7 +29,7 @@ fn pages() -> Vec<(Option<Tab>, &'static str)> {
             if cfg!(target_os = "android") {
                 tr!("Ici, tes jeux 3DS ne sont pas émulés : ils sont recompilés pour tourner directement sur cette console. Plus fluides, et plus économes en batterie !")
             } else {
-                tr!("Ici, tes jeux Nintendo et Master System ne sont pas émulés : ils sont recompilés pour tourner directement sur ton PC. Les moteurs qui font ça s'installent ici, une seule fois.")
+                tr!("Ici, tes jeux Nintendo et Sega ne sont pas émulés : ils sont recompilés pour tourner directement sur ton PC. Les moteurs qui font ça s'installent ici, une seule fois.")
             },
         ),
         (Some(Tab::Games), tr!("Dans Jeux, toute ta collection t'attend, avec ses jaquettes et ses bannières animées. Range-la comme tu veux !")),

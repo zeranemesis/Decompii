@@ -161,7 +161,7 @@ impl App {
         self.prep.now = Some(Now { id, key: game.key.clone(), title: game.title.clone(), progress: progress.clone(), since: Instant::now(), job: job.clone(), awaited: false });
         let (cfg, data, log, send) = (self.cfg.clone(), self.dir.clone(), self.log_of(&game.key), self.remote());
         let work = move || -> Result<(), String> {
-            if let Some((repo, dir)) = engines::names_of(&game, &data).filter(|(_, dir)| !dir.is_dir()) {
+            if let Some((repo, dir)) = engines::names_of(&cfg, &game, &data).filter(|(_, dir)| !dir.is_dir()) {
                 engines::fetch_names(repo, &dir)?;
             }
             let mut cmd = engines::prepare_command(&cfg, &game, &data)?;

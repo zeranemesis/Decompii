@@ -543,7 +543,7 @@ impl App {
                 let body = if cfg!(target_os = "android") {
                     tr!("Tes jeux 3DS recompilés pour cette console, sans émulateur.")
                 } else {
-                    tr!("Tes jeux Nintendo et Master System recompilés pour ton PC, sans émulateur. Choisis le dossier où ils sont déjà : rien n'est copié ni déplacé.")
+                    tr!("Tes jeux Nintendo et Sega recompilés pour ton PC, sans émulateur. Choisis le dossier où ils sont déjà : rien n'est copié ni déplacé.")
                 };
                 let at = Rect::from_min_size(rect.left_bottom() + vec2(4.0, -42.0), vec2(230.0, 40.0));
                 // Plus petit si la traduction est longue : le texte s'arrête au-dessus du bouton.
@@ -684,7 +684,7 @@ impl App {
     /// Les cases prennent la forme de la jaquette.
     pub fn ratio(&self, game: &Game) -> f32 {
         let loaded = self.covers.get(&game.key).and_then(Option::as_ref).map(|c| c.tex.resolution_vec2());
-        let depth = if game.engine.is_n64() { ui::CARTON } else { 0.0 };
+        let depth = if game.engine.cardboard() { ui::CARTON } else { 0.0 };
         loaded.map_or(game.engine.box_ratio, |size| ((size.x / size.y + depth) / (1.0 + depth)).clamp(0.6, 1.5))
     }
 
@@ -695,7 +695,7 @@ impl App {
             Some(Some(c)) => {
                 let size = c.tex.resolution_vec2();
                 let fit = Rect::from_center_size(r.center(), size * (r.width() / size.x).min(r.height() / size.y));
-                if game.engine.is_n64() {
+                if game.engine.cardboard() {
                     ui::carton(p, r, c.tex.id(), size);
                 } else {
                     ui::picture(p, fit, radius, c.tex.id(), ui::FULL, Color32::WHITE);
@@ -999,7 +999,7 @@ impl App {
             match release {
                 Some(Ok(rel)) if installed.is_none() || update => {
                     let verb = if update { tr!("Mettre à jour") } else { tr!("Installer") };
-                    let label = rel.package.as_ref().map_or(verb.into(), |(a, _)| format!("{verb}  ·  {}", size(a.size)));
+                    let label = format!("{verb}  ·  {}", size(rel.package.0.size));
                     if self.ux.sign(ui, main, id("installer"), &format!("{}  ·  {verb}", engine.console), &label, Kind::Primary) {
                         self.install(engine, rel);
                     }
@@ -1491,7 +1491,7 @@ impl App {
 
     #[cfg(not(target_os = "android"))]
     fn games_settings(&mut self, ui: &Ui, at: &mut Rect) {
-        if self.action(ui, at, (tr!("Mes dossiers de jeux"), tr!("Tes copies : .3ds et .cci déchiffrés, disques GameCube .iso, .rvz, .zip, cartouches Nintendo 64 .z64, .n64, .v64, Game Boy, Master System…")), "ajout dossier", tr!("Ajouter"), Kind::Primary) {
+        if self.action(ui, at, (tr!("Mes dossiers de jeux"), tr!("Tes copies : .3ds et .cci déchiffrés, disques GameCube .iso, .rvz, .zip, cartouches Nintendo 64 .z64, .n64, .v64, Game Boy, Mega Drive…")), "ajout dossier", tr!("Ajouter"), Kind::Primary) {
             self.pick(Pick::Games);
         }
         for dir in self.cfg.game_dirs.clone() {

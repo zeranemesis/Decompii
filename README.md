@@ -1,9 +1,9 @@
 # Decompii
 
-Un lanceur pour tes jeux Nintendo 3DS, GameCube, Nintendo 64, Game Boy et Master System **recompilés en natif** avec
+Un lanceur pour tes jeux Nintendo 3DS, GameCube, Nintendo 64, Game Boy, Master System et Mega Drive **recompilés en natif** avec
 [ctrnative](https://github.com/zeranemesis/ctrnative), [dolnative](https://github.com/zeranemesis/dolnative),
-[ultranative](https://github.com/zeranemesis/ultranative), [gb-recomp](https://github.com/zeranemesis/gb-recomp) et
-[segamark3native](https://github.com/zeranemesis/segamark3native), et pour tes jeux Steam.
+[ultranative](https://github.com/zeranemesis/ultranative), [gb-recomp](https://github.com/zeranemesis/gb-recomp),
+[segamark3native](https://github.com/zeranemesis/segamark3native) et [mk-1601native](https://github.com/zeranemesis/mk-1601native), et pour tes jeux Steam.
 Écrit en Rust. Aucun émulateur, et aucun moyen d'en ajouter un.
 
 Decompii ne contient ni jeu ni BIOS : il te faut tes propres copies.
@@ -29,19 +29,19 @@ Pour le compiler toi-même : `cargo run --release`.
 Au premier démarrage, Decompii te guide pour créer ton Mii, puis :
 
 1. Onglet **Moteurs** : installe ctrnative (3DS), dolnative (GameCube), ultranative (Nintendo 64), gb-recomp (Game Boy,
-   Color et Advance), segamark3native (Master System), ou tous.
+   Color et Advance), segamark3native (Master System), mk-1601native (Mega Drive), ou tous.
 2. Choisis le dossier où sont déjà tes copies (**Choisir mon dossier** à l'accueil, ou **Réglages → Mes dossiers de jeux**) : rien
    n'est copié ni déplacé. Tu peux en ajouter plusieurs. Sinon, dépose-les dans le dossier de Decompii (**Réglages → Dossier
    par défaut**).
 3. Choisis un jeu, puis **Jouer**. Le premier lancement d'un jeu 3DS ou GameCube le traduit et le compile, ce qui prend
    plusieurs minutes ; une cartouche Nintendo 64 démarre en quelques secondes.
 
-Pour la 3DS et la GameCube, il faut Python 3 et les outils de compilation des moteurs ; l'onglet Moteurs dit ce qui manque.
-ultranative, gb-recomp et segamark3native n'ont besoin de rien. Les disques compressés (`.rvz`) demandent aussi Dolphin, pour son convertisseur.
+Pour la 3DS, il faut Python 3 et LLVM (clang) ; l'onglet Moteurs dit ce qui manque. Les autres moteurs n'ont besoin de rien :
+dolnative apporte ses outils. Les disques `.rvz` et `.wia` demandent Dolphin, pour son convertisseur.
 
 Sur PC, Decompii compile les jeux d'avance dès qu'il les trouve : un à la fois, en basse priorité, favoris et derniers joués
 d'abord. Lancer un jeu arrête tout ; la suite reprend quand il se ferme. Rien ne se compile sur batterie, ni s'il reste moins de
-10 Go (sauf Nintendo 64, Game Boy et Master System, qui ne prennent presque rien). **Réglages → Compiler les jeux d'avance** montre où il en est et le coupe.
+10 Go (sauf pour les cartouches, qui ne prennent presque rien). **Réglages → Compiler les jeux d'avance** montre où il en est et le coupe.
 
 ## Ce qu'il fait
 
@@ -58,15 +58,15 @@ d'abord. Lancer un jeu arrête tout ; la suite reprend quand il se ferme. Rien n
 | Réglages | En cinq rubriques : affichage et son, jeux et manette, sauvegardes, en ligne, système |
 
 Au lancement, le boîtier du jeu s'ouvre et son disque d'origine descend dans la fente (une carte 3DS s'enclenche).
-Jaquettes et disques viennent de [GameTDB](https://www.gametdb.com), à partir du seul code du jeu, et les boîtes Nintendo 64
-Game Boy et Master System des [images de libretro](https://github.com/libretro-thumbnails) ; **Réglages → Images en
+Jaquettes et disques viennent de [GameTDB](https://www.gametdb.com), à partir du seul code du jeu, et les boîtes Nintendo 64,
+Game Boy, Master System et Mega Drive des [images de libretro](https://github.com/libretro-thumbnails) ; **Réglages → Images en
 ligne** coupe ces demandes.
 
 Les jeux **Steam** installés apparaissent tout seuls, avec les jaquettes que Steam a déjà téléchargées ; seules celles qui
 manquent sont demandées à ses serveurs. C'est Steam qui les lance, les met à jour et règle leur plein écran : Decompii suit le
 temps de jeu et prévient tes amis. Un jeu installé pendant que Decompii est ouvert apparaît quand sa fenêtre est rouverte.
 
-Les jeux 3DS, GameCube, Nintendo 64, Game Boy et Master System s'ouvrent en plein écran. Pour revenir à une fenêtre : F1 puis « Plein écran » dans un jeu
+Les jeux recompilés s'ouvrent en plein écran. Pour revenir à une fenêtre : F1 puis « Plein écran » dans un jeu
 GameCube, F11 dans les autres. La fiche d'un jeu en cours permet de l'arrêter : sa fenêtre est d'abord priée de se fermer, et l'arrêt forcé n'est
 proposé que s'il ne répond pas. **Voir le journal** ouvre ce que le moteur a écrit à la dernière partie, utile après un plantage.
 
@@ -205,15 +205,16 @@ python android/apk.py moteur.apk AndroidManifest.xml decompii.apk
 - **Musique** : la maison à côté d'un morceau le fait tourner dans les menus. Il laisse la place à l'air du jeu choisi.
 - **Menu de la console** : Decompii propose une fois de remplacer le menu d'Android ; ensuite, c'est dans Réglages → Système. Son bouton d'arrêt
   ouvre alors le menu d'avant, avec les autres applications.
-- Pas de GameCube, de Nintendo 64, de Game Boy ni de Master System (leurs moteurs n'ont pas de version Android), ni de mods.
+- Seulement la 3DS (les autres moteurs n'ont pas de version Android), et pas de mods.
 - Une mise à jour de ctrnative seul, proposée par son menu, retire Decompii : réinstalle ensuite l'APK de Decompii. Tes jeux restent.
 
 ## Limites connues
 
-- **Mods GameCube** : la version publiée de dolnative n'a pas encore `tools/mods.py`. L'onglet s'ouvrira dès qu'une version l'aura.
-- **Nintendo 64** : Windows seulement ; une ROM `.z64`, `.n64` ou `.v64`, pas dans un zip. Ni mods ni juke-box. Deux copies de la
+- **Mods GameCube** : un correctif de disque entier (`.xdelta`) fabrique un autre jeu, qui ne se lance que du menu de dolnative.
+- **Nintendo 64** : Windows seulement ; une ROM `.z64`, `.n64` ou `.v64`, pas dans un zip. Pas de juke-box. Les mods se choisissent dans
+  le lanceur d'ultranative : textures et codes servent aussi ici, un jeu corrigé ne se lance que de là. Deux copies de la
   même cartouche et de la même version n'en font qu'une. Sauvegardes et réglages sont ceux du menu d'ultranative.
-- **Game Boy et Master System** : Windows seulement ; un `.gb`, `.gbc`, `.gba` ou `.sms`, ou un `.zip` qui n'en contient qu'un. La jaquette vient du nom du fichier.
+- **Game Boy, Master System et Mega Drive** : Windows seulement ; un `.gb`, `.gbc`, `.gba`, `.sms`, `.md`, `.gen`, `.smd`, `.68k` ou `.bin`, ou un `.zip` qui n'en contient qu'un. La jaquette vient du nom du fichier.
   Réglages et succès sont dans le menu du jeu (Échap). Les mods se choisissent dans le lanceur du moteur et ne se
   lancent que de là. Pas de juke-box.
 - **Succès montrés aux amis** : le détail vient de RetroAchievements. Dans Amis → Personnaliser, connecte-toi avec ton
@@ -231,8 +232,8 @@ python android/apk.py moteur.apk AndroidManifest.xml decompii.apk
 ## Fichiers
 
 Tout est dans `%LOCALAPPDATA%\Decompii`, ou dans le dossier donné par la variable `DECOMPII_DATA`. `identite.key` est ta clé
-d'ami : ne la partage pas, et garde-en une copie si tu changes de PC. `decomps` garde les noms de fonctions dont dolnative a
-besoin pour compiler certains jeux GameCube ; Decompii les télécharge au premier lancement.
+d'ami : ne la partage pas, et garde-en une copie si tu changes de PC. `decomps` garde les noms de fonctions qu'il
+faut à certaines éditions de jeux GameCube que dolnative ne connaît pas ; Decompii les prend avec git, s'il est installé.
 
 `sauvegardes` garde les 20 dernières copies des sauvegardes de jeu, faites avant chaque mise à jour d'un moteur.
 **Réglages → Sauvegardes de jeu** les exporte en un .zip, à importer sur un autre PC ou sur Android. Si une nouvelle version
@@ -241,7 +242,7 @@ de Decompii plante au démarrage, la précédente reprend sa place toute seule.
 ## Licence et marques
 
 Le code est sous [licence MIT](LICENSE). Elle ne couvre ni la police Rounded M+ (licence OFL, dans `assets/fonts`), ni les logos des
-consoles et de Steam, ni `assets/sms.txt`, `gb.txt`, `gbc.txt` et `gba.txt`, les listes des jaquettes de
+consoles et de Steam, ni `assets/sms.txt`, `md.txt`, `gb.txt`, `gbc.txt` et `gba.txt`, les listes des jaquettes de
 [libretro-thumbnails](https://github.com/libretro-thumbnails/Sega_-_Master_System_-_Mark_III), ni `assets/n64.txt`, la liste des cartouches Nintendo 64, tirée de
 [libretro-database](https://github.com/libretro/libretro-database) (CC BY-SA 4.0).
 

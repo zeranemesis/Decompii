@@ -129,9 +129,6 @@ Download interrupted: {0}
 Package larger than announced, installation refused
 Wrong SHA-256 checksum, installation refused
 Unreadable archive: {0}
-git was not found: it is used to download this engine
-git: {0}
-failure
 Your files are still in {0}: {1}
 The engine is in use: close its games and its menu, then try again
 Anonymous
@@ -316,7 +313,7 @@ Move up
 Search for a game
 No matching game
 Your 3DS games recompiled for this console, without an emulator.
-Your Nintendo and Master System games recompiled for your PC, without an emulator. Choose the folder they're already in: nothing is copied or moved.
+Your Nintendo and Sega games recompiled for your PC, without an emulator. Choose the folder they're already in: nothing is copied or moved.
 Add games
 See my games
 Choose my folder
@@ -413,7 +410,7 @@ My games and the engine
 Add games, set the picture, the language and the cheats: the 3DS games menu
 Default folder
 My game folders
-Your copies: decrypted .3ds and .cci, GameCube discs .iso, .rvz, .zip, Nintendo 64 cartridges .z64, .n64, .v64, Game Boy, Master System…
+Your copies: decrypted .3ds and .cci, GameCube discs .iso, .rvz, .zip, Nintendo 64 cartridges .z64, .n64, .v64, Game Boy, Mega Drive…
 Add
 Disk folders
 Optional: keep compiled games, converted discs, mods or game copies elsewhere
@@ -501,7 +498,6 @@ Sounds
 Reset all
 Open Decompii
 {0} could not be installed: {1}
-missing package
 Size
 .
 Internal storage
@@ -547,7 +543,7 @@ No games played yet
 of {0}  ·  RetroAchievements
 Hi! I'm Deco. Welcome to Decompii! Want a tour?
 Here, your 3DS games aren't emulated: they're recompiled to run directly on this console. Smoother, and easier on the battery!
-Here, your Nintendo and Master System games aren't emulated: they're recompiled to run directly on your PC. The engines that do it are installed here, just once.
+Here, your Nintendo and Sega games aren't emulated: they're recompiled to run directly on your PC. The engines that do it are installed here, just once.
 In Games, your whole collection is waiting, with covers and animated banners. Arrange it however you like!
 In Music, listen to your games' tracks, and pick the ones that play in the menus.
 In Friends, swap codes with your friends to see each other online, chat and invite each other to play.
@@ -701,7 +697,7 @@ Theme sent to {0}
 This theme
 Theme name
 To {0}
-Nintendo 64, Game Boy and Master System: your cartridges join the library, with their box art and saves
+Nintendo 64, Game Boy, Master System and Mega Drive: your cartridges join the library, with their box art and saves
 On PC, your games are compiled ahead as soon as they are found, one at a time; everything stops when you start a game and resumes afterwards
 Translates the game's MIPS code into native code at each launch, in a few seconds.
 Translates the game's Z80 code into native code as it opens.
@@ -837,3 +833,4 @@ Season 2
 Coming soon
 Equipped
 Unlocked
+Translates the game's 68000 code into native code as it opens.

@@ -938,7 +938,7 @@ impl App {
         if matches!(self.releases.get(engine.id), None | Some(Some(Err(_)))) {
             self.releases.insert(engine.id, None);
             let http = self.http.clone();
-            self.background(async move { Some(Event::Release(engine.id, engines::latest(&http, engine.repo, engine.from_source).await)) });
+            self.background(async move { Some(Event::Release(engine.id, engines::latest(&http, engine.repo).await)) });
         }
     }
 
@@ -1101,7 +1101,7 @@ impl App {
         if cfg!(target_os = "android") && self.opening.is_some() {
             return; // voir draw_opening
         }
-        let names = engines::names_of(game, &self.dir).filter(|(_, dir)| !dir.is_dir() && !game.engine.is_built(game));
+        let names = engines::names_of(&self.cfg, game, &self.dir).filter(|(_, dir)| !dir.is_dir() && !game.engine.is_built(game));
         let Some((repo, dir)) = names else { return self.start_game(game) };
         // Sans numéro de processus : rien à tuer, l'arrêt oublie seulement ce lancement.
         let progress = Progress { label: tr!("Noms des fonctions").into(), ..Progress::default() };
@@ -1181,7 +1181,7 @@ impl App {
             Ok(child) => child,
             Err(e) => return self.toast(e),
         };
-        // segamark3native et gb-recomp n'écrivent rien : la partie commence avec eux.
+        // segamark3native, mk-1601native et gb-recomp n'écrivent rien : la partie commence avec eux.
         let progress = Progress { label: tr!("Démarrage").into(), playing: game.engine.by_name(), ..Progress::default() };
         self.running = Some(Running { key: game.key.clone(), title: game.title.clone(), engine: game.engine.id, pid: child.id(), progress: progress.clone(), stopped: None, since: Instant::now(), _wanted: Arc::default() });
         self.cfg.stats.entry(game.key.clone()).or_default().last = chrono::Utc::now().timestamp();
@@ -1400,7 +1400,7 @@ impl App {
                     self.tried.clear();
                     for engine in ENGINES.iter().filter(|e| !cfg!(target_os = "android") && self.cfg.engines.contains_key(e.id)) {
                         let http = self.http.clone();
-                        self.background(async move { Some(Event::Release(engine.id, engines::latest(&http, engine.repo, engine.from_source).await)) });
+                        self.background(async move { Some(Event::Release(engine.id, engines::latest(&http, engine.repo).await)) });
                     }
                 }
                 Event::Updated(state) => {

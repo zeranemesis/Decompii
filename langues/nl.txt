@@ -129,9 +129,6 @@ Download onderbroken: {0}
 Pakket groter dan aangekondigd, installatie geweigerd
 Onjuist SHA-256-controlegetal, installatie geweigerd
 Onleesbaar archief: {0}
-git is niet gevonden: het dient om deze engine te downloaden
-git: {0}
-mislukt
 Je bestanden blijven in {0}: {1}
 De engine is in gebruik: sluit de spellen en het menu ervan en probeer het opnieuw
 Anoniem
@@ -316,7 +313,7 @@ Omhoog
 Zoek een spel
 Geen spel gevonden
 Je 3DS-spellen opnieuw gecompileerd voor deze console, zonder emulator.
-Je Nintendo- en Master System-spellen opnieuw gecompileerd voor je pc, zonder emulator. Kies de map waar ze al staan: er wordt niets gekopieerd of verplaatst.
+Je Nintendo- en Sega-spellen opnieuw gecompileerd voor je pc, zonder emulator. Kies de map waar ze al staan: er wordt niets gekopieerd of verplaatst.
 Spellen toevoegen
 Mijn spellen bekijken
 Kies mijn map
@@ -413,7 +410,7 @@ Mijn spellen en de engine
 Games toevoegen, beeld, taal en cheats instellen: het menu van de 3DS-games
 Standaardmap
 Mijn spelmappen
-Je kopieën: ontsleutelde .3ds en .cci, GameCube-schijven .iso, .rvz, .zip, Nintendo 64-cartridges .z64, .n64, .v64, Game Boy, Master System…
+Je kopieën: ontsleutelde .3ds en .cci, GameCube-schijven .iso, .rvz, .zip, Nintendo 64-cartridges .z64, .n64, .v64, Game Boy, Mega Drive…
 Toevoegen
 Mappen op de schijf
 Optioneel: gecompileerde spellen, omgezette schijven, mods of spelkopieën elders bewaren
@@ -501,7 +498,6 @@ Geluiden
 Alles herstellen
 Decompii openen
 {0} kon niet worden geïnstalleerd: {1}
-pakket ontbreekt
 Grootte
 ,
 Interne opslag
@@ -547,7 +543,7 @@ Nog niets gespeeld
 van {0}  ·  RetroAchievements
 Hoi! Ik ben Deco. Welkom bij Decompii! Zal ik je rondleiden?
 Hier worden je 3DS-games niet geëmuleerd: ze worden opnieuw gecompileerd om direct op deze console te draaien. Vloeiender, en zuiniger met de batterij!
-Hier worden je Nintendo- en Master System-games niet geëmuleerd: ze worden opnieuw gecompileerd om direct op je pc te draaien. De engines die dat doen installeer je hier, één keer.
+Hier worden je Nintendo- en Sega-games niet geëmuleerd: ze worden opnieuw gecompileerd om direct op je pc te draaien. De engines die dat doen installeer je hier, één keer.
 In Games wacht je hele collectie, met hoesjes en bewegende banners. Rangschik ze zoals je wilt!
 In Muziek luister je naar de nummers van je games en kies je welke in de menu's spelen.
 In Vrienden wissel je codes met je vrienden om elkaar online te zien, te schrijven en uit te nodigen om te spelen.
@@ -701,7 +697,7 @@ Thema verstuurd naar {0}
 Dit thema
 Naam van het thema
 Aan {0}
-Nintendo 64, Game Boy en Master System: je cartridges komen in de bibliotheek, met hoezen en saves
+Nintendo 64, Game Boy, Master System en Mega Drive: je cartridges komen in de bibliotheek, met hoezen en saves
 Op pc worden je games vooraf gecompileerd zodra ze gevonden zijn, één voor één; alles stopt als je een game start en gaat daarna verder
 Vertaalt de MIPS-code van het spel bij elke start in enkele seconden naar native code.
 Vertaalt de Z80-code van het spel naar native code zodra het opent.
@@ -837,3 +833,4 @@ Seizoen 2
 Binnenkort
 Gedragen
 Ontgrendeld
+Vertaalt de 68000-code van het spel naar native code zodra het opent.
