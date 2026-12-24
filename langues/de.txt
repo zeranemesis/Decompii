@@ -156,7 +156,7 @@ Ich suche die Musik in deinen Spielen …
 {0} als komprimierte Kopie: Musik nach dem ersten Start des Spiels verfügbar
 Ohne lesbare Musik: {0}
 {0}  ·  Lieder: {1}
-Das Haus neben einem Lied spielt es in den Menüs
+Das Haus spielt ein Stück in den Menüs, der andere Knopf beim Start der Konsole
 Aus Menüs entfernen
 In Menüs spielen
 Fortsetzen
@@ -837,3 +837,5 @@ Freigeschaltet
 Konsolentöne
 Meine Töne
 Lege hier deinen eigenen Startton für eine Konsole ab, als .wav oder .mp3: 3ds, gc, n64, sms, md oder gb. Zum Beispiel gc.wav für den GameCube. Ohne Datei spielt Decompii seinen eigenen.
+Vom Konsolenstart entfernen
+Beim Start der Konsole spielen

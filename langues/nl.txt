@@ -156,7 +156,7 @@ Ik zoek de muziek in je spellen…
 {0} als gecomprimeerde kopie: muziek beschikbaar na de eerste start van het spel
 Zonder muziek die ik kan lezen: {0}
 {0}  ·  nummers: {1}
-Het huis naast een nummer speelt het in de menu's
+Het huisje speelt een nummer in de menu's, de andere knop bij het opstarten van de console
 Uit de menu's halen
 In de menu's spelen
 Hervatten
@@ -837,3 +837,5 @@ Vertaalt de 68000-code van het spel naar native code zodra het opent.
 Consolegeluiden
 Mijn geluiden
 Zet hier je eigen opstartgeluid voor een console, als .wav of .mp3: 3ds, gc, n64, sms, md of gb. Bijvoorbeeld gc.wav voor de GameCube. Zonder bestand speelt Decompii zijn eigen geluid.
+Weghalen bij het opstarten
+Afspelen bij het opstarten van de console

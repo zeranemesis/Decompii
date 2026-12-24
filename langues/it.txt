@@ -156,7 +156,7 @@ Cerco le musiche nei tuoi giochi…
 {0} in copia compressa: musiche disponibili dopo il primo avvio del gioco
 Senza musica che io sappia leggere: {0}
 {0}  ·  musiche: {1}
-La casa accanto a un brano lo fa suonare nei menu
+La casa fa suonare un brano nei menu, l'altro pulsante all'avvio della console
 Togli dai menu
 Metti nei menu
 Riprendi
@@ -837,3 +837,5 @@ Traduce il codice 68000 del gioco in codice nativo quando si apre.
 Suoni console
 I miei suoni
 Metti qui il tuo suono di avvio per una console, in .wav o .mp3: 3ds, gc, n64, sms, md o gb. Per esempio gc.wav per il GameCube. Senza file, Decompii usa il suo.
+Togli dall'avvio della console
+Suona all'avvio della console

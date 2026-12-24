@@ -156,7 +156,7 @@ Buscando la música de tus juegos…
 {0} en copia comprimida: música disponible tras iniciar el juego una vez
 Sin música que pueda leer: {0}
 {0}  ·  canciones: {1}
-La casa junto a una canción la hace sonar en los menús
+La casa pone un tema en los menús; el otro botón, al encender la consola
 Quitar de los menús
 Poner en los menús
 Reanudar
@@ -837,3 +837,5 @@ Traduce el código 68000 del juego a código nativo al abrirlo.
 Sonidos de consola
 Mis sonidos
 Pon aquí tu propio sonido de encendido para una consola, en .wav o .mp3: 3ds, gc, n64, sms, md o gb. Por ejemplo, gc.wav para la GameCube. Sin archivo, Decompii usa el suyo.
+Quitar del encendido de la consola
+Poner al encender la consola

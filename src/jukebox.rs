@@ -367,7 +367,7 @@ impl App {
             let title = tr!("{0}  ·  {1} musique{2}", game.title, songs.len(), if songs.len() > 1 { "s" } else { "" });
             text(ui.painter(), space.min + vec2(0.0, 4.0), Align2::LEFT_TOP, &title, 22.0, true, pal.text, space.width() - 180.0);
             let back = Rect::from_min_size(space.right_top() - vec2(160.0, 0.0), vec2(160.0, 42.0));
-            text(ui.painter(), space.min + vec2(0.0, 38.0), Align2::LEFT_TOP, tr!("La maison à côté d'un morceau le fait tourner dans les menus"), 13.0, false, pal.muted, space.width() - 180.0);
+            text(ui.painter(), space.min + vec2(0.0, 38.0), Align2::LEFT_TOP, tr!("La maison fait tourner un morceau dans les menus, l'autre bouton le joue à l'allumage de la console"), 13.0, false, pal.muted, space.width() - 180.0);
             let width = (space.width() - 12.0) / 2.0;
             for (k, row) in rows.iter().enumerate() {
                 let at = space.min + vec2((k % 2) as f32 * (width + 12.0), 66.0 + (k / 2) as f32 * 54.0);
@@ -399,7 +399,8 @@ impl App {
                     continue;
                 };
                 let song = &songs[i];
-                let (r, home) = (whole.with_max_x(whole.right() - 54.0), whole.with_min_x(whole.right() - 46.0));
+                let side = |n: f32| Rect::from_min_size(pos2(whole.right() - 46.0 - 54.0 * n, whole.top()), vec2(46.0, whole.height()));
+                let r = whole.with_max_x(whole.right() - 108.0);
                 let place = (game.key.clone(), i);
                 let current = self.jukebox.now.as_ref() == Some(&place);
                 let id = Id::unique(("musique", &game.key, i));
@@ -422,20 +423,27 @@ impl App {
                     self.play(place.clone());
                 }
                 ids.push(id);
-                let on = self.cfg.menu_songs.contains(&place);
-                let resp = self.ux.hit(ui, home, Id::unique(("musique de menu", &game.key, i)), if on { tr!("Retirer des menus") } else { tr!("Mettre dans les menus") });
-                if ui.is_rect_visible(home) {
-                    gradient(ui.painter(), home, 16.0, pal.plate);
-                    if on {
-                        ui.painter().rect_filled(home, 16.0, pal.second.gamma_multiply(0.22));
+                let menu = self.cfg.menu_songs.contains(&place);
+                let boot = self.cfg.boot_songs.get(game.engine.short) == Some(&place);
+                let buttons = [
+                    (side(1.0), "musique de menu", ui::Icon::Home, menu, if menu { tr!("Retirer des menus") } else { tr!("Mettre dans les menus") }),
+                    (side(0.0), "musique d'allumage", ui::Icon::Power, boot, if boot { tr!("Retirer de l'allumage de la console") } else { tr!("Jouer à l'allumage de la console") }),
+                ];
+                for (r, name, icon, on, label) in buttons {
+                    let resp = self.ux.hit(ui, r, Id::unique((name, &game.key, i)), label);
+                    if ui.is_rect_visible(r) {
+                        gradient(ui.painter(), r, 16.0, pal.plate);
+                        if on {
+                            ui.painter().rect_filled(r, 16.0, pal.second.gamma_multiply(0.22));
+                        }
+                        ui::icon(ui.painter(), r.center(), 10.0, icon, if on { pal.ink(pal.second) } else { pal.muted });
                     }
-                    ui::icon(ui.painter(), home.center(), 10.0, ui::Icon::Home, if on { pal.ink(pal.second) } else { pal.muted });
-                }
-                if resp.has_focus() {
-                    self.ux.ring(ui, home, 16.0);
-                }
-                if resp.clicked() {
-                    chosen = Some(place);
+                    if resp.has_focus() {
+                        self.ux.ring(ui, r, 16.0);
+                    }
+                    if resp.clicked() {
+                        chosen = Some((icon == ui::Icon::Power, place.clone()));
+                    }
                 }
             }
             // Dessiné après la liste : le curseur arrive sur la première musique.
@@ -444,8 +452,10 @@ impl App {
             }
             ui.allocate_space(vec2(1.0, 66.0 + rows.len().div_ceil(2) as f32 * 54.0 + 16.0));
         });
-        if let Some(place) = chosen {
-            self.toggle_menu_song(place);
+        match chosen {
+            Some((true, place)) => self.toggle_boot_song(game.engine.short, place),
+            Some((false, place)) => self.toggle_menu_song(place),
+            None => {}
         }
         if let Some(first) = folded {
             let family = (game.key.clone(), first);
@@ -460,6 +470,49 @@ impl App {
         }
         if let Some(Some(c)) = self.covers.get(&game.key) {
             self.next_wall = Some(Wall { blur: Some(c.blur.id()), accent: c.accent });
+        }
+    }
+
+    /// Ce morceau pour l'allumage de cette console, à la place du précédent, ou plus aucun.
+    fn toggle_boot_song(&mut self, short: &'static str, place: Place) {
+        let on = self.cfg.boot_songs.remove(short).is_some_and(|p| p == place);
+        if on {
+            let _ = std::fs::remove_file(self.boot_song_file(short));
+        } else if let Some(track) = self.song(&place).cloned() {
+            self.cfg.boot_songs.insert(short.into(), place.clone());
+            self.background(async move {
+                let cut = tokio::task::spawn_blocking(move || crate::sounds::excerpt(&music::decode(&track)?)).await.ok().flatten();
+                Some(Event::BootSong(short, place, cut))
+            });
+        }
+        self.save();
+    }
+
+    fn boot_song_file(&self, short: &str) -> std::path::PathBuf {
+        self.boot_sounds().join(format!("{}-musique.wav", short.to_lowercase()))
+    }
+
+    /// Garde l'extrait et le fait entendre.
+    pub fn boot_song_cut(&mut self, short: &'static str, place: Place, cut: Option<crate::banner::Sound>) {
+        if self.cfg.boot_songs.get(short) != Some(&place) {
+            return; // on a changé d'avis pendant le décodage
+        }
+        let file = self.boot_song_file(short);
+        let kept = cut.ok_or(tr!("Cette musique est illisible").to_string()).and_then(|cut| {
+            let made = std::fs::create_dir_all(self.boot_sounds()).and_then(|()| crate::library::write_atomic(&file, &crate::sounds::wav(&cut)));
+            made.map(|()| cut).map_err(|e| e.to_string())
+        });
+        match kept {
+            Ok(cut) => {
+                self.pause_music();
+                self.sound(crate::sounds::Cue::Tune(cut.into()));
+            }
+            Err(e) => {
+                self.cfg.boot_songs.remove(short);
+                let _ = std::fs::remove_file(file);
+                self.save();
+                self.toast(e);
+            }
         }
     }
 

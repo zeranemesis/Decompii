@@ -207,6 +207,8 @@ enum Event {
     Albums(Albums),
     Backdrop(Result<egui::ColorImage, String>),
     PartArt(String, Result<egui::ColorImage, String>),
+    /// L'extrait d'un morceau choisi pour l'allumage d'une console.
+    BootSong(&'static str, Place, Option<banner::Sound>),
     Decoded(Place, Option<music::Sound>),
     Measured(HashMap<String, Usage>, Vec<Disk>),
     Freed { key: String, done: Result<String, String> },
@@ -1494,6 +1496,7 @@ impl App {
                 Event::Backdrop(image) => self.backdrop_ready(image),
                 Event::PartArt(part, image) => self.part_art_ready(part, image),
                 Event::Albums(albums) => self.music_found(albums),
+                Event::BootSong(short, place, sound) => self.boot_song_cut(short, place, sound),
                 Event::Decoded(place, sound) => self.decoded(place, sound),
                 Event::ModsMine { key, mine } => self.my_mods(&key, mine),
                 Event::ModDone { key, id, done, mine } => {

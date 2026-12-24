@@ -156,7 +156,7 @@ Je cherche les musiques dans tes jeux…
 {0} en copie compressée : musiques disponibles après un premier lancement du jeu
 Sans musique que je sache lire : {0}
 {0}  ·  {1} musique{2}
-La maison à côté d'un morceau le fait tourner dans les menus
+La maison fait tourner un morceau dans les menus, l'autre bouton le joue à l'allumage de la console
 Retirer des menus
 Mettre dans les menus
 Reprendre
@@ -837,3 +837,5 @@ Traduit le code 68000 du jeu en code natif au moment où il s'ouvre.
 Sons des consoles
 Mes sons
 Pose ici ton propre son de démarrage pour une console, en .wav ou .mp3 : 3ds, gc, n64, sms, md ou gb. Par exemple gc.wav pour la GameCube. Sans fichier, Decompii joue le sien.
+Retirer de l'allumage de la console
+Jouer à l'allumage de la console

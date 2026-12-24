@@ -156,7 +156,7 @@ Procurando as músicas dos seus jogos…
 {0} em cópia compactada: músicas disponíveis depois de abrir o jogo uma vez
 Sem música que eu saiba ler: {0}
 {0}  ·  músicas: {1}
-A casa ao lado de uma faixa a toca nos menus
+A casa toca uma faixa nos menus, o outro botão toca-a ao ligar a consola
 Tirar dos menus
 Tocar nos menus
 Retomar
@@ -837,3 +837,5 @@ Traduz o código 68000 do jogo para código nativo ao abri-lo.
 Sons das consolas
 Os meus sons
 Põe aqui o teu próprio som de arranque para uma consola, em .wav ou .mp3: 3ds, gc, n64, sms, md ou gb. Por exemplo, gc.wav para a GameCube. Sem ficheiro, o Decompii toca o dele.
+Tirar do arranque da consola
+Tocar ao ligar a consola

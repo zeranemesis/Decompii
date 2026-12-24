@@ -1,6 +1,7 @@
 //! Au lancement d'un jeu : son boîtier s'ouvre, le disque en sort et descend dans la fente ; une carte 3DS s'y enclenche.
 use crate::{
     App,
+    banner::Banner,
     engines::Engine,
     library::Game,
     sounds::Cue,
@@ -11,7 +12,7 @@ use eframe::egui::{
     epaint::Vertex,
     pos2, vec2,
 };
-use std::{f32::consts::TAU, time::Instant};
+use std::{f32::consts::TAU, time::{Duration, Instant}};
 
 const END: f32 = 2.4;
 /// Un jeu qui s'ouvre aussitôt recouvrirait tout : il attend que la carte soit enclenchée.
@@ -255,8 +256,17 @@ impl App {
         }
         if self.cfg.style.boot && self.cfg.style.sounds {
             let wait = if self.cfg.style.case { CLICK.1 } else { 0.0 };
-            let own = crate::sounds::own(&self.boot_sounds(), game.engine.short, wait);
-            self.sound(own.map_or(Cue::Console(game.engine.short, wait), |s| Cue::Tune(s.into())));
+            let (dir, speaker, game) = (self.boot_sounds(), self.speaker.clone(), game.clone());
+            self.background(async move {
+                let (at, short) = (tokio::time::Instant::now() + Duration::from_secs_f32(wait), game.engine.short);
+                // Celui du joueur, sinon le jingle que le jeu 3DS porte lui-même, sinon le nôtre : aussi quand la lecture traîne.
+                let jingle = move || (game.engine.id == "ctrnative").then(|| Banner::open(&game.rom, crate::langue::code())?.sound).flatten();
+                let find = tokio::task::spawn_blocking(move || crate::sounds::own(&dir, short).or_else(jingle));
+                let found = tokio::time::timeout(Duration::from_secs_f32(wait.max(0.4)), find).await.ok().and_then(Result::ok).flatten();
+                tokio::time::sleep_until(at).await;
+                let _ = speaker.send(found.map_or(Cue::Console(short), |s| Cue::Tune(s.into())));
+                None
+            });
         }
     }
 

@@ -106,6 +106,8 @@ pub struct Config {
     /// Les musiques qui tournent dans les menus.
     /// shortcut: un morceau est retenu par son rang dans le jeu ; retenir son nom si l'ordre des listes change un jour.
     pub menu_songs: Vec<(String, usize)>,
+    /// Le morceau choisi pour l'allumage de chaque console ; son extrait est gardé à part (voir `sounds::excerpt`).
+    pub boot_songs: BTreeMap<String, (String, usize)>,
     /// Dossier par défaut choisi par le joueur, sinon celui de `games_dir`.
     pub games_home: Option<PathBuf>,
     pub game_dirs: Vec<PathBuf>,
@@ -149,6 +151,7 @@ impl Default for Config {
             sort: Sort::Title,
             volume: 100,
             menu_songs: vec![],
+            boot_songs: BTreeMap::new(),
             games_home: None,
             game_dirs: vec![],
             engines: BTreeMap::new(),

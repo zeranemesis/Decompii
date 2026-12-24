@@ -35,8 +35,8 @@ pub enum Cue {
     Land,
     /// Le boîtier s'ouvre, puis la carte s'enclenche (`card`) ou le disque descend et se met à tourner.
     Case { card: bool },
-    /// L'allumage d'une console, après ce délai : un air à nous qui en a la couleur. Le sien, chaque joueur peut le fournir.
-    Console(&'static str, f32),
+    /// L'allumage d'une console : un air à nous qui en a la couleur. Le sien, chaque joueur peut le fournir.
+    Console(&'static str),
     /// L'air que la bannière d'un jeu joue ; il remplace le précédent.
     Tune(std::sync::Arc<Sound>),
 }
@@ -137,7 +137,7 @@ fn voice(out: &mut Vec<f32>, (from, freq): (f32, f32), (rise, fade): (f32, f32),
     mix(out, from, rise + fade * 4.0, |t| gain * wave(t * freq, t) * (t / rise).min(1.0) * (-(t - rise).max(0.0) / fade).exp());
 }
 
-fn console(out: &mut Vec<f32>, short: &str, at: f32) {
+fn console(out: &mut Vec<f32>, short: &str) {
     let sine = |x: f32| (x * TAU).sin();
     // Impulsion des vieilles puces sonores : la part haute de l'onde fait son timbre.
     let pulse = |high: f32| move |x: f32, _: f32| if x.fract() < high { 1.0 } else { -1.0 };
@@ -145,52 +145,80 @@ fn console(out: &mut Vec<f32>, short: &str, at: f32) {
         // Des perles qui montent, sur un souffle doux.
         "3DS" => {
             let bell = move |x: f32, t: f32| sine(x) + 0.35 * sine(x * 3.01) * (-t * 9.0).exp();
-            [(0.0, 740.0), (0.11, 988.0), (0.22, 1109.0), (0.4, 1480.0)].iter().for_each(|&(t, f)| voice(out, (at + t, f), (0.004, 0.24), 0.11, bell));
-            [185.0, 277.0, 370.0].iter().for_each(|f| voice(out, (at, *f), (0.4, 0.35), 0.045, |x, _| sine(x)));
+            [(0.0, 740.0), (0.11, 988.0), (0.22, 1109.0), (0.4, 1480.0)].iter().for_each(|&(t, f)| voice(out, (t, f), (0.004, 0.24), 0.11, bell));
+            [185.0, 277.0, 370.0].iter().for_each(|f| voice(out, (0.0, *f), (0.4, 0.35), 0.045, |x, _| sine(x)));
         }
         // Un cube qui rebondit de plus en plus vite, puis se pose.
         "GC" => {
             let wood = move |x: f32, t: f32| sine(x) + 0.5 * sine(x * 4.0) * (-t * 40.0).exp();
-            [(0.0, 392.0), (0.2, 523.0), (0.36, 440.0), (0.49, 659.0), (0.59, 587.0), (0.67, 784.0), (0.73, 880.0)].iter().for_each(|&(t, f)| voice(out, (at + t, f), (0.003, 0.06), 0.16, wood));
-            [98.0, 294.0, 440.0, 587.0, 740.0].iter().for_each(|f| voice(out, (at + 0.9, *f), (0.006, 0.38), 0.085, wood));
+            [(0.0, 392.0), (0.2, 523.0), (0.36, 440.0), (0.49, 659.0), (0.59, 587.0), (0.67, 784.0), (0.73, 880.0)].iter().for_each(|&(t, f)| voice(out, (t, f), (0.003, 0.06), 0.16, wood));
+            [98.0, 294.0, 440.0, 587.0, 740.0].iter().for_each(|f| voice(out, (0.9, *f), (0.006, 0.38), 0.085, wood));
         }
         // Une basse ronde, puis des cuivres.
         "N64" => {
             let brass = move |x: f32, t: f32| (1..6).map(|k| sine(x * k as f32) / k as f32 * (-(k as f32) * t * 1.2).exp()).sum::<f32>();
-            [(0.0, 73.0), (0.16, 110.0), (0.32, 98.0)].iter().for_each(|&(t, f)| voice(out, (at + t, f), (0.005, 0.12), 0.2, brass));
-            [147.0, 294.0, 370.0, 440.0, 554.0].iter().for_each(|f| voice(out, (at + 0.48, *f), (0.05, 0.3), 0.07, brass));
+            [(0.0, 73.0), (0.16, 110.0), (0.32, 98.0)].iter().for_each(|&(t, f)| voice(out, (t, f), (0.005, 0.12), 0.2, brass));
+            [147.0, 294.0, 370.0, 440.0, 554.0].iter().for_each(|f| voice(out, (0.48, *f), (0.05, 0.3), 0.07, brass));
         }
         // Un arpège carré, une basse dessous.
         "SMS" => {
-            [(0.0, 440.0), (0.07, 554.0), (0.14, 659.0), (0.21, 880.0), (0.28, 1109.0)].iter().for_each(|&(t, f)| voice(out, (at + t, f), (0.002, 0.07), 0.06, pulse(0.5)));
-            [(0.36, 1319.0, 0.06), (0.36, 220.0, 0.05)].iter().for_each(|&(t, f, gain)| voice(out, (at + t, f), (0.002, 0.24), gain, pulse(0.5)));
+            [(0.0, 440.0), (0.07, 554.0), (0.14, 659.0), (0.21, 880.0), (0.28, 1109.0)].iter().for_each(|&(t, f)| voice(out, (t, f), (0.002, 0.07), 0.06, pulse(0.5)));
+            [(0.36, 1319.0, 0.06), (0.36, 220.0, 0.05)].iter().for_each(|&(t, f, gain)| voice(out, (t, f), (0.002, 0.24), gain, pulse(0.5)));
         }
         // Deux accords métalliques, en modulation de fréquence comme sa puce.
         "MD" => {
             let metal = move |x: f32, t: f32| (x * TAU + 3.2 * (-t * 3.0).exp() * (x * 2.0 * TAU).sin()).sin();
-            [131.0, 196.0, 294.0].iter().for_each(|f| voice(out, (at, *f), (0.01, 0.13), 0.12, metal));
-            [147.0, 220.0, 330.0, 494.0].iter().for_each(|f| voice(out, (at + 0.3, *f), (0.02, 0.36), 0.1, metal));
+            [131.0, 196.0, 294.0].iter().for_each(|f| voice(out, (0.0, *f), (0.01, 0.13), 0.12, metal));
+            [147.0, 220.0, 330.0, 494.0].iter().for_each(|f| voice(out, (0.3, *f), (0.02, 0.36), 0.1, metal));
         }
         // Trois gouttes de petite puce.
         "GB" => {
-            [(0.0, 784.0, 0.05), (0.09, 1175.0, 0.05), (0.18, 1568.0, 0.3)].iter().for_each(|&(t, f, fade)| voice(out, (at + t, f), (0.002, fade), 0.09, pulse(0.25)));
+            [(0.0, 784.0, 0.05), (0.09, 1175.0, 0.05), (0.18, 1568.0, 0.3)].iter().for_each(|&(t, f, fade)| voice(out, (t, f), (0.002, fade), 0.09, pulse(0.25)));
         }
         _ => {}
     }
 }
 
-/// Le son que le joueur a posé pour cette console, « gc.wav » ou « gc.mp3 », précédé de ce silence. Dix secondes au plus.
-pub fn own(dir: &std::path::Path, short: &str, wait: f32) -> Option<Sound> {
-    let data = ["wav", "mp3"].iter().find_map(|ext| std::fs::read(dir.join(format!("{}.{ext}", short.to_lowercase()))).ok())?;
-    let len = data.len() as u64;
-    let decoder = rodio::Decoder::builder().with_data(std::io::Cursor::new(data)).with_byte_len(len).build().ok()?;
-    let (count, rate) = (decoder.channels().get() as usize, decoder.sample_rate().get());
-    let mut channels = vec![vec![0i16; (wait * rate as f32) as usize]; count];
-    decoder.take(rate as usize * count * 10).enumerate().for_each(|(i, s)| channels[i % count].push((s * 32767.0) as i16));
-    // Un fichier coupé au milieu d'un échantillon.
-    let short = channels.iter().map(Vec::len).min()?;
-    channels.iter_mut().for_each(|c| c.truncate(short));
+/// Range à part les voies d'un son mélangé. Un fichier peut s'arrêter au milieu d'un instant.
+fn part(samples: impl Iterator<Item = f32>, count: usize, rate: u32) -> Option<Sound> {
+    let mut channels = vec![vec![]; count];
+    samples.enumerate().for_each(|(i, s)| channels[i % count].push((s * 32767.0) as i16));
+    let len = channels.iter().map(Vec::len).min().filter(|n| *n > 0)?;
+    channels.iter_mut().for_each(|c| c.truncate(len));
     Some(Sound { rate, channels })
+}
+
+/// Le son du joueur pour cette console : le morceau choisi dans Musique, sinon « gc.wav » ou « gc.mp3 ». Dix secondes au plus.
+pub fn own(dir: &std::path::Path, short: &str) -> Option<Sound> {
+    let short = short.to_lowercase();
+    ["-musique.wav", ".wav", ".mp3"].iter().find_map(|end| {
+        let data = std::fs::read(dir.join(format!("{short}{end}"))).ok()?;
+        let len = data.len() as u64;
+        let decoder = rodio::Decoder::builder().with_data(std::io::Cursor::new(data)).with_byte_len(len).build().ok()?;
+        let (count, rate) = (decoder.channels().get() as usize, decoder.sample_rate().get());
+        part(decoder.take(rate as usize * count * 10), count, rate)
+    })
+}
+
+/// Le début d'un morceau, sans son silence : cinq secondes, dont une pour s'éteindre.
+pub fn excerpt(song: &crate::music::Sound) -> Option<Sound> {
+    let count = song.channels as usize;
+    let from = song.samples.iter().position(|v| v.abs() > 0.01)? / count * count;
+    let all = &song.samples[from..song.samples.len().min(from + song.rate as usize * count * 5)];
+    let fade = song.rate as usize * count;
+    part(all.iter().enumerate().map(|(i, v)| v * ((all.len() - i) as f32 / fade as f32).min(1.0)), count, song.rate)
+}
+
+pub fn wav(s: &Sound) -> Vec<u8> {
+    let (count, bytes) = (s.channels.len() as u32, (s.channels.len() * s.channels[0].len() * 2) as u32);
+    let mut out = b"RIFF".to_vec();
+    out.extend((36 + bytes).to_le_bytes());
+    out.extend(b"WAVEfmt ");
+    [16, 1 | (count << 16), s.rate, s.rate * count * 2, (count * 2) | (16 << 16)].iter().for_each(|v| out.extend(v.to_le_bytes()));
+    out.extend(b"data");
+    out.extend(bytes.to_le_bytes());
+    (0..s.channels[0].len()).for_each(|i| s.channels.iter().for_each(|c| out.extend(c[i].to_le_bytes())));
+    out
 }
 
 /// Un frottement, plus ou moins clair, qui enfle puis s'éteint.
@@ -207,7 +235,7 @@ fn render(cue: Cue) -> Vec<f32> {
     let mut out = vec![];
     match cue {
         Cue::Tune(_) => {}
-        Cue::Console(short, wait) => console(&mut out, short, wait),
+        Cue::Console(short) => console(&mut out, short),
         Cue::Move => note(&mut out, 0.0, 1180.0, 0.032, 0.15),
         Cue::Press => [(0.0, 784.0), (0.055, 1175.0)].iter().for_each(|&(t, f)| note(&mut out, t, f, 0.05, 0.13)),
         Cue::Back => [(0.0, 784.0), (0.055, 523.0)].iter().for_each(|&(t, f)| note(&mut out, t, f, 0.045, 0.12)),
@@ -288,11 +316,11 @@ mod tests {
 
     #[test]
     fn each_console_has_its_own_start() {
-        let all: Vec<_> = crate::engines::ENGINES.iter().map(|e| render(Cue::Console(e.short, 0.5))).collect();
+        let all: Vec<_> = crate::engines::ENGINES.iter().map(|e| render(Cue::Console(e.short))).collect();
         for (e, sound) in crate::engines::ENGINES.iter().zip(&all) {
             let top = loudest(sound);
             assert!(top > 0.1 && top < 0.9 && sound.len() < 4 * RATE as usize, "{} : {top}, {} s", e.short, sound.len() / RATE as usize);
-            assert!(loudest(&sound[..RATE as usize / 2]) == 0.0 && sound[sound.len() - 1].abs() < 0.01, "{}", e.short);
+            assert!(sound[0].abs() < 0.01 && sound[sound.len() - 1].abs() < 0.01, "{}", e.short);
         }
         assert!((1..all.len()).all(|i| all[..i].iter().all(|other| *other != all[i])));
     }
@@ -301,21 +329,20 @@ mod tests {
     fn a_players_own_sound_replaces_ours() {
         let dir = std::env::temp_dir().join(format!("decompii-allumage-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
-        // Un .wav de 8 kHz, deux voies, quatre instants.
-        let samples: Vec<u8> = [1000i16, -1000].repeat(4).iter().flat_map(|s| s.to_le_bytes()).collect();
-        let mut wav = b"RIFF".to_vec();
-        wav.extend((36 + samples.len() as u32).to_le_bytes());
-        wav.extend(b"WAVEfmt ");
-        [16u32, 1 | 2 << 16, 8000, 32000, 4 | 16 << 16].iter().for_each(|v| wav.extend(v.to_le_bytes()));
-        wav.extend(b"data");
-        wav.extend((samples.len() as u32).to_le_bytes());
-        wav.extend(samples);
-        std::fs::write(dir.join("gc.wav"), wav).unwrap();
+        let given = Sound { rate: 8000, channels: vec![vec![1000; 4], vec![-1000; 4]] };
+        std::fs::write(dir.join("gc.wav"), wav(&given)).unwrap();
         std::fs::write(dir.join("n64.mp3"), "pas un son").unwrap();
-        let sound = own(&dir, "GC", 0.5).unwrap();
-        assert_eq!((sound.rate, sound.channels.len(), sound.channels[1].len()), (8000, 2, 4004));
-        assert!(sound.channels[0][3999] == 0 && (sound.channels[0][4000] - 1000).abs() < 3);
-        assert!(own(&dir, "N64", 0.0).is_none() && own(&dir, "MD", 0.0).is_none());
+        let near = |a: &Sound, b: &Sound| a.rate == b.rate && a.channels.len() == b.channels.len() && a.channels.iter().zip(&b.channels).all(|(a, b)| a.len() == b.len() && a.iter().zip(b).all(|(a, b)| (a - b).abs() < 3));
+        assert!(near(&own(&dir, "GC").unwrap(), &given));
+        assert!(own(&dir, "N64").is_none() && own(&dir, "MD").is_none());
+        // Un extrait de morceau passe devant : sans le silence du début, et éteint à la fin.
+        let song = crate::music::Sound { rate: 100, channels: 2, samples: [vec![0.0; 200], vec![0.5; 2000]].concat() };
+        let cut = excerpt(&song).unwrap();
+        assert_eq!((cut.channels.len(), cut.channels[0].len()), (2, 500));
+        assert!(cut.channels[0][0] > 16000 && cut.channels[1][399] > 16000 && cut.channels[1][499] < 400);
+        std::fs::write(dir.join("gc-musique.wav"), wav(&cut)).unwrap();
+        assert!(near(&own(&dir, "GC").unwrap(), &cut));
+        assert!(excerpt(&crate::music::Sound { rate: 100, channels: 1, samples: vec![0.0; 50] }).is_none());
         std::fs::remove_dir_all(dir).unwrap();
     }
 

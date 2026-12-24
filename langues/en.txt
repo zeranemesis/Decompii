@@ -156,7 +156,7 @@ Looking for the music in your games…
 {0} as compressed copies: music available after the game's first launch
 No music I can read: {0}
 {0}  ·  songs: {1}
-The house next to a song plays it in the menus
+The house plays a track in the menus, the other button plays it when the console starts
 Remove from menus
 Play in menus
 Resume
@@ -837,3 +837,5 @@ Translates the game's 68000 code into native code as it opens.
 Console sounds
 My sounds
 Put your own startup sound for a console here, as .wav or .mp3: 3ds, gc, n64, sms, md or gb. For example gc.wav for the GameCube. Without a file, Decompii plays its own.
+Remove from console startup
+Play at console startup
