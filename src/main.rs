@@ -125,6 +125,11 @@ fn tabs() -> Vec<(Tab, Icon, &'static str, &'static str, Color32)> {
     TABS.into_iter().filter(|t| !cfg!(target_os = "android") || t.0 != Tab::Mods).map(|(tab, icon, long, short, color)| (tab, icon, t(long), t(short), color)).collect()
 }
 
+/// La case d'un menu dans la barre du bas.
+fn dock_id(tab: Tab) -> Id {
+    Id::unique(("dock", tab as usize))
+}
+
 /// Ce que le joueur choisit dans une fenêtre de Windows.
 #[derive(Clone, Copy)]
 enum Pick {
@@ -428,6 +433,10 @@ struct App {
     menu_later: bool,
     /// Un second écran montre la bannière du jeu et les informations de la barre du haut.
     dual: bool,
+    /// À deux écrans, le menu ouvert l'a été depuis la barre du bas : le curseur y reviendra.
+    docked: bool,
+    /// L'élément d'où « bas » vient de partir : s'il a encore le curseur, rien n'était dessous.
+    stuck: Option<Id>,
     /// La place de cet écran dans l'interface : fenêtres et menus s'y ouvrent.
     upper: Option<Rect>,
     /// L'accueil ou les jeux, gardés sur l'écran principal pendant qu'un menu est ouvert sur l'autre.
@@ -594,6 +603,8 @@ impl App {
             #[cfg(target_os = "android")]
             menu_later: false,
             dual: false,
+            docked: false,
+            stuck: None,
             upper: None,
             base: Tab::Games,
             flipped: false,
@@ -1533,6 +1544,7 @@ impl App {
         if self.arranging.take().is_some() {
             self.save();
         }
+        let (on_dock, from) = (tabs().iter().any(|t| self.ux.last == Some(dock_id(t.0))), self.tab);
         (self.tab, self.console, self.sheet, self.mods) = (tab, None, None, None);
         (self.confirm, self.chat, self.styling, self.placing, self.reading, self.mapping) = (None, None, false, false, false, false);
         self.home_editing = None;
@@ -1553,6 +1565,15 @@ impl App {
         }
         // Le jeu dont la bannière est restée en haut retrouve le curseur.
         self.ux.refocus = self.star_tile().filter(|_| self.dual && tab == Tab::Games);
+        // Parti de la barre du bas, le curseur y reste. À deux écrans, il monte dans le menu ouvert, puis revient à sa case.
+        let above = |tab| self.dual && !matches!(tab, Tab::Home | Tab::Games);
+        if above(tab) {
+            self.docked |= on_dock && self.pad.used;
+        } else if above(from) {
+            self.ux.refocus = std::mem::take(&mut self.docked).then(|| dock_id(from)).or(self.ux.refocus);
+        } else if on_dock {
+            self.ux.refocus = Some(dock_id(tab));
+        }
         // La tuile d'un jeu a le même nom dans Musique et dans Jeux : sans cet oubli, la vue ne la rejoindrait pas.
         self.ux.last = None;
         // Sans focus, le premier élément du nouvel écran le reçoit.
@@ -2030,9 +2051,27 @@ impl App {
             ui.painter().rect_filled(chip, 7.0, pal.text);
             ui::text(ui.painter(), chip.center(), Align2::CENTER_CENTER, name, 11.0, true, pal.bg[0], 42.0);
         }
+        // Du bord de l'écran, egui ne voit pas la barre : elle est trop de côté. « Bas » y mène quand même.
+        let focused = ui.memory(|m| m.focused());
+        let free = !self.ux.fenced && ui.memory(|m| m.top_modal_layer().is_none()) && self.ux.refocus.is_none();
+        if self.stuck.take().is_some_and(|id| focused == Some(id)) && free {
+            self.ux.refocus = Some(dock_id(self.tab));
+        } else if free && ui.input(|i| i.key_pressed(Key::ArrowDown)) {
+            self.stuck = focused;
+        }
+        // Gauche et droite restent dans la barre : egui irait chercher plus haut une fois au bout.
+        if let Some(at) = tabs.iter().position(|t| focused == Some(dock_id(t.0))) {
+            let sideways = egui::EventFilter { horizontal_arrows: true, ..Default::default() };
+            ui.memory_mut(|m| m.set_focus_lock_filter(dock_id(tabs[at].0), sideways));
+            let [left, right] = [Key::ArrowLeft, Key::ArrowRight].map(|k| ui.input(|i| i.key_pressed(k)));
+            let to = (at + usize::from(right)).saturating_sub(usize::from(left)).min(tabs.len() - 1);
+            if to != at {
+                self.ux.refocus = Some(dock_id(tabs[to].0));
+            }
+        }
         for (tab, icon, name, short, color) in tabs {
             let Some(cell) = self.dock_cell(screen, tab) else { continue };
-            let resp = self.ux.hit(ui, cell, Id::unique(("dock", name)), name);
+            let resp = self.ux.hit(ui, cell, dock_id(tab), name);
             let active = tab == self.tab;
             let ink = pal.ink(color);
             if self.dual {
