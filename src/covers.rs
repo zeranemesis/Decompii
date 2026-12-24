@@ -213,11 +213,15 @@ fn trim(img: &DynamicImage) -> Option<DynamicImage> {
     (x1 > x0).then(|| img.crop_imm(x0, y0, x1 - x0, y1 - y0))
 }
 
+/// Le plus grand côté d'une jaquette, en pixels : suit la hauteur de l'écran (voir `App::ui`).
+pub static SIDE: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(700);
+
 pub fn prepare(img: &DynamicImage) -> Option<Art> {
     let pixels = |i: &DynamicImage| ColorImage::from_rgba_unmultiplied([i.width() as usize, i.height() as usize], &i.to_rgba8());
     let wide = img.resize_to_fill(96, 54, FilterType::Triangle).blur(5.0);
-    // Les jaquettes font 680 points de haut : gardées entières pour un écran 4K. Jamais agrandie : des centaines de vignettes de Mii rempliraient la mémoire.
-    let small = (img.width().max(img.height()) > 700).then(|| img.resize(700, 700, FilterType::Triangle));
+    // Pas plus grande que l'écran n'en montre : à 1080 lignes, la moitié de la mémoire. Jamais agrandie : des centaines de vignettes de Mii rempliraient la mémoire.
+    let side = SIDE.load(std::sync::atomic::Ordering::Relaxed);
+    let small = (img.width().max(img.height()) > side).then(|| img.resize(side, side, FilterType::Triangle));
     Some(Art { cover: pixels(small.as_ref().unwrap_or(img)), accent: accent(&wide), frank: frank(img), blur: pixels(&wide) })
 }
 

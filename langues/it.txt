@@ -863,3 +863,8 @@ Motore da aggiornare: il riquadro mostra il logo della console e una freccia; i 
 Corretto: Decompii si chiudeva in una finestra piccola durante una compilazione
 Corretto: la visita di Deco si segue fino in fondo con Invio o A
 Corretto: un disco GameCube danneggiato non svuota più tutta la libreria
+Modalità leggera
+Sfondo fermo, meno memoria e processore. Attiva da sola sui PC modesti.
+PC modesti: una modalità leggera si attiva da sola, con sfondo fermo e meno memoria; si cambia in Impostazioni
+Ridotto a icona, nascosto o dietro un'altra finestra, Decompii non disegna quasi più nulla
+Grandi collezioni: le copertine non più visibili liberano la memoria

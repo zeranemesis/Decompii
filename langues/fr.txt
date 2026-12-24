@@ -863,3 +863,8 @@ Moteur à mettre à jour : sa tuile montre le logo de la console et une flèche 
 Corrigé : Decompii se fermait dans une petite fenêtre pendant une compilation
 Corrigé : la visite de Deco se suit jusqu'au bout avec Entrée ou A
 Corrigé : un disque GameCube abîmé ne vide plus toute la bibliothèque
+Mode léger
+Fond immobile, moins de mémoire et de processeur. Activé d'office sur les petits PC.
+Petits PC : un mode léger s'active tout seul, avec un fond immobile et moins de mémoire ; il se change dans Réglages
+Réduit, caché ou derrière une autre fenêtre, Decompii ne dessine presque plus rien
+Grandes collections : les jaquettes qu'on ne voit plus libèrent la mémoire

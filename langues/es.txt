@@ -863,3 +863,8 @@ Motor por actualizar: su icono muestra el logo de la consola y una flecha; los m
 Corregido: Decompii se cerraba en una ventana pequeña durante una compilación
 Corregido: la visita de Deco se sigue hasta el final con Intro o A
 Corregido: un disco de GameCube dañado ya no vacía toda la biblioteca
+Modo ligero
+Fondo quieto, menos memoria y procesador. Activado de serie en los PC modestos.
+PC modestos: un modo ligero se activa solo, con fondo quieto y menos memoria; se cambia en Ajustes
+Minimizado, oculto o detrás de otra ventana, Decompii ya casi no dibuja nada
+Colecciones grandes: las carátulas que ya no se ven liberan la memoria

@@ -863,3 +863,8 @@ Engine mit Update: Die Kachel zeigt das Logo der Konsole und einen Pfeil; Meldun
 Behoben: Decompii schloss sich in einem kleinen Fenster während einer Kompilierung
 Behoben: Decos Rundgang lässt sich mit Eingabe oder A bis zum Ende verfolgen
 Behoben: Eine beschädigte GameCube-Disc leert nicht mehr die ganze Bibliothek
+Sparmodus
+Ruhiger Hintergrund, weniger Speicher und Prozessorlast. Auf kleinen PCs automatisch an.
+Kleine PCs: Ein Sparmodus schaltet sich selbst ein, mit ruhigem Hintergrund und weniger Speicher; änderbar in den Einstellungen
+Minimiert, versteckt oder hinter einem anderen Fenster zeichnet Decompii fast nichts mehr
+Große Sammlungen: Nicht mehr sichtbare Cover geben ihren Speicher frei

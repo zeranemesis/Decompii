@@ -382,6 +382,8 @@ struct App {
     /// La rubrique ouverte dans Réglages (voir `screens::DRAWERS`).
     drawer: usize,
     measured: Option<Instant>,
+    /// Quand chaque jaquette a servi pour la dernière fois.
+    cover_uses: HashMap<String, Instant>,
     /// À l'image d'avant, le curseur était dans leur colonne ; la souris était sur l'une d'elles.
     in_drawers: bool,
     hovered_drawer: bool,
@@ -574,6 +576,7 @@ impl App {
             styling: false,
             drawer: 0,
             measured: None,
+            cover_uses: HashMap::new(),
             in_drawers: false,
             hovered_drawer: false,
             home_editing: None,
@@ -914,7 +917,36 @@ impl App {
         self.social.set_me(&self.cfg.name, status, trophies);
     }
 
+    /// Peu d'animations et peu de mémoire : choisi dans les Réglages, ou d'office sur un petit PC.
+    fn light(&self) -> bool {
+        self.cfg.light.unwrap_or_else(|| cfg!(windows) && library::modest())
+    }
+
+    /// Les jaquettes qu'on ne voit plus libèrent la mémoire ; le disque les garde.
+    fn forget_covers(&mut self) {
+        let most = if self.light() { 60 } else { 160 };
+        let mut old: Vec<(Instant, String)> = self.covers.iter().filter(|(_, c)| c.is_some()).filter_map(|(k, _)| Some((*self.cover_uses.get(k)?, k.clone()))).collect();
+        if old.len() <= most {
+            return;
+        }
+        old.sort();
+        let extra = old.len() - most * 3 / 4;
+        let walls: Vec<_> = self.wall.iter().chain(&self.next_wall).filter_map(|w| w.blur).collect();
+        for (at, key) in old.into_iter().take(extra) {
+            let on_wall = self.covers[&key].as_ref().is_some_and(|c| walls.contains(&c.blur.id()));
+            if at.elapsed() > Duration::from_secs(10) && !on_wall {
+                self.covers.remove(&key);
+                self.covers.remove(&format!("logo:{key}"));
+                self.cover_uses.remove(&key);
+            }
+        }
+    }
+
     fn want_cover(&mut self, game: &Game) {
+        match self.cover_uses.get_mut(&game.key) {
+            Some(at) => *at = Instant::now(),
+            None => drop(self.cover_uses.insert(game.key.clone(), Instant::now())),
+        }
         if !self.covers.contains_key(&game.key) {
             let urls = covers::urls(game);
             self.want_picture(game.key.clone(), urls, Some(game.clone()));
@@ -1026,15 +1058,17 @@ impl App {
             // Trente secondes sans planter : la nouvelle version est bonne (voir `updating::roll_back`).
             tokio::time::sleep(Duration::from_secs(30)).await;
             updating::clean();
-            let mut done = false;
+            let (mut done, mut failed) = (false, false);
             loop {
                 // Une fois installée, elle attend le redémarrage : seuls les moteurs sont encore suivis.
                 if !done {
                     let state = updating::update(&http, &dir, install_it.load(std::sync::atomic::Ordering::Relaxed)).await;
                     done = matches!(state, updating::State::Ready(_));
+                    failed = matches!(state, updating::State::Failed(_));
                     send(Event::Updated(state));
                 }
-                let _ = tokio::time::timeout(Duration::from_secs(6 * 3600), look.notified()).await;
+                // GitHub injoignable ou limite atteinte : une heure suffit.
+                let _ = tokio::time::timeout(Duration::from_secs(if failed { 3600 } else { 6 * 3600 }), look.notified()).await;
                 send(Event::Look);
             }
         });
@@ -1461,6 +1495,10 @@ impl App {
                     let load = |name: &str, i| self.ctx.load_texture(format!("{name}{key}"), i, TextureOptions::LINEAR);
                     let hero = hero.map(|i| load("large:", i));
                     let logo = logo.map(|i| load("logo:", i));
+                    // Chacune pèse plusieurs mégaoctets : seules les dernières restent.
+                    if self.wides.len() > 8 {
+                        self.wides.retain(|k, w| *k == key || w.is_none());
+                    }
                     self.wides.insert(key, Some((hero, logo)));
                 }
                 Event::Cover(key, art) => {
@@ -1471,6 +1509,7 @@ impl App {
                     let load = |name: &str, img| self.ctx.load_texture(format!("{name}{key}"), img, TextureOptions::LINEAR.with_mipmap_mode(Some(egui::TextureFilter::Linear)));
                     let cover = Cover { tex: load("", art.cover), blur: load("flou:", art.blur), accent: art.accent, frank: art.frank };
                     self.covers.insert(key, Some(cover));
+                    self.forget_covers();
                 }
                 #[cfg(not(target_os = "android"))]
                 Event::Shoot(key, banner, file) => self.shots.push((key, banner, file)),
@@ -1658,7 +1697,7 @@ impl App {
             self.ux.refocus = Some(dock_id(tab));
         }
         // La tuile d'un jeu a le même nom dans Musique et dans Jeux : sans cet oubli, la vue ne la rejoindrait pas.
-        self.ux.last = None;
+        (self.ux.last, self.ux.joined) = (None, None);
         // Sans focus, le premier élément du nouvel écran le reçoit.
         self.ctx.memory_mut(|m| m.focused().map(|id| m.surrender_focus(id)));
     }
@@ -1951,6 +1990,7 @@ impl App {
             self.fade = 0.0;
         }
         let (dt, time) = ui.input(|i| (i.stable_dt.min(0.05), i.time as f32));
+        let time = if self.light() { 12.0 } else { time }; // un fond qui ne bouge pas
         self.fade = (self.fade + dt * 2.2).min(1.0);
         let pal = self.ux.pal;
         let p = ui.painter();
@@ -2260,7 +2300,9 @@ impl App {
     /// (il ne reste que le fond, très lent), et une seule quand un jeu nous recouvre, pour lui laisser la machine.
     /// Sur batterie, le fond s'arrête quand personne ne touche à rien depuis un moment.
     fn calm(&self) -> bool {
-        cfg!(target_os = "android") && self.stirred.elapsed() > Duration::from_secs(15)
+        let still = self.stirred.elapsed();
+        // Le mode léger s'arrête presque aussitôt, mais pas au milieu d'une animation : l'horloge en pause, elle ne finirait jamais.
+        cfg!(target_os = "android") && still > Duration::from_secs(15) || self.light() && still > Duration::from_secs(1) && !self.ctx.requested_repaint_last_pass()
     }
 
     /// L'écran du haut : la bannière du jeu sous le curseur, et au départ celle du dernier joué.
@@ -2350,15 +2392,21 @@ impl App {
 
     fn pace(&mut self, ctx: &Context) {
         let (focused, input) = ctx.input(|i| (i.focused, !i.events.is_empty()));
-        if input || self.fade < 1.0 || self.opening.is_some() {
+        let news = self.toasts.iter().any(|n| n.at.is_none_or(|at| at.elapsed() < Duration::from_secs(1)));
+        if input || news || self.fade < 1.0 || self.opening.is_some() {
             self.stirred = Instant::now();
+        }
+        // Réduite ou cachée, la fenêtre n'a rien à dessiner : `raw_input_hook` la réveille au besoin.
+        if self.hidden || ctx.input(|i| i.viewport().minimized == Some(true)) {
+            return;
         }
         let behind = || {
             let (place, k) = ctx.input(|i| (i.viewport().inner_rect, i.pixels_per_point()));
             place.is_none_or(|r| tray::covered([r.left(), r.top(), r.right(), r.bottom()].map(|v| (v * k) as i32)))
         };
         match () {
-            _ if !focused && self.running.as_ref().is_some_and(|r| r.progress.playing) && behind() => ctx.request_repaint_after(Duration::from_secs(1)),
+            // Derrière une autre fenêtre, personne ne voit les animations. Ailleurs que sous Windows, on ne le sait que pendant une partie.
+            _ if !focused && self.opening.is_none() && (cfg!(windows) || self.running.as_ref().is_some_and(|r| r.progress.playing)) && behind() => ctx.request_repaint_after(Duration::from_secs(1)),
             _ if self.calm() => ctx.request_repaint_after(Duration::from_secs(1)),
             _ if self.stirred.elapsed() > Duration::from_secs(2) => ctx.request_repaint_after(Duration::from_millis(33)),
             _ => ctx.request_repaint(),
@@ -2593,6 +2641,10 @@ impl eframe::App for App {
         let zoom = (size.x / wide).min(size.y / 720.0).clamp(0.4, 5.0);
         if (zoom - ctx.zoom_factor()).abs() > 0.005 {
             ctx.set_zoom_factor(zoom);
+        }
+        if let Some(screen) = ctx.input(|i| i.viewport().monitor_size) {
+            let lines = screen.x.min(screen.y) * ctx.pixels_per_point();
+            covers::SIDE.store((lines * if self.light() { 0.36 } else { 0.5 }).clamp(360.0, 700.0) as u32, std::sync::atomic::Ordering::Relaxed);
         }
         self.follow_windows();
         self.ux.begin(&ctx);

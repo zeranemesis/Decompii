@@ -863,3 +863,8 @@ Engine met update: de tegel toont het logo van de console en een pijl; meldingen
 Opgelost: Decompii sloot in een klein venster tijdens een compilatie
 Opgelost: de rondleiding van Deco is tot het einde te volgen met Enter of A
 Opgelost: een beschadigde GameCube-schijf maakt niet meer de hele bibliotheek leeg
+Lichte modus
+Stilstaande achtergrond, minder geheugen en processor. Vanzelf aan op kleine pc's.
+Kleine pc's: een lichte modus gaat vanzelf aan, met stilstaande achtergrond en minder geheugen; te wijzigen in Instellingen
+Geminimaliseerd, verborgen of achter een ander venster tekent Decompii bijna niets meer
+Grote verzamelingen: hoezen die je niet meer ziet geven hun geheugen vrij

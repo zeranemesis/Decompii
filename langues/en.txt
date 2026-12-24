@@ -863,3 +863,8 @@ Engine to update: its tile shows the console's logo and an arrow; messages at th
 Fixed: Decompii closed in a small window during a compilation
 Fixed: Deco's tour can be followed to the end with Enter or A
 Fixed: a damaged GameCube disc no longer empties the whole library
+Light mode
+Still background, less memory and processor use. On by default on small PCs.
+Small PCs: a light mode turns on by itself, with a still background and less memory; change it in Settings
+Minimized, hidden or behind another window, Decompii draws almost nothing
+Large collections: covers you no longer see free their memory

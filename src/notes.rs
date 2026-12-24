@@ -5,6 +5,14 @@ use eframe::egui::{Align2, Context, Id, OpenUrl, Rect, pos2, vec2};
 
 pub const NOTES: &[(&str, &[&str])] = &[
     (
+        "0.6.3",
+        &[
+            later!("Petits PC : un mode léger s'active tout seul, avec un fond immobile et moins de mémoire ; il se change dans Réglages"),
+            later!("Réduit, caché ou derrière une autre fenêtre, Decompii ne dessine presque plus rien"),
+            later!("Grandes collections : les jaquettes qu'on ne voit plus libèrent la mémoire"),
+        ],
+    ),
+    (
         "0.6.2",
         &[
             later!("Menu du bas allégé : Moteurs et Stockage sont maintenant dans Réglages"),

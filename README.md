@@ -60,6 +60,9 @@ Un jeu copié dans un de tes dossiers, ou retiré, change la liste en quelques s
 | Amis | Ajout par code, messages et coucou, réponse depuis la notification, Mii sur la jaquette du jeu en cours ; profil de chacun : carte décorée avec le pass (cadre, titre, couleurs, fond animé), derniers jeux et derniers succès |
 | Réglages | En sept rubriques : affichage et son, jeux et manette, moteurs (installation et mises à jour depuis GitHub), stockage (place restante, place prise par jeu, libération de ce qui se refabrique), sauvegardes, en ligne, système |
 
+Sur un petit PC (quatre cœurs logiques ou 8 Go de mémoire au plus), un **mode léger** s'active tout seul : fond immobile et moins de
+mémoire. Il se change dans **Réglages → Affichage et son**.
+
 Au lancement, le boîtier du jeu s'ouvre et son disque d'origine descend dans la fente (une carte 3DS s'enclenche).
 Jaquettes et disques viennent de [GameTDB](https://www.gametdb.com), à partir du seul code du jeu, et les boîtes Nintendo 64,
 Game Boy, Master System et Mega Drive des [images de libretro](https://github.com/libretro-thumbnails) ; **Réglages → Images en

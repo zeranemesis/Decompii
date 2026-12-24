@@ -863,3 +863,8 @@ Motor por atualizar: o mosaico mostra o logótipo da consola e uma seta; as mens
 Corrigido: o Decompii fechava-se numa janela pequena durante uma compilação
 Corrigido: a visita do Deco segue-se até ao fim com Enter ou A
 Corrigido: um disco GameCube danificado já não esvazia toda a biblioteca
+Modo leve
+Fundo parado, menos memória e processador. Ligado de origem nos PC modestos.
+PC modestos: um modo leve liga-se sozinho, com fundo parado e menos memória; muda-se nas Configurações
+Minimizado, escondido ou atrás de outra janela, o Decompii quase não desenha nada
+Grandes coleções: as capas que já não se veem libertam a memória

@@ -118,6 +118,8 @@ pub struct Config {
     pub auto_update: bool,
     /// Compiler les jeux d'avance (voir `prep.rs`).
     pub prepare: bool,
+    /// Le mode léger, choisi par le joueur ; sinon, selon le PC (voir `modest`).
+    pub light: Option<bool>,
     /// Version du moteur avec laquelle ce jeu a été compilé d'avance, ou a échoué ; vide : plus jamais d'office.
     pub prepared: BTreeMap<String, String>,
     /// Combien de secondes une compilation prend d'habitude ici, par moteur.
@@ -161,6 +163,7 @@ impl Default for Config {
             built: BTreeMap::new(),
             auto_update: true,
             prepare: true,
+            light: None,
             prepared: BTreeMap::new(),
             build_secs: BTreeMap::new(),
             favourites: BTreeSet::new(),
@@ -171,6 +174,25 @@ impl Default for Config {
             pad: BTreeMap::new(),
         }
     }
+}
+
+/// Un petit PC : quatre cœurs logiques au plus, ou 8 Go de mémoire au plus.
+pub fn modest() -> bool {
+    static MODEST: std::sync::LazyLock<bool> = std::sync::LazyLock::new(|| std::thread::available_parallelism().is_ok_and(|n| n.get() <= 4) || memory().is_some_and(|b| b < 9 << 30));
+    *MODEST
+}
+
+#[cfg(windows)]
+fn memory() -> Option<u64> {
+    use windows_sys::Win32::System::SystemInformation::{GlobalMemoryStatusEx, MEMORYSTATUSEX};
+    let mut s = MEMORYSTATUSEX { dwLength: size_of::<MEMORYSTATUSEX>() as u32, ..Default::default() };
+    // SAFETY: `s` est à nous, et annonce sa taille.
+    (unsafe { GlobalMemoryStatusEx(&mut s) } != 0).then_some(s.ullTotalPhys)
+}
+
+#[cfg(not(windows))]
+fn memory() -> Option<u64> {
+    None
 }
 
 fn var(name: &str) -> Option<PathBuf> {

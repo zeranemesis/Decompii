@@ -98,6 +98,8 @@ pub struct Ux {
     /// La souris mène : la vue ne doit pas courir après le curseur.
     pub moved: bool,
     ring: Option<Rect>,
+    /// Le dernier que la vue a rejoint.
+    pub joined: Option<Id>,
     /// La vue rejoint le curseur : où il était à l'image d'avant.
     chase: Option<f32>,
     /// Sa vitesse, en points par seconde.
@@ -106,7 +108,7 @@ pub struct Ux {
 
 impl Ux {
     pub fn new(pal: Pal) -> Ux {
-        Ux { pal, label: String::new(), first: None, last: None, refocus: None, editing: false, escaped: false, pressed: false, spoken: String::new(), aside: false, fenced: false, was_editing: false, moved: false, ring: None, chase: None, speed: 0.0 }
+        Ux { pal, label: String::new(), first: None, last: None, refocus: None, editing: false, escaped: false, pressed: false, spoken: String::new(), aside: false, fenced: false, was_editing: false, moved: false, ring: None, joined: None, chase: None, speed: 0.0 }
     }
 
     pub fn begin(&mut self, ctx: &Context) {
@@ -168,7 +170,9 @@ impl Ux {
     /// Le curseur est ici. S'il vient d'arriver sans la souris, la vue le suit ; `gained_focus` ne voit pas passer les flèches.
     /// D'un seul élan : le défilement d'egui repart de l'arrêt à chaque appui, et une liste parcourue vite avançait par à-coups.
     fn reach(&mut self, ui: &Ui, rect: Rect, id: Id) {
-        if self.last.replace(id) != Some(id) {
+        // `last` ne suffit pas : les fenêtres par-dessus l'oublient à chaque image, et la vue repartirait sans fin.
+        self.last = Some(id);
+        if self.joined.replace(id) != Some(id) {
             self.follow();
         }
         let Some(before) = self.chase.filter(|_| !self.moved) else { return self.rest() };

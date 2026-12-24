@@ -833,6 +833,7 @@ impl App {
     }
 
     fn resume_tile(&mut self, ui: &Ui, rect: Rect, game: &Game) {
+        self.want_cover(game);
         let (r, clicked, focus) = self.tile(ui, rect, Id::unique(("jeu", &game.key)), &tr!("Reprendre {0}", self.called(game)));
         if clicked {
             self.opened_from = None;
@@ -1545,6 +1546,11 @@ impl App {
         if self.option(ui, at, (tr!("Images en ligne"), images), "jaquettes", self.cfg.fetch_covers) {
             self.cfg.fetch_covers = !self.cfg.fetch_covers;
             self.covers.retain(|_, c| c.is_some());
+            self.save();
+        }
+        #[cfg(windows)]
+        if self.option(ui, at, (tr!("Mode léger"), tr!("Fond immobile, moins de mémoire et de processeur. Activé d'office sur les petits PC.")), "mode léger", self.light()) {
+            self.cfg.light = Some(!self.light());
             self.save();
         }
     }
