@@ -128,7 +128,11 @@ impl Ux {
         let focused = ctx.memory(|m| m.focused());
         let target = self.refocus.take().or(if focused.is_none() { self.first } else { None });
         if let Some(id) = target {
-            ctx.memory_mut(|m| m.request_focus(id));
+            ctx.memory_mut(|m| {
+                m.request_focus(id);
+                // La touche qui a mené ici est servie : egui repartirait de là, d'un pas de plus.
+                m.move_focus(eframe::egui::FocusDirection::None);
+            });
             ctx.request_repaint();
         }
     }
@@ -136,6 +140,8 @@ impl Ux {
     pub fn hit(&mut self, ui: &Ui, rect: Rect, id: Id, label: &str) -> Response {
         if self.fenced {
             let resp = ui.interact(rect, id, Sense::CLICK);
+            // Une autre fenêtre a la main : gardé ici, le curseur y serait invisible et sourd aux touches.
+            ui.memory_mut(|m| m.surrender_focus(id));
             self.pressed |= resp.clicked();
             return resp;
         }

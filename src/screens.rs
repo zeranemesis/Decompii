@@ -921,6 +921,16 @@ impl App {
             }
         }
         let id = |what: &str| Id::unique(("place", what, &game.key));
+        // Rien à libérer sur Android, donc aucun bouton : sans la ligne elle-même, la manette ne ferait pas défiler la liste.
+        if cfg!(target_os = "android") {
+            let resp = self.ux.hit(ui, r, id("fiche"), &game.title);
+            if resp.has_focus() {
+                self.ux.ring(ui, r, 20.0);
+            }
+            if resp.clicked() {
+                self.open_sheet(game);
+            }
+        }
         if self.freeing.as_ref() == Some(&game.key) {
             text(ui.painter(), slot(1.0).center(), Align2::CENTER_CENTER, tr!("En cours…"), 14.0, true, pal.ink(pal.second), 124.0);
         } else if asking {
