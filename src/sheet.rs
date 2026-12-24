@@ -1,6 +1,6 @@
 //! La fiche d'un jeu : jouer, mods, favori, inviter.
 use crate::{
-    App, Tab,
+    App,
     library::Game,
     screens::record,
     ui::{self, Kind, gradient, paragraph, text},
@@ -163,7 +163,7 @@ impl App {
                     // D'ici même ; sa page n'explique que ce qui l'en empêche.
                     match self.releases.get(engine.id).cloned().flatten() {
                         Some(Ok(rel)) if self.missing.get(engine.id).is_none_or(Vec::is_empty) => self.install(engine, rel),
-                        _ => return self.switch(Tab::Engines),
+                        _ => return self.open_drawer(crate::screens::ENGINES_DRAWER, None),
                     }
                 }
             }

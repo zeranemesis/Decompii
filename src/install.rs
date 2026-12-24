@@ -283,9 +283,9 @@ impl crate::App {
         }
         if keep {
             self.setup = Some(setup);
-            // Au clavier ou à la manette, le focus part de la première case.
+            // Au clavier ou à la manette, le focus part d'« Installer » : les cases sont déjà bien réglées.
             if self.ux.last.is_none() && self.ux.refocus.is_none() {
-                self.ux.refocus = self.ux.first;
+                self.ux.refocus = Some(Id::unique("installer"));
             }
         }
     }

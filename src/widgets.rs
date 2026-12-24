@@ -231,10 +231,9 @@ impl App {
                 "musique" if self.now_playing().is_some() => self.toggle_music(),
                 "musique" => self.switch(Tab::Music),
                 "amis" => self.switch(Tab::Friends),
-                "stockage" => self.switch(Tab::Storage),
+                "stockage" => self.open_drawer(crate::screens::STORAGE_DRAWER, None),
                 "batteries" => {
-                    self.drawer = 1; // la manette
-                    self.switch(Tab::Settings);
+                    self.open_drawer(1, None); // la manette
                 }
                 _ => self.switch(Tab::Games),
             }

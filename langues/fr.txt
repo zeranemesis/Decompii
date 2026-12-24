@@ -177,7 +177,6 @@ Mods
 Juke-box
 Musique
 Stockage
-Moteurs et mises à jour
 Réglages
 Dossier de tes jeux
 Ton image de fond
@@ -859,3 +858,8 @@ environ {0} min
 Copie un jeu dans un de tes dossiers : il apparaît tout seul en quelques secondes, avec ses musiques
 Une compilation en cours s'affiche en bas à droite de tous les écrans, avec le temps restant
 Nintendo 64 : la cartouche sort de sa boîte et entre dans la console ; bien plus de jeux ont leur image
+Menu du bas allégé : Moteurs et Stockage sont maintenant dans Réglages
+Moteur à mettre à jour : sa tuile montre le logo de la console et une flèche ; les messages du haut sont plus petits, deux à la fois
+Corrigé : Decompii se fermait dans une petite fenêtre pendant une compilation
+Corrigé : la visite de Deco se suit jusqu'au bout avec Entrée ou A
+Corrigé : un disque GameCube abîmé ne vide plus toute la bibliothèque

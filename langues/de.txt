@@ -177,7 +177,6 @@ Mods
 Jukebox
 Musik
 Speicher
-Engines und Updates
 Einstellungen
 Ordner deiner Spiele
 Dein Hintergrundbild
@@ -859,3 +858,8 @@ etwa {0} Min.
 Kopiere ein Spiel in einen deiner Ordner: Es erscheint nach wenigen Sekunden von selbst, samt Musik
 Eine laufende Kompilierung steht auf jedem Bildschirm unten rechts, mit der Restzeit
 Nintendo 64: Das Modul verlässt seine Schachtel und kommt in die Konsole; viel mehr Spiele haben ihr Bild
+Schlankeres Menü unten: Engines und Speicher sind jetzt in den Einstellungen
+Engine mit Update: Die Kachel zeigt das Logo der Konsole und einen Pfeil; Meldungen oben sind kleiner, höchstens zwei zugleich
+Behoben: Decompii schloss sich in einem kleinen Fenster während einer Kompilierung
+Behoben: Decos Rundgang lässt sich mit Eingabe oder A bis zum Ende verfolgen
+Behoben: Eine beschädigte GameCube-Disc leert nicht mehr die ganze Bibliothek

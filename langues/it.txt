@@ -177,7 +177,6 @@ Mod
 Jukebox
 Musica
 Memoria
-Motori e aggiornamenti
 Impostazioni
 Cartella dei tuoi giochi
 La tua immagine di sfondo
@@ -859,3 +858,8 @@ circa {0} min
 Copia un gioco in una delle tue cartelle: compare da solo in pochi secondi, con le sue musiche
 Una compilazione in corso appare in basso a destra in ogni schermata, con il tempo rimanente
 Nintendo 64: la cartuccia esce dalla scatola ed entra nella console; molti più giochi hanno la loro immagine
+Menu in basso più leggero: Motori e Memoria sono ora in Impostazioni
+Motore da aggiornare: il riquadro mostra il logo della console e una freccia; i messaggi in alto sono più piccoli, due alla volta
+Corretto: Decompii si chiudeva in una finestra piccola durante una compilazione
+Corretto: la visita di Deco si segue fino in fondo con Invio o A
+Corretto: un disco GameCube danneggiato non svuota più tutta la libreria

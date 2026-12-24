@@ -177,7 +177,6 @@ Mods
 Jukebox
 Muziek
 Opslag
-Engines en updates
 Instellingen
 Map van je spellen
 Je achtergrondafbeelding
@@ -859,3 +858,8 @@ ongeveer {0} min
 Kopieer een game naar een van je mappen: hij verschijnt vanzelf binnen enkele seconden, met zijn muziek
 Een lopende compilatie staat rechtsonder op elk scherm, met de resterende tijd
 Nintendo 64: de cartridge komt uit zijn doos en gaat in de console; veel meer games hebben hun afbeelding
+Lichter menu onderaan: Engines en Opslag staan nu in Instellingen
+Engine met update: de tegel toont het logo van de console en een pijl; meldingen bovenaan zijn kleiner, twee tegelijk
+Opgelost: Decompii sloot in een klein venster tijdens een compilatie
+Opgelost: de rondleiding van Deco is tot het einde te volgen met Enter of A
+Opgelost: een beschadigde GameCube-schijf maakt niet meer de hele bibliotheek leeg

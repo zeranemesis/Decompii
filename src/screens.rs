@@ -86,13 +86,18 @@ pub fn consoles(games: &[Game]) -> impl Iterator<Item = Cell> {
 }
 
 /// Les rubriques des Réglages.
-const DRAWERS: [(ui::Icon, &str, Color32); 5] = [
+const DRAWERS: [(ui::Icon, &str, Color32); 7] = [
     (ui::Icon::Screen, later!("Affichage et son"), CORAL),
     (ui::Icon::Pad, later!("Jeux et manette"), TEAL),
-    (ui::Icon::Disk, later!("Sauvegardes"), AMBER),
+    (ui::Icon::Box, later!("Moteurs"), AMBER),
+    (ui::Icon::Disk, later!("Stockage"), ui::GREEN),
+    (ui::Icon::Save, later!("Sauvegardes"), Color32::from_rgb(92, 178, 236)),
     (ui::Icon::Smile, later!("En ligne"), ui::GREEN),
     (ui::Icon::Sliders, later!("Système"), ui::IRIS),
 ];
+
+pub const ENGINES_DRAWER: usize = 2;
+pub const STORAGE_DRAWER: usize = 3;
 
 /// Leur colonne et l'espace qui suit.
 fn drawers_width(area: Rect) -> f32 {
@@ -139,7 +144,7 @@ impl App {
         // Une colonne à gauche, et le reste à droite.
         let aside = match self.tab {
             Tab::Friends => 360.0,
-            Tab::Settings if !(self.styling || self.reading || self.placing || self.mapping) => drawers_width(area),
+            Tab::Settings if self.mods.is_none() && !(self.styling || self.reading || self.placing || self.mapping) => drawers_width(area),
             _ => 0.0,
         };
         if self.tab == Tab::Settings && aside > 0.0 {
@@ -184,7 +189,7 @@ impl App {
             Tab::Mods if !games.iter().any(|g| self.moddable(g.engine)) => {
                 let hint = tr!("Installe un moteur, puis ajoute tes jeux : leurs mods seront ici.");
                 if self.nothing(ui, area, ui::Icon::Banana, tr!("Aucun de tes jeux n'accepte encore de mods"), hint, tr!("Moteurs")) {
-                    self.switch(Tab::Engines);
+                    self.open_drawer(ENGINES_DRAWER, None);
                 }
             }
             Tab::Mods => {
@@ -192,22 +197,6 @@ impl App {
                 self.grid(ui, area, "jeux moddables", &games, cells);
             }
             Tab::Music => self.jukebox_screen(ui, area),
-            Tab::Storage => self.storage(ui, area, &games),
-            Tab::Engines => {
-                scroll(ui, area, "moteurs", |ui, space| {
-                    const STEP: f32 = 82.0;
-                    let row = |i: usize| Rect::from_min_size(space.min + vec2(0.0, i as f32 * STEP), vec2(space.width(), STEP - 10.0));
-                    // Le curseur sur ce qu'il reste à installer, pas sur les notes de version.
-                    if let Some(e) = ENGINES.iter().find(|e| !self.cfg.engines.contains_key(e.id) && matches!(self.releases.get(e.id), Some(Some(Ok(_))))) {
-                        self.ux.first.get_or_insert(Id::unique(("moteur", e.id, "installer")));
-                    }
-                    self.own_card(ui, row(0));
-                    for (i, engine) in ENGINES.iter().enumerate() {
-                        self.engine_row(ui, row(i + 1), engine);
-                    }
-                    ui.allocate_space(vec2(1.0, (ENGINES.len() + 1) as f32 * STEP));
-                });
-            }
             Tab::Pass => {}
             Tab::Friends => self.friends(ui, area),
             Tab::Settings if self.styling => scroll(ui, area, "personnaliser", |ui, space| self.style_screen(ui, space)),
@@ -609,8 +598,27 @@ impl App {
                 }
             }
             Cell::Update(engine, tag) => {
-                if self.action_tile(ui, rect, &tr!("Mise à jour {0} {1}", engine.short, tag), AMBER, "!") {
-                    self.switch(Tab::Engines);
+                // Le logo de la console et une flèche : on voit de qui il s'agit sans passer dessus.
+                let label = tr!("Mise à jour {0} {1}", engine.console, tag);
+                let (r, clicked, focus) = self.tile(ui, rect, Id::unique(("action", &label)), &label);
+                let (p, color, round) = (ui.painter().clone(), rgb(engine.color), RADIUS.min(r.width() * 0.16));
+                gradient(&p, r, round, [color.lerp_to_gamma(Color32::WHITE, 0.14), color.lerp_to_gamma(Color32::BLACK, 0.4)]);
+                let large = r.width() >= 150.0;
+                self.logo(&p, if large { r.shrink2(vec2(20.0, r.height() * 0.3)) } else { r.shrink(r.width() * 0.17) }, engine);
+                let size = (r.width() * 0.13).clamp(9.0, 18.0);
+                let c = r.right_top() + vec2(-size - 5.0, size + 5.0);
+                p.circle_filled(c, size, AMBER);
+                let (up, line) = (size * 0.5, eframe::egui::Stroke::new(size * 0.2, DARK_INK));
+                p.line_segment([c + vec2(0.0, up), c - vec2(0.0, up)], line);
+                p.line(vec![c + vec2(-up * 0.75, -up * 0.2), c - vec2(0.0, up), c + vec2(up * 0.75, -up * 0.2)], line);
+                if large {
+                    text(&p, r.center_bottom() - vec2(0.0, 12.0), Align2::CENTER_BOTTOM, &label, 14.0, true, Color32::WHITE, r.width() - 20.0);
+                }
+                if focus {
+                    self.ux.ring(ui, r, round);
+                }
+                if clicked {
+                    self.open_drawer(ENGINES_DRAWER, Some(Id::unique(("moteur", engine.id, "installer"))));
                 }
             }
         }
@@ -857,16 +865,15 @@ impl App {
         }
     }
 
-    fn storage(&mut self, ui: &mut Ui, area: Rect, games: &[Game]) {
-        let pal = self.ux.pal;
-        let usage = self.usage.clone();
-        scroll(ui, area, "stockage", |ui, space| {
-            let p = ui.painter().clone();
-            let Some(usage) = usage else {
-                text(&p, space.center(), Align2::CENTER_CENTER, tr!("Mesure de la place…"), 19.0, true, pal.muted, space.width());
-                return;
-            };
-            let mut y = space.top();
+    fn storage(&mut self, ui: &Ui, at: &mut Rect) {
+        let (pal, space, games) = (self.ux.pal, *at, self.games.clone());
+        let p = ui.painter().clone();
+        let Some(usage) = self.usage.clone() else {
+            text(&p, space.center_top() + vec2(0.0, 120.0), Align2::CENTER_CENTER, tr!("Mesure de la place…"), 19.0, true, pal.muted, space.width());
+            return;
+        };
+        let mut y = space.top();
+        {
             for d in &self.disks {
                 let r = Rect::from_min_size(pos2(space.left(), y), vec2(space.width(), 74.0));
                 y += 84.0;
@@ -887,6 +894,9 @@ impl App {
             let mut x = text(&p, pos2(space.left() + 4.0, line), Align2::LEFT_CENTER, &all, 17.0, true, pal.text, 300.0).right() + 28.0;
             for ((name, color), bytes) in PARTS.into_iter().zip(sum) {
                 let name = t(name);
+                if x + 120.0 > space.right() {
+                    break;
+                }
                 p.circle_filled(pos2(x, line), 6.0, color);
                 x = text(&p, pos2(x + 13.0, line), Align2::LEFT_CENTER, &format!("{name}  {}", size(bytes)), 13.0, false, pal.muted, 260.0).right() + 26.0;
             }
@@ -898,19 +908,21 @@ impl App {
                 self.storage_row(ui, Rect::from_min_size(pos2(space.left(), y), vec2(space.width(), 76.0)), game, u, largest);
                 y += 86.0;
             }
-            ui.allocate_space(vec2(1.0, y - space.top() + 16.0));
-        });
+        }
+        at.min.y = y;
     }
 
     fn storage_row(&mut self, ui: &Ui, r: Rect, game: &Game, u: Usage, largest: u64) {
         let pal = self.ux.pal;
         let asking = self.confirm.as_ref() == Some(&game.key);
+        let tight = r.width() < 640.0;
         let slot = |n: f32| Rect::from_min_size(pos2(r.right() - n * 132.0 - 6.0, r.center().y - 20.0), vec2(124.0, 40.0));
         if ui.is_rect_visible(r) {
             let p = ui.painter();
             gradient(p, r, 20.0, pal.plate);
             self.artwork(p, Rect::from_min_size(r.min + vec2(12.0, 8.0), vec2(43.0, 60.0)), 6.0, game);
-            let (x, right) = (r.left() + 72.0, slot(2.0).left() - 18.0);
+            // Étroit, « Mods » s'efface : il reste sur la fiche du jeu.
+            let (x, right) = (r.left() + 72.0, slot(if tight && !asking { 1.0 } else { 2.0 }).left() - 18.0);
             text(p, pos2(right, r.center().y), Align2::RIGHT_CENTER, &size(u.total()), 18.0, true, pal.text, 110.0);
             let width = right - 110.0 - x;
             text(p, pos2(x, r.top() + 10.0), Align2::LEFT_TOP, &game.title, 16.0, true, pal.text, width);
@@ -938,6 +950,7 @@ impl App {
             self.ux.ring(ui, r, 20.0);
         }
         if resp.clicked() {
+            self.opened_from = Some(id("fiche"));
             self.open_sheet(game);
         }
         if self.freeing.as_ref() == Some(&game.key) {
@@ -951,13 +964,24 @@ impl App {
                 self.free(game);
             }
         } else {
-            if !cfg!(target_os = "android") && self.cfg.engines.contains_key(game.engine.id) && self.ux.button(ui, slot(2.0), id("mods"), tr!("Mods"), Kind::Plain) {
+            if !tight && !cfg!(target_os = "android") && self.cfg.engines.contains_key(game.engine.id) && self.ux.button(ui, slot(2.0), id("mods"), tr!("Mods"), Kind::Plain) {
                 self.open_mods(game);
             }
             if u.freeable() > 0 && self.ux.button(ui, slot(1.0), id("libérer"), tr!("Libérer"), Kind::Plain) {
                 self.confirm = Some(game.key.clone());
             }
         }
+    }
+
+    fn engines_list(&mut self, ui: &mut Ui, at: &mut Rect) {
+        const STEP: f32 = 82.0;
+        let space = *at;
+        let row = |i: usize| Rect::from_min_size(space.min + vec2(0.0, i as f32 * STEP), vec2(space.width(), STEP - 10.0));
+        self.own_card(ui, row(0));
+        for (i, engine) in ENGINES.iter().enumerate() {
+            self.engine_row(ui, row(i + 1), engine);
+        }
+        at.min.y = space.top() + (ENGINES.len() + 1) as f32 * STEP;
     }
 
     /// Decompii lui-même, au-dessus de ses moteurs.
@@ -1007,7 +1031,9 @@ impl App {
         let update = self.update_of(engine).is_some();
         let id = |what: &str| Id::unique(("moteur", engine.id, what));
         let slot = |from_right: f32, width: f32| Rect::from_center_size(pos2(r.right() - 14.0 - from_right - width / 2.0, r.center().y), vec2(width, 42.0));
-        let (news, main) = (slot(0.0, 130.0), slot(142.0, 190.0));
+        // Étroit : la place va au texte, sans le lien vers les notes du moteur.
+        let tight = r.width() < 780.0;
+        let (news, main) = (slot(0.0, 130.0), if tight { slot(0.0, 170.0) } else { slot(142.0, 190.0) });
         let left = badge.right() + 18.0;
         let width = main.left() - left - 16.0;
 
@@ -1044,7 +1070,7 @@ impl App {
                 self.open_engine();
             }
         }
-        if self.ux.sign(ui, news, id("page"), &format!("{}  ·  {}", engine.console, tr!("Nouveautés")), tr!("Nouveautés"), Kind::Plain) {
+        if !tight && self.ux.sign(ui, news, id("page"), &format!("{}  ·  {}", engine.console, tr!("Nouveautés")), tr!("Nouveautés"), Kind::Plain) {
             self.ctx.open_url(OpenUrl::new_tab(format!("https://github.com/{}/releases", engine.repo)));
         }
     }
@@ -1390,14 +1416,16 @@ impl App {
         let was_inside = std::mem::replace(&mut self.in_drawers, focused.is_some());
         if let Some(i) = focused.filter(|&i| i != self.drawer && !ui.input(|inp| inp.pointer.is_moving() || inp.pointer.any_down())) {
             if was_inside && !self.hovered_drawer {
-                self.drawer = i;
+                self.enter_drawer(i);
             } else if !was_inside {
                 ui.memory_mut(|m| m.request_focus(id(self.drawer)));
             }
         }
         self.hovered_drawer = false;
         for (i, (icon, name, color)) in DRAWERS.into_iter().enumerate() {
-            let r = Rect::from_min_size(left.min + vec2(0.0, i as f32 * 62.0), vec2(left.width(), 54.0));
+            // Fenêtre basse : les rubriques se serrent.
+            let step = ((left.height() - 22.0) / DRAWERS.len() as f32).min(62.0);
+            let r = Rect::from_min_size(left.min + vec2(0.0, i as f32 * step), vec2(left.width(), step - step * 0.13));
             let resp = self.ux.hit(ui, r, id(i), t(name));
             self.hovered_drawer |= resp.hovered();
             let open = self.drawer == i;
@@ -1411,7 +1439,7 @@ impl App {
                 self.ux.ring(ui, r, 18.0);
             }
             if resp.clicked() {
-                self.drawer = i;
+                self.enter_drawer(i);
             }
         }
         let version = text(ui.painter(), left.left_bottom() + vec2(12.0, 0.0), Align2::LEFT_BOTTOM, &format!("Decompii {}", updating::VERSION), 13.0, false, pal.muted, left.width() - 24.0);
@@ -1419,18 +1447,26 @@ impl App {
             self.poke();
         }
         let drawer = self.drawer;
+        let first = self.ux.first.take();
         scroll(ui, area.with_min_x(area.left() + drawers_width(area)), &format!("réglages {drawer}"), |ui, space| {
             text(ui.painter(), space.min + vec2(4.0, 0.0), Align2::LEFT_TOP, t(DRAWERS[drawer].1), 22.0, true, pal.text, space.width());
             let mut at = Rect::from_min_max(space.min + vec2(0.0, 44.0), space.max);
             match drawer {
                 0 => self.look_settings(ui, &mut at),
                 1 => self.games_settings(ui, &mut at),
-                2 => self.saves_settings(ui, &mut at),
-                3 => self.online_settings(ui, &mut at),
+                ENGINES_DRAWER => self.engines_list(ui, &mut at),
+                STORAGE_DRAWER => self.storage(ui, &mut at),
+                4 => self.saves_settings(ui, &mut at),
+                5 => self.online_settings(ui, &mut at),
                 _ => self.system_settings(ui, &mut at),
             }
             ui.allocate_space(vec2(1.0, at.top() - space.top() + 16.0));
         });
+        // Droite entre dans la page ; egui, lui, irait au plus proche, parfois dans la barre du bas.
+        let inside = std::mem::replace(&mut self.ux.first, first);
+        if focused.is_some() && ui.input(|i| i.key_pressed(Key::ArrowRight)) {
+            self.ux.refocus = inside.or(focused.map(id));
+        }
     }
 
     /// Une ligne de réglage, en haut de `at`, qui descend d'autant ; `room` : la place gardée à droite.

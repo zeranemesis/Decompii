@@ -177,7 +177,6 @@ Mods
 Gramola
 Música
 Almacenamiento
-Motores y actualizaciones
 Ajustes
 Carpeta de tus juegos
 Tu imagen de fondo
@@ -859,3 +858,8 @@ unos {0} min
 Copia un juego en una de tus carpetas: aparece solo en unos segundos, con su música
 Una compilación en curso aparece abajo a la derecha en todas las pantallas, con el tiempo restante
 Nintendo 64: el cartucho sale de su caja y entra en la consola; muchos más juegos tienen su imagen
+Menú inferior más ligero: Motores y Almacenamiento están ahora en Ajustes
+Motor por actualizar: su icono muestra el logo de la consola y una flecha; los mensajes de arriba son más pequeños, de dos en dos
+Corregido: Decompii se cerraba en una ventana pequeña durante una compilación
+Corregido: la visita de Deco se sigue hasta el final con Intro o A
+Corregido: un disco de GameCube dañado ya no vacía toda la biblioteca

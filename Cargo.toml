@@ -1,6 +1,6 @@
 [package]
 name = "decompii"
-version = "0.6.1"
+version = "0.6.2"
 edition = "2024"
 license = "MIT"
 description = "Launcher des recompilations statiques ctrnative, dolnative, ultranative, segamark3native, mk-1601native et gb-recomp, avec mods GameBanana et amis pair-à-pair"

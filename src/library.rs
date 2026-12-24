@@ -380,19 +380,25 @@ pub struct GcBanner {
 type Disc = Box<dyn FnMut(u64, usize) -> Option<Vec<u8>>>;
 
 /// Un disque GameCube ouvert : image brute (`.iso`, `.gcm`), ou compressée (`.ciso`, `.gcz`, `.rvz` en zstd ou sans compression).
+/// Un bout de fichier ; la mémoire suit ce qui est vraiment lu, car un disque abîmé peut annoncer n'importe quelle taille.
+fn read_part(f: &mut File, at: u64, len: usize) -> Option<Vec<u8>> {
+    let mut out = vec![];
+    f.seek(SeekFrom::Start(at)).ok()?;
+    f.take(len as u64).read_to_end(&mut out).ok()?;
+    (out.len() == len).then_some(out)
+}
+
+/// Le plus grand bloc qu'un disque compressé puisse demander.
+const BLOCK: u64 = 1 << 27;
+
 fn open_disc(path: &Path) -> Option<Disc> {
     let mut f = File::open(path).ok()?;
     let magic: [u8; 4] = read_at(&mut f, 0)?;
-    let at = |f: &mut File, at: u64, len: usize| -> Option<Vec<u8>> {
-        let mut out = vec![0; len];
-        f.seek(SeekFrom::Start(at)).ok()?;
-        f.read_exact(&mut out).ok()?;
-        Some(out)
-    };
+    let at = read_part;
     match &magic {
         b"CISO" => {
             let head = at(&mut f, 0, 0x8000)?;
-            let block = le32(&head, 4).max(1);
+            let block = Some(le32(&head, 4)).filter(|b| (1..=BLOCK).contains(b))?;
             // Les blocs présents sont rangés à la suite : le rang d'un bloc compte ceux d'avant.
             let mut rank = vec![None; 0x8000 - 8];
             let mut n = 0;
@@ -413,18 +419,18 @@ fn open_disc(path: &Path) -> Option<Disc> {
             let head = at(&mut f, 0, 32)?;
             let le64 = |b: &[u8], i: usize| u64::from_le_bytes(b[i..i + 8].try_into().unwrap());
             let (packed, block, count) = (le64(&head, 8), le32(&head, 24), le32(&head, 28) as usize);
-            if count > 1 << 24 || block == 0 {
+            if count > 1 << 24 || !(1..=BLOCK).contains(&block) {
                 return None;
             }
             let table = at(&mut f, 32, count * 8)?;
             let start = 32 + count as u64 * 12;
-            let pointer = move |k: usize| le64(&table, k * 8);
+            let pointer = move |k: usize| table.get(k * 8..k * 8 + 8).map(|b| le64(b, 0));
             Some(Box::new(move |pos, len| {
                 blocks(pos, len, block, &mut |k| {
                     let k = k as usize;
-                    let here = pointer(k);
+                    let here = pointer(k)?;
                     let off = here & !(1 << 63);
-                    let end = if k + 1 < count { pointer(k + 1) & !(1 << 63) } else { packed };
+                    let end = if k + 1 < count { pointer(k + 1)? & !(1 << 63) } else { packed };
                     let raw = at(&mut f, start + off, end.checked_sub(off)? as usize)?;
                     if here >> 63 == 1 {
                         return Some(raw);
@@ -465,16 +471,11 @@ fn zstd(data: &[u8]) -> Option<Vec<u8>> {
 fn rvz(mut f: File) -> Option<Disc> {
     let be32 = |b: &[u8], i: usize| u32::from_be_bytes(b[i..i + 4].try_into().unwrap()) as u64;
     let be64 = |b: &[u8], i: usize| u64::from_be_bytes(b[i..i + 8].try_into().unwrap());
-    let mut read = move |at: u64, len: usize| -> Option<Vec<u8>> {
-        let mut out = vec![0; len];
-        f.seek(SeekFrom::Start(at)).ok()?;
-        f.read_exact(&mut out).ok()?;
-        Some(out)
-    };
+    let mut read = move |at: u64, len: usize| read_part(&mut f, at, len);
     let h1 = read(0, 0x48)?;
     let h2 = read(0x48, (be32(&h1, 0xC) as usize).clamp(0xDC, 0x1000))?;
     let (kind, method, chunk) = (be32(&h2, 0), be32(&h2, 4), be32(&h2, 12));
-    if kind != 1 || !matches!(method, 0 | 5) || chunk == 0 {
+    if kind != 1 || !matches!(method, 0 | 5) || !(1..=BLOCK).contains(&chunk) {
         return None;
     }
     let unpack = move |data: Vec<u8>, compressed: bool| if compressed && method == 5 { zstd(&data) } else { Some(data) };
@@ -510,6 +511,9 @@ fn rvz(mut f: File) -> Option<Disc> {
             let len = (n & 0x7FFF_FFFF) as usize;
             if n >> 31 == 1 {
                 // shortcut: le remplissage devient des zéros ; il ne contient jamais de fichier du disque.
+                if (out.len() + len) as u64 > chunk {
+                    return None;
+                }
                 out.resize(out.len() + len, 0);
                 k += 68;
             } else {
@@ -970,7 +974,8 @@ fn walk(dir: &Path, depth: u8, out: &mut Vec<Game>) {
         if kind.is_dir() && depth > 0 {
             walk(&entry.path(), depth - 1, out);
         } else if kind.is_file() {
-            out.extend(identify(&entry.path()));
+            // Un fichier abîmé qui ferait échouer la lecture ne doit pas emporter toute la bibliothèque.
+            out.extend(std::panic::catch_unwind(|| identify(&entry.path())).ok().flatten());
         }
     }
 }
@@ -1057,6 +1062,34 @@ pub fn scan(dirs: &[PathBuf]) -> Vec<Game> {
 
 #[cfg(test)]
 mod tests {
+    /// Des disques abîmés, aux tailles absurdes : illisibles, mais jamais un arrêt.
+    #[test]
+    fn broken_discs_are_only_unreadable() {
+        let path = std::env::temp_dir().join(format!("decompii-abime-{}.bin", std::process::id()));
+        let mut luck = 7u32;
+        let mut draw = || {
+            luck ^= luck << 13;
+            luck ^= luck >> 17;
+            luck ^= luck << 5;
+            luck
+        };
+        for magic in [&b"CISO"[..], &[1, 0xC0, 0x0B, 0xB1], b"RVZ\x01", b"GALE"] {
+            for round in 0..150 {
+                let mut disc: Vec<u8> = (0..0x9000).map(|_| if draw() % 4 == 0 { draw() as u8 } else { 0 }).collect();
+                disc[..4].copy_from_slice(magic);
+                if round % 2 == 0 {
+                    disc[8..0x100].fill(0xFF); // des tailles énormes
+                    disc[24..32].copy_from_slice(&[0, 0, 0, 1, 4, 0, 0, 0]);
+                }
+                fs::write(&path, &disc).unwrap();
+                if let Some(mut read) = open_disc(&path) {
+                    let _ = (read(0, 0xD8), banner_gc(&mut *read));
+                }
+            }
+        }
+        fs::remove_file(path).unwrap();
+    }
+
     /// Les jeux sans jaquette d'une vraie collection : `DECOMPII_JEUX="dossier;dossier" cargo test --release without_a_box -- --ignored --nocapture`.
     #[test]
     #[ignore = "a besoin de vrais jeux"]

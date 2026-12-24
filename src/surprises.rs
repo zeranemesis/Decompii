@@ -182,7 +182,7 @@ impl App {
         let width = (screen.width() - 80.0).min(420.0);
         let size = paragraph(&p, pos2(0.0, screen.top() - 400.0), words, 20.0, true, Color32::TRANSPARENT, width - 44.0, 3).size();
         let wide = size.x + 44.0;
-        let left = (foot.x - wide / 2.0).clamp(screen.left() + 16.0, screen.right() - 16.0 - wide);
+        let left = (foot.x - wide / 2.0).min(screen.right() - 16.0 - wide).max(screen.left() + 16.0);
         let bubble = Rect::from_min_size(pos2(left, foot.y - s * 1.2 - size.y - 28.0), vec2(wide, size.y + 28.0));
         let tail = pos2(foot.x, bubble.bottom());
         p.add(Shape::convex_polygon(vec![tail + vec2(-13.0, -2.0), tail + vec2(0.0, 20.0), tail + vec2(13.0, -2.0)], pal.plate[0], Stroke::NONE));

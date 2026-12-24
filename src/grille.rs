@@ -241,7 +241,7 @@ impl App {
             && let Some(i) = self.grid_focus
         {
             let left = (i / rows) as f32 * step;
-            self.grid_goal = self.grid_goal.clamp(left + side - view.width(), left).clamp(0.0, most);
+            self.grid_goal = self.grid_goal.max(left + side - view.width()).min(left).clamp(0.0, most);
             self.grid_x = self.grid_goal;
         }
 
@@ -387,7 +387,7 @@ impl App {
         // La vue suit le curseur ; elle glisse jusqu'à sa place.
         if let Some((i, _)) = &focused {
             let left = (i / rows) as f32 * step;
-            self.grid_goal = self.grid_goal.clamp(left + side - view.width(), left);
+            self.grid_goal = self.grid_goal.max(left + side - view.width()).min(left);
         }
         self.grid_goal = self.grid_goal.clamp(0.0, most);
         let gap = self.grid_goal - self.grid_x;
@@ -648,6 +648,9 @@ impl App {
         let pal = self.ux.pal;
         let p = ui.painter().clone();
         let game = key.strip_prefix("jeu:").and_then(|k| games.iter().find(|g| g.key == k));
+        // Rien sous le curseur : le dernier jeu lancé, plutôt qu'un grand vide.
+        let last = || games.iter().filter_map(|g| Some((self.cfg.stats.get(&g.key)?.last, g))).max_by_key(|(at, _)| *at).map(|(_, g)| g);
+        let game = game.or_else(|| if cells.contains_key(key) { None } else { last().or(games.first()) });
         if let Some(g) = game {
             self.want_cover(g);
         }

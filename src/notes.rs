@@ -5,6 +5,16 @@ use eframe::egui::{Align2, Context, Id, OpenUrl, Rect, pos2, vec2};
 
 pub const NOTES: &[(&str, &[&str])] = &[
     (
+        "0.6.2",
+        &[
+            later!("Menu du bas allégé : Moteurs et Stockage sont maintenant dans Réglages"),
+            later!("Moteur à mettre à jour : sa tuile montre le logo de la console et une flèche ; les messages du haut sont plus petits, deux à la fois"),
+            later!("Corrigé : Decompii se fermait dans une petite fenêtre pendant une compilation"),
+            later!("Corrigé : la visite de Deco se suit jusqu'au bout avec Entrée ou A"),
+            later!("Corrigé : un disque GameCube abîmé ne vide plus toute la bibliothèque"),
+        ],
+    ),
+    (
         "0.6.1",
         &[
             later!("Mods pour la Nintendo 64, la Game Boy, la Master System et la Mega Drive : choisis-les sur GameBanana, active-les et joue, ta copie du jeu n'est jamais modifiée"),

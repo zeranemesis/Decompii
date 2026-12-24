@@ -110,7 +110,7 @@ impl App {
             self.artwork(painter, art, 6.0, game);
             x = art.right() + 10.0;
         }
-        let width = r.right() - 14.0 - x;
+        let width = (r.right() - 14.0 - x).max(1.0);
         let queue = if more > 0 && width > 150.0 { text(painter, pos2(x + width, r.top() + 17.0), Align2::RIGHT_CENTER, &format!("+{more}"), 12.0, true, pal.muted, 44.0).width() + 8.0 } else { 0.0 };
         text(painter, pos2(x, r.top() + 17.0), Align2::LEFT_CENTER, &game.title, 14.0, true, pal.text, width - queue);
         // Le temps restant d'abord : c'est ce qu'on vient lire. L'étape prend la place qui reste.

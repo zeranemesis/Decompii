@@ -469,7 +469,7 @@ pub fn popup(ctx: &Context, name: &str, size: Vec2, veil: u8, top: Option<Rect>,
 }
 
 pub fn paragraph(p: &Painter, pos: Pos2, s: &str, size: f32, bold: bool, color: Color32, width: f32, rows: usize) -> Rect {
-    let mut job = LayoutJob::simple(s.into(), font(size, bold), color, width);
+    let mut job = LayoutJob::simple(glued(s), font(size, bold), color, width);
     job.wrap.max_rows = rows;
     let galley = p.layout_job(job);
     if galley.elided {
@@ -478,6 +478,11 @@ pub fn paragraph(p: &Painter, pos: Pos2, s: &str, size: f32, bold: bool, color: 
     let rect = Rect::from_min_size(pos, galley.size());
     p.galley(pos, galley, color);
     rect
+}
+
+/// Le français met une espace avant « : » ou « ! » : insécable, le signe ne passe jamais seul à la ligne.
+fn glued(s: &str) -> String {
+    [':', ';', '!', '?', '»', '·'].iter().fold(s.replace("« ", "«\u{a0}"), |s, c| s.replace(&format!(" {c}"), &format!("\u{a0}{c}")))
 }
 
 /// Avec `DECOMPII_DEBORDS=<fichier>`, chaque texte coupé faute de place y est noté une fois (voir outils/captures.ps1).
@@ -605,6 +610,7 @@ pub enum Icon {
     Pad,
     Box,
     Disk,
+    Save,
     Banana,
     Note,
     Smile,
@@ -620,6 +626,12 @@ pub fn icon(p: &Painter, c: Pos2, s: f32, which: Icon, color: Color32) {
     let line = Stroke::new(s * 0.17, color);
     let rect = |x0, y0, x1, y1| Rect::from_min_max(at(x0, y0), at(x1, y1));
     match which {
+        Icon::Save => {
+            // Une disquette.
+            p.rect_stroke(rect(-0.85, -0.85, 0.85, 0.85), s * 0.2, line, StrokeKind::Middle);
+            p.rect_filled(rect(-0.4, -0.85, 0.4, -0.25), s * 0.05, color);
+            p.rect_stroke(rect(-0.5, 0.2, 0.5, 0.85), s * 0.05, line, StrokeKind::Middle);
+        }
         Icon::Home => {
             p.line(vec![at(-1.0, 0.0), at(0.0, -0.9), at(1.0, 0.0)], line);
             p.line(vec![at(-0.7, -0.1), at(-0.7, 0.85), at(0.7, 0.85), at(0.7, -0.1)], line);

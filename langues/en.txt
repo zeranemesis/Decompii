@@ -177,7 +177,6 @@ Mods
 Jukebox
 Music
 Storage
-Engines and updates
 Settings
 Your games folder
 Your background picture
@@ -859,3 +858,8 @@ about {0} min
 Copy a game into one of your folders: it shows up by itself within seconds, with its music
 A running compilation is shown at the bottom right of every screen, with the time left
 Nintendo 64: the cartridge leaves its box and slots into the console; many more games have their picture
+Lighter bottom menu: Engines and Storage are now in Settings
+Engine to update: its tile shows the console's logo and an arrow; messages at the top are smaller, two at a time
+Fixed: Decompii closed in a small window during a compilation
+Fixed: Deco's tour can be followed to the end with Enter or A
+Fixed: a damaged GameCube disc no longer empties the whole library

@@ -101,8 +101,6 @@ enum Tab {
     Games,
     Mods,
     Music,
-    Storage,
-    Engines,
     Pass,
     Friends,
     Settings,
@@ -111,13 +109,11 @@ enum Tab {
 const BANANA: Color32 = Color32::from_rgb(250, 210, 66);
 
 /// Onglet, icône, nom, et nom court écrit sous l'icône.
-const TABS: [(Tab, Icon, &str, &str, Color32); 9] = [
+const TABS: [(Tab, Icon, &str, &str, Color32); 7] = [
     (Tab::Home, Icon::Home, later!("Accueil"), later!("Accueil"), IRIS),
     (Tab::Games, Icon::Pad, later!("Mes jeux"), later!("Jeux"), Color32::from_rgb(92, 178, 236)),
     (Tab::Mods, Icon::Banana, later!("Mods GameBanana"), later!("Mods"), BANANA),
     (Tab::Music, Icon::Note, later!("Juke-box"), later!("Musique"), Color32::from_rgb(214, 128, 232)),
-    (Tab::Storage, Icon::Disk, later!("Stockage"), later!("Stockage"), ui::GREEN),
-    (Tab::Engines, Icon::Box, later!("Moteurs et mises à jour"), later!("Moteurs"), ui::AMBER),
     (Tab::Pass, Icon::Star, later!("Pass de combat"), later!("Pass"), Color32::from_rgb(168, 214, 92)),
     (Tab::Friends, Icon::Smile, later!("Amis"), later!("Amis"), TEAL),
     (Tab::Settings, Icon::Sliders, later!("Réglages"), later!("Réglages"), CORAL),
@@ -385,6 +381,7 @@ struct App {
     styling: bool,
     /// La rubrique ouverte dans Réglages (voir `screens::DRAWERS`).
     drawer: usize,
+    measured: Option<Instant>,
     /// À l'image d'avant, le curseur était dans leur colonne ; la souris était sur l'une d'elles.
     in_drawers: bool,
     hovered_drawer: bool,
@@ -576,6 +573,7 @@ impl App {
             backdrop: None,
             styling: false,
             drawer: 0,
+            measured: None,
             in_drawers: false,
             hovered_drawer: false,
             home_editing: None,
@@ -1500,7 +1498,7 @@ impl App {
                     self.releases.insert(id, Some(result));
                     let engine = ENGINES.iter().find(|e| e.id == id);
                     if let Some(rel) = engine.and_then(|e| self.update_of(e)).filter(|rel| !self.cfg.auto_update && before.as_ref() != Some(&rel.tag)) {
-                        self.toast(tr!("Mise à jour disponible : {0} {1}", id, rel.tag));
+                        self.toast(tr!("Mise à jour disponible : {0} {1}", engine.map_or(id, |e| e.console), rel.tag));
                     }
                 }
                 Event::Trophies { linking, asked, found } => self.got_trophies(linking, asked, found),
@@ -1642,14 +1640,11 @@ impl App {
         if tab != Tab::Games {
             self.search.clear();
         }
-        if tab == Tab::Storage {
-            self.measure();
+        if tab == Tab::Settings {
+            self.enter_drawer(self.drawer);
         }
         if tab == Tab::Music {
             self.find_music();
-        }
-        if tab == Tab::Engines {
-            ENGINES.iter().for_each(|e| self.want_release(e));
         }
         // Le jeu dont la bannière est restée en haut retrouve le curseur.
         self.ux.refocus = self.star_tile().filter(|_| self.dual && tab == Tab::Games);
@@ -1666,6 +1661,27 @@ impl App {
         self.ux.last = None;
         // Sans focus, le premier élément du nouvel écran le reçoit.
         self.ctx.memory_mut(|m| m.focused().map(|id| m.surrender_focus(id)));
+    }
+
+    /// Les Réglages, ouverts à cette rubrique ; `on` : où poser le curseur.
+    pub fn open_drawer(&mut self, drawer: usize, on: Option<Id>) {
+        self.drawer = drawer;
+        self.switch(Tab::Settings);
+        self.ux.refocus = on.or(self.ux.refocus);
+    }
+
+    /// Une rubrique des Réglages s'ouvre : ce qu'elle montre est relu.
+    fn enter_drawer(&mut self, drawer: usize) {
+        self.drawer = drawer;
+        match drawer {
+            screens::ENGINES_DRAWER => ENGINES.iter().for_each(|e| self.want_release(e)),
+            // Passer dessus avec les flèches ne remesure pas tous les disques à chaque fois.
+            screens::STORAGE_DRAWER if self.measured.is_none_or(|at| at.elapsed() > Duration::from_secs(30)) => {
+                self.measured = Some(Instant::now());
+                self.measure();
+            }
+            _ => {}
+        }
     }
 
     #[cfg(not(windows))]
@@ -1706,7 +1722,7 @@ impl App {
             if self.tab == Tab::Games {
                 self.open_sheet(&page.game);
             } else {
-                self.ux.refocus = Some(Id::unique(("jeu", &page.game.key)));
+                self.ux.refocus = Some(if self.tab == Tab::Settings { Id::unique(("place", "mods", &page.game.key)) } else { Id::unique(("jeu", &page.game.key)) });
             }
         } else if self.close_home_edit() || self.close_folder() || self.close_quick() || std::mem::take(&mut self.pad.testing) || self.close_album() || self.close_chat() || self.close_profile() || self.close_style() || self.close_places() || self.close_news() || self.close_notes() {
         } else if self.tab == Tab::Games && !self.search.is_empty() {
@@ -2220,11 +2236,16 @@ impl App {
         }
         // Fenêtre presque carrée : il n'y a pas la place de tout écrire à côté de la barre.
         let room = screen.right() - bar.right() - 50.0;
-        let busy = self.work_card(ui, Rect::from_min_max(pos2(bar.right() + 26.0, screen.bottom() - 96.0), pos2(screen.right() - 16.0, screen.bottom() - 30.0)));
+        let mut place = Rect::from_min_max(pos2(bar.right() + 26.0, screen.bottom() - 96.0), pos2(screen.right() - 16.0, screen.bottom() - 30.0));
+        if place.width() < 150.0 {
+            // Pas la place à côté de la barre : au-dessus d'elle.
+            place = Rect::from_min_size(pos2(screen.right() - 256.0, bar.top() - 78.0), vec2(240.0, 66.0));
+        }
+        let busy = self.work_card(ui, place) && place.left() > bar.right();
         let hints: Vec<String> = hints.iter().map(|(k, v)| format!("{k}  {v}")).collect();
         let lines = if room < 200.0 { hints[..2].to_vec() } else { vec![hints[..if room < 280.0 { 2 } else { 3 }].join("      ")] };
         // Sous la carte de compilation, il reste une ligne.
-        for (line, y) in lines.iter().rev().zip([0.0, 22.0]).take(if busy { 1 } else { 2 }) {
+        for (line, y) in lines.iter().rev().zip([0.0, 22.0]).take(if room < 90.0 { 0 } else if busy { 1 } else { 2 }) {
             ui::text(ui.painter(), pos2(screen.right() - 24.0, screen.bottom() - if busy { 15.0 } else { 40.0 } - y), Align2::RIGHT_CENTER, line, if busy { 12.0 } else { 14.0 }, true, pal.text, room);
         }
         if let Some(r) = self.running.as_ref().filter(|r| r.progress.playing) {
@@ -2353,8 +2374,16 @@ impl App {
             let oldest = self.toasts.iter().position(|n| !busy(n)).unwrap_or(0);
             self.toasts.remove(oldest);
         }
+        // Deux annonces sans réponse à la fois, les plus récentes : au-delà, elles cacheraient l'écran. Les autres attendent leur tour.
+        let mut plain = self.toasts.iter().filter(|n| n.from.is_none()).count();
         // Le temps ne court que pour un message affiché, et laisse celui de lire les longs.
         self.toasts.retain_mut(|n| {
+            if n.from.is_none() {
+                plain -= 1;
+                if plain >= 2 {
+                    return true;
+                }
+            }
             let base = if n.from.is_some() { 15 } else { 6 };
             let busy = busy(n);
             n.at.get_or_insert_with(Instant::now).elapsed() < Duration::from_secs(base + n.text.chars().count() as u64 / 20) || busy
@@ -2365,18 +2394,26 @@ impl App {
         let ctx = self.ctx.clone();
         let toasts = std::mem::take(&mut self.toasts);
         let friends = if toasts.iter().any(|n| n.from.is_some()) { self.social.friends() } else { vec![] };
-        let mut top = screen.top() + if self.dual { 62.0 } else { 76.0 };
+        // Sur le titre du haut, qui ne dit rien d'urgent, plutôt que sur l'écran lui-même.
+        let mut top = screen.top() + if self.dual { 62.0 } else { 18.0 };
+        let mut plain = 0;
         for (i, Notice { text, at, from }) in toasts.iter().rev().enumerate() {
+            plain += usize::from(from.is_none());
+            if from.is_none() && plain > 2 {
+                continue;
+            }
             // Peinte dans la couche de ses boutons, sinon elle les couvrirait.
             let place = from.map_or(Id::unique("messages"), |(id, _)| Id::unique(("annonce", &id)));
             let p = egui::Painter::new(ctx.clone(), egui::LayerId::new(egui::Order::Tooltip, place), screen);
             // La place du visage.
             let inset = if from.is_some() { 82.0 } else { 38.0 };
-            let wide = 598.0 - inset - if from.is_some_and(|(_, why)| why == friends::Why::Trophy) { 60.0 } else { 0.0 };
+            let wide = (screen.width() - 40.0).min(620.0) - 22.0 - inset - if from.is_some_and(|(_, why)| why == friends::Why::Trophy) { 60.0 } else { 0.0 };
             let enter = (at.map_or(0.0, |at| at.elapsed().as_secs_f32()) * 6.0).min(1.0);
-            let lines = p.layout(text.clone(), egui::FontId::new(14.0, FontFamily::Name("bold".into())), Color32::WHITE, wide).size().y.min(76.0);
+            let said = p.layout(text.clone(), egui::FontId::new(14.0, FontFamily::Name("bold".into())), Color32::WHITE, wide).size();
+            let lines = said.y.min(76.0);
             let room = if from.is_some() { 48.0 } else { 0.0 };
-            let pill = Rect::from_min_size(pos2(screen.center().x - 310.0, top - (1.0 - enter) * 24.0), vec2(620.0, lines + 22.0 + room));
+            let across = if from.is_some() { (screen.width() - 40.0).min(620.0) } else { said.x + inset + 24.0 };
+            let pill = Rect::from_min_size(pos2(screen.center().x - across / 2.0, top - (1.0 - enter) * 24.0), vec2(across, lines + 22.0 + room));
             top += pill.height() + 8.0;
             self.ux.shadow(&p, pill, 20.0, 10);
             ui::gradient(&p, pill, 20.0, self.ux.pal.plate);

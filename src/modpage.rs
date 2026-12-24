@@ -41,7 +41,7 @@ impl App {
     }
 
     pub fn open_mods(&mut self, game: &Game) {
-        if !matches!(self.tab, Tab::Storage | Tab::Mods) {
+        if !matches!(self.tab, Tab::Settings | Tab::Mods) {
             self.switch(Tab::Games);
         }
         self.confirm = None;
@@ -152,7 +152,7 @@ impl App {
             return self.mod_page(ui, area, m, busy.as_deref());
         }
         let back = match self.tab {
-            Tab::Storage => tr!("Retour au stockage"),
+            Tab::Settings => tr!("Retour au stockage"),
             Tab::Mods => tr!("Retour à mes jeux"),
             _ => tr!("Retour au jeu"),
         };

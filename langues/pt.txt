@@ -177,7 +177,6 @@ Mods
 Jukebox
 Música
 Armazenamento
-Motores e atualizações
 Configurações
 Pasta dos seus jogos
 Sua imagem de fundo
@@ -859,3 +858,8 @@ cerca de {0} min
 Copia um jogo para uma das tuas pastas: aparece sozinho em poucos segundos, com a sua música
 Uma compilação em curso aparece em baixo à direita em todos os ecrãs, com o tempo restante
 Nintendo 64: o cartucho sai da caixa e entra na consola; muitos mais jogos têm a sua imagem
+Menu de baixo mais leve: Motores e Armazenamento estão agora nas Configurações
+Motor por atualizar: o mosaico mostra o logótipo da consola e uma seta; as mensagens de cima são mais pequenas, duas de cada vez
+Corrigido: o Decompii fechava-se numa janela pequena durante uma compilação
+Corrigido: a visita do Deco segue-se até ao fim com Enter ou A
+Corrigido: um disco GameCube danificado já não esvazia toda a biblioteca

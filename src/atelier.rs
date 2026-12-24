@@ -385,7 +385,11 @@ impl App {
         let label = if engines { tr!("Installer les moteurs") } else { tr!("Entrer dans Decompii") };
         if self.ux.button(ui, Rect::from_min_size(pos2(x, at + 10.0), vec2(width, 52.0)), Id::unique("entrer"), label, Kind::Primary) {
             stay = false;
-            self.switch(if engines { Tab::Engines } else { Tab::Home });
+            if engines {
+                self.open_drawer(crate::screens::ENGINES_DRAWER, None);
+            } else {
+                self.switch(Tab::Home);
+            }
         }
         if engines && self.ux.button(ui, Rect::from_min_size(pos2(x, at + 74.0), vec2(width, 44.0)), Id::unique("visiter"), tr!("Visiter d'abord"), Kind::Plain) {
             stay = false;

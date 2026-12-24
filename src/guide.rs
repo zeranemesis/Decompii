@@ -25,7 +25,7 @@ fn pages() -> Vec<(Option<Tab>, &'static str)> {
     vec![
         (None, tr!("Salut ! Moi, c'est Deco. Bienvenue dans Decompii ! Je te fais visiter ?")),
         (
-            Some(Tab::Engines),
+            Some(Tab::Settings),
             if cfg!(target_os = "android") {
                 tr!("Ici, tes jeux 3DS ne sont pas émulés : ils sont recompilés pour tourner directement sur cette console. Plus fluides, et plus économes en batterie !")
             } else {
@@ -319,8 +319,19 @@ impl App {
 
         // Le menu dont il parle s'ouvre derrière lui ; son icône du dock reste en lumière.
         let shown = tab.unwrap_or(Tab::Home);
-        if self.tab != shown && tour.since.is_some() {
-            self.switch(shown);
+        // Deco va deux fois dans les Réglages : d'abord pour les moteurs.
+        let drawer = if tour.page == 1 { crate::screens::ENGINES_DRAWER } else { 0 };
+        if tour.since.is_some() && (self.tab != shown || shown == Tab::Settings && self.drawer != drawer) {
+            if shown == Tab::Settings {
+                self.open_drawer(drawer, None);
+            } else {
+                self.switch(shown);
+            }
+        }
+        // Le curseur reste sur « Suivant » : ailleurs, il serait sur un bouton caché derrière le voile.
+        self.ux.first = Some(Id::unique("visite suivante"));
+        if ui.memory(|m| m.focused()).is_some_and(|f| ![Id::unique("visite suivante"), Id::unique("passer visite")].contains(&f)) {
+            self.ux.refocus = self.ux.first;
         }
         let spot = tab.and_then(|tab| self.dock_cell(screen, tab));
         let veil = Color32::from_black_alpha(130);
@@ -402,7 +413,7 @@ impl App {
             pose.squash = 1.0 - (1.0 - land) * 0.12;
             match (tour.page, tab) {
                 (0, _) => pose.arms = [down_l, -1.1 + (t * 9.0).sin() * 0.4],
-                (_, Some(Tab::Engines)) => {
+                (1, _) => {
                     pose.arms = [up_l + (t * 3.0).sin() * 0.15, up_r - (t * 3.0).sin() * 0.15];
                     for k in 0..6 {
                         let phase = (t * 0.6 + k as f32 / 6.0) % 1.0;
@@ -452,7 +463,7 @@ impl App {
 
         // Ses bulles, au-dessus de lui : la plus récente en bas, les autres remontent et pâlissent.
         let width = (screen.width() - 60.0).min(540.0);
-        let left = (foot.x - 70.0).clamp(screen.left() + 24.0, screen.right() - 24.0 - width);
+        let left = (foot.x - 70.0).min(screen.right() - 24.0 - width).max(screen.left() + 24.0);
         let floor = foot.y - s * 1.12;
         let mut bottom = floor;
         let mut newest = None;

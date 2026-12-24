@@ -18,17 +18,17 @@ Windows**, caché près de l'horloge ; elle se change ensuite dans **Réglages �
 continuer sans installer : `Decompii-windows-x64.zip` contient le même programme, à poser où tu veux.
 
 Ensuite il se met à jour tout seul : la nouvelle version, vérifiée par son empreinte, s'ouvre au démarrage suivant ou tout de
-suite avec **Moteurs → Redémarrer**, et ses nouveautés s'affichent une fois. Sans installation, garde-le dans un dossier à toi,
+suite avec le bouton en haut de l'écran, et ses nouveautés s'affichent une fois. Sans installation, garde-le dans un dossier à toi,
 pas dans `Program Files`, où il n'a pas le droit d'écrire.
 
 Ses moteurs aussi se mettent à jour seuls, jamais pendant une partie. **Réglages → Mises à jour automatiques** coupe tout :
-les nouvelles versions sont alors seulement annoncées, et s'installent depuis **Moteurs**.
+les nouvelles versions sont alors seulement annoncées, et s'installent depuis **Réglages → Moteurs**.
 
 Pour le compiler toi-même : `cargo run --release`.
 
 Au premier démarrage, Decompii te guide pour créer ton Mii, puis :
 
-1. Onglet **Moteurs** : installe ctrnative (3DS), dolnative (GameCube), ultranative (Nintendo 64), gb-recomp (Game Boy,
+1. **Réglages → Moteurs** : installe ctrnative (3DS), dolnative (GameCube), ultranative (Nintendo 64), gb-recomp (Game Boy,
    Color et Advance), segamark3native (Master System), mk-1601native (Mega Drive), ou tous.
 2. Choisis le dossier où sont déjà tes copies : Decompii le demande en installant un moteur (ensuite, **Choisir mon dossier** à l'accueil, ou **Réglages → Mes dossiers de jeux**) : rien
    n'est copié ni déplacé. Tu peux en ajouter plusieurs. Sinon, dépose-les dans le dossier de Decompii (**Réglages → Dossier
@@ -36,7 +36,7 @@ Au premier démarrage, Decompii te guide pour créer ton Mii, puis :
 3. Choisis un jeu, puis **Jouer**. Le premier lancement d'un jeu 3DS ou GameCube le traduit et le compile, ce qui prend
    plusieurs minutes ; une cartouche Nintendo 64 démarre en quelques secondes.
 
-Pour la 3DS, il faut Python 3 et LLVM (clang) ; l'onglet Moteurs dit ce qui manque. Les autres moteurs n'ont besoin de rien :
+Pour la 3DS, il faut Python 3 et LLVM (clang) ; la page Moteurs dit ce qui manque. Les autres moteurs n'ont besoin de rien :
 dolnative apporte ses outils. Les disques `.rvz` et `.wia` demandent Dolphin, pour son convertisseur.
 
 Sur PC, Decompii compile les jeux d'avance dès qu'il les trouve : un à la fois, en basse priorité, favoris et derniers joués
@@ -56,11 +56,9 @@ Un jeu copié dans un de tes dossiers, ou retiré, change la liste en quelques s
 | Mes jeux | Tuiles à la forme de la jaquette, tri et recherche |
 | Mods | Ceux de GameBanana pour tes jeux : images, description complète, taille avant de télécharger, installation, activation, suppression ; place prise et libre, nettoyage, autre disque |
 | Juke-box | Les musiques enregistrées dans tes jeux, à la suite ou au hasard, avec leur volume |
-| Stockage | Place restante, place prise par jeu, et libération de ce qui se refabrique |
-| Moteurs | Installation et mises à jour depuis GitHub |
 | Pass | Pass de combat gratuit : XP en jouant et avec les succès, défis du jour et de la semaine, 36 récompenses (couleurs, cadres, titres, fonds animés, chapeaux de Mii) sans date limite |
 | Amis | Ajout par code, messages et coucou, réponse depuis la notification, Mii sur la jaquette du jeu en cours ; profil de chacun : carte décorée avec le pass (cadre, titre, couleurs, fond animé), derniers jeux et derniers succès |
-| Réglages | En cinq rubriques : affichage et son, jeux et manette, sauvegardes, en ligne, système |
+| Réglages | En sept rubriques : affichage et son, jeux et manette, moteurs (installation et mises à jour depuis GitHub), stockage (place restante, place prise par jeu, libération de ce qui se refabrique), sauvegardes, en ligne, système |
 
 Au lancement, le boîtier du jeu s'ouvre et son disque d'origine descend dans la fente (une carte 3DS s'enclenche).
 Jaquettes et disques viennent de [GameTDB](https://www.gametdb.com), à partir du seul code du jeu, et les boîtes Nintendo 64,
