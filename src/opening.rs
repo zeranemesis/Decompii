@@ -14,8 +14,7 @@ use eframe::egui::{
 use std::{f32::consts::TAU, time::Instant};
 
 const END: f32 = 2.4;
-/// Sur Android, le jeu recouvre tout dès qu'il s'ouvre : il attend que la carte soit enclenchée.
-#[cfg(target_os = "android")]
+/// Un jeu qui s'ouvre aussitôt recouvrirait tout : il attend que la carte soit enclenchée.
 const GO: f32 = 2.05;
 
 /// Début et fin de chaque temps fort, en secondes. Les sons suivent les mêmes.
@@ -249,23 +248,38 @@ fn cartridge(p: &Painter, c: Pos2, r: f32, face: Option<(TextureId, Vec2)>, colo
 
 impl App {
     pub fn open_case(&mut self, game: &Game) {
+        self.boarding = None;
         self.opening = self.cfg.style.case.then(|| (game.clone(), Instant::now()));
         if self.cfg.style.case {
             self.cue = Some(Cue::Case { card: game.engine.id != "dolnative" });
         }
+        if self.cfg.style.boot && self.cfg.style.sounds {
+            let wait = if self.cfg.style.case { CLICK.1 } else { 0.0 };
+            let own = crate::sounds::own(&self.boot_sounds(), game.engine.short, wait);
+            self.sound(own.map_or(Cue::Console(game.engine.short, wait), |s| Cue::Tune(s.into())));
+        }
+    }
+
+    /// Là où le joueur pose ses propres sons d'allumage.
+    pub fn boot_sounds(&self) -> std::path::PathBuf {
+        self.dir.join("sons-consoles")
+    }
+
+    /// Un jeu prêt recouvrirait aussitôt son boîtier et le son de sa console ; les autres se préparent pendant ce temps.
+    pub fn waits(&self, game: &Game) -> bool {
+        self.opening.is_some() && (cfg!(target_os = "android") || game.engine.is_built(game))
     }
 
     pub fn draw_opening(&mut self, screen: Rect) {
         let Some((_, since)) = &self.opening else { return };
         let t = since.elapsed().as_secs_f32();
+        // Avant la fin : une image qui tarde ne doit pas faire oublier le jeu.
+        if t > GO && let Some(game) = self.boarding.take() {
+            self.start_game(&game);
+        }
         if t > END {
             self.opening = None;
             return;
-        }
-        #[cfg(target_os = "android")]
-        if t > GO && self.running.is_none() {
-            let game = self.opening.as_ref().map(|(game, _)| game.clone());
-            game.iter().for_each(|game| self.start_game(game));
         }
         let Some((game, _)) = &self.opening else { return };
         let mut p = Painter::new(self.ctx.clone(), LayerId::new(Order::Tooltip, Id::unique("boîtier")), screen);

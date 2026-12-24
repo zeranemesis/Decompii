@@ -61,6 +61,8 @@ pub struct Style {
     /// Le boîtier s'ouvre au lancement d'un jeu.
     pub case: bool,
     pub sounds: bool,
+    /// Le son d'allumage de la console au lancement d'un jeu.
+    pub boot: bool,
     /// Les musiques choisies tournent dans les menus.
     pub music: bool,
     /// Les widgets montrés sur l'accueil (voir `widgets::WIDGETS`) ; aucun tant que le joueur n'en choisit pas.
@@ -189,7 +191,7 @@ pub fn read_art(dest: &Path) -> Option<ColorImage> {
 
 impl Default for Style {
     fn default() -> Style {
-        Style { follow: false, colors: 0, back: Back::Cover, waves: true, effect: 0, covers: 6, consoles: true, big_picture: true, recent: true, favourites: true, order: vec![], case: true, sounds: true, music: true, widgets: vec![], sections: vec![], sizes: Default::default(), looks: Default::default(), hidden: vec![], classic: false, rail: false, big_grid: false, grid: vec![], rows: 3, grid_icons: true, grid_banner: true, grid_tiles: false, chime: 0, themes: vec![] }
+        Style { follow: false, colors: 0, back: Back::Cover, waves: true, effect: 0, covers: 6, consoles: true, big_picture: true, recent: true, favourites: true, order: vec![], case: true, sounds: true, boot: true, music: true, widgets: vec![], sections: vec![], sizes: Default::default(), looks: Default::default(), hidden: vec![], classic: false, rail: false, big_grid: false, grid: vec![], rows: 3, grid_icons: true, grid_banner: true, grid_tiles: false, chime: 0, themes: vec![] }
     }
 }
 
@@ -510,6 +512,17 @@ impl App {
         }
         if self.ux.button(ui, slot(at, 1), Id::unique("sons"), tr!("Sons"), kind(self.cfg.style.sounds)) {
             self.cfg.style.sounds ^= true;
+        }
+        if self.ux.button(ui, slot(at, 2), Id::unique("sons des consoles"), tr!("Sons des consoles"), kind(self.cfg.style.boot && self.cfg.style.sounds)) {
+            self.cfg.style.boot ^= true;
+        }
+        if cfg!(not(target_os = "android")) && self.ux.button(ui, slot(at, 3), Id::unique("mes sons"), tr!("Mes sons"), Kind::Plain) {
+            let dir = self.boot_sounds();
+            let help = tr!("Pose ici ton propre son de démarrage pour une console, en .wav ou .mp3 : 3ds, gc, n64, sms, md ou gb. Par exemple gc.wav pour la GameCube. Sans fichier, Decompii joue le sien.");
+            let done = std::fs::create_dir_all(&dir).and_then(|()| std::fs::write(dir.join("LISEZ-MOI.txt"), help)).and_then(|()| crate::sheet::open_folder(&dir));
+            if let Err(e) = done {
+                self.toast(e.to_string());
+            }
         }
         if self.ux.button(ui, slot(at, 4), Id::unique("style d'origine"), tr!("Tout remettre"), Kind::Plain) {
             (self.cfg.dark, self.cfg.style) = (true, Style::default());

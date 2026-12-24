@@ -690,7 +690,7 @@ I miei
 Luce
 Home in stile console: una griglia di icone che scorre di lato, da una a sei righe, con le vere icone dei giochi 3DS e un banner del gioco scelto
 Modalità modifica: prendi un'icona o trascinala dove vuoi, crea cartelle, scegli giochi, widget e scorciatoie
-Temi: cinque inclusi e i tuoi con la tua immagine e la tua musica, da rinominare o regalare a un amico online; quattro set di suoni per l'interfaccia
+Temi: cinque inclusi e i tuoi con la tua immagine e la tua musica, da rinominare o regalare a un amico online; quattro set di suoni per l'interfaccia e un suono di avvio per ogni console
 Aggiornamenti automatici per Decompii e i suoi motori, disattivabili nelle Impostazioni; adattatore GameCube e controller PlayStation e Switch letti direttamente nei menu
 Tema inviato a {0}
 {0} ti regala un tema
@@ -834,3 +834,6 @@ Prossimamente
 Indossato
 Sbloccato
 Traduce il codice 68000 del gioco in codice nativo quando si apre.
+Suoni console
+I miei suoni
+Metti qui il tuo suono di avvio per una console, in .wav o .mp3: 3ds, gc, n64, sms, md o gb. Per esempio gc.wav per il GameCube. Senza file, Decompii usa il suo.

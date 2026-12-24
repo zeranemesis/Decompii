@@ -690,7 +690,7 @@ Os meus
 Luz
 Início ao estilo de consola: uma grelha de ícones que desliza para o lado, de uma a seis filas, com os ícones reais dos jogos 3DS e uma faixa do jogo escolhido
 Modo de edição: pega num ícone ou arrasta-o para onde quiseres, cria pastas, escolhe os teus jogos, widgets e atalhos
-Temas: cinco incluídos e os teus com a tua imagem e as tuas músicas, para mudar o nome ou oferecer a um amigo online; quatro conjuntos de sons para a interface
+Temas: cinco incluídos e os teus com a tua imagem e as tuas músicas, para mudar o nome ou oferecer a um amigo online; quatro conjuntos de sons para a interface e um som de arranque por consola
 Atualizações automáticas do Decompii e dos seus motores, com opção nas Configurações; adaptador GameCube e controles PlayStation e Switch lidos diretamente nos menus
 Tema enviado a {0}
 {0} oferece-te um tema
@@ -834,3 +834,6 @@ Em breve
 Em uso
 Desbloqueado
 Traduz o código 68000 do jogo para código nativo ao abri-lo.
+Sons das consolas
+Os meus sons
+Põe aqui o teu próprio som de arranque para uma consola, em .wav ou .mp3: 3ds, gc, n64, sms, md ou gb. Por exemplo, gc.wav para a GameCube. Sem ficheiro, o Decompii toca o dele.

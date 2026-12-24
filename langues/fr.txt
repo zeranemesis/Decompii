@@ -690,7 +690,7 @@ Les miens
 Lumière
 Accueil façon console : une grille d'icônes qui défile de côté, de une à six rangées, avec les vraies icônes des jeux 3DS et le bandeau du jeu choisi
 Mode édition : prends une icône ou fais-la glisser où tu veux, crée des dossiers, choisis tes jeux, tes widgets et tes raccourcis
-Thèmes : cinq fournis, et les tiens avec ton image et tes musiques, à renommer ou à offrir à un ami en ligne ; quatre jeux de sons pour l'interface
+Thèmes : cinq fournis, et les tiens avec ton image et tes musiques, à renommer ou à offrir à un ami en ligne ; quatre jeux de sons pour l'interface et un son de démarrage par console
 Mises à jour automatiques pour Decompii et ses moteurs, à couper dans Réglages ; adaptateur GameCube et manettes PlayStation et Switch lus directement dans les menus
 Thème envoyé à {0}
 {0} t'offre un thème
@@ -834,3 +834,6 @@ Bientôt
 Porté
 Débloqué
 Traduit le code 68000 du jeu en code natif au moment où il s'ouvre.
+Sons des consoles
+Mes sons
+Pose ici ton propre son de démarrage pour une console, en .wav ou .mp3 : 3ds, gc, n64, sms, md ou gb. Par exemple gc.wav pour la GameCube. Sans fichier, Decompii joue le sien.

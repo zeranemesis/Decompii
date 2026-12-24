@@ -14,7 +14,7 @@ iroh = "1.7"
 iroh-mainline-address-lookup = "0.6.1"
 iroh-mdns-address-lookup = "0.6.1"
 reqwest = "0.13"
-rodio = { version = "0.23.0", default-features = false, features = ["playback", "symphonia-aac"] }
+rodio = { version = "0.23.0", default-features = false, features = ["playback", "symphonia-aac", "mp3", "wav"] }
 ruzstd = "0.9.1"
 serde = { version = "1.0.230", features = ["derive", "rc"] }
 serde_json = "1.0.157"

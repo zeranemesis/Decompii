@@ -690,7 +690,7 @@ Van mij
 Licht
 Startscherm als op een console: een pictogrammenraster dat zijwaarts schuift, één tot zes rijen, met de echte pictogrammen van 3DS-games en een banner van de gekozen game
 Bewerkmodus: pak een pictogram op of sleep het waar je wilt, maak mappen, kies je games, widgets en snelkoppelingen
-Thema's: vijf ingebouwd, en je eigen met je afbeelding en muziek, te hernoemen of aan een online vriend te geven; vier geluidssets voor de interface
+Thema's: vijf ingebouwd, en je eigen met je afbeelding en muziek, te hernoemen of aan een online vriend te geven; vier geluidssets voor de interface en een opstartgeluid per console
 Automatische updates voor Decompii en zijn engines, uit te zetten in Instellingen; GameCube-adapter en PlayStation- en Switch-controllers direct gelezen in de menu's
 Thema verstuurd naar {0}
 {0} geeft je een thema
@@ -834,3 +834,6 @@ Binnenkort
 Gedragen
 Ontgrendeld
 Vertaalt de 68000-code van het spel naar native code zodra het opent.
+Consolegeluiden
+Mijn geluiden
+Zet hier je eigen opstartgeluid voor een console, als .wav of .mp3: 3ds, gc, n64, sms, md of gb. Bijvoorbeeld gc.wav voor de GameCube. Zonder bestand speelt Decompii zijn eigen geluid.

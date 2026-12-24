@@ -124,7 +124,7 @@ impl App {
 
     /// À chaque image : arrête, ou passe au jeu suivant.
     pub fn keep_building(&mut self) {
-        let blocked = !self.cfg.prepare || self.running.is_some() || self.busy() || !self.installs.is_empty() || self.quit;
+        let blocked = !self.cfg.prepare || self.running.is_some() || self.boarding.is_some() || self.busy() || !self.installs.is_empty() || self.quit;
         if let Some(now) = &self.prep.now {
             if blocked && !now.awaited {
                 self.stop_building();

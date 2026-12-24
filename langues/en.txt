@@ -690,7 +690,7 @@ Mine
 Light
 Console-style home: an icon grid that scrolls sideways, one to six rows, with the 3DS games' real icons and a banner for the selected game
 Edit mode: pick up an icon or drag it anywhere, make folders, choose your games, widgets and shortcuts
-Themes: five built in, and your own with your picture and music, to rename or give to an online friend; four sound sets for the interface
+Themes: five built in, and your own with your picture and music, to rename or give to an online friend; four sound sets for the interface and a startup sound for each console
 Automatic updates for Decompii and its engines, with a switch in Settings; GameCube adapter and PlayStation and Switch controllers read directly in the menus
 Theme sent to {0}
 {0} gave you a theme
@@ -834,3 +834,6 @@ Coming soon
 Equipped
 Unlocked
 Translates the game's 68000 code into native code as it opens.
+Console sounds
+My sounds
+Put your own startup sound for a console here, as .wav or .mp3: 3ds, gc, n64, sms, md or gb. For example gc.wav for the GameCube. Without a file, Decompii plays its own.

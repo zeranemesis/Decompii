@@ -335,6 +335,8 @@ struct App {
     opened_from: Option<Id>,
     /// Le jeu dont le boîtier est en train de s'ouvrir.
     opening: Option<(Game, Instant)>,
+    /// Le même, tant qu'il attend la fin de l'animation pour s'ouvrir.
+    boarding: Option<Game>,
     speaker: Sender<sounds::Cue>,
     /// Le son que cette image réclame, et quand le dernier est parti.
     cue: Option<sounds::Cue>,
@@ -529,6 +531,7 @@ impl App {
             touched: None,
             opened_from: None,
             opening: None,
+            boarding: None,
             tour: None,
             #[cfg(windows)]
             setup: None,
@@ -1071,7 +1074,7 @@ impl App {
         if let Some(r) = &self.running {
             return self.toast(tr!("{0} est déjà en cours", r.title));
         }
-        if cfg!(target_os = "android") && self.opening.is_some() {
+        if self.boarding.is_some() {
             return; // il va s'ouvrir
         }
         if self.installs.contains_key(game.engine.id) {
@@ -1098,7 +1101,8 @@ impl App {
             return self.start_steam(game);
         }
         self.open_case(game);
-        if cfg!(target_os = "android") && self.opening.is_some() {
+        if self.waits(game) {
+            self.boarding = Some(game.clone());
             return; // voir draw_opening
         }
         let names = engines::names_of(&self.cfg, game, &self.dir).filter(|(_, dir)| !dir.is_dir() && !game.engine.is_built(game));

@@ -219,7 +219,7 @@ impl App {
             }
             return;
         }
-        if self.running.is_some() || self.games.is_empty() {
+        if self.running.is_some() || self.boarding.is_some() || self.games.is_empty() {
             return;
         }
         if !std::mem::replace(&mut self.jukebox.asked, true) {

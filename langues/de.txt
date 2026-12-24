@@ -690,7 +690,7 @@ Meine
 Licht
 Startbildschirm wie auf einer Konsole: ein seitlich scrollendes Symbolraster mit einer bis sechs Reihen, den echten Symbolen der 3DS-Spiele und einem Banner zum gewählten Spiel
 Bearbeitungsmodus: Symbole aufnehmen oder beliebig ziehen, Ordner anlegen, Spiele, Widgets und Verknüpfungen auswählen
-Designs: fünf mitgeliefert und eigene mit deinem Bild und deiner Musik, zum Umbenennen oder Verschenken an Freunde online; vier Klangsets für die Oberfläche
+Designs: fünf mitgeliefert und eigene mit deinem Bild und deiner Musik, zum Umbenennen oder Verschenken an Freunde online; vier Klangsets für die Oberfläche und ein Startton pro Konsole
 Automatische Updates für Decompii und seine Engines, abschaltbar in den Einstellungen; GameCube-Adapter, PlayStation- und Switch-Controller direkt in den Menüs gelesen
 Design an {0} gesendet
 {0} schenkt dir ein Design
@@ -834,3 +834,6 @@ Demnächst
 Angelegt
 Freigeschaltet
 Übersetzt den 68000-Code des Spiels beim Öffnen in nativen Code.
+Konsolentöne
+Meine Töne
+Lege hier deinen eigenen Startton für eine Konsole ab, als .wav oder .mp3: 3ds, gc, n64, sms, md oder gb. Zum Beispiel gc.wav für den GameCube. Ohne Datei spielt Decompii seinen eigenen.
