@@ -786,7 +786,7 @@ Game Boy, Color en Advance: vertaalt de gamecode bij het openen naar native code
 Beeld en geluid
 Games en controller
 Saves
-Mods zijn er voor Nintendo 3DS- en GameCube-games. Installeer hun engine en voeg dan je games toe.
+Installeer een engine en voeg je games toe: hun mods vind je dan hier.
 Nog geen muziek
 De muziek komt uit je Nintendo 3DS- en GameCube-games: voeg hun map toe.
 Profiel
@@ -842,3 +842,19 @@ Afspelen bij het opstarten van de console
 Decompii steunen
 Decompii is gratis en blijft dat. Een donatie ontgrendelt niets: het is gewoon een bedankje, op buymeacoffee.com.
 Trakteer op koffie
+vervangt texturen
+verandert de code van de game
+komt in de plaats van de game
+Deze patch is onleesbaar
+Dit bestand is geen Mega Drive-game
+Deze patch is voor een andere versie van de game
+GameBanana reageert niet
+GameBanana heeft geen pagina voor deze game
+Niets in deze mod past bij deze engine: geen patch, game of texturen
+Cartridgegames waarvan ik de muziek nog niet kan lezen: {0}
+Mods voor Nintendo 64, Game Boy, Master System en Mega Drive: kies ze op GameBanana, zet ze aan en speel; je kopie van de game wordt nooit gewijzigd
+Muziek uit een deel van de Nintendo 64-games in de jukebox, de menu's en bij het opstarten van de console
+Staat er een update klaar? Een knop boven aan elk scherm schakelt er meteen naar over
+Menu onderaan: de cursor blijft daar als je van pagina wisselt, en 'omlaag' brengt je er overal vandaan naartoe
+Dozen van Game Boy, Color, Advance en Nintendo 64 nagemaakt naar de echte: juiste dikte en een rug in de kleur van de game met het originele logo
+GameBanana heeft nog geen mods voor deze game

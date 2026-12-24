@@ -251,6 +251,15 @@ fn fold(text: &str) -> String {
 }
 
 impl Game {
+    /// Le nom court de sa console ; gb-recomp en sert trois.
+    pub fn short(&self) -> &'static str {
+        match self.key.split(':').next() {
+            Some("gbc") => "GBC",
+            Some("gba") => "GBA",
+            _ => self.engine.short,
+        }
+    }
+
     /// Chaque mot cherché se trouve dans le titre, français ou anglais.
     pub fn matches(&self, search: &str) -> bool {
         let names = fold(&format!("{} {}", self.title, self.english));
@@ -259,6 +268,9 @@ impl Game {
 
     /// Le dossier des mods de ce jeu, tel que son moteur le lit.
     pub fn mods_dir(&self) -> Option<PathBuf> {
+        if self.engine.is_program() {
+            return Some(crate::cartridge::dir(self));
+        }
         let root = var("CTRN_MODS_DIR").filter(|_| self.engine.id == "ctrnative");
         (!self.code.is_empty()).then(|| root.unwrap_or_else(|| self.engine.home().join("mods")).join(&self.code))
     }

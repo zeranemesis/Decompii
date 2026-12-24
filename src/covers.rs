@@ -15,6 +15,8 @@ pub struct Art {
     /// Version floutée, étirée en fond d'écran.
     pub blur: ColorImage,
     pub accent: Color32,
+    /// La couleur la plus franche du visuel : celle des côtés d'une boîte en carton.
+    pub frank: Color32,
 }
 
 /// GameTDB range les jaquettes par langue ; la lettre de région du code dit lesquelles essayer.
@@ -22,11 +24,8 @@ pub fn urls(game: &Game) -> Vec<String> {
     if game.engine.is_steam() {
         return vec![game.cover.clone()];
     }
-    if game.engine.is_n64() {
-        return libretro(&format!("Nintendo_-_Nintendo_64/{}", game.cover)).into_iter().collect();
-    }
-    if game.engine.by_name() {
-        return libretro(&game.cover).into_iter().collect();
+    if game.engine.is_program() {
+        return libretro(game, "Boxarts", &game.cover).into_iter().collect();
     }
     if game.engine.id != "ctrnative" {
         return addresses(game, "wii/coverfullHQ", "png");
@@ -40,10 +39,22 @@ pub fn urls(game: &Game) -> Vec<String> {
     all
 }
 
+/// Le logo du jeu, tel qu'il est imprimé sur les côtés de sa boîte en carton. Le même dans presque tous les pays.
+pub fn logo_urls(game: &Game) -> Vec<String> {
+    let title = game.cover.split(" (").next().unwrap_or_default();
+    if title.is_empty() {
+        return vec![];
+    }
+    let others = ["USA, Europe", "USA", "Europe"].map(|land| format!("{title} ({land})"));
+    let mut all: Vec<String> = std::iter::once(&game.cover).chain(&others).filter_map(|cover| libretro(game, "Logos", cover)).collect();
+    all.dedup();
+    all
+}
+
 /// « Console/Nom de la boîte », chez libretro ; GameTDB n'a pas ces consoles.
-fn libretro(cover: &str) -> Option<String> {
-    let (console, name) = cover.split_once('/')?;
-    let mut url = reqwest::Url::parse(&format!("https://raw.githubusercontent.com/libretro-thumbnails/{console}/master/Named_Boxarts/")).ok()?;
+fn libretro(game: &Game, kind: &str, cover: &str) -> Option<String> {
+    let (console, name) = if game.engine.is_n64() { ("Nintendo_-_Nintendo_64", cover) } else { cover.split_once('/')? };
+    let mut url = reqwest::Url::parse(&format!("https://raw.githubusercontent.com/libretro-thumbnails/{console}/master/Named_{kind}/")).ok()?;
     url.path_segments_mut().ok()?.pop_if_empty().push(&format!("{name}.png"));
     (!name.is_empty()).then(|| url.into())
 }
@@ -64,6 +75,14 @@ fn addresses(game: &Game, kind: &str, ext: &str) -> Vec<String> {
     langs.iter().map(|l| format!("https://art.gametdb.com/{kind}/{l}/{}.{ext}", game.cover)).collect()
 }
 
+/// Chez libretro, une image commune à plusieurs pays n'y est qu'une fois : ailleurs, un fichier ne contient que son nom.
+fn elsewhere(url: &str, bytes: &[u8]) -> Option<String> {
+    let name = std::str::from_utf8(bytes).ok().filter(|n| n.len() < 300 && n.ends_with(".png") && !n.contains('/'))?;
+    let mut url = reqwest::Url::parse(url).ok()?;
+    url.path_segments_mut().ok()?.pop().push(name);
+    Some(url.into())
+}
+
 /// Le réseau n'a pas répondu : à redemander plus tard.
 pub struct Offline;
 
@@ -76,16 +95,15 @@ pub fn kept(cache: &Path, url: &str) -> PathBuf {
 /// `queue` : la file des téléchargements ; seul le réseau l'attend, une image déjà sur le disque arrive tout de suite.
 /// Sans file, la demande passe devant (l'aperçu du Mii qu'on est en train de retoucher).
 pub async fn load(http: reqwest::Client, urls: Vec<String>, cache: PathBuf, online: bool, queue: Option<std::sync::Arc<tokio::sync::Semaphore>>) -> Result<Option<Art>, Offline> {
-    let Some(first) = urls.first() else { return Ok(None) };
+    let Some(first) = &urls.first().cloned() else { return Ok(None) };
     // Steam garde ses jaquettes sur le disque.
     if !first.starts_with("https://") {
-        return Ok(decode(fs::read(first).unwrap_or_default(), false).await);
+        return Ok(decode(fs::read(first).unwrap_or_default(), "").await);
     }
     let file = kept(&cache, first);
-    // Scan du boîtier déplié, net : dos, tranche et face. On n'en montre que la face.
-    let unfolded = first.contains("/coverfullHQ/");
-    if let Some(bytes) = fs::read(&file).ok().filter(|b| !b.is_empty()) {
-        return Ok(decode(bytes, unfolded).await);
+    // Un renvoi gardé par une version qui ne savait pas le suivre ne compte pas.
+    if let Some(bytes) = fs::read(&file).ok().filter(|b| !b.is_empty() && elsewhere(first, b).is_none()) {
+        return Ok(decode(bytes, first).await);
     }
     // Absente de toutes ces adresses-là : une liste plus longue sera essayée.
     let absent = kept(&cache, &urls.join(" "));
@@ -96,8 +114,10 @@ pub async fn load(http: reqwest::Client, urls: Vec<String>, cache: PathBuf, onli
         Some(q) => Some(q.acquire_owned().await.map_err(|_| Offline)?),
         None => None,
     };
-    for url in urls {
-        let mut resp = http.get(url).send().await.map_err(|_| Offline)?;
+    let mut urls: std::collections::VecDeque<String> = urls.into();
+    let mut hops = 0;
+    while let Some(url) = urls.pop_front() {
+        let mut resp = http.get(&url).send().await.map_err(|_| Offline)?;
         match resp.status().as_u16() {
             200 => {
                 let mut bytes = vec![];
@@ -107,8 +127,13 @@ pub async fn load(http: reqwest::Client, urls: Vec<String>, cache: PathBuf, onli
                         return Ok(None);
                     }
                 }
+                if hops < 4 && let Some(other) = elsewhere(&url, &bytes) {
+                    hops += 1;
+                    urls.push_front(other);
+                    continue;
+                }
                 save(&cache, &file, &bytes);
-                return Ok(decode(bytes, unfolded).await);
+                return Ok(decode(bytes, first).await);
             }
             404 => {}
             _ => return Err(Offline), // une panne ne marque rien
@@ -124,9 +149,14 @@ fn save(cache: &Path, file: &Path, bytes: &[u8]) {
     let _ = fs::create_dir_all(cache).and_then(|()| write_atomic(file, bytes));
 }
 
-async fn decode(bytes: Vec<u8>, unfolded: bool) -> Option<Art> {
+async fn decode(bytes: Vec<u8>, url: &str) -> Option<Art> {
+    // Scan du boîtier déplié, net : dos, tranche et face. On n'en montre que la face.
+    let (unfolded, logo) = (url.contains("/coverfullHQ/"), url.contains("/Named_Logos/"));
     let work = move || {
         let img = image::load_from_memory(&bytes).ok()?;
+        if logo {
+            return prepare(&trim(&img)?);
+        }
         let face = (img.height() as f32 * 0.712) as u32;
         let img = if unfolded && face < img.width() { img.crop_imm(img.width() - face, 0, face, img.height()) } else { img };
         prepare(&if generic(&img) { from_eshop(&img) } else { img })
@@ -134,12 +164,22 @@ async fn decode(bytes: Vec<u8>, unfolded: bool) -> Option<Art> {
     tokio::task::spawn_blocking(work).await.ok()?
 }
 
+/// Un logo sans le vide qui l'entoure ; `None` : rien n'y est dessiné.
+fn trim(img: &DynamicImage) -> Option<DynamicImage> {
+    let seen = img.to_rgba8();
+    let (mut x0, mut y0, mut x1, mut y1) = (u32::MAX, u32::MAX, 0, 0);
+    for (x, y, _) in seen.enumerate_pixels().filter(|(_, _, p)| p[3] > 24) {
+        (x0, y0, x1, y1) = (x0.min(x), y0.min(y), x1.max(x + 1), y1.max(y + 1));
+    }
+    (x1 > x0).then(|| img.crop_imm(x0, y0, x1 - x0, y1 - y0))
+}
+
 pub fn prepare(img: &DynamicImage) -> Option<Art> {
     let pixels = |i: &DynamicImage| ColorImage::from_rgba_unmultiplied([i.width() as usize, i.height() as usize], &i.to_rgba8());
     let wide = img.resize_to_fill(96, 54, FilterType::Triangle).blur(5.0);
     // Les jaquettes font 680 points de haut : gardées entières pour un écran 4K. Jamais agrandie : des centaines de vignettes de Mii rempliraient la mémoire.
     let small = (img.width().max(img.height()) > 700).then(|| img.resize(700, 700, FilterType::Triangle));
-    Some(Art { cover: pixels(small.as_ref().unwrap_or(img)), accent: accent(&wide), blur: pixels(&wide) })
+    Some(Art { cover: pixels(small.as_ref().unwrap_or(img)), accent: accent(&wide), frank: frank(img), blur: pixels(&wide) })
 }
 
 /// La boîte que GameTDB donne aux jeux de l'eShop sans vraie jaquette : fond crème, grand sac orange, et la bannière
@@ -348,6 +388,25 @@ fn accent(img: &DynamicImage) -> Color32 {
     Color32::from_rgb((sum[0] / total) as u8, (sum[1] / total) as u8, (sum[2] / total) as u8)
 }
 
+/// Prise dans le décor, près du bord droit et sous le logo, qui a ses propres couleurs ; jamais une moyenne de deux teintes.
+fn frank(img: &DynamicImage) -> Color32 {
+    let small = img.thumbnail_exact(50, 50).to_rgb8();
+    let mut hues = [([0f32; 3], 0.0f32); 12];
+    for (_, _, p) in small.enumerate_pixels().filter(|(x, y, _)| *x >= 36 && (12..42).contains(y)) {
+        let [r, g, b] = p.0.map(f32::from);
+        let (hi, lo) = (r.max(g).max(b), r.min(g).min(b));
+        let span = (hi - lo).max(1.0);
+        let turn = if hi == r { (g - b) / span + 6.0 } else if hi == g { (b - r) / span + 2.0 } else { (r - g) / span + 4.0 };
+        let weight = (hi - lo) / 255.0 + 0.0001;
+        let (sum, total) = &mut hues[(turn * 2.0) as usize % 12];
+        [r, g, b].iter().zip(sum).for_each(|(c, s)| *s += c * weight);
+        *total += weight;
+    }
+    let (sum, total) = hues.into_iter().max_by(|a, b| a.1.total_cmp(&b.1)).unwrap_or_default();
+    let [r, g, b] = sum.map(|s| (s / total.max(0.0001)) as u8);
+    Color32::from_rgb(r, g, b)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -372,6 +431,32 @@ mod tests {
         assert_eq!(disc_urls(&game(1, "GM4P01"))[1], "https://art.gametdb.com/wii/disc/EN/GM4P01.png");
         assert!(disc_urls(&game(0, "AREP")).is_empty());
         assert!(urls(&game(1, "")).is_empty() && urls(&game(1, "../../x")).is_empty());
+        #[cfg(windows)]
+        {
+            let n64 = crate::engines::ENGINES.iter().position(|e| e.is_n64()).unwrap();
+            let logos = logo_urls(&game(n64, "Super Mario 64 (USA)"));
+            assert_eq!(logos[0], "https://raw.githubusercontent.com/libretro-thumbnails/Nintendo_-_Nintendo_64/master/Named_Logos/Super%20Mario%2064%20(USA).png");
+            assert!(logo_urls(&game(n64, "")).is_empty());
+            assert!(elsewhere(&logos[0], b"Mario (Europe).png").unwrap().ends_with("/Named_Logos/Mario%20(Europe).png"));
+        }
+        assert!(elsewhere("https://a.b/c.png", b"../secret.png").is_none() && elsewhere("https://a.b/c.png", b"\x89PNG").is_none());
+    }
+
+    #[test]
+    fn sides_take_one_frank_color() {
+        // Bande grise et violette à gauche, visuel surtout rouge avec du bleu.
+        let art = RgbaImage::from_fn(100, 100, |x, y| Rgba(match (x, y) { (..20, _) => [90, 60, 200, 255], (_, ..40) => [20, 40, 210, 255], _ => [210, 30, 20, 255] }));
+        let c = frank(&art.into());
+        assert!(c.r() > 190 && c.b() < 40, "{c:?}");
+    }
+
+    #[test]
+    fn logos_lose_their_margins() {
+        let mut logo = RgbaImage::new(40, 30);
+        assert!(trim(&logo.clone().into()).is_none());
+        (10..25).for_each(|x| logo.put_pixel(x, 12, Rgba([255, 0, 0, 255])));
+        let cut = trim(&logo.into()).unwrap();
+        assert_eq!((cut.width(), cut.height()), (15, 1));
     }
 
     #[test]

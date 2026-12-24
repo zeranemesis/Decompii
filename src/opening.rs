@@ -346,8 +346,8 @@ impl App {
         }
         // Par-dessus : fermé, le volet cache le disque.
         if let (true, Some((tex, size))) = (carton, face) {
-            let depth = shut.height() * ui::CARTON;
-            ui::carton(&p, Rect::from_min_max(shut.left_top() - vec2(0.0, depth), shut.right_bottom() + vec2(depth, 0.0)), tex, size);
+            let out = shut.height() * ui::CARTON;
+            ui::carton(&p, Rect::from_min_max(shut.left_top() - vec2(0.0, out.y), shut.right_bottom() + vec2(out.x, 0.0)), tex, size, self.sides(game, cover.map_or(color, |c| c.frank)));
         } else {
             lid(&p, shut.translate(vec2(-spine, 0.0)), open * 0.96, face.map(|f| f.0), color, card && !sega);
         }

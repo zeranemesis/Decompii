@@ -489,32 +489,49 @@ pub fn font(size: f32, bold: bool) -> FontId {
     FontId::new(size, if bold { FontFamily::Name("bold".into()) } else { FontFamily::Proportional })
 }
 
-/// L'épaisseur d'une boîte en carton, pour une hauteur de 1.
-pub const CARTON: f32 = 0.085;
+/// Ce qui dépasse à droite et au-dessus d'une boîte en carton, pour une hauteur de 1. Vue surtout par la tranche, qui
+/// porte le logo ; la vraie fait 23 mm pour 125 sur Game Boy, 29 pour 135 sur Nintendo 64.
+pub const CARTON: Vec2 = vec2(0.16, 0.05);
 
-/// Une boîte en carton vue de trois quarts, entière dans `area` : sa face, son dessus et sa tranche, teintés par ses bords.
-pub fn carton(p: &Painter, area: Rect, tex: TextureId, size: Vec2) {
-    let k = (area.width() / (size.x + CARTON * size.y)).min(area.height() / (size.y * (1.0 + CARTON)));
+/// Les côtés d'une boîte en carton : comme les vraies, d'une seule couleur, avec le logo du jeu.
+pub struct Sides {
+    pub color: Color32,
+    pub logo: Option<(TextureId, Vec2)>,
+}
+
+/// Une boîte en carton vue de trois quarts, entière dans `area` : sa face, son dessus et sa tranche.
+pub fn carton(p: &Painter, area: Rect, tex: TextureId, size: Vec2, sides: Sides) {
+    let k = (area.width() / (size.x + CARTON.x * size.y)).min(area.height() / (size.y * (1.0 + CARTON.y)));
     let (face, d) = (size * k, CARTON * size.y * k);
-    let front = Rect::from_center_size(area.center() + vec2(-d, d) / 2.0, face);
-    let back = front.translate(vec2(d, -d));
-    let gray = Color32::from_gray;
-    let quad = |at: [Pos2; 4], uv: Rect, tint: Color32| {
-        let mut mesh = eframe::egui::Mesh::with_texture(tex);
-        for (pos, uv) in at.into_iter().zip([uv.left_top(), uv.right_top(), uv.right_bottom(), uv.left_bottom()]) {
-            mesh.vertices.push(eframe::egui::epaint::Vertex { pos, uv, color: tint });
+    let front = Rect::from_center_size(area.center() + vec2(-d.x, d.y) / 2.0, face);
+    let out = vec2(d.x, -d.y);
+    let quad = |tex: TextureId, at: Pos2, x: Vec2, y: Vec2, colors: [Color32; 2]| {
+        let mut mesh = Mesh::with_texture(tex);
+        for (u, v) in [(0.0, 0.0), (1.0, 0.0), (1.0, 1.0), (0.0, 1.0)] {
+            mesh.vertices.push(eframe::egui::epaint::Vertex { pos: at + x * u + y * v, uv: if tex == TextureId::default() { eframe::egui::epaint::WHITE_UV } else { pos2(u, v) }, color: colors[v as usize] });
         }
         mesh.add_triangle(0, 1, 2);
         mesh.add_triangle(0, 2, 3);
         p.add(mesh);
     };
-    quad([back.left_top(), back.right_top(), front.right_top(), front.left_top()], Rect::from_min_max(pos2(0.0, 0.01), pos2(1.0, 0.03)), gray(215));
-    quad([front.right_top(), back.right_top(), back.right_bottom(), front.right_bottom()], Rect::from_min_max(pos2(0.97, 0.0), pos2(0.99, 1.0)), gray(130));
-    quad([front.left_top(), front.right_top(), front.right_bottom(), front.left_bottom()], FULL, Color32::WHITE);
-    // L'arête du carton accroche la lumière.
-    let edge = Stroke::new(1.0, Color32::from_white_alpha(70));
+    // La lumière vient d'en haut : dessus clair, tranche dans l'ombre, de plus en plus vers le fond.
+    let tint = |c: Color32, light: f32| c.lerp_to_gamma(Color32::BLACK, 1.0 - light);
+    let white = TextureId::default();
+    quad(white, front.left_top() + out, vec2(face.x, 0.0), -out, [sides.color.lerp_to_gamma(Color32::WHITE, 0.18), sides.color.lerp_to_gamma(Color32::WHITE, 0.3)]);
+    quad(white, front.right_top() + out, vec2(0.0, face.y), -out, [tint(sides.color, 0.62), tint(sides.color, 0.8)]);
+    // Le logo se lit de haut en bas.
+    if let Some((logo, s)) = sides.logo {
+        let thick = 0.84f32.min(0.86 * face.y * s.y / (s.x * d.x));
+        let wide = vec2(0.0, thick * d.x * s.x / s.y);
+        let corner = front.right_top() + out + (vec2(0.0, face.y) - wide) / 2.0 - out * ((1.0 - thick) / 2.0);
+        quad(logo, corner, wide, -out * thick, [tint(Color32::WHITE, 0.82), tint(Color32::WHITE, 0.96)]);
+    }
+    picture(p, front, 0.0, tex, FULL, Color32::WHITE);
+    // Les arêtes du carton accrochent la lumière, son bord du fond la perd.
+    let edge = Stroke::new(1.0, Color32::from_white_alpha(80));
     p.line_segment([front.left_top(), front.right_top()], edge);
     p.line_segment([front.right_top(), front.right_bottom()], edge);
+    p.line_segment([front.right_top(), front.right_top() + out], Stroke::new(1.0, Color32::from_black_alpha(70)));
 }
 
 pub fn picture(p: &Painter, rect: Rect, radius: f32, tex: TextureId, uv: Rect, tint: Color32) {

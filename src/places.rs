@@ -164,7 +164,7 @@ fn whereabouts(folder: &str) -> Option<PathBuf> {
     ENGINES.iter().find_map(|e| fs::read_link(e.home().join(folder)).ok()?.ancestors().nth(2).map(Path::to_path_buf))
 }
 
-/// Déplace ce dossier pour les moteurs qui en ont un ; ultranative, segamark3native, mk-1601native et gb-recomp ne gardent rien de gros. `chosen` : le dossier choisi, qui en reçoit un par moteur.
+/// Déplace ce dossier pour les moteurs qui en ont un ; ceux des cartouches ne gardent rien de gros. `chosen` : le dossier choisi, qui en reçoit un par moteur.
 fn relocate_all(folder: &str, chosen: Option<&Path>, tell: impl Fn(f32)) -> Result<(), String> {
     let home = |e: &Engine| e.home().join(folder);
     let disk = |p: &Path| p.components().next().map(|c| c.as_os_str().to_ascii_uppercase());

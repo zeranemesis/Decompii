@@ -111,6 +111,15 @@ pub fn scroll(ui: &mut Ui, area: Rect, salt: &str, content: impl FnOnce(&mut Ui,
     });
 }
 
+/// La dernière tuile de la rangée du dessous, quand cette rangée s'arrête avant celle-ci : egui, qui ne cherche que droit
+/// devant, la sauterait.
+fn below(tiles: &[(Id, Rect)], from: Id) -> Option<Id> {
+    let at = tiles.iter().find(|t| t.0 == from)?.1;
+    let top = tiles.iter().map(|t| t.1.top()).filter(|y| *y > at.top() + 1.0).min_by(f32::total_cmp)?;
+    let last = tiles.iter().rfind(|t| t.1.top() == top)?;
+    (last.1.right() < at.left()).then_some(last.0)
+}
+
 impl App {
     pub fn screen(&mut self, ui: &mut Ui, area: Rect) {
         // Ni caché près de l'horloge, ni sous les nouveautés : l'arrivée des tuiles attend d'être vue.
@@ -173,7 +182,7 @@ impl App {
                 self.grid(ui, area, console.map_or("jeux", |c| c.id), &games, cells);
             }
             Tab::Mods if !games.iter().any(|g| self.moddable(g.engine)) => {
-                let hint = tr!("Les mods se posent sur les jeux Nintendo 3DS et GameCube. Installe leur moteur, puis ajoute tes jeux.");
+                let hint = tr!("Installe un moteur, puis ajoute tes jeux : leurs mods seront ici.");
                 if self.nothing(ui, area, ui::Icon::Banana, tr!("Aucun de tes jeux n'accepte encore de mods"), hint, tr!("Moteurs")) {
                     self.switch(Tab::Engines);
                 }
@@ -348,7 +357,7 @@ impl App {
 
     /// Les jeux dont le moteur installé accepte des mods, ceux qui en ont déjà d'abord.
     fn moddable(&self, e: &Engine) -> bool {
-        self.cfg.engines.get(e.id).is_some_and(|i| e.handles_mods(&i.root))
+        self.cfg.engines.get(e.id).is_some_and(|i| e.is_program() || e.handles_mods(&i.root))
     }
 
     /// Un écran sans rien : ce qui manque, et le bouton qui y remédie.
@@ -369,7 +378,7 @@ impl App {
             cells.push(Cell::Title(tr!("Tes mods prennent {0} : les jeux qui en ont le plus sont en premier", size(all))));
         }
         cells.extend(shown.into_iter().map(Cell::Game));
-        for e in ENGINES.iter().filter(|e| !e.is_program() && !self.moddable(e) && games.iter().any(|g| g.engine.id == e.id)) {
+        for e in ENGINES.iter().filter(|e| !self.moddable(e) && games.iter().any(|g| g.engine.id == e.id)) {
             let why = if self.cfg.engines.contains_key(e.id) { tr!("la version installée ne gère pas encore les mods") } else { tr!("moteur à installer d'abord") };
             cells.push(Cell::Title(format!("{} : {why}", e.console)));
         }
@@ -402,6 +411,7 @@ impl App {
             let (mut x, mut y, mut height) = (space.left(), space.top(), 0.0);
             let parts: Vec<String> = cells.iter().filter_map(|c| if let Cell::Part(part, ..) = c { Some(part.clone()) } else { None }).collect();
             let mut seen = vec![];
+            let mut placed: Vec<(Id, Rect)> = vec![];
             let order: Vec<usize> = cells.iter().filter_map(|c| if let Cell::Game(i) = c { Some(*i) } else { None }).collect();
             let home = self.tab == Tab::Home;
             let editing = home && self.arranging.is_some();
@@ -455,6 +465,7 @@ impl App {
                 self.touched = None;
                 let rank = (rect.left() - space.left() + rect.top() - space.top()) / 170.0;
                 self.arrive(ui, rect, rank, |app, ui| app.cell(ui, rect, games, cell, &parts));
+                placed.extend(self.touched.map(|t| (t.0, goal)));
                 if let (Some((group, key)), Some((id, clicked, focus))) = (spot, self.touched) {
                     if self.arranging.as_ref().is_some_and(|mode| mode.follow && mode.held.as_ref().is_some_and(|h| h.id == id)) {
                         self.ux.follow();
@@ -491,6 +502,11 @@ impl App {
             }
             let step = ui::jump(ui);
             let focused = ui.memory(|m| m.focused());
+            if ui.input(|i| i.key_pressed(Key::ArrowDown)) && self.arranging.is_none()
+                && let Some(id) = focused.and_then(|id| below(&placed, id))
+            {
+                self.ux.refocus = Some(id);
+            }
             let at = order.iter().position(|i| Some(Id::unique(("jeu", &games[*i].key))) == focused);
             if let Some(at) = at.filter(|_| step != 0 && self.arranging.is_none()) {
                 let letters: Vec<char> = order.iter().map(|i| ui::initial(&games[*i].title)).collect();
@@ -684,19 +700,22 @@ impl App {
     /// Les cases prennent la forme de la jaquette.
     pub fn ratio(&self, game: &Game) -> f32 {
         let loaded = self.covers.get(&game.key).and_then(Option::as_ref).map(|c| c.tex.resolution_vec2());
-        let depth = if game.engine.cardboard() { ui::CARTON } else { 0.0 };
-        loaded.map_or(game.engine.box_ratio, |size| ((size.x / size.y + depth) / (1.0 + depth)).clamp(0.6, 1.5))
+        let out = if game.engine.cardboard() { ui::CARTON } else { Vec2::ZERO };
+        loaded.map_or(game.engine.box_ratio, |size| ((size.x / size.y + out.x) / (1.0 + out.y)).clamp(0.6, 1.5))
     }
 
     pub fn artwork(&mut self, p: &Painter, r: Rect, radius: f32, game: &Game) -> Wall {
         self.want_cover(game);
+        if game.engine.cardboard() {
+            self.want_logo(game);
+        }
         let color = rgb(game.engine.color);
         match self.covers.get(&game.key) {
             Some(Some(c)) => {
                 let size = c.tex.resolution_vec2();
                 let fit = Rect::from_center_size(r.center(), size * (r.width() / size.x).min(r.height() / size.y));
                 if game.engine.cardboard() {
-                    ui::carton(p, r, c.tex.id(), size);
+                    ui::carton(p, r, c.tex.id(), size, self.sides(game, c.frank));
                 } else {
                     ui::picture(p, fit, radius, c.tex.id(), ui::FULL, Color32::WHITE);
                 }
@@ -764,9 +783,9 @@ impl App {
         if caption.height() > 0.0 {
             let ink = if focus { pal.ink(pal.accent) } else { pal.text };
             let title = text(p, caption.min + vec2(2.0, 9.0), Align2::LEFT_TOP, &game.title, 14.5, true, ink, caption.width() - 4.0);
-            let chip = Rect::from_min_size(title.left_bottom() + vec2(0.0, 3.0), vec2(12.0 + game.engine.short.len() as f32 * 7.2, 17.0));
+            let chip = Rect::from_min_size(title.left_bottom() + vec2(0.0, 3.0), vec2(12.0 + game.short().len() as f32 * 7.2, 17.0));
             p.rect_filled(chip, 7.0, rgb(game.engine.color));
-            text(p, chip.center(), Align2::CENTER_CENTER, game.engine.short, 10.0, true, Color32::WHITE, chip.width());
+            text(p, chip.center(), Align2::CENTER_CENTER, game.short(), 10.0, true, Color32::WHITE, chip.width());
             let played = match (self.tab, self.mods_size(game)) {
                 (Tab::Mods, 0) => tr!("Aucun mod installé").into(),
                 (Tab::Mods, n) => tr!("{0} de mods", size(n)),
@@ -913,7 +932,7 @@ impl App {
                 self.free(game);
             }
         } else {
-            if !cfg!(target_os = "android") && !game.engine.is_program() && self.cfg.engines.contains_key(game.engine.id) && self.ux.button(ui, slot(2.0), id("mods"), tr!("Mods"), Kind::Plain) {
+            if !cfg!(target_os = "android") && self.cfg.engines.contains_key(game.engine.id) && self.ux.button(ui, slot(2.0), id("mods"), tr!("Mods"), Kind::Plain) {
                 self.open_mods(game);
             }
             if u.freeable() > 0 && self.ux.button(ui, slot(1.0), id("libérer"), tr!("Libérer"), Kind::Plain) {
@@ -941,16 +960,9 @@ impl App {
         };
         let name = text(ui.painter(), pos2(badge.right() + 18.0, r.top() + 12.0), Align2::LEFT_TOP, &tr!("Version {0}", updating::VERSION), 17.0, true, if ready { AMBER } else { pal.text }, 260.0);
         text(ui.painter(), name.left_bottom() + vec2(0.0, 1.0), Align2::LEFT_TOP, &note, 13.0, false, pal.muted, button.left() - name.left() - 16.0);
-        if ready && cfg!(target_os = "android") {
-            if self.ux.button(ui, button, Id::unique("installer maj"), tr!("Installer"), Kind::Primary) {
-                #[cfg(target_os = "android")]
-                if let Err(e) = updating::install_apk(&self.dir) {
-                    self.toast(e);
-                }
-            }
-        } else if ready {
-            if self.ux.button(ui, button, Id::unique("redémarrer"), tr!("Redémarrer"), Kind::Primary) {
-                self.restart();
+        if ready {
+            if self.ux.button(ui, button, Id::unique("redémarrer"), if cfg!(target_os = "android") { tr!("Installer") } else { tr!("Redémarrer") }, Kind::Primary) {
+                self.finish_update();
             }
         } else if matches!(self.update, updating::State::Available(_)) {
             if self.ux.button(ui, button, Id::unique("mettre à jour"), tr!("Mettre à jour"), Kind::Primary) {
@@ -1591,5 +1603,18 @@ impl App {
         if self.action(ui, at, (tr!("Soutenir Decompii"), tr!("Decompii est gratuit et le restera. Un don ne débloque rien : c'est juste un merci, sur buymeacoffee.com.")), "don", tr!("Offrir un café"), Kind::Plain) {
             self.ctx.open_url(OpenUrl::new_tab(updating::TIP));
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn down_reaches_a_short_row() {
+        let tile = |n: i32| (Id::unique(n), Rect::from_min_size(pos2((n % 3) as f32 * 100.0, (n / 3) as f32 * 120.0), vec2(90.0, 110.0)));
+        let tiles: Vec<_> = (0..7).map(tile).collect(); // trois rangées : trois, trois, une
+        assert_eq!(below(&tiles, Id::unique(5)), Some(Id::unique(6)));
+        assert_eq!([3, 2, 6].map(|n| below(&tiles, Id::unique(n))), [None; 3]);
     }
 }

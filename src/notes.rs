@@ -5,6 +5,16 @@ use eframe::egui::{Align2, Context, Id, OpenUrl, Rect, pos2, vec2};
 
 pub const NOTES: &[(&str, &[&str])] = &[
     (
+        "0.6.1",
+        &[
+            later!("Mods pour la Nintendo 64, la Game Boy, la Master System et la Mega Drive : choisis-les sur GameBanana, active-les et joue, ta copie du jeu n'est jamais modifiée"),
+            later!("Musiques d'une partie des jeux Nintendo 64 dans le juke-box, les menus et l'allumage de la console"),
+            later!("Boîtes Game Boy, Color, Advance et Nintendo 64 refaites d'après les vraies : bonne épaisseur, tranche à la couleur du jeu, avec son logo d'origine"),
+            later!("Une mise à jour est prête ? Un bouton en haut de tous les écrans y passe tout de suite"),
+            later!("Menu du bas : le curseur y reste quand tu changes de page, et « bas » y mène de partout"),
+        ],
+    ),
+    (
         "0.6.0",
         &[
             later!("Accueil façon console : une grille d'icônes qui défile de côté, de une à six rangées, avec les vraies icônes des jeux 3DS et le bandeau du jeu choisi"),

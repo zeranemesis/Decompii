@@ -12,6 +12,7 @@ mod atelier;
 #[cfg_attr(not(target_os = "android"), allow(dead_code))] // sur le PC, seulement photographiée pour les jaquettes
 mod banner;
 mod battery;
+mod cartridge;
 mod chat;
 mod covers;
 mod cseq;
@@ -27,6 +28,7 @@ mod mii;
 mod modpage;
 mod mods;
 mod music;
+mod n64seq;
 mod musyx;
 #[cfg(windows)]
 mod notice;
@@ -255,6 +257,7 @@ struct Cover {
     tex: TextureHandle,
     blur: TextureHandle,
     accent: Color32,
+    frank: Color32,
 }
 
 /// Fond d'écran : couleur seule, ou jaquette floutée.
@@ -890,6 +893,19 @@ impl App {
         }
     }
 
+    fn want_logo(&mut self, game: &Game) {
+        let key = format!("logo:{}", game.key);
+        if !self.covers.contains_key(&key) {
+            self.want_picture(key, covers::logo_urls(game), None);
+        }
+    }
+
+    /// Ce qui est imprimé sur les côtés d'une boîte en carton : la couleur du jeu et son logo.
+    fn sides(&self, game: &Game, color: Color32) -> ui::Sides {
+        let logo = self.covers.get(&format!("logo:{}", game.key)).and_then(Option::as_ref);
+        ui::Sides { color, logo: logo.map(|c| (c.tex.id(), c.tex.resolution_vec2())) }
+    }
+
     fn want_about(&mut self, mod_id: &str) {
         if !self.about.contains_key(mod_id) && self.cfg.fetch_covers {
             self.about.insert(mod_id.into(), Default::default());
@@ -1015,12 +1031,30 @@ impl App {
         }
     }
 
+    #[cfg(not(target_os = "android"))]
     fn restart(&mut self) {
         if self.running.is_some() {
             return self.toast(tr!("Ferme d'abord le jeu en cours"));
         }
         self.restart = true;
         self.leave();
+    }
+
+    /// La nouvelle version de Decompii est là : on y passe.
+    pub fn finish_update(&mut self) {
+        #[cfg(target_os = "android")]
+        if let Err(e) = updating::install_apk(&self.dir) {
+            self.toast(e);
+        }
+        #[cfg(not(target_os = "android"))]
+        self.restart();
+    }
+
+    /// Le bouton qui le propose, en haut de tous les écrans ; jamais pendant une partie.
+    fn update_button(&self, screen: Rect) -> Option<Rect> {
+        let ready = matches!(self.update, updating::State::Ready(_)) && self.running.is_none();
+        // À droite des amis, dont la plaque s'allonge jusque-là.
+        ready.then(|| Rect::from_min_size(pos2(screen.left() + 266.0, screen.top() + 20.0), vec2(142.0, 44.0)))
     }
 
     /// La version publiée, si elle remplace celle que Decompii a installée.
@@ -1387,7 +1421,7 @@ impl App {
                         self.covers.retain(|k, _| !k.starts_with("mii:"));
                     }
                     let load = |name: &str, img| self.ctx.load_texture(format!("{name}{key}"), img, TextureOptions::LINEAR.with_mipmap_mode(Some(egui::TextureFilter::Linear)));
-                    let cover = Cover { tex: load("", art.cover), blur: load("flou:", art.blur), accent: art.accent };
+                    let cover = Cover { tex: load("", art.cover), blur: load("flou:", art.blur), accent: art.accent, frank: art.frank };
                     self.covers.insert(key, Some(cover));
                 }
                 #[cfg(not(target_os = "android"))]
@@ -1980,6 +2014,12 @@ impl App {
         let x = screen.left() + if shown > 0 { 38.0 + shown as f32 * 22.0 } else { 26.0 };
         ui::text(p, pos2(x, mid), Align2::LEFT_CENTER, &status, 15.0, true, pal.text, 140.0);
 
+        if let Some(r) = self.update_button(screen)
+            && self.ux.button(ui, r, Id::unique("passer à la nouvelle version"), if cfg!(target_os = "android") { tr!("Installer") } else { tr!("Redémarrer") }, ui::Kind::Primary)
+        {
+            self.finish_update();
+        }
+
         // Horloge et demandes d'ami, à droite.
         let clock = chrono::Local::now().format("%H:%M   %d/%m").to_string();
         let requests = friends.iter().filter(|(_, f)| f.state == State::Incoming).count();
@@ -2027,7 +2067,9 @@ impl App {
 
     fn title_pill(&self, ui: &Ui, screen: Rect) {
         // Centré : il cède des deux côtés la place des jauges.
-        let pill = Rect::from_center_size(pos2(screen.center().x, screen.top() + 42.0), vec2((screen.width() - 590.0 - 2.0 * self.gauges()).clamp(160.0, 430.0), 44.0));
+        let wide = (screen.width() - 590.0 - 2.0 * self.gauges()).clamp(160.0, 430.0);
+        let wide = self.update_button(screen).map_or(wide, |r| wide.min(2.0 * (screen.center().x - r.right() - 10.0)));
+        let pill = Rect::from_center_size(pos2(screen.center().x, screen.top() + 42.0), vec2(wide, 44.0));
         self.ux.glass(ui.painter(), pill, 22.0);
         ui::text(ui.painter(), pill.center(), Align2::CENTER_CENTER, &self.title(), 17.0, true, self.ux.pal.text, pill.width() - 34.0);
     }
@@ -2069,6 +2111,8 @@ impl App {
                 self.ux.refocus = Some(dock_id(tabs[to].0));
             }
         }
+        // Un écran encore vide, le temps d'un chargement : le curseur attend sur sa case, pas sur la première.
+        self.ux.first.get_or_insert(dock_id(self.tab));
         for (tab, icon, name, short, color) in tabs {
             let Some(cell) = self.dock_cell(screen, tab) else { continue };
             let resp = self.ux.hit(ui, cell, dock_id(tab), name);

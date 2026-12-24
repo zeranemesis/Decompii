@@ -786,7 +786,7 @@ Game Boy, Color e Advance: traduz o código do jogo para código nativo ao abrir
 Imagem e som
 Jogos e controle
 Jogos salvos
-Os mods são para jogos de Nintendo 3DS e GameCube. Instale o motor deles e adicione seus jogos.
+Instala um motor e adiciona os teus jogos: os mods deles ficarão aqui.
 Ainda sem música
 A música vem dos seus jogos de Nintendo 3DS e GameCube: adicione a pasta deles.
 Perfil
@@ -842,3 +842,19 @@ Tocar ao ligar a consola
 Apoiar o Decompii
 O Decompii é gratuito e continuará a ser. Um donativo não desbloqueia nada: é só um obrigado, em buymeacoffee.com.
 Oferecer um café
+substitui texturas
+altera o código do jogo
+toma o lugar do jogo
+Não é possível ler este patch
+Este ficheiro não é um jogo de Mega Drive
+Este patch é para outra versão do jogo
+O GameBanana não responde
+O GameBanana não tem página para este jogo
+Nada neste mod serve para este motor: nem patch, nem jogo, nem texturas
+Jogos de cartucho cuja música ainda não sei ler: {0}
+Mods para Nintendo 64, Game Boy, Master System e Mega Drive: escolhe-os no GameBanana, ativa-os e joga; a tua cópia do jogo nunca é alterada
+Música de uma parte dos jogos de Nintendo 64 na jukebox, nos menus e no arranque da consola
+Há uma atualização pronta? Um botão no topo de todos os ecrãs aplica-a de imediato
+Menu inferior: o cursor fica lá quando mudas de página, e «baixo» leva até ele de qualquer lado
+Caixas de Game Boy, Color, Advance e Nintendo 64 refeitas como as verdadeiras: espessura certa e lombada da cor do jogo com o logótipo original
+O GameBanana ainda não tem mods para este jogo

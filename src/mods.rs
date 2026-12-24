@@ -1,6 +1,6 @@
 //! Les mods d'un jeu. Recherche et installation passent par l'outil `mods.py` de chaque moteur : c'est lui qui sait
 //! ce que le moteur accepte, et il refuse les exécutables. Ici : ce qui est installé, l'affichage et les aperçus.
-use crate::{friends, library::Game, storage};
+use crate::{cartridge, friends, library::Game, storage};
 use serde_json::Value;
 use std::{
     fs, io,
@@ -18,7 +18,8 @@ pub struct Mod {
     pub on: Option<bool>,
     /// Sa place sur le disque, une fois pesé.
     pub bytes: u64,
-    dir: PathBuf,
+    /// Son dossier, ou son fichier pour un jeu sur cartouche.
+    pub dir: PathBuf,
 }
 
 impl Mod {
@@ -64,6 +65,9 @@ pub fn installed(game: &Game) -> Shelf {
 }
 
 pub fn list(game: &Game) -> Vec<Mod> {
+    if game.engine.is_program() {
+        return cartridge::list(game);
+    }
     let Some(root) = game.mods_dir() else { return vec![] };
     let dirs = fs::read_dir(root).into_iter().flatten().flatten().map(|e| e.path()).filter(|p| p.is_dir());
     let mut mods: Vec<Mod> = dirs.filter_map(read_installed).collect();
@@ -92,6 +96,9 @@ fn read_installed(dir: PathBuf) -> Option<Mod> {
 
 /// Active ou écarte un mod. Le format de dolnative appartient à son outil : on le lui demande.
 pub fn set_on(m: &Mod, on: bool, game: &Game, script: Option<Command>) -> Result<(), String> {
+    if game.engine.is_program() {
+        return cartridge::set_on(m, on, game);
+    }
     if game.engine.id == "dolnative" {
         return run(script, &[if on { "enable" } else { "disable" }, &game.rom.to_string_lossy(), &m.id]).map(drop);
     }
@@ -100,13 +107,13 @@ pub fn set_on(m: &Mod, on: bool, game: &Game, script: Option<Command>) -> Result
     done.map_err(|e| e.to_string())
 }
 
-pub fn remove(m: &Mod) -> io::Result<()> {
-    fs::remove_dir_all(&m.dir)
+pub fn remove(m: &Mod, game: &Game) -> io::Result<()> {
+    if game.engine.is_program() { cartridge::remove(m) } else { fs::remove_dir_all(&m.dir) }
 }
 
 /// Enlève les mods désactivés de GameBanana. Relit le disque : l'un d'eux a pu être réactivé entre-temps.
 pub fn tidy(game: &Game) -> io::Result<()> {
-    list(game).iter().filter(|m| m.idle()).try_for_each(remove)
+    list(game).iter().filter(|m| m.idle()).try_for_each(|m| remove(m, game))
 }
 
 fn run(script: Option<Command>, args: &[&str]) -> Result<Vec<String>, String> {
@@ -123,7 +130,10 @@ fn run(script: Option<Command>, args: &[&str]) -> Result<Vec<String>, String> {
 }
 
 /// Une page de GameBanana, les plus téléchargés d'abord, et s'il en reste après elle.
-pub fn online(script: Option<Command>, game: &Game, page: u32) -> Result<(Vec<Mod>, bool), String> {
+pub fn online(http: &reqwest::Client, script: Option<Command>, game: &Game, page: u32) -> Result<(Vec<Mod>, bool), String> {
+    if game.engine.is_program() {
+        return tokio::runtime::Handle::current().block_on(cartridge::online(http, game, page));
+    }
     let number = page.to_string();
     let lines = if game.engine.id == "ctrnative" {
         run(script, &["liste", &game.code, &game.english, &number])?
@@ -158,7 +168,10 @@ fn parse(lines: &[String], page: u32) -> (Vec<Mod>, bool) {
     (mods, more)
 }
 
-pub fn install(script: Option<Command>, game: &Game, id: &str) -> Result<(), String> {
+pub fn install(http: &reqwest::Client, script: Option<Command>, game: &Game, id: &str) -> Result<(), String> {
+    if game.engine.is_program() {
+        return tokio::runtime::Handle::current().block_on(cartridge::install(http, game, id));
+    }
     if game.engine.id == "ctrnative" {
         run(script, &["installe", &game.code, id])?;
     } else {
@@ -177,10 +190,13 @@ pub async fn about(http: &reqwest::Client, id: &str) -> Option<About> {
     Some(About { text: text.join("\n"), images: pictures(&info), sizes: sizes(&info) })
 }
 
-/// Seulement les fichiers que les moteurs acceptent : vérifiés, sans exécutable, pas archivés.
+/// Un fichier que les moteurs acceptent : vérifié, sans exécutable, pas archivé.
+pub fn fine(f: &Value) -> bool {
+    f["_sAnalysisResult"].as_str().is_none_or(|r| r == "ok") && f["_bContainsExe"].as_bool() != Some(true) && f["_bIsArchived"].as_bool() != Some(true)
+}
+
 fn sizes(info: &Value) -> Option<(u64, u64)> {
-    let fine = |f: &&Value| f["_sAnalysisResult"].as_str().is_none_or(|r| r == "ok") && f["_bContainsExe"].as_bool() != Some(true) && f["_bIsArchived"].as_bool() != Some(true);
-    let sizes = || info["_aFiles"].as_array().into_iter().flatten().filter(fine).filter_map(|f| f["_nFilesize"].as_u64());
+    let sizes = || info["_aFiles"].as_array().into_iter().flatten().filter(|f| fine(f)).filter_map(|f| f["_nFilesize"].as_u64());
     Some((sizes().min()?, sizes().max()?))
 }
 

@@ -786,7 +786,7 @@ Game Boy, Color und Advance: übersetzt den Spielcode beim Öffnen in nativen Co
 Anzeige und Ton
 Spiele und Controller
 Spielstände
-Mods gibt es für Nintendo-3DS- und GameCube-Spiele. Installiere ihre Engine und füge dann deine Spiele hinzu.
+Installiere eine Engine und füge deine Spiele hinzu: Ihre Mods findest du dann hier.
 Noch keine Musik
 Die Musik kommt aus deinen Nintendo-3DS- und GameCube-Spielen: Füge ihren Ordner hinzu.
 Profil
@@ -842,3 +842,19 @@ Beim Start der Konsole spielen
 Decompii unterstützen
 Decompii ist und bleibt kostenlos. Eine Spende schaltet nichts frei: Sie ist nur ein Dankeschön, auf buymeacoffee.com.
 Kaffee spenden
+ersetzt Texturen
+ändert den Code des Spiels
+tritt an die Stelle des Spiels
+Dieser Patch ist nicht lesbar
+Diese Datei ist kein Mega-Drive-Spiel
+Dieser Patch ist für eine andere Version des Spiels
+GameBanana antwortet nicht
+GameBanana hat keine Seite für dieses Spiel
+Nichts in dieser Mod passt zu dieser Engine: weder Patch noch Spiel noch Texturen
+Modulspiele, deren Musik ich noch nicht lesen kann: {0}
+Mods für Nintendo 64, Game Boy, Master System und Mega Drive: auf GameBanana aussuchen, aktivieren und spielen; deine Kopie des Spiels wird nie verändert
+Musik aus einem Teil der Nintendo-64-Spiele in der Jukebox, den Menüs und beim Einschalten der Konsole
+Ist ein Update bereit? Ein Knopf oben auf jedem Bildschirm wechselt sofort dorthin
+Menü unten: Der Cursor bleibt dort, wenn du die Seite wechselst, und „runter“ führt von überall hin
+Boxen von Game Boy, Color, Advance und Nintendo 64 nach den echten neu gestaltet: richtige Dicke, Rücken in der Farbe des Spiels mit Originallogo
+GameBanana hat noch keine Mods für dieses Spiel

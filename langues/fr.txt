@@ -786,7 +786,7 @@ Game Boy, Color et Advance : traduit le code du jeu en code natif au moment où 
 Affichage et son
 Jeux et manette
 Sauvegardes
-Les mods se posent sur les jeux Nintendo 3DS et GameCube. Installe leur moteur, puis ajoute tes jeux.
+Installe un moteur, puis ajoute tes jeux : leurs mods seront ici.
 Pas encore de musique
 Les musiques viennent de tes jeux Nintendo 3DS et GameCube : ajoute leur dossier.
 Profil
@@ -842,3 +842,19 @@ Jouer à l'allumage de la console
 Soutenir Decompii
 Decompii est gratuit et le restera. Un don ne débloque rien : c'est juste un merci, sur buymeacoffee.com.
 Offrir un café
+remplace des textures
+change le code du jeu
+prend la place du jeu
+Ce correctif est illisible
+Ce fichier n'est pas un jeu Mega Drive
+Ce correctif est fait pour une autre version du jeu
+GameBanana ne répond pas
+GameBanana n'a pas de page pour ce jeu
+Rien dans ce mod ne va à ce moteur : ni correctif, ni jeu, ni textures
+Jeux sur cartouche dont je ne sais pas encore lire la musique : {0}
+Mods pour la Nintendo 64, la Game Boy, la Master System et la Mega Drive : choisis-les sur GameBanana, active-les et joue, ta copie du jeu n'est jamais modifiée
+Musiques d'une partie des jeux Nintendo 64 dans le juke-box, les menus et l'allumage de la console
+Une mise à jour est prête ? Un bouton en haut de tous les écrans y passe tout de suite
+Menu du bas : le curseur y reste quand tu changes de page, et « bas » y mène de partout
+Boîtes Game Boy, Color, Advance et Nintendo 64 refaites d'après les vraies : bonne épaisseur, tranche à la couleur du jeu, avec son logo d'origine
+GameBanana n'a encore aucun mod pour ce jeu

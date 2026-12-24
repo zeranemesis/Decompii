@@ -125,7 +125,8 @@ bougent pas. Pour tes copies de jeux, seul le dossier change : les fichiers déj
 
 Choisis un mod pour voir ses images, sa description et sa taille avant de l'installer. En haut : la place que prennent les
 mods du jeu et celle qui reste sur leur disque. **Nettoyer** supprime les mods désactivés venus de GameBanana, après
-confirmation ; ceux que tu as ajoutés toi-même restent. **Changer de disque** ouvre le réglage ci-dessus.
+confirmation ; ceux que tu as ajoutés toi-même restent. Sur cartouche, un correctif (`.ips`, `.bps`, `.ups`) se pose sur
+une copie : la tienne n'est jamais modifiée. **Changer de disque** ouvre le réglage ci-dessus.
 
 ## Pass de combat
 
@@ -211,12 +212,12 @@ python android/apk.py moteur.apk AndroidManifest.xml decompii.apk
 ## Limites connues
 
 - **Mods GameCube** : un correctif de disque entier (`.xdelta`) fabrique un autre jeu, qui ne se lance que du menu de dolnative.
-- **Nintendo 64** : Windows seulement ; une ROM `.z64`, `.n64` ou `.v64`, pas dans un zip. Pas de juke-box. Les mods se choisissent dans
-  le lanceur d'ultranative : textures et codes servent aussi ici, un jeu corrigé ne se lance que de là. Deux copies de la
+- **Nintendo 64** : Windows seulement ; une ROM `.z64`, `.n64` ou `.v64`, pas dans un zip. Le juke-box lit la musique d'un jeu sur six
+  environ, celle au format de Nintendo ; les autres ont le leur. Les codes de triche se choisissent dans le lanceur d'ultranative. Deux copies de la
   même cartouche et de la même version n'en font qu'une. Sauvegardes et réglages sont ceux du menu d'ultranative.
 - **Game Boy, Master System et Mega Drive** : Windows seulement ; un `.gb`, `.gbc`, `.gba`, `.sms`, `.md`, `.gen`, `.smd`, `.68k` ou `.bin`, ou un `.zip` qui n'en contient qu'un. La jaquette vient du nom du fichier.
-  Réglages et succès sont dans le menu du jeu (Échap). Les mods se choisissent dans le lanceur du moteur et ne se
-  lancent que de là. Pas de juke-box.
+  Réglages et succès sont dans le menu du jeu (Échap). Un seul mod à la fois. Pas de juke-box :
+  chaque jeu y a son propre programme de son.
 - **Succès montrés aux amis** : le détail vient de RetroAchievements. Dans Amis → Personnaliser, connecte-toi avec ton
   identifiant et ton mot de passe : il sert une fois et n'est pas enregistré. Le jeton reçu en échange reste dans `config.json`,
   en clair, et n'est envoyé qu'à RetroAchievements. Le site ne donne pas les dates : un succès porte celle où Decompii le découvre.

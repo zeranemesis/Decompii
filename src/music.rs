@@ -1,6 +1,6 @@
 //! Le juke-box : trouve les musiques dans les copies du joueur et les décode. Rien n'est extrait sur le disque.
 //! Celles que la console joue note à note passent par `jaudio`, `musyx` et `cseq`.
-use crate::{cseq, jaudio, library::Game, musyx, storage};
+use crate::{cseq, jaudio, library::{self, Game}, musyx, n64seq, storage};
 use std::{
     fs::File,
     io::{Read, Seek, SeekFrom},
@@ -55,6 +55,7 @@ enum Format {
     Jaudio(usize),
     Musyx(usize),
     Cseq(usize),
+    N64(n64seq::Place),
 }
 
 pub struct Sound {
@@ -133,6 +134,13 @@ fn readable(game: &Game) -> Option<PathBuf> {
 
 /// Les musiques d'un jeu. `None` : sa copie est compressée et n'a pas encore été convertie par un premier lancement.
 pub fn tracks(game: &Game) -> Option<Vec<Track>> {
+    if game.engine.is_n64() {
+        let track = |(i, p): (usize, n64seq::Place)| Track { name: tr!("Morceau {0}", i + 1), secs: p.secs, file: game.rom.clone(), parts: vec![], format: Format::N64(p) };
+        return Some(cartridge_songs(game).into_iter().enumerate().map(track).collect());
+    }
+    if game.engine.by_name() {
+        return Some(vec![]); // chaque jeu a son propre programme de son : rien de commun à lire
+    }
     let path = readable(game)?;
     let mut f = File::open(&path).ok()?;
     let files = if game.engine.id == "ctrnative" { ctr_files(&mut f) } else { gamecube_files(&mut f) }.unwrap_or_default();
@@ -201,6 +209,31 @@ pub fn tracks(game: &Game) -> Option<Vec<Track>> {
     Some(out)
 }
 
+/// Il faut lire toute la cartouche pour y trouver ses morceaux : une seule fois, tant qu'elle ne change pas.
+fn cartridge_songs(game: &Game) -> Vec<n64seq::Place> {
+    /// À augmenter quand `n64seq` apprend à en trouver d'autres.
+    const VERSION: u32 = 1;
+    let known = library::data_dir().join("musiques").join(format!("{}.json", game.code));
+    let date = std::fs::metadata(&game.rom).and_then(|m| Ok((m.len(), m.modified()?.duration_since(std::time::UNIX_EPOCH).unwrap_or_default().as_secs()))).unwrap_or_default();
+    let mark = (VERSION, date);
+    if let Some((seen, songs)) = std::fs::read(&known).ok().and_then(|b| serde_json::from_slice::<((u32, (u64, u64)), _)>(&b).ok())
+        && seen == mark
+    {
+        return songs;
+    }
+    let Some(rom) = cartridge(&game.rom) else { return vec![] };
+    let songs = n64seq::search(&rom, SHORTEST);
+    // Sans cette note, la recherche recommencera : rien n'est perdu.
+    let _ = std::fs::create_dir_all(known.parent().unwrap_or(&known)).and_then(|()| library::write_atomic(&known, &serde_json::to_vec(&(mark, &songs))?));
+    songs
+}
+
+fn cartridge(path: &Path) -> Option<Vec<u8>> {
+    let mut rom = read(&mut File::open(path).ok()?, 0, BIGGEST)?;
+    n64seq::straighten(&mut rom);
+    Some(rom)
+}
+
 fn track(f: &mut File, path: &Path, stem: &str, ext: &str, parts: Vec<(u64, u64)>) -> Option<Track> {
     let format = match ext {
         "bcstm" => Format::Bcstm,
@@ -241,6 +274,7 @@ fn pretty(stem: &str) -> String {
 fn length(format: &Format, head: &[u8], len: u64) -> Option<(u32, u32)> {
     let magic = |m: &[u8]| head.starts_with(m).then_some(());
     match format {
+        Format::N64(_) => None,
         Format::Bcstm => {
             magic(b"CSTM\xFF\xFE")?;
             let info = le32(head, 0x18)? as usize + 8;
@@ -570,6 +604,9 @@ fn split(data: &[u8], channels: usize, block: usize, fair_end: bool) -> Vec<Vec<
 }
 
 pub fn decode(track: &Track) -> Option<Sound> {
+    if let Format::N64(place) = &track.format {
+        return n64seq::play(&cartridge(&track.file)?, place);
+    }
     let mut f = File::open(&track.file).ok()?;
     if let Format::Jaudio(song) = track.format {
         let files = gamecube_files(&mut f)?;
@@ -595,6 +632,7 @@ fn decode_parts(format: &Format, parts: &[Vec<u8>]) -> Option<Sound> {
     }
     // Au-delà de deux voies, ce sont des variantes jouées selon l'action : on garde la première paire.
     let mut ears: Vec<Vec<i16>> = match format {
+        Format::N64(_) => return None, // voir `decode`
         Format::Bcstm => {
             let info = le32(data, 0x18)? as usize + 8;
             let body = le32(data, 0x30)? as usize + 8;

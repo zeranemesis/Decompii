@@ -100,8 +100,19 @@ impl App {
     pub fn find_music(&mut self) {
         if !std::mem::replace(&mut self.jukebox.searching, true) {
             let games = self.games.clone();
+            let send = self.remote();
             self.background(async move {
-                let work = move || games.iter().filter(|g| !g.engine.is_steam() && !g.engine.is_program()).map(|g| (g.key.clone(), music::tracks(g))).collect();
+                let work = move || {
+                    let (n64, others): (Vec<&Game>, Vec<&Game>) = games.iter().filter(|g| !g.engine.is_steam()).partition(|g| g.engine.is_n64());
+                    let album = |g: &&Game| (g.key.clone(), music::tracks(g));
+                    let mut albums: Albums = others.iter().map(album).collect();
+                    // La première fois, chaque cartouche N64 est lue en entier : le reste n'attend pas.
+                    if !n64.is_empty() {
+                        send(Event::Albums(albums.clone()));
+                        albums.extend(n64.iter().map(album));
+                    }
+                    albums
+                };
                 Some(Event::Albums(tokio::task::spawn_blocking(work).await.unwrap_or_default()))
             });
         }
@@ -335,9 +346,14 @@ impl App {
         if packed > 0 {
             notes.push(tr!("{0} en copie compressée : musiques disponibles après un premier lancement du jeu", packed));
         }
-        let silent: Vec<&str> = games.iter().filter(|g| matches!(albums.get(&g.key), Some(Some(a)) if a.is_empty())).map(|g| g.title.as_str()).collect();
+        let silent = games.iter().filter(|g| matches!(albums.get(&g.key), Some(Some(a)) if a.is_empty()));
+        // Sur cartouche, ils sont trop nombreux pour être nommés.
+        let (carts, silent): (Vec<&Game>, Vec<&Game>) = silent.partition(|g| g.engine.is_program());
         if !silent.is_empty() {
-            notes.push(tr!("Sans musique que je sache lire : {0}", silent.join(", ")));
+            notes.push(tr!("Sans musique que je sache lire : {0}", silent.iter().map(|g| g.title.as_str()).collect::<Vec<_>>().join(", ")));
+        }
+        if !carts.is_empty() {
+            notes.push(tr!("Jeux sur cartouche dont je ne sais pas encore lire la musique : {0}", carts.len()));
         }
         notes
     }

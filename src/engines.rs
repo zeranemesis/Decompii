@@ -447,20 +447,24 @@ pub fn fetch_names(repo: &str, dir: &Path) -> Result<(), String> {
 }
 
 /// Les réglages d'ultranative, de segamark3native, de mk-1601native et de gb-recomp : « clé=valeur », une par ligne.
-fn pairs(path: &Path) -> std::collections::HashMap<String, String> {
+pub fn pairs(path: &Path) -> std::collections::HashMap<String, String> {
     let text = fs::read_to_string(path).unwrap_or_default();
     text.lines().filter_map(|l| l.split_once('=')).map(|(k, v)| (k.trim().into(), v.trim().into())).collect()
 }
 
 /// Le jeu tel que le menu d'ultranative le lance : même dossier (sauvegardes, code déjà vu) et mêmes réglages, en plein écran.
 fn ultranative(engine: &Engine, root: &Path, game: &Game) -> Command {
-    let dir = engine.home().join("jeux").join(&game.code);
+    let jobs = engine.home().join("jeux");
+    let (place, patches) = crate::cartridge::n64_place(game, &jobs);
+    let dir = jobs.join(&place);
+    if place != game.code && !dir.exists() {
+        // Un jeu modifié part des réglages de l'original, comme dans son menu ; ses sauvegardes sont à lui.
+        let _ = fs::create_dir_all(&dir).and_then(|()| fs::copy(jobs.join(&game.code).join("reglages.txt"), dir.join("reglages.txt")));
+    }
     let chosen = pairs(&dir.join("reglages.txt"));
     let mut cmd = quiet(root.join(engine.script));
     cmd.current_dir(root).arg("--moteur").arg(&game.rom).arg("--dir").arg(dir).env("N64_PLEIN", "1");
-    // Ses textures et ses codes. shortcut: un correctif change le jeu et son dossier, que seul son menu sait nommer : il se lance de là.
-    let mods = pairs(&engine.home().join("menu.txt")).remove("mods").map_or_else(|| engine.home().join("mods"), PathBuf::from);
-    cmd.arg("--mods").arg(mods.join(&game.code)).args(["--correctifs", ""]);
+    cmd.arg("--mods").arg(crate::cartridge::dir(game)).args(["--correctifs", &patches]);
     cmd.envs(engine.vars.iter().map(|(key, var, default)| (*var, chosen.get(*key).map_or(*default, String::as_str).to_string())));
     cmd
 }
@@ -488,7 +492,7 @@ pub fn launch_command(cfg: &Config, game: &Game, data: &Path) -> Result<Command,
             let _ = fs::create_dir_all(engine.home()).and_then(|()| fs::write(settings, "plein_ecran=1\n"));
         }
         let mut cmd = quiet(installed.root.join(engine.script));
-        cmd.current_dir(&installed.root).arg(&game.rom);
+        cmd.current_dir(&installed.root).arg(crate::cartridge::to_play(game, data)?);
         return Ok(cmd);
     }
     let mut cmd = engine.python(&installed.root, engine.script);

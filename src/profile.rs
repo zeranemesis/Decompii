@@ -64,7 +64,7 @@ pub enum Refusal {
 /// Les consoles des moteurs, telles que RetroAchievements les numérote.
 const CONSOLES: [u32; 8] = [1, 2, 4, 5, 6, 11, 16, 62];
 /// Les moteurs qui débloquent des succès.
-const EARNING: [(&str, &[u32]); 3] = [("dolnative", &[16]), ("gb-recomp", &[4, 5, 6]), ("mk-1601native", &[1])];
+const EARNING: [(&str, &[u32]); 4] = [("dolnative", &[16]), ("gb-recomp", &[4, 5, 6]), ("mk-1601native", &[1]), ("segamark3native", &[11])];
 /// Au-delà commencent les faux succès dont le site se sert pour avertir.
 const FAKE: u32 = 101_000_000;
 /// Au premier lien, les jeux dont on demande la liste : les autres attendent d'y rejouer.

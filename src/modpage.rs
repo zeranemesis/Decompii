@@ -69,10 +69,10 @@ impl App {
         let Some(page) = &mut self.mods else { return };
         (page.loading, page.error) = (true, String::new());
         let (game, number) = (page.game.clone(), page.page + 1);
-        let script = self.mods_script(&game);
+        let (script, http) = (self.mods_script(&game), self.http.clone());
         self.background(async move {
             let key = game.key.clone();
-            let found = tokio::task::spawn_blocking(move || mods::online(script, &game, number)).await.ok()?;
+            let found = tokio::task::spawn_blocking(move || mods::online(&http, script, &game, number)).await.ok()?;
             Some(Event::ModsFound { key, page: number, found })
         });
     }
@@ -160,6 +160,7 @@ impl App {
             let head = text(ui.painter(), space.min, Align2::LEFT_TOP, &format!("Mods  ·  {title}"), 22.0, true, pal.text, space.width());
             let state = match (loading, mine) {
                 (true, _) => tr!("Recherche sur GameBanana…").into(),
+                (_, 0) if rows.is_empty() && error.is_empty() => tr!("GameBanana n'a encore aucun mod pour ce jeu").to_string(),
                 (_, 0) => tr!("Aucun installé. Les plus téléchargés de GameBanana d'abord.").to_string(),
                 (_, n) => tr!("{0} installé{1}. Puis les plus téléchargés de GameBanana.", n, if n > 1 { "s" } else { "" }),
             };
@@ -425,7 +426,8 @@ impl App {
                     if let Err(e) = self.mod_fits(m) {
                         return self.toast(e);
                     }
-                    self.mod_work(&m.id, move |script, game| mods::install(script, game, &me.id).map(|()| tr!("{0} est installé", me.name)));
+                    let http = self.http.clone();
+                    self.mod_work(&m.id, move |script, game| mods::install(&http, script, game, &me.id).map(|()| tr!("{0} est installé", me.name)));
                 }
             }
             Some(_) if asking => {
@@ -435,7 +437,7 @@ impl App {
                 }
                 if self.ux.button(ui, slot(1.0), id("confirmer"), tr!("Supprimer"), Kind::Primary) {
                     self.confirm = None;
-                    self.mod_work(&m.id, move |_, _| mods::remove(&me).map(|()| tr!("{0} est supprimé", me.name)).map_err(|e| e.to_string()));
+                    self.mod_work(&m.id, move |_, game| mods::remove(&me, game).map(|()| tr!("{0} est supprimé", me.name)).map_err(|e| e.to_string()));
                 }
             }
             Some(on) => {

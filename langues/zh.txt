@@ -786,7 +786,7 @@ Game Boy、Color 和 Advance：打开游戏时将其代码翻译为原生代码�
 显示与声音
 游戏与手柄
 存档
-模组用于 Nintendo 3DS 和 GameCube 游戏。先安装它们的引擎，再添加游戏。
+安装引擎并添加游戏后，它们的模组会显示在这里。
 还没有音乐
 音乐来自你的 Nintendo 3DS 和 GameCube 游戏：请添加它们的文件夹。
 资料
@@ -842,3 +842,19 @@ RetroAchievements 要求你重新登录
 支持 Decompii
 Decompii 现在免费，以后也免费。打赏不会解锁任何内容，只是在 buymeacoffee.com 上说声谢谢。
 请喝咖啡
+替换纹理
+修改游戏代码
+代替原游戏运行
+无法读取此补丁
+此文件不是 Mega Drive 游戏
+此补丁适用于游戏的其他版本
+GameBanana 没有响应
+GameBanana 上没有此游戏的页面
+此模组中没有适合该引擎的内容：没有补丁、游戏或纹理
+暂时无法读取音乐的卡带游戏：{0}
+支持 Nintendo 64、Game Boy、Master System 和 Mega Drive 模组：在 GameBanana 上挑选、启用即可游玩，你的游戏副本不会被修改
+部分 Nintendo 64 游戏的音乐可用于点唱机、菜单和主机开机
+更新就绪后，每个界面顶部都会出现按钮，可立即切换
+底部菜单：切换页面后光标会留在原处，在任何位置按“下”都能到达
+Game Boy、Color、Advance 和 Nintendo 64 包装盒按实物重做：厚度准确，盒脊采用游戏主色并带有原版标志
+GameBanana 上还没有此游戏的模组
