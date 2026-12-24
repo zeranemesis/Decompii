@@ -30,7 +30,7 @@ Au premier démarrage, Decompii te guide pour créer ton Mii, puis :
 
 1. Onglet **Moteurs** : installe ctrnative (3DS), dolnative (GameCube), ultranative (Nintendo 64), gb-recomp (Game Boy,
    Color et Advance), segamark3native (Master System), mk-1601native (Mega Drive), ou tous.
-2. Choisis le dossier où sont déjà tes copies (**Choisir mon dossier** à l'accueil, ou **Réglages → Mes dossiers de jeux**) : rien
+2. Choisis le dossier où sont déjà tes copies : Decompii le demande en installant un moteur (ensuite, **Choisir mon dossier** à l'accueil, ou **Réglages → Mes dossiers de jeux**) : rien
    n'est copié ni déplacé. Tu peux en ajouter plusieurs. Sinon, dépose-les dans le dossier de Decompii (**Réglages → Dossier
    par défaut**).
 3. Choisis un jeu, puis **Jouer**. Le premier lancement d'un jeu 3DS ou GameCube le traduit et le compile, ce qui prend
