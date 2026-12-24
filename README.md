@@ -43,6 +43,11 @@ Sur PC, Decompii compile les jeux d'avance dès qu'il les trouve : un à la fois
 d'abord. Lancer un jeu arrête tout ; la suite reprend quand il se ferme. Rien ne se compile sur batterie, ni s'il reste moins de
 10 Go (sauf pour les cartouches, qui ne prennent presque rien). **Réglages → Compiler les jeux d'avance** montre où il en est et le coupe.
 
+Tant qu'une compilation tourne, une carte en bas à droite montre le jeu, l'avancement et le temps restant. Il vient de ce qui est
+déjà compilé ; avant cela, de la durée habituelle de ce moteur sur ton PC.
+
+Un jeu copié dans un de tes dossiers, ou retiré, change la liste en quelques secondes, sans rien relancer ; ses musiques suivent.
+
 ## Ce qu'il fait
 
 | Onglet | Contenu |
@@ -61,6 +66,9 @@ Au lancement, le boîtier du jeu s'ouvre et son disque d'origine descend dans la
 Jaquettes et disques viennent de [GameTDB](https://www.gametdb.com), à partir du seul code du jeu, et les boîtes Nintendo 64,
 Game Boy, Master System et Mega Drive des [images de libretro](https://github.com/libretro-thumbnails) ; **Réglages → Images en
 ligne** coupe ces demandes.
+
+Sans jaquette en ligne, un jeu prend une image rangée à côté de lui (`Jeu.png`, ou `images/Jeu-image.png` comme Recalbox et Batocera),
+l'écran-titre de la cartouche, ou son icône.
 
 Les jeux **Steam** installés apparaissent tout seuls, avec les jaquettes que Steam a déjà téléchargées ; seules celles qui
 manquent sont demandées à ses serveurs. C'est Steam qui les lance, les met à jour et règle leur plein écran : Decompii suit le

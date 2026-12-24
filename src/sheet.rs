@@ -140,6 +140,7 @@ impl App {
                     Some(s) => format!("{}  {:.0} %", p.label, s * 100.0),
                     None => format!("{}…", p.label),
                 };
+                let label = [Some(label), self.remaining(&game.key)].into_iter().flatten().collect::<Vec<_>>().join("  ·  ");
                 progress_bar(&painter, note_at, width, p.share, &label, &pal);
                 // Le bouton vient de remplacer « Jouer » sous le curseur : un double appui ne doit pas tout arrêter.
                 if button(self, "arrêter", if engine.is_steam() { tr!("Ne plus attendre") } else { tr!("Arrêter la préparation") }, Kind::Plain) && fresh {
@@ -151,10 +152,19 @@ impl App {
                     self.launch(game);
                 }
             }
+            (None, _) if let Some(&share) = self.installs.get(engine.id) => {
+                let some = share > 0.0 && share < 1.0;
+                let label = if some { tr!("Téléchargement  {0} %", format!("{:.0}", share * 100.0)) } else { tr!("Installation…").into() };
+                progress_bar(&painter, note_at, width, some.then_some(share), &label, &pal);
+            }
             (None, _) => {
                 note = tr!("{0} fait tourner ce jeu sans émulateur. Installe-le une fois pour tous tes jeux {1}.", engine.id, engine.console);
                 if button(self, "moteur", &tr!("Installer {0}", engine.id), Kind::Primary) {
-                    return self.switch(Tab::Engines);
+                    // D'ici même ; sa page n'explique que ce qui l'en empêche.
+                    match self.releases.get(engine.id).cloned().flatten() {
+                        Some(Ok(rel)) if self.missing.get(engine.id).is_none_or(Vec::is_empty) => self.install(engine, rel),
+                        _ => return self.switch(Tab::Engines),
+                    }
                 }
             }
             _ if game.encrypted => note = tr!("Cette ROM est chiffrée : il faut ta copie déchiffrée pour la traduire.").into(),

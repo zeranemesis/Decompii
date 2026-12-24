@@ -98,9 +98,7 @@ Invia
 Ancora nulla. Saluta {0}!
 Se non siete online nello stesso momento, il messaggio aspetta qui.
 {0}  ·  in attesa
-Traduce il codice ARM del gioco in C, poi lo compila per questa console.
-Traduce il codice ARM del gioco in C, poi lo compila per il tuo PC.
-Traduce il codice PowerPC del gioco in C; grafica a cura di Aurora.
+Avvia i tuoi giochi {0} senza emulatore. File supportati: {1}
 git non trovato
 errore di git
 {0} non è installato
@@ -699,8 +697,6 @@ Nome del tema
 A {0}
 Nintendo 64, Game Boy, Master System e Mega Drive: le tue cartucce arrivano nella libreria, con copertine e salvataggi
 Su PC i tuoi giochi vengono compilati in anticipo appena trovati, uno alla volta; tutto si ferma quando avvii un gioco e poi riprende
-Traduce il codice MIPS del gioco in codice nativo a ogni avvio, in pochi secondi.
-Traduce il codice Z80 del gioco in codice nativo quando si apre.
 In pausa: il PC è a batteria.
 In pausa: restano meno di 10 GB sul disco.
 Ogni gioco aspetta il primo avvio per essere compilato.
@@ -782,13 +778,12 @@ Mod: ognuno ha la sua pagina con immagini e descrizione; lo spazio occupato, la 
 Aggiornamenti automatici
 Decompii e i suoi motori installano da soli le nuove versioni, mai durante una partita.
 Decompii installa da solo le nuove versioni, mai durante una partita.
-Game Boy, Color e Advance: traduce il codice del gioco in codice nativo all'apertura.
 Schermo e audio
 Giochi e controller
 Salvataggi
 Installa un motore, poi aggiungi i tuoi giochi: le loro mod saranno qui.
 Ancora nessuna musica
-La musica viene dai tuoi giochi Nintendo 3DS e GameCube: aggiungi la loro cartella.
+La musica viene dai tuoi giochi Nintendo 3DS, GameCube e Nintendo 64: aggiungi la loro cartella.
 Profilo
 Il mio profilo
 La mia carta
@@ -833,7 +828,6 @@ Stagione 2
 Prossimamente
 Indossato
 Sbloccato
-Traduce il codice 68000 del gioco in codice nativo quando si apre.
 Suoni console
 I miei suoni
 Metti qui il tuo suono di avvio per una console, in .wav o .mp3: 3ds, gc, n64, sms, md o gb. Per esempio gc.wav per il GameCube. Senza file, Decompii usa il suo.
@@ -858,3 +852,10 @@ C'è un aggiornamento pronto? Un pulsante in alto in ogni schermata lo applica s
 Menu in basso: il cursore ci resta quando cambi pagina, e «giù» ci porta da ovunque
 Scatole Game Boy, Color, Advance e Nintendo 64 rifatte come quelle vere: spessore giusto e dorso del colore del gioco con il logo originale
 GameBanana non ha ancora mod per questo gioco
+meno di un minuto
+circa {0} min
+{0} è nella tua libreria
+{0} nuovi giochi nella tua libreria
+Copia un gioco in una delle tue cartelle: compare da solo in pochi secondi, con le sue musiche
+Una compilazione in corso appare in basso a destra in ogni schermata, con il tempo rimanente
+Nintendo 64: la cartuccia esce dalla scatola ed entra nella console; molti più giochi hanno la loro immagine

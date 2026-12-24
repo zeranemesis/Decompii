@@ -8,7 +8,7 @@ use crate::{
     ui::{self, text},
 };
 use eframe::egui::{
-    Align2, Color32, Id, LayerId, Mesh, Order, Painter, Pos2, Rect, Shadow, Shape, Stroke, StrokeKind, TextureId, Vec2, emath::Rot2,
+    Align2, Color32, Id, LayerId, Mesh, Order, Painter, Pos2, Rangef, Rect, Shadow, Shape, Stroke, StrokeKind, TextureId, Vec2, emath::Rot2,
     epaint::Vertex,
     pos2, vec2,
 };
@@ -188,25 +188,95 @@ fn disc(p: &Painter, c: Pos2, r: f32, spin: f32, scan: Option<TextureId>) {
     }
 }
 
-fn cartridge(p: &Painter, c: Pos2, r: f32, face: Option<(TextureId, Vec2)>, color: Color32, engine: &Engine) {
-    let n64 = engine.is_n64();
-    let body = Rect::from_center_size(c, vec2(r * 1.5, r * if n64 { 1.1 } else { 1.62 }));
-    if n64 {
-        // Grise, le dos arrondi, l'étiquette au milieu.
-        let round = eframe::egui::CornerRadius { nw: (r * 0.34) as u8, ne: (r * 0.34) as u8, sw: (r * 0.06) as u8, se: (r * 0.06) as u8 };
-        p.rect_filled(body.translate(vec2(0.0, r * 0.06)).expand(2.0), round, Color32::from_black_alpha(90));
-        p.rect_filled(body, round, Color32::from_gray(118));
-        p.rect_filled(body.with_min_y(body.bottom() - r * 0.12), round, Color32::from_gray(96));
-        let label = Rect::from_center_size(body.center() - vec2(0.0, r * 0.03), vec2(r * 0.86, r * 0.8));
-        match face {
-            Some((tex, size)) => {
-                let fill = label.size() / size;
-                ui::picture(p, label, r * 0.06, tex, Rect::from_center_size(pos2(0.5, 0.5), fill / fill.max_elem()), Color32::WHITE);
-            }
-            None => drop(p.rect_filled(label, r * 0.06, color)),
+/// Une forme pleine, plus claire en haut, bordée par deux courbes : `edges` donne haut et bas pour une abscisse de 0 à 1.
+fn shell(p: &Painter, x: Rangef, edges: impl Fn(f32) -> (f32, f32), [top, low]: [Color32; 2]) {
+    const N: u32 = 96;
+    let mut mesh = Mesh::default();
+    for i in 0..=N {
+        // Plus serré près des bords, où les coins tournent.
+        let u = 0.5 - 0.5 * (i as f32 / N as f32 * TAU / 2.0).cos();
+        let ((y0, y1), x) = (edges(u), x.min + u * x.span());
+        [(y0 - 1.0, Color32::TRANSPARENT), (y0, top), (y1, low), (y1 + 1.0, Color32::TRANSPARENT)].iter().for_each(|&(y, c)| mesh.colored_vertex(pos2(x, y), c));
+        if i > 0 {
+            (4 * i - 4..4 * i - 1).for_each(|k| (mesh.add_triangle(k, k + 1, k + 4), mesh.add_triangle(k + 1, k + 5, k + 4)).0);
         }
-        return;
     }
+    p.add(mesh);
+}
+
+/// De combien un coin de rayon `round` creuse le bord d'une forme large de `wide`, à cette abscisse.
+fn corner(u: f32, wide: f32, round: f32) -> f32 {
+    let inside = (round - u.min(1.0 - u) * wide).max(0.0);
+    round - (round * round - inside * inside).max(0.0).sqrt()
+}
+
+/// La cartouche Nintendo 64 : le dos bombé, deux rainures, et l'étiquette entière, telle qu'elle était collée.
+fn n64_cartridge(p: &Painter, c: Pos2, wide: f32, face: Option<(TextureId, Vec2)>, color: Color32) {
+    let gray = Color32::from_gray;
+    let body = Rect::from_center_size(c, vec2(wide, wide * 0.65));
+    let outline = |r: Rect, grow: f32| move |u: f32| {
+        let (arch, k) = ((2.0 * u - 1.0).powi(2) * wide * 0.035, wide * 0.075);
+        (r.top() - grow + arch + corner(u, r.width(), k), r.bottom() + grow - corner(u, r.width(), wide * 0.015))
+    };
+    let shade = body.translate(vec2(0.0, wide * 0.02)).expand2(vec2(2.0, 0.0));
+    shell(p, shade.x_range(), outline(shade, 2.0), [Color32::from_black_alpha(110); 2]);
+    shell(p, body.x_range(), outline(body, 0.0), [gray(150), gray(112)]);
+    for (x, light) in [(0.055, 88), (0.945, 88), (0.061, 172), (0.951, 172)] {
+        p.vline(body.left() + wide * x, Rangef::new(body.top() + wide * 0.12, body.bottom() - wide * 0.02), Stroke::new(1.5, gray(light)));
+    }
+    // Le creux de l'étiquette, puis elle.
+    let label = Rect::from_center_size(c + vec2(0.0, wide * 0.005), vec2(wide * 0.75, wide * 0.535));
+    p.rect_filled(label.expand(wide * 0.012), wide * 0.03, gray(96));
+    match face {
+        Some((tex, size)) => {
+            let fill = label.size() / size;
+            ui::picture(p, label, wide * 0.022, tex, Rect::from_center_size(pos2(0.5, 0.5), fill / fill.max_elem()), Color32::WHITE);
+        }
+        None => drop(p.rect_filled(label, wide * 0.022, color)),
+    }
+}
+
+/// La console vue de face, sa trappe en haut de `at`. `power` : l'interrupteur monte et le voyant s'allume.
+fn n64_console(p: &Painter, at: Pos2, wide: f32, power: f32, logo: Option<TextureId>) {
+    let gray = Color32::from_gray;
+    let body = Rect::from_min_size(at - vec2(wide / 2.0, 0.0), vec2(wide, wide * 0.29));
+    let on = |u: f32, v: f32| body.lerp_inside(vec2(u, v));
+    let mark = |u: f32, v: f32, w: f32, h: f32, round: f32, c: Color32| {
+        p.rect_filled(Rect::from_center_size(on(u, v), vec2(w, h) * wide), round * wide, c);
+    };
+    // Interrupteur à gauche, remise à zéro à droite : ils dépassent derrière la façade.
+    for (u, up) in [(0.225, power), (0.775, 0.0)] {
+        mark(u, 0.085 - 0.07 * up, 0.075, 0.05, 0.008, gray(92));
+        mark(u, 0.05 - 0.07 * up, 0.075, 0.012, 0.004, gray(128));
+    }
+    // Le dessus : plat au milieu, puis deux épaules qui descendent.
+    let top = |u: f32| {
+        let x = (2.0 * u - 1.0).abs();
+        body.top() + wide * (0.042 * step(x, 0.5, 0.7) + 0.022 * step(x, 0.72, 1.0)) + corner(u, wide, wide * 0.036)
+    };
+    shell(p, body.x_range(), |u| (top(u), body.bottom()), [gray(62), gray(24)]);
+    let ridge: Vec<Pos2> = (3..=61).map(|i| i as f32 / 64.0).map(|u| pos2(body.left() + u * wide, top(u) + 1.0)).collect();
+    p.line(ridge, Stroke::new(1.5, gray(104)));
+    // Le bord de la trappe.
+    mark(0.5, 0.03, 0.47, 0.01, 0.005, gray(14));
+    if let Some(tex) = logo {
+        ui::picture(p, Rect::from_center_size(on(0.5, 0.3), Vec2::splat(wide * 0.075)), 0.0, tex, ui::FULL, Color32::WHITE);
+    }
+    for u in [0.27, 0.42, 0.58, 0.73] {
+        mark(u, 0.68, 0.098, 0.082, 0.036, gray(12));
+        mark(u, 0.68, 0.088, 0.072, 0.032, gray(104));
+        mark(u, 0.68, 0.064, 0.048, 0.022, gray(16));
+        for k in [-1.0, 0.0, 1.0] {
+            p.circle_filled(on(u, 0.68) + vec2(k * wide * 0.015, 0.0), wide * 0.0035, gray(150));
+        }
+    }
+    let light = on(0.5, 0.52);
+    p.circle_filled(light, wide * 0.006, Color32::from_rgb(70, 14, 14).lerp_to_gamma(Color32::from_rgb(255, 62, 48), power));
+    p.circle_filled(light, wide * 0.02, Color32::from_rgb(255, 40, 30).gamma_multiply(0.3 * power));
+}
+
+fn cartridge(p: &Painter, c: Pos2, r: f32, face: Option<(TextureId, Vec2)>, color: Color32, engine: &Engine) {
+    let body = Rect::from_center_size(c, vec2(r * 1.5, r * 1.62));
     if engine.is_sega() {
         // Plus large que haute ; les épaules de celle de la Mega Drive sont arrondies, sa tranche est striée.
         let mega = engine.is_mega_drive();
@@ -300,6 +370,34 @@ impl App {
         let face = cover.map(|c| (c.tex.id(), c.tex.resolution_vec2()));
         let [r, g, b] = game.engine.color;
         let color = Color32::from_rgb(r, g, b);
+        if game.engine.is_n64() {
+            // Aux proportions d'origine : boîte de 190 mm, cartouche de 116, console de 260.
+            let unit = screen.height().min(screen.width() * 0.62) / 720.0;
+            let (cart, console) = (300.0 * unit, 672.0 * unit);
+            let slot = pos2(screen.center().x, screen.bottom() - 172.0 * unit + 220.0 * unit * (1.0 - step(t, LIFT.0 - 0.35, FALL.0)));
+            // La boîte s'écarte et laisse la cartouche au milieu, qui se soulève puis descend dans la trappe.
+            let (away, size) = (step(t, OPEN.0, OPEN.1 + 0.15), face.map_or(vec2(1.4, 1.0), |(_, s)| s / s.y) * 350.0 * unit);
+            let start = pos2(slot.x, screen.top() + 300.0 * unit);
+            let rest = slot.y - cart * (0.325 - 0.16 * step(t, CLICK.0, CLICK.1));
+            let fall = step(t, FALL.0, FALL.1);
+            let at = pos2(start.x, start.y - 14.0 * unit * step(t, LIFT.0, LIFT.1)).lerp(pos2(slot.x, rest), fall * fall);
+            n64_cartridge(&p, at, cart, face, color);
+            let mut q = p.clone();
+            q.multiply_opacity(1.0 - step(t, OPEN.1, FALL.1));
+            let shut = Rect::from_center_size(start - vec2(away * (size.x * 0.5 + cart * 0.78), 0.0), size);
+            match face {
+                Some((tex, size)) => {
+                    let out = shut.height() * ui::CARTON;
+                    ui::carton(&q, Rect::from_min_max(shut.left_top() - vec2(0.0, out.y), shut.right_bottom() + vec2(out.x, 0.0)), tex, size, self.sides(game, cover.map_or(color, |c| c.frank)));
+                }
+                None => drop(q.rect_filled(shut, 4.0, color)),
+            }
+            n64_console(&p, slot, console, step(t, CLICK.1, CLICK.1 + 0.1), self.logos.get(game.engine.id).map(|l| l.id()));
+            if !self.dual {
+                text(&p, pos2(screen.center().x, screen.top() + 60.0), Align2::CENTER_CENTER, &game.title, 26.0, true, Color32::WHITE, 900.0);
+            }
+            return;
+        }
         // Une boîte en carton reste fermée, et la cartouche en sort par le bas.
         let (carton, sega) = (game.engine.cardboard(), game.engine.is_sega());
         let (open, lift, fall) = (if carton { 0.0 } else { step(t, OPEN.0, OPEN.1) }, step(t, LIFT.0, LIFT.1), step(t, FALL.0, FALL.1));
@@ -311,7 +409,7 @@ impl App {
         self.ux.shadow(&p, shut, 10.0, 26);
         // Aux proportions d'origine : disque de 80 mm dans un boîtier de 135, carte de 35 dans un boîtier haut de 125.
         let card = game.engine.id != "dolnative";
-        let seat = if game.engine.is_n64() { height * 0.18 } else if sega { height * 0.3 } else if game.engine.by_name() { height * 0.22 } else if card { height * 35.0 / 125.0 / 1.5 } else { shut.width() * 80.0 / 135.0 / 2.0 };
+        let seat = if sega { height * 0.3 } else if game.engine.by_name() { height * 0.22 } else if card { height * 35.0 / 125.0 / 1.5 } else { shut.width() * 80.0 / 135.0 / 2.0 };
         let home = if carton { shut.center() } else { tray(&p, shut, seat, card, sega) };
         // La tranche, visible une fois ouvert.
         let spine = shut.width() * 0.07 * open;

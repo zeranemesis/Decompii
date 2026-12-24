@@ -66,6 +66,17 @@ pub struct Prep {
     waiting: Option<(&'static str, Instant)>,
 }
 
+impl Prep {
+    pub fn current(&self) -> Option<(&str, &Progress)> {
+        self.now.as_ref().map(|n| (n.key.as_str(), &n.progress))
+    }
+
+    /// Les jeux qui attendent derrière lui.
+    pub fn left(&self) -> usize {
+        self.queue.len()
+    }
+}
+
 /// Reste-t-il à compiler ce jeu d'office ?
 fn needed(cfg: &Config, game: &Game) -> bool {
     let Some(engine) = cfg.engines.get(game.engine.id) else { return false };
@@ -224,6 +235,9 @@ impl App {
             if done.is_ok() && !game.engine.is_n64() {
                 self.cfg.built.insert(now.key.clone(), version.clone());
             }
+            if done.is_ok() {
+                self.note_pace(&now.key, game.engine.id, true);
+            }
             // Raté aussi : on ne recommence qu'avec une autre version du moteur.
             self.cfg.prepared.insert(now.key.clone(), version);
             self.save();
@@ -242,7 +256,8 @@ impl App {
     /// Où en est ce jeu, s'il se compile en ce moment.
     pub fn build_of(&self, key: &str) -> Option<String> {
         let now = self.prep.now.as_ref().filter(|n| n.key == key)?;
-        Some(now.progress.share.map_or_else(|| now.progress.label.clone(), |s| format!("{} {:.0} %", now.progress.label, s * 100.0)))
+        let done = now.progress.share.map_or_else(|| now.progress.label.clone(), |s| format!("{} {:.0} %", now.progress.label, s * 100.0));
+        Some([Some(done), self.remaining(key)].into_iter().flatten().collect::<Vec<_>>().join(", "))
     }
 
     /// La ligne des réglages.

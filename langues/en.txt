@@ -98,9 +98,7 @@ Send
 Nothing yet. Say hello to {0}!
 If you are not online at the same time, the message waits here.
 {0}  ·  waiting
-Translates the game's ARM code to C, then compiles it for this console.
-Translates the game's ARM code to C, then compiles it for your PC.
-Translates the game's PowerPC code to C; rendered by Aurora.
+Runs your {0} games without an emulator. Supported files: {1}
 git was not found
 git failed
 {0} is not installed
@@ -699,8 +697,6 @@ Theme name
 To {0}
 Nintendo 64, Game Boy, Master System and Mega Drive: your cartridges join the library, with their box art and saves
 On PC, your games are compiled ahead as soon as they are found, one at a time; everything stops when you start a game and resumes afterwards
-Translates the game's MIPS code into native code at each launch, in a few seconds.
-Translates the game's Z80 code into native code as it opens.
 Paused: the PC is on battery.
 Paused: less than 10 GB left on the disk.
 Each game waits for its first launch to be compiled.
@@ -782,13 +778,12 @@ Mods: each one has its own page with pictures and description; see the space the
 Automatic updates
 Decompii and its engines install new versions by themselves, never during a game.
 Decompii installs new versions by itself, never during a game.
-Game Boy, Color and Advance: translates the game's code into native code as it opens.
 Display and sound
 Games and controller
 Saves
 Install an engine, then add your games: their mods will be here.
 No music yet
-Music comes from your Nintendo 3DS and GameCube games: add their folder.
+Music comes from your Nintendo 3DS, GameCube and Nintendo 64 games: add their folder.
 Profile
 My profile
 My card
@@ -833,7 +828,6 @@ Season 2
 Coming soon
 Equipped
 Unlocked
-Translates the game's 68000 code into native code as it opens.
 Console sounds
 My sounds
 Put your own startup sound for a console here, as .wav or .mp3: 3ds, gc, n64, sms, md or gb. For example gc.wav for the GameCube. Without a file, Decompii plays its own.
@@ -858,3 +852,10 @@ Is an update ready? A button at the top of every screen switches to it right awa
 Bottom menu: the cursor stays there when you change page, and Down leads to it from anywhere
 Game Boy, Color, Advance and Nintendo 64 boxes redone after the real ones: proper thickness, and a spine in the game's color with its original logo
 GameBanana has no mods for this game yet
+less than a minute
+about {0} min
+{0} is in your library
+{0} new games in your library
+Copy a game into one of your folders: it shows up by itself within seconds, with its music
+A running compilation is shown at the bottom right of every screen, with the time left
+Nintendo 64: the cartridge leaves its box and slots into the console; many more games have their picture

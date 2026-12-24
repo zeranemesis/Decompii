@@ -98,32 +98,55 @@ fn clock(secs: u64) -> String {
 impl App {
     /// Cherche les musiques de tous les jeux : seulement quand on ouvre le juke-box.
     pub fn find_music(&mut self) {
+        // Seulement les nouveaux, et les copies compressées qu'un lancement a pu ouvrir depuis.
+        let known = self.jukebox.albums.clone().unwrap_or_default();
+        let wanted = |g: &&Game| !g.engine.is_steam() && known.get(&g.key).is_none_or(Option::is_none);
+        let games: Vec<Game> = self.games.iter().filter(wanted).cloned().collect();
+        if self.jukebox.albums.is_some() && games.is_empty() {
+            return;
+        }
         if !std::mem::replace(&mut self.jukebox.searching, true) {
-            let games = self.games.clone();
             let send = self.remote();
             self.background(async move {
                 let work = move || {
-                    let (n64, others): (Vec<&Game>, Vec<&Game>) = games.iter().filter(|g| !g.engine.is_steam()).partition(|g| g.engine.is_n64());
+                    let (n64, others): (Vec<&Game>, Vec<&Game>) = games.iter().partition(|g| g.engine.is_n64());
                     let album = |g: &&Game| (g.key.clone(), music::tracks(g));
                     let mut albums: Albums = others.iter().map(album).collect();
                     // La première fois, chaque cartouche N64 est lue en entier : le reste n'attend pas.
                     if !n64.is_empty() {
-                        send(Event::Albums(albums.clone()));
+                        send(Event::Albums(std::mem::take(&mut albums), false));
                         albums.extend(n64.iter().map(album));
                     }
                     albums
                 };
-                Some(Event::Albums(tokio::task::spawn_blocking(work).await.unwrap_or_default()))
+                Some(Event::Albums(tokio::task::spawn_blocking(work).await.unwrap_or_default(), true))
             });
         }
     }
 
-    pub fn music_found(&mut self, albums: Albums) {
-        self.jukebox.searching = false;
+    /// `done` : la recherche est finie. Un jeu arrivé pendant ce temps en demande une autre.
+    pub fn music_found(&mut self, albums: Albums, done: bool) {
+        self.jukebox.searching = !done;
+        let silent = self.jukebox.albums.iter().flat_map(|a| a.values().flatten()).all(Vec::is_empty);
+        self.jukebox.albums.get_or_insert_default().extend(albums);
+        if done && self.games.iter().any(|g| !g.engine.is_steam() && !self.jukebox.albums.as_ref().is_some_and(|a| a.contains_key(&g.key))) {
+            self.find_music();
+        }
         // Le curseur attendait sur le dock, faute de mieux.
-        if self.jukebox.albums.replace(albums).is_none() && self.tab == Tab::Music {
-            let first = self.games.iter().find(|g| !self.songs(&g.key).is_empty());
-            self.ux.refocus = first.map(|g| Id::unique(("jeu", &g.key)));
+        if silent && self.tab == Tab::Music && let Some(g) = self.games.iter().find(|g| !self.songs(&g.key).is_empty()) {
+            self.ux.refocus = Some(Id::unique(("jeu", &g.key)));
+        }
+    }
+
+    /// La bibliothèque a changé : les musiques des nouveaux jeux arrivent toutes seules, celles d'un fichier déplacé sont relues.
+    pub fn refresh_music(&mut self, before: &[Game]) {
+        let games = self.games.clone();
+        if let Some(albums) = &mut self.jukebox.albums {
+            albums.retain(|key, _| games.iter().find(|g| g.key == *key).is_some_and(|g| before.iter().any(|b| b.key == *key && b.rom == g.rom)));
+        }
+        // Sur une console portable, seulement si la page a déjà servi : lire tous les jeux coûte de la batterie.
+        if self.running.is_none() && (self.jukebox.albums.is_some() || cfg!(not(target_os = "android"))) {
+            self.find_music();
         }
     }
 
@@ -325,7 +348,10 @@ impl App {
             Some(game) => self.album(ui, list, game),
             // Tout est lu, et rien n'attend dans une copie compressée.
             None if self.jukebox.albums.as_ref().is_some_and(|a| a.values().all(|a| a.as_ref().is_some_and(|songs| songs.is_empty()))) => {
-                let hint = tr!("Les musiques viennent de tes jeux Nintendo 3DS et GameCube : ajoute leur dossier.");
+                // Des jeux sont là, mais muets : la vraie raison, plutôt qu'un conseil déjà suivi.
+                let looking = self.jukebox.searching.then(|| tr!("Je cherche les musiques dans tes jeux…").to_string());
+                let why = looking.or_else(|| self.music_note(&games).into_iter().skip(1).last());
+                let hint = why.as_deref().unwrap_or(tr!("Les musiques viennent de tes jeux Nintendo 3DS, GameCube et Nintendo 64 : ajoute leur dossier."));
                 if self.nothing(ui, list, ui::Icon::Note, tr!("Pas encore de musique"), hint, tr!("Ajouter un dossier de jeux")) {
                     self.pick(crate::Pick::Games(""));
                 }
@@ -342,6 +368,9 @@ impl App {
         let Some(albums) = &self.jukebox.albums else { return vec![tr!("Je cherche les musiques dans tes jeux…").into()] };
         let count: usize = albums.values().flatten().map(Vec::len).sum();
         let mut notes = vec![tr!("{0} musiques dans tes jeux", count)];
+        if self.jukebox.searching {
+            notes.push(tr!("Je cherche les musiques dans tes jeux…").into());
+        }
         let packed = albums.values().filter(|a| a.is_none()).count();
         if packed > 0 {
             notes.push(tr!("{0} en copie compressée : musiques disponibles après un premier lancement du jeu", packed));

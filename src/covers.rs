@@ -22,13 +22,24 @@ pub struct Art {
 /// GameTDB range les jaquettes par langue ; la lettre de région du code dit lesquelles essayer.
 pub fn urls(game: &Game) -> Vec<String> {
     if game.engine.is_steam() {
-        return vec![game.cover.clone()];
+        // Un petit jeu n'a pas toujours de jaquette haute : alors le bandeau de sa page.
+        let banner = game.cover.strip_suffix("library_600x900.jpg").filter(|u| u.starts_with("https://")).map(|u| format!("{u}header.jpg"));
+        return [Some(game.cover.clone()), banner].into_iter().flatten().collect();
     }
     if game.engine.is_program() {
-        return libretro(game, "Boxarts", &game.cover).into_iter().collect();
+        let title = game.cover.contains("/~");
+        return libretro(game, if title { "Titles" } else { "Boxarts" }, &game.cover.replacen("/~", "/", 1)).into_iter().collect();
     }
     if game.engine.id != "ctrnative" {
-        return addresses(game, "wii/coverfullHQ", "png");
+        let mut all = addresses(game, "wii/coverfullHQ", "png");
+        // Pas numérisée en entier : la face seule. Puis le même jeu ailleurs, dont une version modifiée garde les quatre lettres.
+        all.extend(addresses(game, "wii/cover", "png"));
+        if let Some(id) = game.cover.get(..3).filter(|_| game.cover.len() == 6) {
+            let maker = if game.cover.ends_with("01") { "01" } else { &game.cover[4..] };
+            let others = [('P', "EN"), ('E', "US"), ('J', "JA")].iter().flat_map(|(r, l)| [maker, "01"].map(|m| format!("https://art.gametdb.com/wii/coverfullHQ/{l}/{id}{r}{m}.png")));
+            others.for_each(|u| if !all.contains(&u) { all.push(u) });
+        }
+        return all;
     }
     // Pas toutes numérisées en grand : alors la moyenne, puis la grande d'un autre pays d'Europe.
     let mut all = addresses(game, "3ds/coverHQ", "jpg");
@@ -42,7 +53,7 @@ pub fn urls(game: &Game) -> Vec<String> {
 /// Le logo du jeu, tel qu'il est imprimé sur les côtés de sa boîte en carton. Le même dans presque tous les pays.
 pub fn logo_urls(game: &Game) -> Vec<String> {
     let title = game.cover.split(" (").next().unwrap_or_default();
-    if title.is_empty() {
+    if title.is_empty() || title.contains("/~") {
         return vec![];
     }
     let others = ["USA, Europe", "USA", "Europe"].map(|land| format!("{title} ({land})"));
@@ -151,7 +162,7 @@ fn save(cache: &Path, file: &Path, bytes: &[u8]) {
 
 async fn decode(bytes: Vec<u8>, url: &str) -> Option<Art> {
     // Scan du boîtier déplié, net : dos, tranche et face. On n'en montre que la face.
-    let (unfolded, logo) = (url.contains("/coverfullHQ/"), url.contains("/Named_Logos/"));
+    let (unfolded, logo, title, sega) = (url.contains("/coverfullHQ/"), url.contains("/Named_Logos/"), url.contains("/Named_Titles/"), url.contains("/Sega_"));
     let work = move || {
         let img = image::load_from_memory(&bytes).ok()?;
         if logo {
@@ -159,9 +170,37 @@ async fn decode(bytes: Vec<u8>, url: &str) -> Option<Art> {
         }
         let face = (img.height() as f32 * 0.712) as u32;
         let img = if unfolded && face < img.width() { img.crop_imm(img.width() - face, 0, face, img.height()) } else { img };
+        if title {
+            return prepare(&poster(&img, if sega { 0.71 } else { 1.0 }));
+        }
         prepare(&if generic(&img) { from_eshop(&img) } else { img })
     };
     tokio::task::spawn_blocking(work).await.ok()?
+}
+
+/// Aucune jaquette en ligne : l'image rangée à côté du jeu, sinon celle que le jeu porte en lui.
+pub fn stand_in(game: &Game) -> Option<Art> {
+    if let Some((file, whole)) = crate::library::local_art(&game.rom)
+        && let Ok(img) = image::load_from_memory(&fs::read(file).ok()?)
+    {
+        return prepare(&if whole { img } else { poster(&img, game.engine.box_ratio) });
+    }
+    if game.engine.is_program() || game.engine.is_steam() {
+        return None;
+    }
+    let icon = crate::library::icon(game).0?;
+    if game.engine.id == "ctrnative" { prepare(&dress(&icon, None).into()) } else { prepare(&poster(&icon.into(), game.engine.box_ratio)) }
+}
+
+/// Une face de boîte faite d'une capture : posée sur elle-même, floue et assombrie.
+fn poster(shot: &DynamicImage, ratio: f32) -> DynamicImage {
+    let (h, w) = (680u32, (680.0 * ratio) as u32);
+    let back = shot.resize_to_fill(w / 8, h / 8, FilterType::Triangle).blur(2.5).brighten(-28).resize_exact(w, h, FilterType::Triangle);
+    let (mut out, mut front) = (back.to_rgba8(), shot.resize((w as f32 * 0.88) as u32, (h as f32 * 0.8) as u32, FilterType::CatmullRom).to_rgba8());
+    round(&mut front, 14.0);
+    let at = |all: u32, own: u32| (all - own) as i64 / 2;
+    imageops::overlay(&mut out, &front, at(w, front.width()), at(h, front.height()));
+    out.into()
 }
 
 /// Un logo sans le vide qui l'entoure ; `None` : rien n'y est dessiné.

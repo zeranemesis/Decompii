@@ -49,6 +49,8 @@ fn game(root: &Path, manifest: &Path) -> Option<Game> {
     if !whole || id.is_empty() || !id.bytes().all(|b| b.is_ascii_digit()) || tool(&id, &title) {
         return None;
     }
+    // Steam n'a pas toujours le nom : « appid_4000 ». Son dossier le dit mieux.
+    let title = if title.starts_with("appid_") { dir.replace('_', " ") } else { title.replace(['™', '®'], "").split_whitespace().collect::<Vec<_>>().join(" ") };
     let cover = cover(&root.join("appcache/librarycache").join(&id));
     Some(Game {
         key: format!("steam:{id}"),

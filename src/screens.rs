@@ -197,6 +197,10 @@ impl App {
                 scroll(ui, area, "moteurs", |ui, space| {
                     const STEP: f32 = 82.0;
                     let row = |i: usize| Rect::from_min_size(space.min + vec2(0.0, i as f32 * STEP), vec2(space.width(), STEP - 10.0));
+                    // Le curseur sur ce qu'il reste à installer, pas sur les notes de version.
+                    if let Some(e) = ENGINES.iter().find(|e| !self.cfg.engines.contains_key(e.id) && matches!(self.releases.get(e.id), Some(Some(Ok(_))))) {
+                        self.ux.first.get_or_insert(Id::unique(("moteur", e.id, "installer")));
+                    }
                     self.own_card(ui, row(0));
                     for (i, engine) in ENGINES.iter().enumerate() {
                         self.engine_row(ui, row(i + 1), engine);
@@ -537,6 +541,10 @@ impl App {
                 text(ui.painter(), rect.left_center() + vec2(4.0, 0.0), Align2::LEFT_CENTER, &title, 17.0, true, self.ux.pal.text, rect.width());
             }
             Cell::Tools(title, first) => {
+                // On vient d'ouvrir une console pour ses jeux : le curseur y va, pas sur le tri.
+                if let (Some(_), Some(first)) = (self.console, first) {
+                    self.ux.first.get_or_insert(first);
+                }
                 text(ui.painter(), rect.left_center() + vec2(4.0, 0.0), Align2::LEFT_CENTER, &title, 17.0, true, self.ux.pal.text, 400.0);
                 let field = Rect::from_min_max(pos2(rect.right() - 300.0, rect.top()), rect.max);
                 let sort = Rect::from_min_max(pos2(field.left() - 232.0, rect.top()), pos2(field.left() - 14.0, rect.bottom()));
@@ -724,9 +732,12 @@ impl App {
             _ => {
                 gradient(p, r, radius, [color.lerp_to_gamma(Color32::WHITE, 0.14), color.lerp_to_gamma(Color32::BLACK, 0.34)]);
                 let size = (r.height() * 0.115).clamp(14.0, 26.0);
-                // Une vignette trop petite reste sans titre : il ne tiendrait pas.
                 if r.width() >= 90.0 {
                     paragraph(p, r.min + vec2(13.0, r.height() * 0.28), &game.title, size, true, Color32::WHITE, r.width() - 24.0, 4);
+                } else {
+                    // Une vignette trop petite : le titre n'y tiendrait pas, ses initiales si.
+                    let short: String = game.title.split_whitespace().filter_map(|w| w.chars().find(|c| c.is_alphanumeric())).take(2).collect();
+                    text(p, r.center(), Align2::CENTER_CENTER, &short.to_uppercase(), r.width() * 0.4, true, Color32::WHITE, r.width());
                 }
                 Wall { blur: None, accent: color }
             }
@@ -921,15 +932,13 @@ impl App {
             }
         }
         let id = |what: &str| Id::unique(("place", what, &game.key));
-        // Rien à libérer sur Android, donc aucun bouton : sans la ligne elle-même, la manette ne ferait pas défiler la liste.
-        if cfg!(target_os = "android") {
-            let resp = self.ux.hit(ui, r, id("fiche"), &game.title);
-            if resp.has_focus() {
-                self.ux.ring(ui, r, 20.0);
-            }
-            if resp.clicked() {
-                self.open_sheet(game);
-            }
+        // La ligne elle-même se choisit : sans elle, la manette sauterait les jeux qui n'ont aucun bouton.
+        let resp = self.ux.hit(ui, r, id("fiche"), &game.title);
+        if resp.has_focus() {
+            self.ux.ring(ui, r, 20.0);
+        }
+        if resp.clicked() {
+            self.open_sheet(game);
         }
         if self.freeing.as_ref() == Some(&game.key) {
             text(ui.painter(), slot(1.0).center(), Align2::CENTER_CENTER, tr!("En cours…"), 14.0, true, pal.ink(pal.second), 124.0);
@@ -1015,7 +1024,7 @@ impl App {
                 (_, Some(missing)) => (tr!(" Il manque sur ce PC : {0}.", missing.join(", ")).trim().to_string(), pal.ink(AMBER)),
                 (Some(Err(e)), _) => (e.clone(), pal.ink(CORAL)),
                 (Some(Ok(rel)), _) if update => (tr!("{0} est disponible. Tes jeux, sauvegardes et mods sont conservés.", rel.tag), pal.muted),
-                _ => (t(engine.about).to_string(), pal.muted),
+                _ => (tr!("Fait tourner tes jeux {0} sans émulateur. Fichiers reconnus : {1}", engine.console, engine.exts.iter().map(|e| format!(".{e}")).collect::<Vec<_>>().join(", ")), pal.muted),
             };
             paragraph(&p, at, &note, 13.0, false, ink, width, 2);
             match release {

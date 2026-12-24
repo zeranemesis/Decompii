@@ -98,9 +98,7 @@ Senden
 Noch nichts. Sag Hallo zu {0}!
 Wenn ihr nicht gleichzeitig online seid, wartet die Nachricht hier.
 {0}  ·  wartet
-Übersetzt den ARM-Code des Spiels in C und kompiliert ihn für diese Konsole.
-Übersetzt den ARM-Code des Spiels in C und kompiliert ihn für deinen PC.
-Übersetzt den PowerPC-Code des Spiels in C; Darstellung durch Aurora.
+Spielt deine {0}-Spiele ohne Emulator. Unterstützte Dateien: {1}
 git wurde nicht gefunden
 git ist fehlgeschlagen
 {0} ist nicht installiert
@@ -699,8 +697,6 @@ Name des Designs
 An {0}
 Nintendo 64, Game Boy, Master System und Mega Drive: deine Module kommen in die Bibliothek, mit Covern und Spielständen
 Auf dem PC werden deine Spiele vorab kompiliert, sobald sie gefunden sind, eins nach dem anderen; beim Spielstart hält alles an und geht danach weiter
-Übersetzt den MIPS-Code des Spiels bei jedem Start in nativen Code, in wenigen Sekunden.
-Übersetzt den Z80-Code des Spiels beim Öffnen in nativen Code.
 Pause: Der PC läuft auf Akku.
 Pause: Weniger als 10 GB frei auf dem Laufwerk.
 Jedes Spiel wird erst beim ersten Start kompiliert.
@@ -782,13 +778,12 @@ Mods: jeder hat eine eigene Seite mit Bildern und Beschreibung; belegter Platz, 
 Automatische Updates
 Decompii und seine Engines installieren neue Versionen von selbst, nie während eines Spiels.
 Decompii installiert neue Versionen von selbst, nie während eines Spiels.
-Game Boy, Color und Advance: übersetzt den Spielcode beim Öffnen in nativen Code.
 Anzeige und Ton
 Spiele und Controller
 Spielstände
 Installiere eine Engine und füge deine Spiele hinzu: Ihre Mods findest du dann hier.
 Noch keine Musik
-Die Musik kommt aus deinen Nintendo-3DS- und GameCube-Spielen: Füge ihren Ordner hinzu.
+Die Musik kommt aus deinen Nintendo-3DS-, GameCube- und Nintendo-64-Spielen: Füge ihren Ordner hinzu.
 Profil
 Mein Profil
 Meine Karte
@@ -833,7 +828,6 @@ Saison 2
 Demnächst
 Angelegt
 Freigeschaltet
-Übersetzt den 68000-Code des Spiels beim Öffnen in nativen Code.
 Konsolentöne
 Meine Töne
 Lege hier deinen eigenen Startton für eine Konsole ab, als .wav oder .mp3: 3ds, gc, n64, sms, md oder gb. Zum Beispiel gc.wav für den GameCube. Ohne Datei spielt Decompii seinen eigenen.
@@ -858,3 +852,10 @@ Ist ein Update bereit? Ein Knopf oben auf jedem Bildschirm wechselt sofort dorth
 Menü unten: Der Cursor bleibt dort, wenn du die Seite wechselst, und „runter“ führt von überall hin
 Boxen von Game Boy, Color, Advance und Nintendo 64 nach den echten neu gestaltet: richtige Dicke, Rücken in der Farbe des Spiels mit Originallogo
 GameBanana hat noch keine Mods für dieses Spiel
+weniger als eine Minute
+etwa {0} Min.
+{0} ist in deiner Bibliothek
+{0} neue Spiele in deiner Bibliothek
+Kopiere ein Spiel in einen deiner Ordner: Es erscheint nach wenigen Sekunden von selbst, samt Musik
+Eine laufende Kompilierung steht auf jedem Bildschirm unten rechts, mit der Restzeit
+Nintendo 64: Das Modul verlässt seine Schachtel und kommt in die Konsole; viel mehr Spiele haben ihr Bild

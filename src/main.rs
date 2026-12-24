@@ -68,6 +68,7 @@ mod prep;
 mod quick;
 #[cfg(windows)]
 mod window;
+mod works;
 
 use covers::Art;
 use eframe::egui::{self, Align2, Color32, Context, FontData, FontDefinitions, FontFamily, Id, Key, Rect, TextureHandle, TextureOptions, Ui, pos2, vec2};
@@ -212,7 +213,7 @@ enum Event {
     ModsMine { key: String, mine: mods::Shelf },
     ModDone { key: String, id: String, done: Result<String, String>, mine: mods::Shelf },
     About { id: String, about: mods::About },
-    Albums(Albums),
+    Albums(Albums, bool),
     Backdrop(Result<egui::ColorImage, String>),
     PartArt(String, Result<egui::ColorImage, String>),
     /// L'extrait d'un morceau choisi pour l'allumage d'une console.
@@ -321,6 +322,10 @@ struct App {
     #[cfg(not(target_os = "android"))]
     shots: Vec<(String, banner::Banner, PathBuf)>,
     /// Logo de chaque console, par moteur.
+    /// Les dossiers surveillés, et s'il y a quelqu'un pour voir le résultat (voir `watch_games`).
+    dirs: Arc<std::sync::Mutex<Vec<PathBuf>>>,
+    awake: Arc<std::sync::atomic::AtomicBool>,
+    clock: Option<works::Clock>,
     logos: HashMap<&'static str, TextureHandle>,
     releases: HashMap<&'static str, Option<Result<Release, String>>>,
     installs: HashMap<&'static str, f32>,
@@ -538,6 +543,9 @@ impl App {
             wides: HashMap::new(),
             #[cfg(not(target_os = "android"))]
             shots: vec![],
+            dirs: Arc::default(),
+            awake: Arc::default(),
+            clock: None,
             logos: ENGINES.iter().chain([&STEAM]).filter_map(|e| Some((e.id, logo(ctx, e)?))).collect(),
             releases: HashMap::new(),
             installs: HashMap::new(),
@@ -641,6 +649,7 @@ impl App {
         };
         app.games = Arc::new(library::kept_list(&app.dir));
         app.rescan();
+        app.watch_games();
         app.load_backdrop();
         app.load_part_art();
         app.go_online();
@@ -662,6 +671,7 @@ impl App {
             Ok("edition") => app.arranging = Some(Default::default()),
             Ok("atelier") => app.open_atelier(false),
             Ok("deco") => app.surprise(surprises::Surprise::Code),
+            Ok(at) if at.starts_with("boite:") => app.opening = app.games.iter().find(|g| g.engine.short == &at[6..]).map(|g| (g.clone(), Instant::now() + Duration::from_secs(5))),
             Ok("pass") => app.tab = Tab::Pass,
             Ok("perso") => (app.tab, app.styling) = (Tab::Settings, true),
             #[cfg(windows)]
@@ -817,8 +827,35 @@ impl App {
         });
     }
 
+    /// Un jeu copié dans un de ses dossiers, ou retiré, change la liste en quelques secondes, sans rien demander.
+    fn watch_games(&self) {
+        let (dirs, awake, send) = (self.dirs.clone(), self.awake.clone(), self.remote());
+        std::thread::spawn(move || {
+            let look = || library::glance(&dirs.lock().unwrap_or_else(|e| e.into_inner()).clone());
+            let mut told = look();
+            let mut last = told.clone();
+            loop {
+                std::thread::sleep(Duration::from_secs(3));
+                // Personne ne regarde, ou l'appareil dort : le disque aussi.
+                if !awake.swap(false, std::sync::atomic::Ordering::Relaxed) {
+                    continue;
+                }
+                let now = look();
+                // Deux coups d'œil identiques, et plus aucun fichier en cours d'écriture.
+                let calm = now == last && now.iter().filter(|(p, m)| told.get(*p) != Some(*m)).all(|(p, _)| library::settled(p));
+                if now != told && calm {
+                    let dirs = dirs.lock().unwrap_or_else(|e| e.into_inner()).clone();
+                    send(Event::Scanned(library::scan(&dirs)));
+                    told = now.clone();
+                }
+                last = now;
+            }
+        });
+    }
+
     fn rescan(&self) {
         let dirs: Vec<PathBuf> = [self.cfg.games_dir(&self.dir)].into_iter().chain(self.cfg.game_dirs.clone()).collect();
+        *self.dirs.lock().unwrap_or_else(|e| e.into_inner()) = dirs.clone();
         self.background(async move { tokio::task::spawn_blocking(move || Event::Scanned(library::scan(&dirs))).await.ok() });
     }
 
@@ -882,7 +919,7 @@ impl App {
     fn want_cover(&mut self, game: &Game) {
         if !self.covers.contains_key(&game.key) {
             let urls = covers::urls(game);
-            self.want_picture(game.key.clone(), urls, (game.engine.id == "ctrnative").then(|| game.rom.clone()));
+            self.want_picture(game.key.clone(), urls, Some(game.clone()));
         }
     }
 
@@ -922,24 +959,27 @@ impl App {
         }
     }
 
-    /// `rom` : une 3DS, dont la bannière fera la jaquette si GameTDB n'en a pas.
-    fn want_picture(&mut self, key: String, urls: Vec<String>, rom: Option<PathBuf>) {
-        self.fetch_picture(key, urls, rom, true);
+    /// `game` : celui dont la bannière, l'icône ou une image rangée à côté fera la jaquette s'il n'y en a pas en ligne.
+    fn want_picture(&mut self, key: String, urls: Vec<String>, game: Option<Game>) {
+        self.fetch_picture(key, urls, game, true);
     }
 
     /// `queued` faux : la demande passe devant les autres (voir `covers::load`).
-    pub fn fetch_picture(&mut self, key: String, urls: Vec<String>, rom: Option<PathBuf>, queued: bool) {
+    pub fn fetch_picture(&mut self, key: String, urls: Vec<String>, game: Option<Game>, queued: bool) {
         self.covers.insert(key.clone(), None);
         let (http, cache, online) = (self.http.clone(), self.dir.join("images"), self.cfg.fetch_covers);
         let queue = queued.then(|| self.slots.clone());
         self.background(async move {
             let found = covers::load(http, urls, cache.clone(), online, queue).await;
-            #[cfg(not(target_os = "android"))]
-            if let (Ok(None), Some(rom)) = (&found, rom) {
-                return photographed(key, rom, cache).await;
+            if let (Ok(None), Some(game)) = (&found, game) {
+                #[cfg(not(target_os = "android"))]
+                if game.engine.id == "ctrnative"
+                    && let Some(shot) = photographed(key.clone(), game.rom.clone(), cache).await
+                {
+                    return Some(shot);
+                }
+                return Some(Event::Cover(key, tokio::task::spawn_blocking(move || covers::stand_in(&game)).await.ok()??));
             }
-            #[cfg(target_os = "android")]
-            let _ = rom;
             match found {
                 Ok(art) => Some(Event::Cover(key, art?)),
                 Err(covers::Offline) => Some(forget(key).await),
@@ -1395,7 +1435,17 @@ impl App {
                     if self.games.is_empty() && !games.is_empty() {
                         self.arrival = 0.0; // les premiers jeux trouvés
                     }
-                    self.games = Arc::new(games);
+                    let before = std::mem::replace(&mut self.games, Arc::new(games));
+                    if !before.is_empty() {
+                        let new: Vec<&Game> = self.games.iter().filter(|g| !g.engine.is_steam() && !before.iter().any(|b| b.key == g.key)).collect();
+                        let said = match new[..] {
+                            [] => None,
+                            [one] => Some(tr!("{0} est dans ta bibliothèque", one.title)),
+                            _ => Some(tr!("{0} nouveaux jeux dans ta bibliothèque", new.len())),
+                        };
+                        said.into_iter().for_each(|s| self.toast(s));
+                    }
+                    self.refresh_music(&before);
                     self.tell_friends();
                     self.refresh_trophies(None);
                     self.measure();
@@ -1504,7 +1554,11 @@ impl App {
                         let pid = r.pid;
                         std::thread::spawn(move || window::fill_screen(pid));
                     }
+                    let ready = (p.playing && !r.progress.playing).then(|| (r.key.clone(), r.engine));
                     r.progress = p;
+                    if let Some((key, engine)) = ready {
+                        self.note_pace(&key, engine, false);
+                    }
                     if fresh > 0 {
                         self.pass_success(fresh);
                     }
@@ -1547,7 +1601,7 @@ impl App {
                 }
                 Event::Backdrop(image) => self.backdrop_ready(image),
                 Event::PartArt(part, image) => self.part_art_ready(part, image),
-                Event::Albums(albums) => self.music_found(albums),
+                Event::Albums(albums, done) => self.music_found(albums, done),
                 Event::BootSong(short, place, sound) => self.boot_song_cut(short, place, sound),
                 Event::Decoded(place, sound) => self.decoded(place, sound),
                 Event::ModsMine { key, mine } => self.my_mods(&key, mine),
@@ -2107,7 +2161,9 @@ impl App {
             ui.memory_mut(|m| m.set_focus_lock_filter(dock_id(tabs[at].0), sideways));
             let [left, right] = [Key::ArrowLeft, Key::ArrowRight].map(|k| ui.input(|i| i.key_pressed(k)));
             let to = (at + usize::from(right)).saturating_sub(usize::from(left)).min(tabs.len() - 1);
-            if to != at {
+            if right && at == tabs.len() - 1 && ui.ctx().read_response(Id::unique("compilation")).is_some() {
+                self.ux.refocus = Some(Id::unique("compilation"));
+            } else if to != at {
                 self.ux.refocus = Some(dock_id(tabs[to].0));
             }
         }
@@ -2164,14 +2220,15 @@ impl App {
         }
         // Fenêtre presque carrée : il n'y a pas la place de tout écrire à côté de la barre.
         let room = screen.right() - bar.right() - 50.0;
+        let busy = self.work_card(ui, Rect::from_min_max(pos2(bar.right() + 26.0, screen.bottom() - 96.0), pos2(screen.right() - 16.0, screen.bottom() - 30.0)));
         let hints: Vec<String> = hints.iter().map(|(k, v)| format!("{k}  {v}")).collect();
         let lines = if room < 200.0 { hints[..2].to_vec() } else { vec![hints[..if room < 280.0 { 2 } else { 3 }].join("      ")] };
-        for (line, y) in lines.iter().rev().zip([0.0, 22.0]) {
-            ui::text(ui.painter(), pos2(screen.right() - 24.0, screen.bottom() - 40.0 - y), Align2::RIGHT_CENTER, line, 14.0, true, pal.text, room);
+        // Sous la carte de compilation, il reste une ligne.
+        for (line, y) in lines.iter().rev().zip([0.0, 22.0]).take(if busy { 1 } else { 2 }) {
+            ui::text(ui.painter(), pos2(screen.right() - 24.0, screen.bottom() - if busy { 15.0 } else { 40.0 } - y), Align2::RIGHT_CENTER, line, if busy { 12.0 } else { 14.0 }, true, pal.text, room);
         }
-        if let Some(r) = &self.running {
-            let doing = if r.progress.playing { tr!("En cours") } else { &r.progress.label };
-            let text = format!("{doing} : {}", r.title);
+        if let Some(r) = self.running.as_ref().filter(|r| r.progress.playing) {
+            let text = format!("{} : {}", tr!("En cours"), r.title);
             ui::text(ui.painter(), pos2(screen.left() + 24.0, screen.bottom() - 40.0), Align2::LEFT_CENTER, &text, 13.0, true, pal.ink(pal.second), room.min(290.0));
         } else {
             self.music_corner(ui, screen);
@@ -2395,7 +2452,9 @@ impl App {
 impl eframe::App for App {
     /// Appelé aussi quand la fenêtre est réduite.
     fn logic(&mut self, ctx: &Context, _: &mut eframe::Frame) {
+        self.awake.store(true, std::sync::atomic::Ordering::Relaxed);
         self.receive();
+        self.follow_work();
         self.keep_playing();
         // Pendant une partie aussi : les amis l'apprennent sans attendre la fin.
         if let Some(engine) = self.running.as_ref().map(|r| r.engine)

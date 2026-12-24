@@ -120,6 +120,9 @@ pub struct Config {
     pub prepare: bool,
     /// Version du moteur avec laquelle ce jeu a été compilé d'avance, ou a échoué ; vide : plus jamais d'office.
     pub prepared: BTreeMap<String, String>,
+    /// Combien de secondes une compilation prend d'habitude ici, par moteur.
+    #[serde(default)]
+    pub build_secs: BTreeMap<String, f32>,
     pub favourites: BTreeSet<String>,
     pub stats: BTreeMap<String, Stat>,
     #[serde(default)]
@@ -159,6 +162,7 @@ impl Default for Config {
             auto_update: true,
             prepare: true,
             prepared: BTreeMap::new(),
+            build_secs: BTreeMap::new(),
             favourites: BTreeSet::new(),
             stats: BTreeMap::new(),
             pass: Default::default(),
@@ -336,6 +340,16 @@ pub fn icon_3ds(rom: &Path) -> Option<[u8; 48 * 48 * 4]> {
     let at = table.chunks_exact(16).find(|e| &e[..8] == b"icon\0\0\0\0").map(|e| exefs + 0x200 + le32(e, 8))?;
     let smdh: [u8; 0x36C0] = read_at(f, at)?;
     (&smdh[..4] == b"SMDH").then(|| untile_565(&smdh[0x24C0..]))
+}
+
+/// L'image rangée à côté du jeu par le joueur ou par un autre lanceur (Recalbox, Batocera…). Vrai : une vraie jaquette, et non une capture.
+pub fn local_art(rom: &Path) -> Option<(PathBuf, bool)> {
+    let (dir, stem) = (rom.parent()?, rom.file_stem()?.to_string_lossy());
+    let dirs = [dir.to_path_buf(), dir.join("images"), dir.join("downloaded_images"), dir.join("media/images")];
+    ["", "-image"].iter().find_map(|kind| {
+        let files = dirs.iter().flat_map(|d| ["png", "jpg", "jpeg"].map(|e| d.join(format!("{stem}{kind}.{e}"))));
+        files.into_iter().find(|f| f.is_file()).map(|f| (f, kind.is_empty()))
+    })
 }
 
 /// L'icône d'un jeu pour la grille : celle de la 3DS, ou la bannière d'un disque GameCube.
@@ -730,30 +744,88 @@ const SHELVES: [(&str, &str, &str); 5] = [
     ("gba", "Nintendo_-_Game_Boy_Advance", include_str!("../assets/gba.txt")),
 ];
 
+/// Les mots d'un titre qui le distinguent, et ses numéros à part : « Rockman 3 » n'est pas « Rockman 4 ».
+fn words(title: &str) -> (BTreeSet<String>, BTreeSet<String>) {
+    let title = title.to_lowercase().replace('\'', "");
+    let all = title.split(|c: char| !c.is_alphanumeric()).filter(|w| !["", "the", "a", "an", "of", "and"].contains(w)).map(String::from);
+    all.partition(|w| !w.bytes().all(|b| b.is_ascii_digit()) && !["ii", "iii", "iv", "v", "vi", "x"].contains(&w.as_str()))
+}
+
+/// Le même jeu vendu sous un autre titre, que rien dans son nom ne rapproche à coup sûr : son nom de fichier, et celui de sa boîte.
+const ALIASES: [(&str, &str); 20] = [
+    ("Asterix & Obelix vs Caesar", "Asterix _ Obelix Contre Cesar"),
+    ("Asterix - Search for Dogmatix", "Asterix - Sur la Trace D'Idefix"),
+    ("Barbie - Shelly Club", "Shelly Club"),
+    ("Bugs Bunny & Lola Bunny - Operation Carrots", "Bugs Bunny _ Lola Bunny - Operation Carrot Patch"),
+    ("Burger Burger Pocket", "Burger Burger Pocket - Hamburger Simulation"),
+    ("Catz - Your Virtual Petz Palz", "Catz"),
+    ("Daikatana", "John Romero's Daikatana"),
+    ("Dogz - Your Virtual Petz Palz", "Dogz"),
+    ("Elmo's 123s", "Sesame Street - Elmo's 123s"),
+    ("Elmo's ABCs", "Sesame Street - Elmo's ABCs"),
+    ("Golf Ou", "Golf Ou - The King of Golf"),
+    ("Moorhen 3 - The Chicken Chase!", "Moorhuhn 3 - ...Es Gibt Huhn!"),
+    ("Muppets, The", "Jim Henson's Muppets"),
+    ("N.Y. Race", "NYR - New York Race"),
+    ("Rayman 2 - The Great Escape", "Rayman 2 Forever"),
+    ("Roadsters Trophy", "Roadsters"),
+    ("Roi Lion, Le - Les Adventures de Simba", "Roi Lion, Le - La Formidable Aventure de Simba"),
+    ("Titus the Fox to Marrakech and Back", "Titus the Fox"),
+    ("Total Soccer 2000", "David O'Leary's Total Soccer 2000"),
+    ("Tyco RC - Racin' Ratz", "Racin' Ratz"),
+];
+
+struct Shelf {
+    /// Par titre nu.
+    names: HashMap<String, Vec<&'static str>>,
+    words: Vec<((BTreeSet<String>, BTreeSet<String>), &'static str)>,
+}
+
 /// La boîte d'un jeu, « collection/nom », d'après le nom de son fichier : ces cartouches ne disent pas leur vrai titre.
+/// « collection/~nom » : aucune boîte connue, mais son écran-titre.
 fn box_of(ext: &str, name: &str) -> Option<String> {
-    type Names = HashMap<String, Vec<&'static str>>;
-    static BOXES: LazyLock<Vec<Names>> = LazyLock::new(|| {
+    static BOXES: LazyLock<Vec<Shelf>> = LazyLock::new(|| {
         let sorted = |list: &'static str| {
-            let mut all = Names::new();
+            let mut all = Shelf { names: HashMap::new(), words: vec![] };
             for name in list.lines().filter(|l| !l.starts_with('#')) {
                 let title = name.split(" (").next().unwrap_or(name);
+                if !name.starts_with('~') {
+                    all.words.push((words(title), name));
+                }
                 // « Hang On _ Safari Hunt » : deux jeux, ou un jeu et son autre nom ; « _ » remplace aussi « & ».
                 for title in [title].into_iter().chain(title.split(" _ ").filter(|t| *t != title)) {
-                    all.entry(bare(title)).or_default().push(name);
+                    all.names.entry(bare(title)).or_default().push(name);
                 }
             }
             all
         };
         SHELVES.iter().map(|(_, _, list)| sorted(list)).collect()
     });
-    let shelf = SHELVES.iter().position(|(e, ..)| *e == ext)?;
+    let place = |ext: &str| SHELVES.iter().position(|(e, ..)| *e == ext);
+    // Bien des cartouches vont dans les deux Game Boy : chaque collection n'en range qu'une fois.
+    let shelves: Vec<usize> = [Some(ext), match ext { "gb" => Some("gbc"), "gbc" => Some("gb"), _ => None }].into_iter().flatten().filter_map(place).collect();
     let tags = |n: &str| n.split_once(" (").map_or(HashSet::new(), |(_, t)| t.split(|c: char| !c.is_alphanumeric()).filter(|t| !t.is_empty()).map(str::to_lowercase).collect());
     let (title, mine) = (name.split(['(', '[']).next()?.trim(), tags(name));
-    let same = [title].into_iter().chain(title.split(" ~ ")).find_map(|t| BOXES[shelf].get(&bare(t)))?;
+    let title = ALIASES.iter().find(|(a, _)| ext == "gbc" && *a == title).map_or(title, |(_, b)| b);
     // La même région d'abord, puis le nom le plus simple.
-    let best = same.iter().max_by_key(|n| (tags(n).intersection(&mine).count(), Reverse(n.len())))?;
-    Some(format!("{}/{best}", SHELVES[shelf].1))
+    let best = |same: &mut dyn Iterator<Item = &'static str>| same.max_by_key(|n| (tags(n).intersection(&mine).count(), Reverse(n.len())));
+    let exact = |shelf: usize, boxed: bool| {
+        let same = [title].into_iter().chain(title.split(" ~ ")).filter_map(|t| BOXES[shelf].names.get(&bare(t))).flatten().copied();
+        best(&mut same.filter(|n| n.starts_with('~') != boxed))
+    };
+    // Un nom d'éditeur ou un article en plus : « Saban's Power Rangers », « Quest RPG ».
+    let region = &mine;
+    let near = |shelf: usize| {
+        let (mine, numbers) = words(title);
+        let close = |((theirs, n), _): &&((BTreeSet<String>, BTreeSet<String>), &'static str)| {
+            let (same, all) = (mine.intersection(theirs).count(), mine.union(theirs).count());
+            *n == numbers && same >= 2 && (same * 4 >= all * 3 || same >= 3 && same == mine.len().min(theirs.len()))
+        };
+        BOXES[shelf].words.iter().filter(close).max_by_key(|((theirs, _), name)| (Reverse(mine.union(theirs).count()), tags(name).intersection(region).count())).map(|(_, n)| *n)
+    };
+    let find = |look: &dyn Fn(usize) -> Option<&'static str>| shelves.iter().find_map(|&s| Some((s, look(s)?)));
+    let (shelf, name) = find(&|s| exact(s, true)).or_else(|| find(&near)).or_else(|| find(&|s| exact(s, false)))?;
+    Some(format!("{}/{name}", SHELVES[shelf].1))
 }
 
 /// Une cartouche Mega Drive ? `.md` est aussi un texte, `.bin` n'importe quoi. Ni Mega-CD ni 32X : son moteur ne les a pas.
@@ -941,11 +1013,41 @@ pub fn kept_list(dir: &Path) -> Vec<Game> {
         .collect()
 }
 
+/// Le moteur d'Android a un dossier par jeu, au milieu de bien d'autres fichiers.
+const DEPTH: u8 = if cfg!(target_os = "android") { 1 } else { 3 };
+
+/// Les fichiers de jeux de ces dossiers, sans les ouvrir : leur taille et leur date disent s'ils ont changé.
+pub type Seen = BTreeMap<PathBuf, (u64, Option<std::time::SystemTime>)>;
+
+pub fn glance(dirs: &[PathBuf]) -> Seen {
+    fn look(dir: &Path, depth: u8, out: &mut Seen) {
+        for entry in fs::read_dir(dir).into_iter().flatten().flatten() {
+            let Ok(kind) = entry.file_type() else { continue };
+            let path = entry.path();
+            if kind.is_dir() && depth > 0 {
+                look(&path, depth - 1, out);
+            } else if kind.is_file() && ENGINES.iter().any(|e| e.exts.contains(&extension(&path.to_string_lossy()).as_str())) && let Ok(m) = entry.metadata() {
+                out.insert(path, (m.len(), m.modified().ok()));
+            }
+        }
+    }
+    let mut out = Seen::new();
+    dirs.iter().for_each(|d| look(d, DEPTH, &mut out));
+    out
+}
+
+/// Plus personne n'écrit dans ce fichier : une copie en cours donnerait un jeu tronqué.
+pub fn settled(file: &Path) -> bool {
+    let mut open = fs::OpenOptions::new();
+    open.read(true);
+    #[cfg(windows)]
+    std::os::windows::fs::OpenOptionsExt::share_mode(&mut open, 1); // les autres peuvent lire, pas écrire
+    open.open(file).is_ok()
+}
+
 pub fn scan(dirs: &[PathBuf]) -> Vec<Game> {
     let mut games = vec![];
-    // Le moteur d'Android a un dossier par jeu, au milieu de bien d'autres fichiers.
-    let depth = if cfg!(target_os = "android") { 1 } else { 3 };
-    dirs.iter().for_each(|d| walk(d, depth, &mut games));
+    dirs.iter().for_each(|d| walk(d, DEPTH, &mut games));
     games.extend(crate::steam::games());
     let mut seen = HashSet::new();
     games.retain(|g| seen.insert(g.key.clone()));
@@ -955,6 +1057,19 @@ pub fn scan(dirs: &[PathBuf]) -> Vec<Game> {
 
 #[cfg(test)]
 mod tests {
+    /// Les jeux sans jaquette d'une vraie collection : `DECOMPII_JEUX="dossier;dossier" cargo test --release without_a_box -- --ignored --nocapture`.
+    #[test]
+    #[ignore = "a besoin de vrais jeux"]
+    fn without_a_box() {
+        for dir in std::env::var("DECOMPII_JEUX").unwrap().split(';') {
+            let mut games = vec![];
+            walk(Path::new(dir), 3, &mut games);
+            let bare: Vec<&Game> = games.iter().filter(|g| g.cover.is_empty()).collect();
+            println!("== {dir} : {} jeux, {} sans jaquette", games.len(), bare.len());
+            bare.iter().for_each(|g| println!("{}\t{}\t{}", g.engine.short, g.code, g.rom.file_name().unwrap_or_default().to_string_lossy()));
+        }
+    }
+
     #[cfg(windows)]
     #[test]
     fn cartridges_are_known_by_their_name() {
@@ -965,6 +1080,11 @@ mod tests {
         assert_eq!(super::box_of("gb", "Tetris (World) (Rev 1)").as_deref(), Some("Nintendo_-_Game_Boy/Tetris (World) (Rev 1)"));
         assert!(super::box_of("gba", "Metroid Fusion (Europe) (En,Fr,De,Es,It)").unwrap().starts_with("Nintendo_-_Game_Boy_Advance/Metroid Fusion (Europe)"));
         assert_eq!(named("gbc", "Mon jeu maison"), None);
+        // Un nom un peu différent, mais jamais un autre numéro.
+        assert_eq!(named("gbc", "Power Rangers - Time Force (USA, Europe)").as_deref(), Some("Saban's Power Rangers - Time Force (USA, Europe)"));
+        assert!(named("gba", "Mega Man Battle Network 3 - Blue (Europe)").unwrap().contains("3 - Blue"));
+        assert!(named("gbc", "Resident Evil 9 (Europe)").is_none());
+        super::ALIASES.iter().for_each(|(name, _)| assert!(named("gbc", name).is_some(), "{name}"));
 
         let dir = std::env::temp_dir().join(format!("decompii-cartouches-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
@@ -1128,6 +1248,23 @@ mod tests {
         assert!(game.matches("") && game.matches("LAND mario") && game.matches("süper") && !game.matches("mario kart"));
         rom[0x600] = 0x9A;
         assert!(read_3ds(&ENGINES[0], Path::new("x.3ds"), &mut io::Cursor::new(&rom)).unwrap().encrypted);
+    }
+
+    #[test]
+    #[cfg(windows)]
+    fn a_game_being_copied_waits() {
+        let dir = std::env::temp_dir().join(format!("decompii-copie-{}", std::process::id()));
+        fs::create_dir_all(dir.join("N64")).unwrap();
+        let before = glance(std::slice::from_ref(&dir));
+        let rom = dir.join("N64/Jeu.z64");
+        let mut copy = File::create(&rom).unwrap();
+        fs::write(dir.join("lisez-moi.txt"), "rien").unwrap();
+        copy.write_all(&[1; 64]).unwrap();
+        assert!(!settled(&rom));
+        drop(copy);
+        let after = glance(std::slice::from_ref(&dir));
+        assert!(settled(&rom) && before.is_empty() && after.keys().eq([&rom]));
+        fs::remove_dir_all(dir).unwrap();
     }
 
     #[test]

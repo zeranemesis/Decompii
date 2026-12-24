@@ -98,9 +98,7 @@ Versturen
 Nog niets. Zeg hallo tegen {0}!
 Als jullie niet tegelijk online zijn, wacht het bericht hier.
 {0}  ·  wacht
-Vertaalt de ARM-code van het spel naar C en compileert die voor deze console.
-Vertaalt de ARM-code van het spel naar C en compileert die voor je pc.
-Vertaalt de PowerPC-code van het spel naar C; beeld door Aurora.
+Speelt je {0}-games zonder emulator. Ondersteunde bestanden: {1}
 git is niet gevonden
 git is mislukt
 {0} is niet geïnstalleerd
@@ -699,8 +697,6 @@ Naam van het thema
 Aan {0}
 Nintendo 64, Game Boy, Master System en Mega Drive: je cartridges komen in de bibliotheek, met hoezen en saves
 Op pc worden je games vooraf gecompileerd zodra ze gevonden zijn, één voor één; alles stopt als je een game start en gaat daarna verder
-Vertaalt de MIPS-code van het spel bij elke start in enkele seconden naar native code.
-Vertaalt de Z80-code van het spel naar native code zodra het opent.
 Gepauzeerd: de pc werkt op de accu.
 Gepauzeerd: minder dan 10 GB vrij op de schijf.
 Elke game wacht op de eerste start om gecompileerd te worden.
@@ -782,13 +778,12 @@ Mods: elk heeft een eigen pagina met afbeeldingen en beschrijving; de ruimte die
 Automatische updates
 Decompii en zijn engines installeren nieuwe versies zelf, nooit tijdens een spel.
 Decompii installeert nieuwe versies zelf, nooit tijdens een spel.
-Game Boy, Color en Advance: vertaalt de gamecode bij het openen naar native code.
 Beeld en geluid
 Games en controller
 Saves
 Installeer een engine en voeg je games toe: hun mods vind je dan hier.
 Nog geen muziek
-De muziek komt uit je Nintendo 3DS- en GameCube-games: voeg hun map toe.
+De muziek komt uit je Nintendo 3DS-, GameCube- en Nintendo 64-games: voeg hun map toe.
 Profiel
 Mijn profiel
 Mijn kaart
@@ -833,7 +828,6 @@ Seizoen 2
 Binnenkort
 Gedragen
 Ontgrendeld
-Vertaalt de 68000-code van het spel naar native code zodra het opent.
 Consolegeluiden
 Mijn geluiden
 Zet hier je eigen opstartgeluid voor een console, als .wav of .mp3: 3ds, gc, n64, sms, md of gb. Bijvoorbeeld gc.wav voor de GameCube. Zonder bestand speelt Decompii zijn eigen geluid.
@@ -858,3 +852,10 @@ Staat er een update klaar? Een knop boven aan elk scherm schakelt er meteen naar
 Menu onderaan: de cursor blijft daar als je van pagina wisselt, en 'omlaag' brengt je er overal vandaan naartoe
 Dozen van Game Boy, Color, Advance en Nintendo 64 nagemaakt naar de echte: juiste dikte en een rug in de kleur van de game met het originele logo
 GameBanana heeft nog geen mods voor deze game
+minder dan een minuut
+ongeveer {0} min
+{0} staat in je bibliotheek
+{0} nieuwe games in je bibliotheek
+Kopieer een game naar een van je mappen: hij verschijnt vanzelf binnen enkele seconden, met zijn muziek
+Een lopende compilatie staat rechtsonder op elk scherm, met de resterende tijd
+Nintendo 64: de cartridge komt uit zijn doos en gaat in de console; veel meer games hebben hun afbeelding

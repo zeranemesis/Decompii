@@ -12,6 +12,9 @@ pub const NOTES: &[(&str, &[&str])] = &[
             later!("Boîtes Game Boy, Color, Advance et Nintendo 64 refaites d'après les vraies : bonne épaisseur, tranche à la couleur du jeu, avec son logo d'origine"),
             later!("Une mise à jour est prête ? Un bouton en haut de tous les écrans y passe tout de suite"),
             later!("Menu du bas : le curseur y reste quand tu changes de page, et « bas » y mène de partout"),
+            later!("Copie un jeu dans un de tes dossiers : il apparaît tout seul en quelques secondes, avec ses musiques"),
+            later!("Une compilation en cours s'affiche en bas à droite de tous les écrans, avec le temps restant"),
+            later!("Nintendo 64 : la cartouche sort de sa boîte et entre dans la console ; bien plus de jeux ont leur image"),
         ],
     ),
     (
