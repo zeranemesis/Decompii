@@ -198,6 +198,9 @@ enum Event {
     /// Les jeux à compiler d'avance ; où en est celui en cours, par numéro ; sa fin (voir `prep.rs`).
     #[cfg(windows)]
     ToBuild(std::collections::VecDeque<String>),
+    /// Un jeu délaissé, à archiver.
+    #[cfg(windows)]
+    ToPack(Game),
     #[cfg(windows)]
     Building(u64, Progress),
     #[cfg(windows)]
@@ -255,6 +258,8 @@ enum Quick {
 struct Packing {
     key: String,
     progress: Progress,
+    /// Parti tout seul, il se tait.
+    auto: bool,
     /// Lâché, il arrête le travail.
     _wanted: Arc<()>,
 }
@@ -460,8 +465,11 @@ struct App {
     told: u32,
     /// La question « quitter ? » est posée, et la réponse est oui.
     leaving: bool,
-    #[cfg(target_os = "android")]
-    menu_later: bool,
+    #[cfg(any(windows, target_os = "android"))]
+    ask_later: bool,
+    /// Quand chercher un autre jeu délaissé.
+    #[cfg(windows)]
+    next_pack: Instant,
     /// Un second écran montre la bannière du jeu et les informations de la barre du haut.
     dual: bool,
     /// À deux écrans, le menu ouvert l'a été depuis la barre du bas : le curseur y reviendra.
@@ -638,8 +646,10 @@ impl App {
             arrival: 0.0,
             told: 0,
             leaving: false,
-            #[cfg(target_os = "android")]
-            menu_later: false,
+            #[cfg(any(windows, target_os = "android"))]
+            ask_later: false,
+            #[cfg(windows)]
+            next_pack: Instant::now() + archive::PAUSE,
             dual: false,
             docked: false,
             stuck: None,
@@ -955,7 +965,7 @@ impl App {
 
     /// Archive ce jeu, ou le restaure s'il l'est déjà.
     #[cfg(windows)]
-    fn pack(&mut self, game: &Game) {
+    fn pack(&mut self, game: &Game, auto: bool) {
         if self.moving_files() {
             return;
         }
@@ -969,7 +979,7 @@ impl App {
         let (wanted, game, send) = (Arc::new(()), game.clone(), self.remote());
         let held = Arc::downgrade(&wanted);
         let label = if game.packed { tr!("Restauration") } else { tr!("Archivage") };
-        self.packing = Some(Packing { key: game.key.clone(), progress: Progress { label: label.into(), ..Progress::default() }, _wanted: wanted });
+        self.packing = Some(Packing { key: game.key.clone(), progress: Progress { label: label.into(), ..Progress::default() }, auto, _wanted: wanted });
         self.background(async move {
             let work = move || {
                 let before = storage::weigh(&game.rom);
@@ -1528,6 +1538,8 @@ impl App {
                 #[cfg(windows)]
                 Event::ToBuild(queue) => self.builds_planned(queue),
                 #[cfg(windows)]
+                Event::ToPack(game) => self.archive_idle(&game),
+                #[cfg(windows)]
                 Event::Building(id, p) => self.building(id, p),
                 #[cfg(windows)]
                 Event::Built(id, done) => self.build_ended(id, done),
@@ -1784,11 +1796,15 @@ impl App {
                 }
                 #[cfg(windows)]
                 Event::Packed { key, packed, done } => {
-                    self.packing.take_if(|p| p.key == key);
+                    let auto = self.packing.take_if(|p| p.key == key).is_some_and(|p| p.auto);
                     if done.is_ok() {
                         self.note_packed(&key, packed);
+                    } else if auto {
+                        self.keep_whole(&key);
                     }
-                    self.toast(done.unwrap_or_else(|e| e));
+                    if !auto {
+                        self.toast(done.unwrap_or_else(|e| e));
+                    }
                 }
                 #[cfg(windows)]
                 Event::Unpacked { key, done } => {
@@ -2018,45 +2034,67 @@ impl App {
     }
 
     /// Une seule fois, l'accueil et les nouveautés passés ; ensuite, c'est dans les réglages.
-    #[cfg(target_os = "android")]
-    fn asking_menu(&self) -> bool {
-        !self.cfg.menu_asked && !self.menu_later && self.tour.is_none() && self.atelier.is_none() && self.sheet.is_none() && !self.notes_open && !self.leaving
+    #[cfg(any(windows, target_os = "android"))]
+    fn asking(&self) -> bool {
+        #[cfg(windows)]
+        let wanted = self.cfg.auto_archive.is_none() && self.cfg.welcomed && self.running.is_none() && !self.quick_menu;
+        #[cfg(target_os = "android")]
+        let wanted = !self.cfg.menu_asked;
+        wanted && !self.ask_later && !self.setup_open() && self.tour.is_none() && self.atelier.is_none() && self.sheet.is_none() && !self.notes_open && !self.leaving
     }
 
-    #[cfg(target_os = "android")]
-    fn ask_menu(&mut self, ctx: &Context) {
-        if !self.asking_menu() {
-            return;
-        }
+    /// `careful` : le curseur attend sur « Non », pour qu'un appui de trop n'accepte rien.
+    #[cfg(any(windows, target_os = "android"))]
+    fn question(&mut self, ctx: &Context, (question, note): (&str, &str), careful: bool) -> Option<bool> {
         (self.ux.first, self.ux.last) = (None, None);
-        let mut answer = android::is_menu().then_some(false);
-        let beside = ui::popup(ctx, "menu de la console ?", vec2(600.0, 236.0), 150, self.upper, |ui, rect| {
+        let mut answer = None;
+        let beside = ui::popup(ctx, "question", vec2(600.0, 262.0), 150, self.upper, |ui, rect| {
             let (pal, p) = (self.ux.pal, ui.painter().clone());
             self.ux.shadow(&p, rect, 30.0, 24);
             ui::gradient(&p, rect, 30.0, [pal.plate[1], pal.bg[0]]);
-            let (question, note) = (tr!("Faire de Decompii le menu de la console ?"), tr!("Il s'ouvrira à l'allumage et avec le bouton Accueil. Son bouton d'arrêt mènera au menu d'Android, avec tes autres applications."));
             let title = ui::text(&p, rect.min + vec2(32.0, 28.0), Align2::LEFT_TOP, question, 24.0, true, pal.text, 536.0);
             self.ux.spoken = format!("{question} {note}");
-            ui::paragraph(&p, title.left_bottom() + vec2(0.0, 10.0), note, 15.0, false, pal.muted, 536.0, 3);
+            ui::paragraph(&p, title.left_bottom() + vec2(0.0, 10.0), note, 15.0, false, pal.muted, 536.0, 5);
             let slot = |i: f32| Rect::from_min_size(pos2(rect.left() + 32.0 + i * 184.0, rect.bottom() - 66.0), vec2(168.0, 46.0));
-            if self.ux.button(ui, slot(0.0), Id::unique("menu oui"), tr!("Oui"), ui::Kind::Primary) {
+            if self.ux.button(ui, slot(0.0), Id::unique("question oui"), tr!("Oui"), ui::Kind::Primary) {
                 answer = Some(true);
             }
-            if self.ux.button(ui, slot(1.0), Id::unique("menu non"), tr!("Non"), ui::Kind::Plain) {
+            if self.ux.button(ui, slot(1.0), Id::unique("question non"), tr!("Non"), ui::Kind::Plain) {
                 answer = Some(false);
             }
         });
         if beside {
             answer = answer.or(Some(false));
         }
-        if let Some(yes) = answer {
-            self.cfg.menu_asked = true;
+        if answer.is_none() && !self.ux.aside && self.ux.last.is_none() && self.ux.refocus.is_none() {
+            self.ux.refocus = if careful { Some(Id::unique("question non")) } else { self.ux.first };
+        }
+        answer
+    }
+
+    #[cfg(target_os = "android")]
+    fn ask(&mut self, ctx: &Context) {
+        if !self.asking() {
+            return;
+        }
+        let said = (tr!("Faire de Decompii le menu de la console ?"), tr!("Il s'ouvrira à l'allumage et avec le bouton Accueil. Son bouton d'arrêt mènera au menu d'Android, avec tes autres applications."));
+        let Some(yes) = android::is_menu().then_some(false).or_else(|| self.question(ctx, said, false)) else { return };
+        self.cfg.menu_asked = true;
+        self.save();
+        if yes {
+            android::call("devenirMenu", &["demander"]);
+        }
+    }
+
+    #[cfg(windows)]
+    fn ask(&mut self, ctx: &Context) {
+        if !self.asking() {
+            return;
+        }
+        let said = (tr!("Archiver tout seul les jeux délaissés ?"), tr!("Un jeu pas lancé depuis un mois prendra moins de place. Il reviendra identique quand tu le lanceras, après une courte attente. Tant qu'il est archivé, les autres logiciels ne savent pas lire sa copie. Ce choix se change dans Réglages."));
+        if let Some(yes) = self.question(ctx, said, true) {
+            self.cfg.auto_archive = Some(yes);
             self.save();
-            if yes {
-                android::call("devenirMenu", &["demander"]);
-            }
-        } else if !self.ux.aside && self.ux.last.is_none() && self.ux.refocus.is_none() {
-            self.ux.refocus = self.ux.first;
         }
     }
 
@@ -2099,10 +2137,10 @@ impl App {
         if esc {
             self.cue = Some(sounds::Cue::Back);
         }
-        #[cfg(target_os = "android")]
-        if self.asking_menu() {
+        #[cfg(any(windows, target_os = "android"))]
+        if self.asking() {
             // Retour remet la question au prochain démarrage.
-            self.menu_later = esc;
+            self.ask_later = esc;
             return;
         }
         if self.leaving {
@@ -2494,7 +2532,7 @@ impl App {
             self.base = self.tab;
         }
         let menu = self.atelier.is_some() || !main(self.tab);
-        self.ux.fenced = menu || self.sheet.is_some() || self.leaving || self.tour.is_some() || self.asking_menu();
+        self.ux.fenced = menu || self.sheet.is_some() || self.leaving || self.tour.is_some() || self.asking();
         let (real, had) = (std::mem::replace(&mut self.tab, self.base), self.sheet.is_some());
         self.screen(ui, Rect::from_min_max(screen.min + vec2(24.0, 18.0), screen.max - vec2(24.0, 100.0)));
         // Un jeu touché en bas ferme le menu du haut : sa fiche prend la place. Une fiche venue de ce menu y revient.
@@ -2529,8 +2567,8 @@ impl App {
         }
         self.show_sheet(&ctx);
         self.ask_to_leave(&ctx);
-        #[cfg(target_os = "android")]
-        self.ask_menu(&ctx);
+        #[cfg(any(windows, target_os = "android"))]
+        self.ask(&ctx);
         #[cfg(windows)]
         self.show_quick(&ctx);
         if self.tour.is_none() {
@@ -2710,6 +2748,8 @@ impl eframe::App for App {
         self.update_engines();
         #[cfg(windows)]
         self.keep_building();
+        #[cfg(windows)]
+        self.keep_archiving();
         // Android : la nouvelle version s'installe d'elle-même, jamais pendant une partie (l'installation ferme l'appli).
         #[cfg(target_os = "android")]
         if matches!(self.update, updating::State::Ready(_)) && !self.apk_asked && self.running.is_none() {
@@ -2847,8 +2887,8 @@ impl eframe::App for App {
         self.tour_overlay(ui, screen);
         self.show_sheet(&ctx);
         self.ask_to_leave(&ctx);
-        #[cfg(target_os = "android")]
-        self.ask_menu(&ctx);
+        #[cfg(any(windows, target_os = "android"))]
+        self.ask(&ctx);
         #[cfg(windows)]
         self.show_quick(&ctx);
         if self.tour.is_none() {

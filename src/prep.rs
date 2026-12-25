@@ -59,7 +59,7 @@ struct Now {
 
 #[derive(Default)]
 pub struct Prep {
-    queue: VecDeque<String>,
+    pub queue: VecDeque<String>,
     now: Option<Now>,
     started: u64,
     /// Pourquoi rien ne se compile alors qu'il reste des jeux, et quand y revoir.

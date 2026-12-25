@@ -892,3 +892,8 @@ este juego no se puede comprimir más, se queda como está
 hacen falta {0} libres en este disco
 se detuvo antes de terminar
 PC: un juego al que ya no juegas se archiva desde Almacenamiento y vuelve solo cuando lo inicias
+¿Archivar solos los juegos olvidados?
+Un juego sin iniciar desde hace un mes ocupará menos espacio. Volverá idéntico cuando lo inicies, tras una breve espera. Mientras esté archivado, otros programas no podrán leer su copia. Se cambia en Ajustes.
+Archivar los juegos olvidados
+Sin iniciar desde hace un mes, ocupan menos espacio y vuelven al iniciarlos. Otros programas no saben leer un archivo así.
+PC: si quieres, los juegos olvidados desde hace un mes se archivan solos; Decompii te lo pregunta una vez

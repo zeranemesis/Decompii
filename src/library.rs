@@ -135,6 +135,10 @@ pub struct Config {
     pub retro: crate::profile::Retro,
     /// Android : la question du menu de la console a eu sa réponse.
     pub menu_asked: bool,
+    /// Archiver d'office les jeux délaissés ; `None` : la question n'a pas eu sa réponse (voir `archive.rs`).
+    pub auto_archive: Option<bool>,
+    /// Ceux-là, jamais d'office : ils ne se compressent pas, ou le joueur a annulé.
+    pub kept_whole: BTreeSet<String>,
     /// Le bouton de manette choisi pour chaque action (voir `pad::ACTIONS`).
     pub pad: BTreeMap<String, String>,
 }
@@ -173,6 +177,8 @@ impl Default for Config {
             pass: Default::default(),
             retro: Default::default(),
             menu_asked: false,
+            auto_archive: None,
+            kept_whole: BTreeSet::new(),
             pad: BTreeMap::new(),
         }
     }
@@ -184,13 +190,13 @@ pub fn modest() -> bool {
     *MODEST
 }
 
-/// Toute la mémoire, et celle qui est libre.
+/// Toute la mémoire, et celle que Windows peut encore donner : libre, mais aussi pas déjà promise à d'autres programmes.
 #[cfg(windows)]
 pub fn memory() -> Option<(u64, u64)> {
     use windows_sys::Win32::System::SystemInformation::{GlobalMemoryStatusEx, MEMORYSTATUSEX};
     let mut s = MEMORYSTATUSEX { dwLength: size_of::<MEMORYSTATUSEX>() as u32, ..Default::default() };
     // SAFETY: `s` est à nous, et annonce sa taille.
-    (unsafe { GlobalMemoryStatusEx(&mut s) } != 0).then_some((s.ullTotalPhys, s.ullAvailPhys))
+    (unsafe { GlobalMemoryStatusEx(&mut s) } != 0).then_some((s.ullTotalPhys, s.ullAvailPhys.min(s.ullAvailPageFile)))
 }
 
 #[cfg(not(windows))]

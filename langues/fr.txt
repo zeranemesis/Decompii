@@ -892,3 +892,8 @@ ce jeu ne se compresse pas plus, il reste tel quel
 il faut {0} de libre sur ce disque
 arrêté avant la fin
 PC : un jeu auquel tu ne joues plus s'archive depuis le Stockage, et revient tout seul quand tu le lances
+Archiver tout seul les jeux délaissés ?
+Un jeu pas lancé depuis un mois prendra moins de place. Il reviendra identique quand tu le lanceras, après une courte attente. Tant qu'il est archivé, les autres logiciels ne savent pas lire sa copie. Ce choix se change dans Réglages.
+Archiver les jeux délaissés
+Pas lancés depuis un mois, ils prennent moins de place et reviennent au lancement. Les autres logiciels ne savent pas lire une archive.
+PC : si tu le veux bien, les jeux délaissés depuis un mois s'archivent tout seuls ; Decompii te pose la question une fois

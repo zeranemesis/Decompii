@@ -892,3 +892,8 @@ questo gioco non si comprime oltre, resta com'è
 servono {0} liberi su questo disco
 interrotto prima della fine
 PC: un gioco a cui non giochi più si archivia da Archiviazione e torna da solo quando lo avvii
+Archiviare da soli i giochi trascurati?
+Un gioco non avviato da un mese occuperà meno spazio. Tornerà identico quando lo avvierai, dopo una breve attesa. Finché è archiviato, gli altri programmi non possono leggere la sua copia. Si cambia nelle Impostazioni.
+Archiviare i giochi trascurati
+Non avviati da un mese, occupano meno spazio e tornano all'avvio. Gli altri programmi non sanno leggere un archivio.
+PC: se vuoi, i giochi trascurati da un mese si archiviano da soli; Decompii te lo chiede una volta

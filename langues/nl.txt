@@ -892,3 +892,8 @@ dit spel kan niet kleiner, het blijft zoals het is
 er is {0} vrije ruimte nodig op deze schijf
 gestopt voor het einde
 PC: een spel dat je niet meer speelt, archiveer je vanuit Opslag en komt vanzelf terug als je het start
+Vergeten games automatisch archiveren?
+Een game die een maand niet is gestart, neemt minder ruimte in. Bij het starten komt hij na even wachten identiek terug. Zolang hij gearchiveerd is, kunnen andere programma's de kopie niet lezen. Te wijzigen in Instellingen.
+Vergeten games archiveren
+Een maand niet gestart: ze nemen minder ruimte in en komen terug bij het starten. Andere programma's kunnen een archief niet lezen.
+Pc: als je dat wilt, worden games die een maand vergeten zijn vanzelf gearchiveerd; Decompii vraagt het je één keer

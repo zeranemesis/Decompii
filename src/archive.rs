@@ -1,9 +1,10 @@
 //! Archiver un jeu auquel on ne joue plus : gcnc (Native Neuro) en fait un `.gcnc` à côté, bien plus petit, et rend la copie à
 //! l'octet près. Le travail se fait dans un second Decompii sans fenêtre : sa mémoire est rendue à la fin, et l'arrêter ne casse rien.
-use crate::{engines::Progress, library::Game, storage};
+use crate::{App, Event, engines::Progress, library::{Config, Game}, storage};
 use gcnc_core::{collection, reader::Reader};
 use sha2::{Digest, Sha256};
 use std::{
+    collections::VecDeque,
     ffi::OsString,
     fs::{self, File},
     io::{self, BufRead, BufReader, Read, Seek, SeekFrom, Write},
@@ -11,7 +12,7 @@ use std::{
     path::{Path, PathBuf},
     process::Stdio,
     sync::{Mutex, Weak, atomic::{AtomicBool, Ordering}},
-    time::Duration,
+    time::{Duration, Instant},
 };
 
 pub const ARCHIVE: &str = "--archiver";
@@ -319,6 +320,62 @@ pub fn run(what: &str, rom: &Path, wanted: &Weak<()>, tell: impl Fn(Progress)) -
     Some(end.unwrap_or_else(|| Err(tr!("arrêté avant la fin").into())))
 }
 
+/// D'un jeu délaissé au suivant : le PC souffle, et un jeu à peine fini n'est pas suivi d'un archivage.
+pub const PAUSE: Duration = Duration::from_secs(60);
+/// Un mois sans y jouer, en secondes.
+const IDLE: i64 = 30 * 24 * 3600;
+
+/// Le plus gros des jeux délaissés. L'arrivée de sa copie sur ce disque compte comme une partie : un jeu tout juste ajouté
+/// ou restauré reste entier. Sans cette date, on n'y touche pas.
+fn next(cfg: &Config, games: &[Game], busy: &VecDeque<String>, now: i64) -> Option<Game> {
+    let idle = |g: &&Game| {
+        let played = cfg.stats.get(&g.key).map_or(0, |s| s.last);
+        let meta = fs::metadata(&g.rom).ok()?;
+        let arrived = meta.created().ok()?.duration_since(std::time::UNIX_EPOCH).ok()?.as_secs() as i64;
+        let room = storage::space(g.rom.parent()?).is_none_or(|(free, _)| free > meta.len());
+        (now - played.max(arrived) > IDLE && room).then_some(meta.len())
+    };
+    let left = games.iter().filter(|g| can(g) && !cfg.kept_whole.contains(&g.key) && !busy.contains(&g.key));
+    left.filter_map(|g| Some((idle(&g)?, g))).max_by_key(|(len, _)| *len).map(|(_, g)| g.clone())
+}
+
+impl App {
+    fn can_archive_idle(&self) -> bool {
+        self.cfg.auto_archive == Some(true) && self.running.is_none() && self.boarding.is_none() && self.packing.is_none() && self.squeezing.is_none() && self.prep.current().is_none() && !self.busy() && self.installs.is_empty() && !self.quit
+    }
+
+    /// À chaque image : au plus un jeu délaissé par minute, et seulement si le joueur a dit oui.
+    pub fn keep_archiving(&mut self) {
+        if self.running.is_some() || self.packing.is_some() {
+            self.next_pack = Instant::now() + PAUSE;
+        }
+        if Instant::now() < self.next_pack || !self.can_archive_idle() {
+            return;
+        }
+        self.next_pack = Instant::now() + PAUSE;
+        if crate::battery::device().is_some_and(|c| !c.charging) {
+            return;
+        }
+        // Un jeu qui attend d'être compilé a besoin de sa copie.
+        let busy = if self.cfg.prepare { self.prep.queue.clone() } else { VecDeque::new() };
+        let (cfg, games) = (self.cfg.clone(), self.games.clone());
+        self.background(async move { tokio::task::spawn_blocking(move || next(&cfg, &games, &busy, chrono::Local::now().timestamp()).map(Event::ToPack)).await.ok()? });
+    }
+
+    /// Le temps de le trouver, le joueur a pu lancer un jeu, ou changer d'avis.
+    pub fn archive_idle(&mut self, game: &Game) {
+        if self.can_archive_idle() {
+            self.pack(game, true);
+        }
+    }
+
+    /// Celui-ci ne s'archive plus que si le joueur le demande.
+    pub fn keep_whole(&mut self, key: &str) {
+        self.cfg.kept_whole.insert(key.into());
+        self.save();
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -349,6 +406,30 @@ mod tests {
         assert!(after.iter().all(|g| g.packed && !can(g)));
         fs::copy(place(&after[0].rom), &after[0].rom).unwrap(); // une « copie » illisible, mais là : l'archive se tait
         assert!(look().iter().all(|g| g.rom != after[0].rom || !g.packed));
+        fs::remove_dir_all(dir).unwrap();
+    }
+
+    /// Seuls partent d'office les jeux laissés un mois ; ni ceux qu'on vient d'ajouter, ni ceux que le joueur garde entiers.
+    #[test]
+    fn only_neglected_games_leave_by_themselves() {
+        let dir = std::env::temp_dir().join(format!("decompii-delaisses-{}", std::process::id()));
+        fs::create_dir_all(&dir).unwrap();
+        let game = |name: &str, len: usize| {
+            fs::write(dir.join(name), vec![0; len]).unwrap();
+            let engine = crate::engines::ENGINES.iter().find(|e| e.is_n64()).unwrap();
+            Game { key: name.into(), title: name.into(), engine, rom: dir.join(name), inner: String::new(), code: String::new(), cover: String::new(), english: String::new(), encrypted: false, packed: false }
+        };
+        let games = [game("petit.z64", 10), game("gros.z64", 30), game("moyen.z64", 20), game("serré.zip", 90)];
+        let (mut cfg, now, none) = (Config::default(), chrono::Local::now().timestamp(), VecDeque::new());
+        let pick = |cfg: &Config, busy: &VecDeque<String>, at| next(cfg, &games, busy, at).map(|g| g.key);
+        assert_eq!(pick(&cfg, &none, now), None); // tout juste copiés
+        let later = now + IDLE + 60;
+        assert_eq!(pick(&cfg, &none, later).as_deref(), Some("gros.z64"));
+        cfg.stats.insert("gros.z64".into(), crate::library::Stat { last: later - 3600, ..Default::default() });
+        assert_eq!(pick(&cfg, &none, later).as_deref(), Some("moyen.z64"));
+        assert_eq!(pick(&cfg, &["moyen.z64".to_string()].into(), later).as_deref(), Some("petit.z64"));
+        cfg.kept_whole.extend(["moyen.z64".into(), "petit.z64".into()]);
+        assert_eq!(pick(&cfg, &none, later), None);
         fs::remove_dir_all(dir).unwrap();
     }
 

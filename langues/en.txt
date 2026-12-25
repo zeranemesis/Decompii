@@ -892,3 +892,8 @@ this game cannot be made any smaller, it stays as it is
 {0} of free space is needed on this drive
 stopped before the end
 PC: a game you no longer play can be archived from Storage, and comes back by itself when you launch it
+Archive neglected games automatically?
+A game not launched for a month will take less space. It comes back identical when you launch it, after a short wait. While it is archived, other programs cannot read its copy. You can change this in Settings.
+Archive neglected games
+Not launched for a month, they take less space and come back at launch. Other programs cannot read an archive.
+PC: if you agree, games neglected for a month archive themselves; Decompii asks you once
