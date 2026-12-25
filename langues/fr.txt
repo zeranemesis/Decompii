@@ -893,8 +893,13 @@ il faut {0} de libre sur ce disque
 arrêté avant la fin
 PC : un jeu auquel tu ne joues plus s'archive depuis le Stockage, et revient tout seul quand tu le lances
 Archiver tout seul les jeux délaissés ?
-Un jeu pas lancé depuis un mois prendra moins de place. Il reviendra identique quand tu le lanceras, après une courte attente. Tant qu'il est archivé, les autres logiciels ne savent pas lire sa copie. Ce choix se change dans Réglages.
+Un jeu pas lancé depuis un mois prendra moins de place. Il reviendra identique quand tu le lanceras, après une courte attente. Tant qu'il est archivé, les autres logiciels ne savent pas lire sa copie. Un .zip laisse la place au jeu qu'il contient. Ce choix se change dans Réglages.
 Archiver les jeux délaissés
 Pas lancés depuis un mois, ils prennent moins de place et reviennent au lancement. Les autres logiciels ne savent pas lire une archive.
 PC : si tu le veux bien, les jeux délaissés depuis un mois s'archivent tout seuls ; Decompii te pose la question une fois
 PC : un jeu GameCube délaissé rend aussi la place de son disque converti, si tu as dit oui ; il se refait au lancement suivant
+ce .zip contient autre chose qu'un seul jeu, il reste tel quel
+Archiver ? Le jeu est sorti de son .zip et vérifié ; le .zip est supprimé.
+PC : un jeu dans un .zip s'archive aussi ; le .zip est supprimé une fois le jeu vérifié, et ses sauvegardes suivent
+Console portable : les jeux s'archivent aussi, à la demande ou tout seuls en charge, et reviennent au lancement
+Un bouton Big Picture reste en haut à droite, sur tous les menus

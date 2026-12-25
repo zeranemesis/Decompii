@@ -8,7 +8,6 @@ use std::{
     ffi::OsString,
     fs::{self, File},
     io::{self, BufRead, BufReader, Read, Seek, SeekFrom, Write},
-    os::windows::fs::OpenOptionsExt,
     path::{Path, PathBuf},
     process::Stdio,
     sync::{Mutex, Weak, atomic::{AtomicBool, Ordering}},
@@ -19,6 +18,8 @@ pub const ARCHIVE: &str = "--archiver";
 pub const RESTORE: &str = "--restaurer";
 /// Déjà compressés : il n'y a presque rien à y gagner.
 pub const PACKED: [&str; 6] = ["zip", "7z", "rvz", "wia", "gcz", "ciso"];
+/// Ce qui accompagne souvent un jeu dans un .zip, et peut partir avec lui.
+const NOTICES: [&str; 7] = ["txt", "nfo", "diz", "url", "htm", "html", "md5"];
 /// Jusqu'à cette taille, celle des cartouches, le mode le plus fort de gcnc rend encore un jeu en quelques secondes.
 const SMALL: u64 = 128 << 20;
 
@@ -30,13 +31,23 @@ fn beside(rom: &Path, end: &str) -> PathBuf {
     name.into()
 }
 
+/// Ce que ce travail range à côté le temps de le faire : pas des jeux du joueur.
+pub fn is_work(dir: &Path) -> bool {
+    dir.extension().is_some_and(|e| e == "archivage")
+}
+
 /// « Jeu.iso » → « Jeu.iso.gcnc »
 pub fn place(rom: &Path) -> PathBuf {
     beside(rom, ".gcnc")
 }
 
+/// Le nom du jeu une fois archivé puis rendu : le sien, ou celui de son .zip.
+pub fn plain(game: &Game) -> PathBuf {
+    if game.inner.is_empty() { game.rom.clone() } else { game.rom.with_extension(crate::library::extension(&game.inner)) }
+}
+
 pub fn can(game: &Game) -> bool {
-    !game.packed && !game.encrypted && !game.engine.is_steam() && game.rom.extension().is_some_and(|e| !PACKED.iter().any(|x| e.eq_ignore_ascii_case(x)))
+    !game.packed && !game.encrypted && !game.engine.is_steam() && plain(game).extension().is_some_and(|e| !PACKED.iter().any(|x| e.eq_ignore_ascii_case(x)))
 }
 
 /// Un jeu archivé, lu au hasard comme sa copie : assez vite pour son titre et son icône, pas pour y jouer.
@@ -95,7 +106,7 @@ impl Tell {
 
 /// Reçoit le jeu sorti de l'archive, et refuse au premier octet qui n'est pas celui de la copie.
 struct Same<'a> {
-    copy: &'a File,
+    copy: &'a mut dyn Read,
     chunk: Vec<u8>,
     tell: Tell,
 }
@@ -136,13 +147,12 @@ impl Write for Written {
     }
 }
 
-/// Tout ce que l'archive contient est-il exactement `copy`, ni plus ni moins ?
-fn same(archive: &Path, mut copy: &File, threads: usize) -> Done<()> {
-    copy.rewind()?;
-    let len = copy.metadata()?.len();
+/// Tout ce que l'archive contient est-il exactement `copy`, long de `len`, ni plus ni moins ?
+fn same(archive: &Path, copy: &mut dyn Read, len: u64, threads: usize) -> Done<()> {
     let mut out = Same { copy, chunk: vec![], tell: Tell::new('v', len) };
     collection::restore(&mut File::open(archive)?, &mut out, None, None, threads).map_err(|_| "!abimee")?;
-    if out.tell.done == len { Ok(()) } else { Err("!abimee".into()) }
+    // Lire jusqu'au bout fait aussi contrôler la somme du .zip.
+    if out.tell.done == len && out.copy.read(&mut [0])? == 0 { Ok(()) } else { Err("!abimee".into()) }
 }
 
 fn room(dir: &Path, need: u64) -> Done<()> {
@@ -165,28 +175,79 @@ fn order(rom: &Path, made: &Path, threads: usize, len: u64, free: u64) -> Done<[
     Ok(args.map(String::from))
 }
 
-/// La copie ne disparaît qu'une fois l'archive écrite, relue en entier et comparée.
+/// Le jeu d'un .zip, par son rang. Un .zip qui contient autre chose qu'une notice reste : rien ne s'y perdrait en silence.
+fn only_game(copy: &File) -> Done<usize> {
+    let mut zip = zip::ZipArchive::new(copy)?;
+    let mut games = vec![];
+    for i in 0..zip.len() {
+        let file = zip.by_index_raw(i)?;
+        let ext = crate::library::extension(&String::from_utf8_lossy(file.name_raw()));
+        if !file.is_dir() && !NOTICES.contains(&&*ext) {
+            games.push((i, ext));
+        }
+    }
+    match &games[..] {
+        [(i, ext)] if crate::engines::ENGINES.iter().any(|e| e.exts.contains(&&**ext)) && !PACKED.contains(&&**ext) => Ok(*i),
+        _ => Err("!melange".into()),
+    }
+}
+
+/// Le jeu, lu depuis son début : la copie elle-même, ou ce que contient son .zip, dont la somme est contrôlée à la fin.
+fn original<T>(mut copy: &File, zipped: Option<usize>, read: impl FnOnce(&mut dyn Read) -> Done<T>) -> Done<T> {
+    copy.rewind()?;
+    match zipped {
+        None => read(&mut copy),
+        Some(i) => read(&mut zip::ZipArchive::new(copy)?.by_index(i)?),
+    }
+}
+
+/// La copie ne disparaît qu'une fois l'archive écrite, relue en entier et comparée. D'un .zip, c'est le jeu qui est archivé :
+/// il garde le nom du .zip, donc ses sauvegardes, et revient décompressé.
 fn pack(rom: &Path, threads: usize) -> Done<()> {
-    let (to, work) = (place(rom), beside(rom, ".archivage"));
-    // Les autres peuvent la lire ; personne ne l'écrit ni ne la supprime pendant ce temps.
-    let copy = fs::OpenOptions::new().read(true).share_mode(1).open(rom)?;
-    let len = copy.metadata()?.len();
+    let work = beside(rom, ".archivage");
+    let mut open = File::options();
+    // Sous Windows, les autres peuvent la lire ; personne ne l'écrit ni ne la supprime pendant ce temps.
+    #[cfg(windows)]
+    std::os::windows::fs::OpenOptionsExt::share_mode(&mut open, 1);
+    let copy = open.read(true).open(rom)?;
+    let held = copy.metadata()?.len();
+    let zipped = if rom.extension().is_some_and(|e| e.eq_ignore_ascii_case("zip")) { Some(only_game(&copy)?) } else { None };
+    let (plain, len) = match zipped {
+        None => (rom.to_path_buf(), held),
+        Some(i) => {
+            let mut zip = zip::ZipArchive::new(&copy)?;
+            let file = zip.by_index_raw(i)?;
+            (rom.with_extension(crate::library::extension(&String::from_utf8_lossy(file.name_raw()))), file.size())
+        }
+    };
+    if zipped.is_some() && plain.exists() {
+        return Err(io::Error::from(io::ErrorKind::AlreadyExists).into());
+    }
+    let to = place(&plain);
     if work.is_dir() {
         fs::remove_dir_all(&work)?; // un archivage coupé
     }
     if to.exists() {
-        same(&to, &copy, threads)?; // coupé juste avant la fin
+        original(&copy, zipped, |r| same(&to, r, len, threads))?; // coupé juste avant la fin
     } else {
-        room(rom.parent().unwrap_or(rom), len)?;
+        room(rom.parent().unwrap_or(rom), if zipped.is_some() { len * 2 } else { len })?;
         fs::create_dir(&work)?;
         let done = (|| -> Done<()> {
             println!("@a");
+            let source = match zipped {
+                None => rom.to_path_buf(),
+                Some(_) => {
+                    let out = work.join(plain.file_name().ok_or("chemin illisible")?);
+                    original(&copy, zipped, |r| Ok(io::copy(r, &mut File::create(&out)?)?))?;
+                    out
+                }
+            };
             let made = work.join("jeu");
             let free = crate::library::memory().map_or(u64::MAX, |(_, free)| free);
-            collection::run(&order(rom, &made, threads, len, free)?)?;
-            same(&made, &copy, threads)?;
+            collection::run(&order(&source, &made, threads, len, free)?)?;
+            original(&copy, zipped, |r| same(&made, r, len, threads))?;
             let file = File::options().write(true).open(&made)?;
-            if file.metadata()?.len() > len / 20 * 19 {
+            if file.metadata()?.len() > held / 20 * 19 {
                 return Err("!inutile".into());
             }
             // Rendue avec sa date : les moteurs ne croiront pas à un autre fichier.
@@ -250,7 +311,14 @@ pub fn work(args: &[String]) -> Option<()> {
     let cores = std::thread::available_parallelism().map_or(1, |n| n.get());
     let done = match what.as_str() {
         // Archiver peut attendre : un cœur reste libre.
-        ARCHIVE => pack(Path::new(rom), (cores - 1).clamp(1, 32)),
+        ARCHIVE => {
+            // SAFETY: change seulement la priorité de ce processus, qui ne fait que cela. Sous Windows, `run` s'en charge.
+            #[cfg(target_os = "android")]
+            unsafe {
+                libc::setpriority(libc::PRIO_PROCESS, 0, 10);
+            }
+            pack(Path::new(rom), (cores - 1).clamp(1, 32))
+        }
         RESTORE => unpack(Path::new(rom), cores.min(32)),
         _ => return None,
     };
@@ -262,6 +330,7 @@ pub fn work(args: &[String]) -> Option<()> {
 fn reason(e: &str) -> String {
     match e.split_once(' ').unwrap_or((e, "")) {
         ("abimee", _) => tr!("l'archive ne correspond pas à la copie : rien n'a été supprimé").into(),
+        ("melange", _) => tr!("ce .zip contient autre chose qu'un seul jeu, il reste tel quel").into(),
         ("inutile", _) => tr!("ce jeu ne se compresse pas plus, il reste tel quel").into(),
         ("place", n) => tr!("il faut {0} de libre sur ce disque", storage::size(n.parse().unwrap_or(0))),
         _ => e.into(),
@@ -270,8 +339,18 @@ fn reason(e: &str) -> String {
 
 /// Lance ce travail et le suit. `None` : le joueur n'en veut plus (`wanted` lâché), et tout est comme avant.
 pub fn run(what: &str, rom: &Path, wanted: &Weak<()>, tell: impl Fn(Progress)) -> Option<Result<(), String>> {
+    #[cfg(not(target_os = "android"))]
     let mut cmd = std::process::Command::new(std::env::current_exe().ok()?);
+    // Un processus d'Android ne se relance pas : un petit programme de l'APK ouvre la bibliothèque et y entre par `decompii_travail`.
+    #[cfg(target_os = "android")]
+    let mut cmd = {
+        let libs = PathBuf::from(crate::android::call("bibliotheques", &[])?);
+        let mut cmd = std::process::Command::new(libs.join("libarchiver.so"));
+        cmd.arg(libs.join("libdecompii.so"));
+        cmd
+    };
     // Sans fenêtre ; archiver, en basse priorité.
+    #[cfg(windows)]
     std::os::windows::process::CommandExt::creation_flags(&mut cmd, 0x0800_0000 | if what == ARCHIVE { 0x4000 } else { 0 });
     let child = cmd.arg(what).arg(rom).stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::null()).spawn();
     let mut child = match child {
@@ -326,6 +405,13 @@ pub const PAUSE: Duration = Duration::from_secs(60);
 const IDLE: i64 = 30 * 24 * 3600;
 
 /// Quand ce fichier est arrivé sur ce disque.
+#[cfg(unix)]
+fn arrived(path: &Path) -> Option<i64> {
+    // Android ne dit pas toujours la date de création ; celle-ci change à l'écriture ou au déplacement, et ne se choisit pas.
+    fs::metadata(path).ok().map(|m| std::os::unix::fs::MetadataExt::ctime(&m))
+}
+
+#[cfg(windows)]
 fn arrived(path: &Path) -> Option<i64> {
     Some(fs::metadata(path).ok()?.created().ok()?.duration_since(std::time::UNIX_EPOCH).ok()?.as_secs() as i64)
 }
@@ -335,9 +421,13 @@ fn arrived(path: &Path) -> Option<i64> {
 fn next(cfg: &Config, games: &[Game], busy: &VecDeque<String>, now: i64) -> Option<Game> {
     let idle = |g: &&Game| {
         let played = cfg.stats.get(&g.key).map_or(0, |s| s.last);
+        if now - played.max(arrived(&g.rom)?) <= IDLE {
+            return None;
+        }
         let len = fs::metadata(&g.rom).ok()?.len();
-        let room = storage::space(g.rom.parent()?).is_none_or(|(free, _)| free > len);
-        (now - played.max(arrived(&g.rom)?) > IDLE && room).then_some(len)
+        // Un .zip s'ouvre à côté le temps de l'archiver.
+        let need = if g.inner.is_empty() { len } else { zip::ZipArchive::new(File::open(&g.rom).ok()?).ok()?.by_name(&g.inner).ok()?.size() * 2 };
+        storage::space(g.rom.parent()?).is_none_or(|(free, _)| free > need).then_some(len)
     };
     let left = games.iter().filter(|g| can(g) && !cfg.kept_whole.contains(&g.key) && !busy.contains(&g.key));
     left.filter_map(|g| Some((idle(&g)?, g))).max_by_key(|(len, _)| *len).map(|(_, g)| g.clone())
@@ -354,10 +444,21 @@ fn remade(game: &Game, dolphin: bool, seven: bool) -> bool {
 /// Les disques convertis des jeux délaissés : un doublon de la copie, que dolnative refait au lancement suivant.
 /// Jamais un fichier qui est lui-même la copie d'un jeu.
 fn spare_discs(cfg: &Config, games: &[Game], home: &Path, (dolphin, seven): (bool, bool), now: i64) -> Vec<PathBuf> {
-    let copies: Vec<_> = games.iter().filter_map(|g| g.rom.canonicalize().ok()).collect();
     let ours = games.iter().filter(|g| !g.engine.is_steam() && remade(g, dolphin, seven));
     let idle = |g: &Game, file: &Path| arrived(file).is_some_and(|at| now - at.max(cfg.stats.get(&g.key).map_or(0, |s| s.last)) > IDLE);
-    ours.filter(|g| idle(g, &g.rom)).flat_map(|g| storage::discs(g, home).into_iter().filter(|p| idle(g, p)).collect::<Vec<_>>()).filter(|p| p.is_file() && p.canonicalize().is_ok_and(|p| !copies.contains(&p))).collect()
+    ours.filter(|g| idle(g, &g.rom)).flat_map(|g| storage::discs(g, home).into_iter().filter(|p| idle(g, p)).collect::<Vec<_>>()).filter(|p| ours_to_drop(p, games)).collect()
+}
+
+/// Un fichier, et la copie d'aucun jeu.
+fn ours_to_drop(disc: &Path, games: &[Game]) -> bool {
+    disc.is_file() && disc.canonicalize().is_ok_and(|d| games.iter().all(|g| g.rom.canonicalize().ok().as_ref() != Some(&d)))
+}
+
+/// Un jeu qui vient d'être archivé n'a plus l'usage de son disque converti.
+pub fn drop_discs(game: &Game, games: &[Game]) {
+    for disc in storage::discs(game, &game.engine.home()).iter().filter(|d| ours_to_drop(d, games)) {
+        let _ = fs::remove_file(disc);
+    }
 }
 
 /// Dolphin et 7-Zip, là où dolnative les cherche ; ailleurs, les disques restent.
@@ -377,7 +478,11 @@ fn drop_spare_discs(cfg: &Config, games: &[Game], now: i64) -> bool {
 
 impl App {
     fn can_archive_idle(&self) -> bool {
-        self.cfg.auto_archive == Some(true) && self.running.is_none() && self.boarding.is_none() && self.packing.is_none() && self.squeezing.is_none() && self.prep.current().is_none() && !self.busy() && self.installs.is_empty() && !self.quit
+        #[cfg(windows)]
+        let building = self.prep.current().is_some();
+        #[cfg(not(windows))]
+        let building = false;
+        self.cfg.auto_archive == Some(true) && !building && self.running.is_none() && self.boarding.is_none() && self.packing.is_none() && self.squeezing.is_none() && !self.busy() && self.installs.is_empty() && !self.quit
     }
 
     /// À chaque image : au plus un jeu délaissé par minute, et seulement si le joueur a dit oui.
@@ -393,6 +498,9 @@ impl App {
             return;
         }
         // Un jeu qui attend d'être compilé a besoin de sa copie.
+        #[cfg(not(windows))]
+        let busy = VecDeque::new();
+        #[cfg(windows)]
         let busy = if self.cfg.prepare { self.prep.queue.clone() } else { VecDeque::new() };
         let (cfg, games) = (self.cfg.clone(), self.games.clone());
         let work = move || {
@@ -473,6 +581,65 @@ mod tests {
         fs::remove_dir_all(dir).unwrap();
     }
 
+    fn zipped(path: &Path, files: &[(&str, &[u8])]) {
+        let mut zip = zip::ZipWriter::new(File::create(path).unwrap());
+        for (name, data) in files {
+            zip.start_file(*name, zip::write::SimpleFileOptions::default()).unwrap();
+            zip.write_all(data).unwrap();
+        }
+        zip.finish().unwrap();
+    }
+
+    /// D'un .zip, le jeu est archivé et le .zip s'en va ; le jeu reste le même pour la bibliothèque, et revient à l'octet près.
+    #[test]
+    fn a_zip_gives_way_to_its_game() {
+        let dir = std::env::temp_dir().join(format!("decompii-zip-{}", std::process::id()));
+        fs::create_dir_all(&dir).unwrap();
+        let game: Vec<u8> = (0..300_000u32).flat_map(|i| ((i / 7).wrapping_mul(2_654_435_761) >> 12).to_le_bytes()).collect();
+        let mut disc = game.clone();
+        disc[..6].copy_from_slice(b"GFTE01");
+        disc[0x1C..0x20].copy_from_slice(&[0xC2, 0x33, 0x9F, 0x3D]);
+        zipped(&dir.join("Tetris (World).zip"), &[("autre nom.gb", &game), ("lisez-moi.txt", b"bonjour")]);
+        zipped(&dir.join("Golf.v1.zip"), &[("Golf.ISO", &disc)]);
+        let look = || crate::library::scan(std::slice::from_ref(&dir)).into_iter().filter(|g| !g.engine.is_steam()).collect::<Vec<_>>();
+        let before = look();
+        assert!(before.len() == 2 && before.iter().all(can));
+        before.iter().for_each(|g| pack(&g.rom, 2).unwrap());
+        assert!(before.iter().all(|g| !g.rom.exists() && place(&plain(g)).is_file()));
+        let after = look();
+        let said = |all: &[Game]| all.iter().map(|g| (g.key.clone(), g.cover.clone(), g.code.clone(), plain(g))).collect::<Vec<_>>();
+        assert_eq!(said(&after), said(&before));
+        after.iter().for_each(|g| unpack(&g.rom, 2).unwrap());
+        assert!(fs::read(dir.join("Tetris (World).gb")).unwrap() == game && fs::read(dir.join("Golf.v1.iso")).unwrap() == disc);
+        fs::remove_dir_all(dir).unwrap();
+    }
+
+    /// Plusieurs jeux, un fichier inconnu, un jeu déjà là, un .zip abîmé : rien ne bouge.
+    #[test]
+    fn a_zip_with_more_than_a_game_stays() {
+        let dir = std::env::temp_dir().join(format!("decompii-zip-reste-{}", std::process::id()));
+        fs::create_dir_all(&dir).unwrap();
+        let game = [7u8; 200_000];
+        zipped(&dir.join("deux.zip"), &[("a.gb", &game), ("b.gb", &game)]);
+        zipped(&dir.join("sauvegarde.zip"), &[("a.gb", &game), ("a.sav", b"x")]);
+        zipped(&dir.join("doublon.zip"), &[("a.gb", &game)]);
+        fs::write(dir.join("doublon.gb"), "x").unwrap();
+        let mut zip = zip::ZipWriter::new(File::create(dir.join("abime.zip")).unwrap());
+        zip.start_file("a.gb", zip::write::SimpleFileOptions::default().compression_method(zip::CompressionMethod::Stored)).unwrap();
+        zip.write_all(&game).unwrap();
+        zip.finish().unwrap();
+        let mut bytes = fs::read(dir.join("abime.zip")).unwrap();
+        bytes[1000] ^= 1;
+        fs::write(dir.join("abime.zip"), bytes).unwrap();
+        let list = || fs::read_dir(&dir).unwrap().map(|e| e.unwrap()).map(|e| (e.file_name(), e.metadata().unwrap().len())).collect::<std::collections::BTreeMap<_, _>>();
+        let before = list();
+        for name in ["deux", "sauvegarde", "doublon", "abime"] {
+            assert!(pack(&dir.join(format!("{name}.zip")), 2).is_err(), "{name}");
+        }
+        assert_eq!(list(), before);
+        fs::remove_dir_all(dir).unwrap();
+    }
+
     /// Le disque converti d'un jeu délaissé part ; ni celui d'un jeu récent, ni celui qu'on ne saurait refaire, ni une copie.
     #[test]
     fn only_spare_discs_go() {
@@ -516,7 +683,7 @@ mod tests {
             let args = order(&rom, &made, 2, len, free).unwrap();
             assert_eq!(args[1], way);
             collection::run(&args).unwrap();
-            same(&made, &File::open(&rom).unwrap(), 2).unwrap();
+            same(&made, &mut File::open(&rom).unwrap(), 2_000_000, 2).unwrap();
         }
         fs::remove_dir_all(dir).unwrap();
     }

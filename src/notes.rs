@@ -6,7 +6,12 @@ use eframe::egui::{Align2, Context, Id, OpenUrl, Rect, pos2, vec2};
 pub const NOTES: &[(&str, &[&str])] = &[
     (
         "0.6.4",
-        &[later!("PC : un jeu GameCube délaissé rend aussi la place de son disque converti, si tu as dit oui ; il se refait au lancement suivant")],
+        &[
+            later!("Un bouton Big Picture reste en haut à droite, sur tous les menus"),
+            later!("PC : un jeu dans un .zip s'archive aussi ; le .zip est supprimé une fois le jeu vérifié, et ses sauvegardes suivent"),
+            later!("Console portable : les jeux s'archivent aussi, à la demande ou tout seuls en charge, et reviennent au lancement"),
+            later!("PC : un jeu GameCube délaissé rend aussi la place de son disque converti, si tu as dit oui ; il se refait au lancement suivant"),
+        ],
     ),
     (
         "0.6.3",

@@ -893,8 +893,13 @@ servono {0} liberi su questo disco
 interrotto prima della fine
 PC: un gioco a cui non giochi più si archivia da Archiviazione e torna da solo quando lo avvii
 Archiviare da soli i giochi trascurati?
-Un gioco non avviato da un mese occuperà meno spazio. Tornerà identico quando lo avvierai, dopo una breve attesa. Finché è archiviato, gli altri programmi non possono leggere la sua copia. Si cambia nelle Impostazioni.
+Un gioco non avviato da un mese occuperà meno spazio. Tornerà identico quando lo avvierai, dopo una breve attesa. Finché è archiviato, gli altri programmi non possono leggere la sua copia. Un .zip lascia il posto al gioco che contiene. Si cambia nelle Impostazioni.
 Archiviare i giochi trascurati
 Non avviati da un mese, occupano meno spazio e tornano all'avvio. Gli altri programmi non sanno leggere un archivio.
 PC: se vuoi, i giochi trascurati da un mese si archiviano da soli; Decompii te lo chiede una volta
 PC: un gioco GameCube trascurato libera anche lo spazio del suo disco convertito, se hai detto sì; viene rifatto al prossimo avvio
+questo .zip contiene altro oltre a un solo gioco, resta com'è
+Archiviare? Il gioco viene estratto dal .zip e verificato; il .zip viene eliminato.
+PC: anche un gioco in un .zip si archivia; il .zip viene eliminato una volta verificato il gioco, e i salvataggi lo seguono
+Console portatile: anche qui i giochi si archiviano, su richiesta o da soli durante la ricarica, e tornano all'avvio
+Un pulsante Big Picture resta in alto a destra, in tutti i menu

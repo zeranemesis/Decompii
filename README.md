@@ -67,10 +67,11 @@ mémoire. Il se change dans **Réglages → Affichage et son**.
 un bouton dans **Réglages → Stockage** fait de même pour tes copies, qui restent identiques. Sur Android, il retire le vide à la
 fin des cartouches 3DS.
 
-**Archiver un jeu** : sur PC, un bouton par jeu dans **Réglages → Stockage** remplace ta copie, quelle que soit la
+**Archiver un jeu** : sur PC et sur Android, un bouton par jeu dans **Réglages → Stockage** remplace ta copie, quelle que soit la
 console, par une archive `.gcnc`, faite avec [gcnc](https://github.com/zeranemesis/gcnc), compris dans Decompii. Mesuré sur un jeu
-de chaque : 1 460 → 827 Mo (GameCube), 537 → 341 Mo (3DS), 12,6 → 6,2 Mo (Nintendo 64), 1 → 0,4 Mo (Game Boy Color). Les copies déjà
-compressées (`.zip`, `.rvz`…) et les jeux Steam n'ont pas ce bouton. La copie n'est supprimée qu'après relecture complète de l'archive ; le jeu
+de chaque : 1 460 → 827 Mo (GameCube), 537 → 341 Mo (3DS), 12,6 → 6,2 Mo (Nintendo 64), 1 → 0,4 Mo (Game Boy Color). Un jeu dans un `.zip`
+en est sorti puis archivé, et le `.zip` supprimé ; il revient décompressé, avec ses sauvegardes. Un `.zip` qui contient autre chose qu'un
+seul jeu reste tel quel. Les copies `.rvz`, `.wia`, `.gcz`, `.7z` et les jeux Steam n'ont pas ce bouton. La copie n'est supprimée qu'après relecture complète de l'archive ; le jeu
 reste dans la bibliothèque, et le lancer restaure d'abord sa copie, identique à l'octet près. Decompii demande une seule fois, à la première ouverture ou après la mise à jour, s'il peut archiver tout
 seul les jeux pas lancés depuis un mois ; sans un oui, il ne le fait jamais. Le disque converti d'un jeu GameCube délaissé part aussi : dolnative le
 refait depuis la copie au lancement suivant, et Decompii le garde si l'outil nécessaire (Dolphin, 7-Zip) n'est plus là. Le choix se change dans **Réglages → Jeux et manette**.
@@ -176,7 +177,7 @@ lui-même, avec les mêmes réponses rapides. Rien ne s'affiche pendant une part
 
 Et Deco, qui fait la visite du premier lancement, cache quelques surprises.
 
-**Big Picture** : F11, ou Select à la manette.
+**Big Picture** : le bouton en haut à droite, F11, ou Select à la manette.
 
 | | Clavier | Manette |
 |---|---|---|

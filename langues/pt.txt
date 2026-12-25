@@ -893,8 +893,13 @@ são precisos {0} livres neste disco
 parou antes do fim
 PC: um jogo que já não jogas arquiva-se em Armazenamento e volta sozinho quando o abres
 Arquivar sozinhos os jogos esquecidos?
-Um jogo que não é aberto há um mês ocupará menos espaço. Voltará idêntico quando o abrires, após uma curta espera. Enquanto estiver arquivado, outros programas não conseguem ler a sua cópia. Muda-se nas Configurações.
+Um jogo que não é aberto há um mês ocupará menos espaço. Voltará idêntico quando o abrires, após uma curta espera. Enquanto estiver arquivado, outros programas não conseguem ler a sua cópia. Um .zip dá lugar ao jogo que contém. Muda-se nas Configurações.
 Arquivar os jogos esquecidos
 Sem serem abertos há um mês, ocupam menos espaço e voltam ao abrir. Outros programas não sabem ler um arquivo destes.
 PC: se quiseres, os jogos esquecidos há um mês arquivam-se sozinhos; o Decompii pergunta-te uma vez
 PC: um jogo de GameCube esquecido também liberta o espaço do seu disco convertido, se disseste que sim; é refeito ao abrir de novo
+este .zip contém mais do que um só jogo, fica como está
+Arquivar? O jogo sai do .zip e é verificado; o .zip é eliminado.
+PC: um jogo num .zip também se arquiva; o .zip é eliminado depois de o jogo ser verificado, e os seus dados gravados acompanham-no
+Consola portátil: os jogos também se arquivam, a pedido ou sozinhos durante o carregamento, e voltam ao iniciar
+Um botão Big Picture fica no canto superior direito, em todos os menus

@@ -893,8 +893,13 @@ hacen falta {0} libres en este disco
 se detuvo antes de terminar
 PC: un juego al que ya no juegas se archiva desde Almacenamiento y vuelve solo cuando lo inicias
 ¿Archivar solos los juegos olvidados?
-Un juego sin iniciar desde hace un mes ocupará menos espacio. Volverá idéntico cuando lo inicies, tras una breve espera. Mientras esté archivado, otros programas no podrán leer su copia. Se cambia en Ajustes.
+Un juego sin iniciar desde hace un mes ocupará menos espacio. Volverá idéntico cuando lo inicies, tras una breve espera. Mientras esté archivado, otros programas no podrán leer su copia. Un .zip deja su sitio al juego que contiene. Se cambia en Ajustes.
 Archivar los juegos olvidados
 Sin iniciar desde hace un mes, ocupan menos espacio y vuelven al iniciarlos. Otros programas no saben leer un archivo así.
 PC: si quieres, los juegos olvidados desde hace un mes se archivan solos; Decompii te lo pregunta una vez
 PC: un juego de GameCube olvidado también libera el espacio de su disco convertido, si dijiste que sí; se rehace al iniciarlo de nuevo
+este .zip contiene algo más que un solo juego, se queda como está
+¿Archivar? El juego se saca del .zip y se comprueba; el .zip se elimina.
+PC: un juego en un .zip también se archiva; el .zip se elimina una vez comprobado el juego, y sus partidas le siguen
+Consola portátil: los juegos también se archivan, a petición o solos durante la carga, y vuelven al iniciarlos
+Un botón de Big Picture queda arriba a la derecha, en todos los menús

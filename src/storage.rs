@@ -107,7 +107,6 @@ pub fn discs(game: &Game, home: &Path) -> Vec<PathBuf> {
 
 /// Ce qui tient lieu de copie au joueur : elle-même, ou son archive.
 fn copy(game: &Game) -> PathBuf {
-    #[cfg(windows)]
     if game.packed {
         return crate::archive::place(&game.rom);
     }

@@ -893,8 +893,13 @@ auf diesem Laufwerk müssen {0} frei sein
 vor dem Ende abgebrochen
 PC: Ein Spiel, das du nicht mehr spielst, lässt sich im Speicher archivieren und kommt beim Start von selbst zurück
 Vernachlässigte Spiele automatisch archivieren?
-Ein Spiel, das einen Monat nicht gestartet wurde, braucht weniger Platz. Beim Start kommt es nach kurzer Wartezeit identisch zurück. Solange es archiviert ist, können andere Programme seine Kopie nicht lesen. In den Einstellungen änderbar.
+Ein Spiel, das einen Monat nicht gestartet wurde, braucht weniger Platz. Beim Start kommt es nach kurzer Wartezeit identisch zurück. Solange es archiviert ist, können andere Programme seine Kopie nicht lesen. Eine .zip weicht dem Spiel, das sie enthält. In den Einstellungen änderbar.
 Vernachlässigte Spiele archivieren
 Einen Monat nicht gestartet: Sie brauchen weniger Platz und kommen beim Start zurück. Andere Programme können ein Archiv nicht lesen.
 PC: Wenn du zustimmst, werden seit einem Monat vernachlässigte Spiele automatisch archiviert; Decompii fragt dich einmal
 PC: Ein vernachlässigtes GameCube-Spiel gibt auch den Platz seiner konvertierten Disc frei, wenn du zugestimmt hast; sie wird beim nächsten Start neu erstellt
+diese .zip enthält mehr als ein einzelnes Spiel und bleibt unverändert
+Archivieren? Das Spiel wird aus der .zip geholt und geprüft; die .zip wird gelöscht.
+PC: Auch ein Spiel in einer .zip lässt sich archivieren; die .zip wird nach der Prüfung gelöscht, die Spielstände bleiben erhalten
+Handheld: Auch hier lassen sich Spiele archivieren, auf Wunsch oder von selbst beim Laden; beim Start kommen sie zurück
+Oben rechts bleibt in jedem Menü eine Big-Picture-Taste

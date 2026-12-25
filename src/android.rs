@@ -632,3 +632,15 @@ pub fn follow(party: &Party, kept: &Path, tell: impl Fn(Progress)) -> Event {
     };
     Event::Exited { played: lasted, error }
 }
+
+/// L'entrée de `libarchiver.so` : le même travail que le second Decompii de Windows, dans un processus à part.
+///
+/// # Safety
+/// `what` et `rom` sont des chaînes C vivantes.
+#[unsafe(no_mangle)]
+unsafe extern "C" fn decompii_travail(what: *const std::ffi::c_char, rom: *const std::ffi::c_char) {
+    // SAFETY: promis par l'appelant, qui donne ses propres arguments.
+    let args = [what, rom].map(|s| unsafe { std::ffi::CStr::from_ptr(s) }.to_string_lossy().into_owned());
+    let [what, rom] = args;
+    let _ = crate::archive::work(&[String::new(), what, rom]);
+}

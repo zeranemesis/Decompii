@@ -9,6 +9,7 @@ description = "Launcher des recompilations statiques ctrnative, dolnative, ultra
 chrono = { version = "0.4", default-features = false, features = ["clock"] }
 eframe = { version = "0.38.1", default-features = false, features = ["clipboard", "default_fonts", "glow", "links", "wayland", "x11"] }
 flate2 = "1.1.11"
+gcnc_core = { package = "native-neuro", git = "https://github.com/zeranemesis/gcnc", rev = "e5368fae6edfcd3c8cf12b4dcb634df842216861" }
 image = { version = "0.25.10", default-features = false, features = ["png", "jpeg", "webp"] }
 iroh = "1.7"
 iroh-mainline-address-lookup = "0.6.1"
@@ -55,7 +56,6 @@ libc = "0.2"
 
 [target.'cfg(windows)'.dependencies]
 arboard = { version = "3", default-features = false }
-gcnc_core = { package = "native-neuro", git = "https://github.com/zeranemesis/gcnc", rev = "e5368fae6edfcd3c8cf12b4dcb634df842216861" }
 tray-icon = "0.28.0"
 windows = { version = "0.62", features = ["Data_Xml_Dom", "Foundation_Collections", "UI_Notifications"] }
 windows-sys = { version = "0.61", features = ["Win32_Devices_DeviceAndDriverInstallation", "Win32_Devices_HumanInterfaceDevice", "Win32_Devices_Usb", "Win32_Foundation", "Win32_Globalization", "Win32_Graphics_Gdi", "Win32_Security", "Win32_Storage_FileSystem", "Win32_System_Diagnostics_ToolHelp", "Win32_System_Power", "Win32_System_Registry", "Win32_System_SystemInformation", "Win32_System_Threading", "Win32_UI_Input_KeyboardAndMouse", "Win32_UI_Input_XboxController", "Win32_UI_Shell", "Win32_UI_WindowsAndMessaging"] }

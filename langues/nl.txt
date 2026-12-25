@@ -893,8 +893,13 @@ er is {0} vrije ruimte nodig op deze schijf
 gestopt voor het einde
 PC: een spel dat je niet meer speelt, archiveer je vanuit Opslag en komt vanzelf terug als je het start
 Vergeten games automatisch archiveren?
-Een game die een maand niet is gestart, neemt minder ruimte in. Bij het starten komt hij na even wachten identiek terug. Zolang hij gearchiveerd is, kunnen andere programma's de kopie niet lezen. Te wijzigen in Instellingen.
+Een game die een maand niet is gestart, neemt minder ruimte in. Bij het starten komt hij na even wachten identiek terug. Zolang hij gearchiveerd is, kunnen andere programma's de kopie niet lezen. Een .zip maakt plaats voor de game die erin zit. Te wijzigen in Instellingen.
 Vergeten games archiveren
 Een maand niet gestart: ze nemen minder ruimte in en komen terug bij het starten. Andere programma's kunnen een archief niet lezen.
 Pc: als je dat wilt, worden games die een maand vergeten zijn vanzelf gearchiveerd; Decompii vraagt het je één keer
 Pc: een vergeten GameCube-game geeft ook de ruimte van zijn omgezette schijf vrij, als je ja hebt gezegd; die wordt bij de volgende start opnieuw gemaakt
+deze .zip bevat meer dan één game en blijft zoals hij is
+Archiveren? De game wordt uit de .zip gehaald en gecontroleerd; de .zip wordt verwijderd.
+Pc: ook een game in een .zip kan worden gearchiveerd; de .zip wordt verwijderd zodra de game is gecontroleerd, en de saves blijven behouden
+Handheld: games kunnen ook hier worden gearchiveerd, op verzoek of vanzelf tijdens het opladen, en komen terug bij het starten
+Rechtsboven staat nu in elk menu een Big Picture-knop

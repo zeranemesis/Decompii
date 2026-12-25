@@ -13,7 +13,8 @@ newest = lambda d: max((SDK / d).iterdir(), key=lambda p: [int(n) for n in re.fi
 TOOLS, JAR = newest("build-tools"), newest("platforms") / "android.jar"
 BIN = next((newest("ndk") / "toolchains/llvm/prebuilt").iterdir()) / "bin"
 EXE, CMD, BAT = (".exe", ".cmd", ".bat") if os.name == "nt" else ("", "", "")
-LIB = "lib/arm64-v8a/libdecompii.so"
+# Android ne laisse lancer un programme que depuis le dossier des bibliothèques, sous leur forme de nom.
+LIB, TOOL = "lib/arm64-v8a/libdecompii.so", "lib/arm64-v8a/libarchiver.so"
 
 # L'icône ouvre Decompii, dans son propre processus ; le moteur reste tel quel, sans icône à lui.
 ACTIVITIES = """
@@ -72,6 +73,7 @@ def main(engine, engine_manifest, out):
     library = target / "aarch64-linux-android/release/examples/libdecompii_android.so"
     with tempfile.TemporaryDirectory() as tmp:
         tmp = Path(tmp)
+        run(clang, "-O2", "-s", "-o", tmp / "archiver", HERE / "archiver.c", "-ldl")
         run("javac", "-nowarn", "--release", "11", "-cp", JAR, "-d", tmp / "classes", *(HERE / "fr/decompii").glob("*.java"))
         run(TOOLS / f"d8{BAT}", "--release", "--min-api", "28", "--lib", JAR, "--output", tmp, *(tmp / "classes").rglob("*.class"))
         (tmp / "AndroidManifest.xml").write_text(manifest(Path(engine_manifest).read_text(encoding="utf-8")), encoding="utf-8")
@@ -80,7 +82,7 @@ def main(engine, engine_manifest, out):
         with zipfile.ZipFile(engine) as old, zipfile.ZipFile(tmp / "base.apk") as base, zipfile.ZipFile(tmp / "plein.apk", "w") as new:
             # Un APK qui contient déjà Decompii : son code est remplacé, pas ajouté une deuxième fois.
             ours = {n for n in old.namelist() if n.endswith(".dex") and b"Lfr/decompii/Ecran;" in old.read(n)}
-            kept = [i for i in old.infolist() if i.filename not in ours | {LIB} | set(base.namelist()) and not i.filename.startswith(("META-INF/", "res/"))]
+            kept = [i for i in old.infolist() if i.filename not in ours | {LIB, TOOL} | set(base.namelist()) and not i.filename.startswith(("META-INF/", "res/"))]
             for item in kept:
                 new.writestr(item, old.read(item))
             for item in base.infolist():
@@ -88,6 +90,7 @@ def main(engine, engine_manifest, out):
             dexes = sum(i.filename.endswith(".dex") for i in kept)
             new.write(tmp / "classes.dex", f"classes{dexes + 1}.dex", compress_type=zipfile.ZIP_DEFLATED)
             new.write(library, LIB, compress_type=zipfile.ZIP_DEFLATED)
+            new.write(tmp / "archiver", TOOL, compress_type=zipfile.ZIP_DEFLATED)
         run(TOOLS / f"zipalign{EXE}", "-f", "-p", "4", tmp / "plein.apk", tmp / "aligne.apk")
         store = os.environ.get("ANDROID_KEYSTORE") or Path.home() / ".android/debug.keystore"
         run(TOOLS / f"apksigner{BAT}", "sign", "--ks", store, "--ks-pass", "env:DECOMPII_CLE", "--out", out, tmp / "aligne.apk",

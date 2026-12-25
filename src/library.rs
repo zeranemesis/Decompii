@@ -200,8 +200,10 @@ pub fn memory() -> Option<(u64, u64)> {
 }
 
 #[cfg(not(windows))]
-fn memory() -> Option<(u64, u64)> {
-    None
+pub fn memory() -> Option<(u64, u64)> {
+    let text = fs::read_to_string("/proc/meminfo").ok()?;
+    let line = |name: &str| text.lines().find_map(|l| l.strip_prefix(name)?.split_whitespace().next()?.parse::<u64>().ok()).map(|k| k << 10);
+    Some((line("MemTotal:")?, line("MemAvailable:")?))
 }
 
 fn var(name: &str) -> Option<PathBuf> {
@@ -356,7 +358,6 @@ fn utf16(b: &[u8]) -> String {
 
 /// La copie d'un jeu, ou son archive si elle l'a remplacée.
 pub fn open_copy(rom: &Path) -> Option<Box<dyn ReadSeek>> {
-    #[cfg(windows)]
     if !rom.exists() {
         return Some(Box::new(crate::archive::peek(&crate::archive::place(rom))?));
     }
@@ -894,7 +895,7 @@ fn mega_drive(ext: &str, file: &mut impl Read) -> bool {
     }
 }
 
-fn extension(name: &str) -> String {
+pub fn extension(name: &str) -> String {
     Path::new(name).extension().map(|e| e.to_string_lossy().to_lowercase()).unwrap_or_default()
 }
 
@@ -978,7 +979,6 @@ pub fn follow_keys(cfg: &mut Config, games: &[Game]) -> bool {
 
 fn identify(path: &Path) -> Option<Game> {
     let ext = path.extension()?.to_str()?.to_lowercase();
-    #[cfg(windows)]
     if ext == "gcnc" {
         // Sa copie est encore là : c'est elle qui compte.
         let rom = path.with_extension("");
@@ -1038,7 +1038,7 @@ fn walk(dir: &Path, depth: u8, out: &mut Vec<Game>) {
     for entry in fs::read_dir(dir).into_iter().flatten().flatten() {
         // file_type() ne suit pas les liens : pas de boucle possible.
         let Ok(kind) = entry.file_type() else { continue };
-        if kind.is_dir() && depth > 0 {
+        if kind.is_dir() && depth > 0 && !crate::archive::is_work(&entry.path()) {
             walk(&entry.path(), depth - 1, out);
         } else if kind.is_file() {
             // Un fichier abîmé qui ferait échouer la lecture ne doit pas emporter toute la bibliothèque.
@@ -1098,7 +1098,7 @@ pub fn glance(dirs: &[PathBuf]) -> Seen {
         for entry in fs::read_dir(dir).into_iter().flatten().flatten() {
             let Ok(kind) = entry.file_type() else { continue };
             let path = entry.path();
-            if kind.is_dir() && depth > 0 {
+            if kind.is_dir() && depth > 0 && !crate::archive::is_work(&path) {
                 look(&path, depth - 1, out);
             } else if kind.is_file() && (extension(&path.to_string_lossy()) == "gcnc" || ENGINES.iter().any(|e| e.exts.contains(&extension(&path.to_string_lossy()).as_str()))) && let Ok(m) = entry.metadata() {
                 out.insert(path, (m.len(), m.modified().ok()));

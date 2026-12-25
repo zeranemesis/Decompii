@@ -7,7 +7,6 @@
 mod langue;
 #[cfg(target_os = "android")]
 mod android;
-#[cfg(windows)]
 mod archive;
 mod arrange;
 mod atelier;
@@ -199,7 +198,6 @@ enum Event {
     #[cfg(windows)]
     ToBuild(std::collections::VecDeque<String>),
     /// Des disques convertis sont-ils partis ? Et le jeu délaissé à archiver.
-    #[cfg(windows)]
     ToPack(bool, Option<Game>),
     #[cfg(windows)]
     Building(u64, Progress),
@@ -224,13 +222,10 @@ enum Event {
     Freed { key: String, done: Result<String, String> },
     /// Compression des jeux : combien sont faits, sur combien.
     Squeezing(usize, usize),
-    #[cfg(windows)]
     Packing(Progress),
     /// Un jeu archivé ou restauré, et ce qu'on en dit.
-    #[cfg(windows)]
     Packed { key: String, packed: bool, done: Result<String, String> },
     /// Celui qu'on a lancé est restauré : il s'ouvre.
-    #[cfg(windows)]
     Unpacked { key: String, done: Result<(), String> },
     /// Finie : la place gagnée, et ce qui a empêché un jeu d'en gagner.
     Squeezed(u64, Option<String>),
@@ -468,7 +463,6 @@ struct App {
     #[cfg(any(windows, target_os = "android"))]
     ask_later: bool,
     /// Quand chercher un autre jeu délaissé.
-    #[cfg(windows)]
     next_pack: Instant,
     /// Un second écran montre la bannière du jeu et les informations de la barre du haut.
     dual: bool,
@@ -648,7 +642,6 @@ impl App {
             leaving: false,
             #[cfg(any(windows, target_os = "android"))]
             ask_later: false,
-            #[cfg(windows)]
             next_pack: Instant::now() + archive::PAUSE,
             dual: false,
             docked: false,
@@ -964,7 +957,6 @@ impl App {
     }
 
     /// Archive ce jeu, ou le restaure s'il l'est déjà.
-    #[cfg(windows)]
     fn pack(&mut self, game: &Game, auto: bool) {
         if self.moving_files() {
             return;
@@ -975,8 +967,9 @@ impl App {
         if self.packing.is_some() || self.squeezing.is_some() || self.busy() {
             return self.toast(tr!("Attends la fin de l'opération en cours"));
         }
+        #[cfg(windows)]
         self.stop_building();
-        let (wanted, game, send) = (Arc::new(()), game.clone(), self.remote());
+        let (wanted, game, games, send) = (Arc::new(()), game.clone(), self.games.clone(), self.remote());
         let held = Arc::downgrade(&wanted);
         let label = if game.packed { tr!("Restauration") } else { tr!("Archivage") };
         self.packing = Some(Packing { key: game.key.clone(), progress: Progress { label: label.into(), ..Progress::default() }, auto, _wanted: wanted });
@@ -985,7 +978,10 @@ impl App {
                 let before = storage::weigh(&game.rom);
                 let what = if game.packed { archive::RESTORE } else { archive::ARCHIVE };
                 let done = archive::run(what, &game.rom, &held, |p| send(Event::Packing(p)))?;
-                let said = || if game.packed { tr!("{0} est restauré", game.title) } else { tr!("{0} est archivé : {1} de gagnés", game.title, storage::size(before.saturating_sub(storage::weigh(&archive::place(&game.rom))))) };
+                if !game.packed && done.is_ok() {
+                    archive::drop_discs(&game, &games);
+                }
+                let said = || if game.packed { tr!("{0} est restauré", game.title) } else { tr!("{0} est archivé : {1} de gagnés", game.title, storage::size(before.saturating_sub(storage::weigh(&archive::place(&archive::plain(&game)))))) };
                 Some(Event::Packed { done: done.map(|()| said()).map_err(|e| format!("{} : {e}", game.title)), packed: !game.packed, key: game.key })
             };
             tokio::task::spawn_blocking(work).await.ok()?
@@ -993,7 +989,6 @@ impl App {
     }
 
     /// Restaure le jeu qu'on lance ; il s'ouvre ensuite.
-    #[cfg(windows)]
     fn unpack_and_play(&mut self, game: &Game) {
         let (wanted, game, send) = (Arc::new(()), game.clone(), self.remote());
         let held = Arc::downgrade(&wanted);
@@ -1006,14 +1001,18 @@ impl App {
     }
 
     /// Sans attendre que ses dossiers soient relus.
-    #[cfg(windows)]
     fn note_packed(&mut self, key: &str, packed: bool) {
         let before = self.games.clone();
-        Arc::make_mut(&mut self.games).iter_mut().filter(|g| g.key == key).for_each(|g| g.packed = packed);
+        Arc::make_mut(&mut self.games).iter_mut().filter(|g| g.key == key).for_each(|g| {
+            // D'un .zip, c'est le jeu qui a été gardé.
+            (g.packed, g.rom) = (packed, archive::plain(g));
+            g.inner.clear();
+        });
         library::keep_list(&self.dir, &self.games);
         self.clock = None;
         self.refresh_music(&before);
         self.measure();
+        #[cfg(windows)]
         self.plan_builds();
     }
 
@@ -1338,7 +1337,6 @@ impl App {
         if let Some(dir) = places::lost(game.engine) {
             return self.toast(tr!("Rebranche le disque de {0}", dir.display()));
         }
-        #[cfg(windows)]
         if self.packing.as_ref().is_some_and(|p| p.key == game.key) {
             return self.toast(tr!("Attends la fin de l'opération en cours sur ce jeu"));
         }
@@ -1354,7 +1352,6 @@ impl App {
         if game.engine.is_steam() {
             return self.start_steam(game);
         }
-        #[cfg(windows)]
         if game.packed {
             return self.unpack_and_play(game);
         }
@@ -1537,7 +1534,6 @@ impl App {
                 }
                 #[cfg(windows)]
                 Event::ToBuild(queue) => self.builds_planned(queue),
-                #[cfg(windows)]
                 Event::ToPack(freed, game) => {
                     if freed {
                         self.measure();
@@ -1793,13 +1789,11 @@ impl App {
                     self.measure();
                 }
                 Event::Measured(usage, disks) => (self.usage, self.disks) = (Some(usage), disks),
-                #[cfg(windows)]
                 Event::Packing(p) => {
                     if let Some(now) = &mut self.packing {
                         now.progress = p;
                     }
                 }
-                #[cfg(windows)]
                 Event::Packed { key, packed, done } => {
                     let auto = self.packing.take_if(|p| p.key == key).is_some_and(|p| p.auto);
                     if done.is_ok() {
@@ -1811,7 +1805,6 @@ impl App {
                         self.toast(done.unwrap_or_else(|e| e));
                     }
                 }
-                #[cfg(windows)]
                 Event::Unpacked { key, done } => {
                     if done.is_ok() {
                         self.note_packed(&key, false);
@@ -2044,7 +2037,7 @@ impl App {
         #[cfg(windows)]
         let wanted = self.cfg.auto_archive.is_none() && self.cfg.welcomed && self.running.is_none() && !self.quick_menu;
         #[cfg(target_os = "android")]
-        let wanted = !self.cfg.menu_asked;
+        let wanted = !self.cfg.menu_asked || self.cfg.auto_archive.is_none() && self.running.is_none();
         wanted && !self.ask_later && !self.setup_open() && self.tour.is_none() && self.atelier.is_none() && self.sheet.is_none() && !self.notes_open && !self.leaving
     }
 
@@ -2078,10 +2071,7 @@ impl App {
     }
 
     #[cfg(target_os = "android")]
-    fn ask(&mut self, ctx: &Context) {
-        if !self.asking() {
-            return;
-        }
+    fn ask_menu(&mut self, ctx: &Context) {
         let said = (tr!("Faire de Decompii le menu de la console ?"), tr!("Il s'ouvrira à l'allumage et avec le bouton Accueil. Son bouton d'arrêt mènera au menu d'Android, avec tes autres applications."));
         let Some(yes) = android::is_menu().then_some(false).or_else(|| self.question(ctx, said, false)) else { return };
         self.cfg.menu_asked = true;
@@ -2091,12 +2081,16 @@ impl App {
         }
     }
 
-    #[cfg(windows)]
+    #[cfg(any(windows, target_os = "android"))]
     fn ask(&mut self, ctx: &Context) {
         if !self.asking() {
             return;
         }
-        let said = (tr!("Archiver tout seul les jeux délaissés ?"), tr!("Un jeu pas lancé depuis un mois prendra moins de place. Il reviendra identique quand tu le lanceras, après une courte attente. Tant qu'il est archivé, les autres logiciels ne savent pas lire sa copie. Ce choix se change dans Réglages."));
+        #[cfg(target_os = "android")]
+        if !self.cfg.menu_asked {
+            return self.ask_menu(ctx);
+        }
+        let said = (tr!("Archiver tout seul les jeux délaissés ?"), tr!("Un jeu pas lancé depuis un mois prendra moins de place. Il reviendra identique quand tu le lanceras, après une courte attente. Tant qu'il est archivé, les autres logiciels ne savent pas lire sa copie. Un .zip laisse la place au jeu qu'il contient. Ce choix se change dans Réglages."));
         if let Some(yes) = self.question(ctx, said, true) {
             self.cfg.auto_archive = Some(yes);
             self.save();
@@ -2235,7 +2229,7 @@ impl App {
     /// Un bouton de la barre du haut : clic, et sous le curseur ou non. Au clavier et à la manette, seul « haut » y mène ;
     /// sinon « droite » y sauterait depuis n'importe quel écran.
     fn corner(&mut self, ui: &Ui, rect: Rect, name: &str, label: &str) -> (bool, bool) {
-        let on_top = ui.memory(|m| m.focused()).is_some_and(|f| f == Id::unique("mon mii") || f == Id::unique("bouton quitter"));
+        let on_top = ui.memory(|m| m.focused()).is_some_and(|f| ["mon mii", "bouton quitter", "bouton big picture"].map(Id::unique).contains(&f));
         if on_top || ui.input(|i| i.key_pressed(Key::ArrowUp)) {
             let resp = self.ux.hit(ui, rect, Id::unique(name), label);
             if resp.has_focus() {
@@ -2350,6 +2344,15 @@ impl App {
         let (quit, lit) = self.corner(ui, off, "bouton quitter", tr!("Quitter Decompii"));
         ui::icon(p, off.center(), 9.5, Icon::Power, if lit { pal.ink(pal.accent) } else { pal.text });
         self.leaving |= quit;
+        if self.big_button() {
+            let grow = off.translate(vec2(-50.0, 0.0));
+            self.ux.glass(p, grow, 22.0);
+            let (clicked, lit) = self.corner(ui, grow, "bouton big picture", tr!("Passer en Big Picture"));
+            ui::icon(p, grow.center(), 9.5, Icon::Screen, if lit { pal.ink(pal.accent) } else { pal.text });
+            if clicked {
+                self.toggle_big();
+            }
+        }
         if edit {
             self.open_atelier(false);
         }
@@ -2371,15 +2374,23 @@ impl App {
         if self.arranging.is_some() { tr!("Édition  ·  {0}", label) } else { label.into() }
     }
 
+    /// Pas à deux écrans : celui du haut ne se touche pas, et montre déjà les jeux en grand.
+    fn big_button(&self) -> bool {
+        !self.cfg.big_picture && !self.dual
+    }
+
     /// La place que prennent les jauges de batterie, à droite.
     fn gauges(&self) -> f32 {
         self.charges.iter().map(|c| if c.player == 0 { 39.0 } else { 59.0 }).sum()
     }
 
     fn title_pill(&self, ui: &Ui, screen: Rect) {
-        // Centré : il cède des deux côtés la place des jauges.
-        let wide = (screen.width() - 590.0 - 2.0 * self.gauges()).clamp(160.0, 430.0);
+        // Centré : il cède des deux côtés la place des jauges et des boutons.
+        let wide = (screen.width() - if self.big_button() { 690.0 } else { 590.0 } - 2.0 * self.gauges()).min(430.0);
         let wide = self.update_button(screen).map_or(wide, |r| wide.min(2.0 * (screen.center().x - r.right() - 10.0)));
+        if wide < 100.0 {
+            return; // une toute petite fenêtre : les boutons d'abord
+        }
         let pill = Rect::from_center_size(pos2(screen.center().x, screen.top() + 42.0), vec2(wide, 44.0));
         self.ux.glass(ui.painter(), pill, 22.0);
         ui::text(ui.painter(), pill.center(), Align2::CENTER_CENTER, &self.title(), 17.0, true, self.ux.pal.text, pill.width() - 34.0);
@@ -2753,7 +2764,6 @@ impl eframe::App for App {
         self.update_engines();
         #[cfg(windows)]
         self.keep_building();
-        #[cfg(windows)]
         self.keep_archiving();
         // Android : la nouvelle version s'installe d'elle-même, jamais pendant une partie (l'installation ferme l'appli).
         #[cfg(target_os = "android")]

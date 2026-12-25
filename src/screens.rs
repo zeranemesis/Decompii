@@ -942,11 +942,9 @@ impl App {
     fn storage_row(&mut self, ui: &Ui, r: Rect, game: &Game, u: Usage, largest: u64) {
         let pal = self.ux.pal;
         let asking = self.confirm.as_ref() == Some(&game.key);
-        let tight = r.width() < 640.0;
-        #[cfg(windows)]
+        // Le moteur d'Android a ses propres mods : la ligne garde deux boutons.
+        let tight = r.width() < 640.0 || cfg!(target_os = "android");
         let (doomed, packable) = (format!("archive:{}", game.key), game.packed || crate::archive::can(game));
-        #[cfg(not(windows))]
-        let (doomed, packable) = (String::new(), false);
         let shelving = packable && self.confirm.as_ref() == Some(&doomed);
         let packing = self.packing.as_ref().filter(|p| p.key == game.key).map(|p| p.progress.clone());
         let slot = |n: f32| Rect::from_min_size(pos2(r.right() - n * 132.0 - 6.0, r.center().y - 20.0), vec2(124.0, 40.0));
@@ -962,7 +960,7 @@ impl App {
             if asking {
                 self.ux.spoken = tr!("Supprimer {0} pour {1} ? Le jeu sera recompilé.", size(u.freeable()), game.title);
             }
-            let ask = tr!("Archiver ? Ta copie revient, identique, au lancement.");
+            let ask = if game.inner.is_empty() { tr!("Archiver ? Ta copie revient, identique, au lancement.") } else { tr!("Archiver ? Le jeu est sorti de son .zip et vérifié ; le .zip est supprimé.") };
             if shelving {
                 self.ux.spoken = ask.into();
             }
@@ -992,22 +990,39 @@ impl App {
             self.opened_from = Some(id("fiche"));
             self.open_sheet(game);
         }
+        let mods = !tight && self.cfg.engines.contains_key(game.engine.id);
+        // Les boutons sont sur la ligne : egui ne les trouve pas « à droite » d'elle, ni elle à leur gauche.
+        let first = if self.freeing.as_ref() == Some(&game.key) {
+            None
+        } else if packing.is_some() {
+            Some("arrêter")
+        } else if shelving || packable && !asking {
+            Some("archiver")
+        } else if asking || !mods {
+            (asking || u.freeable() > 0).then_some("libérer")
+        } else {
+            Some("mods")
+        };
+        if let Some(first) = first.map(id) {
+            let (right, left) = ui.input(|i| (i.key_pressed(eframe::egui::Key::ArrowRight), i.key_pressed(eframe::egui::Key::ArrowLeft)));
+            if right && resp.has_focus() {
+                self.ux.refocus = Some(first);
+            } else if left && ui.memory(|m| m.has_focus(first)) {
+                self.ux.refocus = Some(id("fiche"));
+            }
+        }
         if self.freeing.as_ref() == Some(&game.key) {
             text(ui.painter(), slot(1.0).center(), Align2::CENTER_CENTER, tr!("En cours…"), 14.0, true, pal.ink(pal.second), 124.0);
         } else if let Some(p) = packing {
             let step = p.share.map_or_else(|| format!("{}…", p.label), |s| format!("{} {:.0} %", p.label, s * 100.0));
             text(ui.painter(), slot(2.0).center(), Align2::CENTER_CENTER, &step, 14.0, true, pal.ink(pal.second), 124.0);
-            if self.ux.button(ui, slot(1.0), id("arrêter"), tr!("Annuler"), Kind::Plain) {
-                #[cfg(windows)]
-                if self.packing.take().is_some_and(|p| p.auto) {
-                    self.keep_whole(&game.key);
-                }
+            if self.ux.button(ui, slot(1.0), id("arrêter"), tr!("Annuler"), Kind::Plain) && self.packing.take().is_some_and(|p| p.auto) {
+                self.keep_whole(&game.key);
             }
         } else if shelving {
             if self.ux.button(ui, slot(2.0), id("archiver"), tr!("Annuler"), Kind::Plain) {
                 self.confirm = None;
             }
-            #[cfg(windows)]
             if self.ux.button(ui, slot(1.0), id("confirmer"), tr!("Archiver"), Kind::Primary) {
                 self.confirm = None;
                 self.pack(game, false);
@@ -1021,13 +1036,12 @@ impl App {
                 self.free(game);
             }
         } else {
-            if !tight && !cfg!(target_os = "android") && self.cfg.engines.contains_key(game.engine.id) && self.ux.button(ui, slot(2.0), id("mods"), tr!("Mods"), Kind::Plain) {
+            if mods && self.ux.button(ui, slot(2.0), id("mods"), tr!("Mods"), Kind::Plain) {
                 self.open_mods(game);
             }
             if u.freeable() > 0 && self.ux.button(ui, slot(1.0), id("libérer"), tr!("Libérer"), Kind::Plain) {
                 self.confirm = Some(game.key.clone());
             }
-            #[cfg(windows)]
             if packable && self.ux.button(ui, slot(if tight { 2.0 } else { 3.0 }), id("archiver"), if game.packed { tr!("Restaurer") } else { tr!("Archiver") }, Kind::Plain) {
                 if game.packed {
                     self.pack(game, false);
@@ -1647,7 +1661,6 @@ impl App {
             self.cfg.prepare ^= true;
             self.save();
         }
-        #[cfg(windows)]
         if self.option(ui, at, (tr!("Archiver les jeux délaissés"), tr!("Pas lancés depuis un mois, ils prennent moins de place et reviennent au lancement. Les autres logiciels ne savent pas lire une archive.")), "archiver d'office", self.cfg.auto_archive == Some(true)) {
             self.cfg.auto_archive = Some(self.cfg.auto_archive != Some(true));
             self.packing.take_if(|p| p.auto);

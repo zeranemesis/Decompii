@@ -893,8 +893,13 @@ this game cannot be made any smaller, it stays as it is
 stopped before the end
 PC: a game you no longer play can be archived from Storage, and comes back by itself when you launch it
 Archive neglected games automatically?
-A game not launched for a month will take less space. It comes back identical when you launch it, after a short wait. While it is archived, other programs cannot read its copy. You can change this in Settings.
+A game not launched for a month will take less space. It comes back identical when you launch it, after a short wait. While it is archived, other programs cannot read its copy. A .zip gives way to the game inside it. You can change this in Settings.
 Archive neglected games
 Not launched for a month, they take less space and come back at launch. Other programs cannot read an archive.
 PC: if you agree, games neglected for a month archive themselves; Decompii asks you once
 PC: a neglected GameCube game also frees the space of its converted disc, if you said yes; it is made again at the next launch
+this .zip holds more than one game, it stays as it is
+Archive it? The game is taken out of its .zip and checked; the .zip is deleted.
+PC: a game in a .zip can be archived too; the .zip is deleted once the game is checked, and its saves follow
+Handheld: games can be archived too, on demand or by themselves while charging, and come back when launched
+A Big Picture button stays at the top right, on every menu
