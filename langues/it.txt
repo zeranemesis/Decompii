@@ -897,3 +897,4 @@ Un gioco non avviato da un mese occuperà meno spazio. Tornerà identico quando 
 Archiviare i giochi trascurati
 Non avviati da un mese, occupano meno spazio e tornano all'avvio. Gli altri programmi non sanno leggere un archivio.
 PC: se vuoi, i giochi trascurati da un mese si archiviano da soli; Decompii te lo chiede una volta
+PC: un gioco GameCube trascurato libera anche lo spazio del suo disco convertito, se hai detto sì; viene rifatto al prossimo avvio

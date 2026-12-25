@@ -897,3 +897,4 @@ Un juego sin iniciar desde hace un mes ocupará menos espacio. Volverá idéntic
 Archivar los juegos olvidados
 Sin iniciar desde hace un mes, ocupan menos espacio y vuelven al iniciarlos. Otros programas no saben leer un archivo así.
 PC: si quieres, los juegos olvidados desde hace un mes se archivan solos; Decompii te lo pregunta una vez
+PC: un juego de GameCube olvidado también libera el espacio de su disco convertido, si dijiste que sí; se rehace al iniciarlo de nuevo

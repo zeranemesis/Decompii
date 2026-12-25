@@ -897,3 +897,4 @@ Ein Spiel, das einen Monat nicht gestartet wurde, braucht weniger Platz. Beim St
 Vernachlässigte Spiele archivieren
 Einen Monat nicht gestartet: Sie brauchen weniger Platz und kommen beim Start zurück. Andere Programme können ein Archiv nicht lesen.
 PC: Wenn du zustimmst, werden seit einem Monat vernachlässigte Spiele automatisch archiviert; Decompii fragt dich einmal
+PC: Ein vernachlässigtes GameCube-Spiel gibt auch den Platz seiner konvertierten Disc frei, wenn du zugestimmt hast; sie wird beim nächsten Start neu erstellt

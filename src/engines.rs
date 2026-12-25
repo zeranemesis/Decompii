@@ -258,7 +258,7 @@ impl Engine {
         std::env::var_os(if self.by_name() { "APPDATA" } else { "LOCALAPPDATA" }).map_or_else(|| PathBuf::from("."), PathBuf::from).join(if self.is_n64() { "n64native" } else { self.id })
     }
 
-    fn settings(&self) -> serde_json::Map<String, serde_json::Value> {
+    pub fn settings(&self) -> serde_json::Map<String, serde_json::Value> {
         fs::read(self.home().join("menu.json")).ok().and_then(|b| serde_json::from_slice(&b).ok()).unwrap_or_default()
     }
 

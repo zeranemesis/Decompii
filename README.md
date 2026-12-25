@@ -72,7 +72,8 @@ console, par une archive `.gcnc`, faite avec [gcnc](https://github.com/zeranemes
 de chaque : 1 460 → 827 Mo (GameCube), 537 → 341 Mo (3DS), 12,6 → 6,2 Mo (Nintendo 64), 1 → 0,4 Mo (Game Boy Color). Les copies déjà
 compressées (`.zip`, `.rvz`…) et les jeux Steam n'ont pas ce bouton. La copie n'est supprimée qu'après relecture complète de l'archive ; le jeu
 reste dans la bibliothèque, et le lancer restaure d'abord sa copie, identique à l'octet près. Decompii demande une seule fois, à la première ouverture ou après la mise à jour, s'il peut archiver tout
-seul les jeux pas lancés depuis un mois ; sans un oui, il ne le fait jamais. Le choix se change dans **Réglages → Jeux et manette**.
+seul les jeux pas lancés depuis un mois ; sans un oui, il ne le fait jamais. Le disque converti d'un jeu GameCube délaissé part aussi : dolnative le
+refait depuis la copie au lancement suivant, et Decompii le garde si l'outil nécessaire (Dolphin, 7-Zip) n'est plus là. Le choix se change dans **Réglages → Jeux et manette**.
 
 Au lancement, le boîtier du jeu s'ouvre et son disque d'origine descend dans la fente (une carte 3DS s'enclenche).
 Jaquettes et disques viennent de [GameTDB](https://www.gametdb.com), à partir du seul code du jeu, et les boîtes Nintendo 64,

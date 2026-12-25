@@ -897,3 +897,4 @@ Een game die een maand niet is gestart, neemt minder ruimte in. Bij het starten 
 Vergeten games archiveren
 Een maand niet gestart: ze nemen minder ruimte in en komen terug bij het starten. Andere programma's kunnen een archief niet lezen.
 Pc: als je dat wilt, worden games die een maand vergeten zijn vanzelf gearchiveerd; Decompii vraagt het je één keer
+Pc: een vergeten GameCube-game geeft ook de ruimte van zijn omgezette schijf vrij, als je ja hebt gezegd; die wordt bij de volgende start opnieuw gemaakt

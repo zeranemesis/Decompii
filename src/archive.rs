@@ -325,18 +325,54 @@ pub const PAUSE: Duration = Duration::from_secs(60);
 /// Un mois sans y jouer, en secondes.
 const IDLE: i64 = 30 * 24 * 3600;
 
+/// Quand ce fichier est arrivé sur ce disque.
+fn arrived(path: &Path) -> Option<i64> {
+    Some(fs::metadata(path).ok()?.created().ok()?.duration_since(std::time::UNIX_EPOCH).ok()?.as_secs() as i64)
+}
+
 /// Le plus gros des jeux délaissés. L'arrivée de sa copie sur ce disque compte comme une partie : un jeu tout juste ajouté
 /// ou restauré reste entier. Sans cette date, on n'y touche pas.
 fn next(cfg: &Config, games: &[Game], busy: &VecDeque<String>, now: i64) -> Option<Game> {
     let idle = |g: &&Game| {
         let played = cfg.stats.get(&g.key).map_or(0, |s| s.last);
-        let meta = fs::metadata(&g.rom).ok()?;
-        let arrived = meta.created().ok()?.duration_since(std::time::UNIX_EPOCH).ok()?.as_secs() as i64;
-        let room = storage::space(g.rom.parent()?).is_none_or(|(free, _)| free > meta.len());
-        (now - played.max(arrived) > IDLE && room).then_some(meta.len())
+        let len = fs::metadata(&g.rom).ok()?.len();
+        let room = storage::space(g.rom.parent()?).is_none_or(|(free, _)| free > len);
+        (now - played.max(arrived(&g.rom)?) > IDLE && room).then_some(len)
     };
     let left = games.iter().filter(|g| can(g) && !cfg.kept_whole.contains(&g.key) && !busy.contains(&g.key));
     left.filter_map(|g| Some((idle(&g)?, g))).max_by_key(|(len, _)| *len).map(|(_, g)| g.clone())
+}
+
+/// Seule, dolnative refait un disque .gcz ou un .iso sorti d'un .zip ; pour les autres, il lui faut Dolphin ou 7-Zip.
+fn remade(game: &Game, dolphin: bool, seven: bool) -> bool {
+    let is = |p: &Path, all: &[&str]| p.extension().is_some_and(|e| all.iter().any(|x| e.eq_ignore_ascii_case(x)));
+    // Ce que contient un .7z n'est pas toujours connu.
+    let tool = [&game.rom, Path::new(&game.inner)].iter().any(|p| is(p, &["rvz", "wia", "7z"]));
+    is(&game.rom, &["gcz", "zip", "rvz", "wia", "7z"]) && game.rom.is_file() && (dolphin || !tool) && (seven || !is(&game.rom, &["7z"]))
+}
+
+/// Les disques convertis des jeux délaissés : un doublon de la copie, que dolnative refait au lancement suivant.
+/// Jamais un fichier qui est lui-même la copie d'un jeu.
+fn spare_discs(cfg: &Config, games: &[Game], home: &Path, (dolphin, seven): (bool, bool), now: i64) -> Vec<PathBuf> {
+    let copies: Vec<_> = games.iter().filter_map(|g| g.rom.canonicalize().ok()).collect();
+    let ours = games.iter().filter(|g| !g.engine.is_steam() && remade(g, dolphin, seven));
+    let idle = |g: &Game, file: &Path| arrived(file).is_some_and(|at| now - at.max(cfg.stats.get(&g.key).map_or(0, |s| s.last)) > IDLE);
+    ours.filter(|g| idle(g, &g.rom)).flat_map(|g| storage::discs(g, home).into_iter().filter(|p| idle(g, p)).collect::<Vec<_>>()).filter(|p| p.is_file() && p.canonicalize().is_ok_and(|p| !copies.contains(&p))).collect()
+}
+
+/// Dolphin et 7-Zip, là où dolnative les cherche ; ailleurs, les disques restent.
+fn tools(engine: &crate::engines::Engine) -> (bool, bool) {
+    let programs = PathBuf::from(std::env::var_os("ProgramFiles").unwrap_or_default());
+    let chosen = engine.settings().get("dolphintool").and_then(|v| v.as_str().map(PathBuf::from)).or_else(|| std::env::var_os("DOLPHINTOOL").map(PathBuf::from));
+    let found = || fs::read_dir(&programs).into_iter().flatten().flatten().any(|d| d.file_name().to_string_lossy().starts_with("Dolphin") && d.path().join("DolphinTool.exe").is_file());
+    (chosen.filter(|p| !p.as_os_str().is_empty()).map_or_else(found, |p| p.is_file()), programs.join("7-Zip/7z.exe").is_file())
+}
+
+/// Vrai si de la place a été rendue.
+fn drop_spare_discs(cfg: &Config, games: &[Game], now: i64) -> bool {
+    let Some(engine) = crate::engines::ENGINES.iter().find(|e| e.id == "dolnative") else { return false };
+    // Un disque ouvert ailleurs reste : au prochain passage.
+    spare_discs(cfg, games, &engine.home(), tools(engine), now).iter().filter(|d| fs::remove_file(d).is_ok()).count() > 0
 }
 
 impl App {
@@ -359,7 +395,11 @@ impl App {
         // Un jeu qui attend d'être compilé a besoin de sa copie.
         let busy = if self.cfg.prepare { self.prep.queue.clone() } else { VecDeque::new() };
         let (cfg, games) = (self.cfg.clone(), self.games.clone());
-        self.background(async move { tokio::task::spawn_blocking(move || next(&cfg, &games, &busy, chrono::Local::now().timestamp()).map(Event::ToPack)).await.ok()? });
+        let work = move || {
+            let now = chrono::Local::now().timestamp();
+            Event::ToPack(drop_spare_discs(&cfg, &games, now), next(&cfg, &games, &busy, now))
+        };
+        self.background(async move { tokio::task::spawn_blocking(work).await.ok() });
     }
 
     /// Le temps de le trouver, le joueur a pu lancer un jeu, ou changer d'avis.
@@ -430,6 +470,37 @@ mod tests {
         assert_eq!(pick(&cfg, &["moyen.z64".to_string()].into(), later).as_deref(), Some("petit.z64"));
         cfg.kept_whole.extend(["moyen.z64".into(), "petit.z64".into()]);
         assert_eq!(pick(&cfg, &none, later), None);
+        fs::remove_dir_all(dir).unwrap();
+    }
+
+    /// Le disque converti d'un jeu délaissé part ; ni celui d'un jeu récent, ni celui qu'on ne saurait refaire, ni une copie.
+    #[test]
+    fn only_spare_discs_go() {
+        let dir = std::env::temp_dir().join(format!("decompii-doublons-{}", std::process::id()));
+        fs::create_dir_all(dir.join("discs")).unwrap();
+        let put = |name: &str| {
+            fs::write(dir.join(name), "x").unwrap();
+            dir.join(name)
+        };
+        let engine = crate::engines::ENGINES.iter().find(|e| e.id == "dolnative").unwrap();
+        let game = |name: &str, inner: &str| Game { key: name.into(), title: name.into(), engine, rom: put(name), inner: inner.into(), code: String::new(), cover: String::new(), english: String::new(), encrypted: false, packed: false };
+        let games = [game("a.rvz", ""), game("b.zip", "b.iso"), game("c.gcz", ""), game("d.iso", ""), game("e.zip", "e.rvz"), game("f.7z", ""), game("g.gcz", ""), game("discs/g.iso", "")];
+        for name in ["a.iso", "b.iso", "c.iso", "d.iso", "e.iso", "f.iso", "inconnu.iso"] {
+            put(&format!("discs/{name}"));
+        }
+        let (mut cfg, now) = (Config::default(), chrono::Local::now().timestamp());
+        let gone = |cfg: &Config, tools, at| {
+            let mut all: Vec<_> = spare_discs(cfg, &games, &dir, tools, at).iter().map(|p| p.file_stem().unwrap().to_string_lossy().into_owned()).collect();
+            all.sort();
+            all.concat()
+        };
+        let later = now + IDLE + 60;
+        assert_eq!(gone(&cfg, (true, true), now), "");
+        assert_eq!(gone(&cfg, (true, true), later), "abcef");
+        assert_eq!(gone(&cfg, (false, true), later), "bc");
+        assert_eq!(gone(&cfg, (true, false), later), "abce");
+        cfg.stats.insert("b.zip".into(), crate::library::Stat { last: later - 3600, ..Default::default() });
+        assert_eq!(gone(&cfg, (false, false), later), "c");
         fs::remove_dir_all(dir).unwrap();
     }
 

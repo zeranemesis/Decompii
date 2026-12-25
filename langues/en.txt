@@ -897,3 +897,4 @@ A game not launched for a month will take less space. It comes back identical wh
 Archive neglected games
 Not launched for a month, they take less space and come back at launch. Other programs cannot read an archive.
 PC: if you agree, games neglected for a month archive themselves; Decompii asks you once
+PC: a neglected GameCube game also frees the space of its converted disc, if you said yes; it is made again at the next launch

@@ -198,9 +198,9 @@ enum Event {
     /// Les jeux à compiler d'avance ; où en est celui en cours, par numéro ; sa fin (voir `prep.rs`).
     #[cfg(windows)]
     ToBuild(std::collections::VecDeque<String>),
-    /// Un jeu délaissé, à archiver.
+    /// Des disques convertis sont-ils partis ? Et le jeu délaissé à archiver.
     #[cfg(windows)]
-    ToPack(Game),
+    ToPack(bool, Option<Game>),
     #[cfg(windows)]
     Building(u64, Progress),
     #[cfg(windows)]
@@ -1538,7 +1538,12 @@ impl App {
                 #[cfg(windows)]
                 Event::ToBuild(queue) => self.builds_planned(queue),
                 #[cfg(windows)]
-                Event::ToPack(game) => self.archive_idle(&game),
+                Event::ToPack(freed, game) => {
+                    if freed {
+                        self.measure();
+                    }
+                    game.iter().for_each(|g| self.archive_idle(g));
+                }
                 #[cfg(windows)]
                 Event::Building(id, p) => self.building(id, p),
                 #[cfg(windows)]

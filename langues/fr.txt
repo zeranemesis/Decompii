@@ -897,3 +897,4 @@ Un jeu pas lancé depuis un mois prendra moins de place. Il reviendra identique 
 Archiver les jeux délaissés
 Pas lancés depuis un mois, ils prennent moins de place et reviennent au lancement. Les autres logiciels ne savent pas lire une archive.
 PC : si tu le veux bien, les jeux délaissés depuis un mois s'archivent tout seuls ; Decompii te pose la question une fois
+PC : un jeu GameCube délaissé rend aussi la place de son disque converti, si tu as dit oui ; il se refait au lancement suivant

@@ -897,3 +897,4 @@ Um jogo que não é aberto há um mês ocupará menos espaço. Voltará idêntic
 Arquivar os jogos esquecidos
 Sem serem abertos há um mês, ocupam menos espaço e voltam ao abrir. Outros programas não sabem ler um arquivo destes.
 PC: se quiseres, os jogos esquecidos há um mês arquivam-se sozinhos; o Decompii pergunta-te uma vez
+PC: um jogo de GameCube esquecido também liberta o espaço do seu disco convertido, se disseste que sim; é refeito ao abrir de novo

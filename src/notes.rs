@@ -5,6 +5,10 @@ use eframe::egui::{Align2, Context, Id, OpenUrl, Rect, pos2, vec2};
 
 pub const NOTES: &[(&str, &[&str])] = &[
     (
+        "0.6.4",
+        &[later!("PC : un jeu GameCube délaissé rend aussi la place de son disque converti, si tu as dit oui ; il se refait au lancement suivant")],
+    ),
+    (
         "0.6.3",
         &[
             later!("Petits PC : un mode léger s'active tout seul, avec un fond immobile et moins de mémoire ; il se change dans Réglages"),
