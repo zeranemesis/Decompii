@@ -202,7 +202,6 @@ impl App {
             Tab::Settings if self.styling => scroll(ui, area, "personnaliser", |ui, space| self.style_screen(ui, space)),
             Tab::Settings if self.reading => scroll(ui, area, "messages reçus", |ui, space| self.news_screen(ui, space)),
             Tab::Settings if self.placing => scroll(ui, area, "dossiers", |ui, space| self.places_screen(ui, space)),
-            #[cfg(not(target_os = "android"))]
             Tab::Settings if self.mapping => scroll(ui, area, "manette", |ui, space| self.pad_screen(ui, space)),
             Tab::Settings => self.settings(ui, area),
         }
@@ -1368,7 +1367,6 @@ impl App {
 
     /// Le bouton de chaque action : on choisit l'action, puis on appuie sur le bouton voulu.
     /// Le test des boutons : la manette dessinée, et ce qu'on appuie qui s'allume.
-    #[cfg(not(target_os = "android"))]
     fn pad_test(&mut self, ui: &mut Ui, space: Rect) {
         use crate::pad::Brand;
         ui.ctx().request_repaint(); // la manette ne réveille pas egui
@@ -1376,6 +1374,8 @@ impl App {
         let live = self.pad.live();
         let note = if live.as_ref().is_some_and(|l| l.brand == Some(Brand::GameCube)) {
             tr!("Appuie sur les boutons : ils s'allument et ne font rien d'autre. Start + Z ensemble, ou Échap, pour finir.")
+        } else if cfg!(target_os = "android") {
+            tr!("Appuie sur les boutons : ils s'allument et ne font rien d'autre. Start + Select ensemble pour finir.")
         } else {
             tr!("Appuie sur les boutons : ils s'allument et ne font rien d'autre. Start + Select ensemble, ou Échap, pour finir.")
         };
@@ -1422,7 +1422,6 @@ impl App {
         ui.allocate_space(vec2(1.0, y + 40.0 - space.top()));
     }
 
-    #[cfg(not(target_os = "android"))]
     fn pad_screen(&mut self, ui: &mut Ui, space: Rect) {
         if self.pad.testing {
             return self.pad_test(ui, space);
@@ -1440,11 +1439,13 @@ impl App {
             text(ui.painter(), pos2(space.left() + 4.0, y), Align2::LEFT_TOP, &line, 14.0, true, pal.text, space.width());
             y += 26.0;
         }
+        #[cfg(not(target_os = "android"))]
         let trouble = match crate::gcpad::status() {
             crate::gcpad::Status::NoDriver => Some(tr!("L'adaptateur GameCube est branché, mais sans son pilote WinUSB : installe-le avec Zadig, en choisissant WUP-028.")),
             crate::gcpad::Status::Busy => Some(tr!("L'adaptateur GameCube est pris par un autre programme.")),
             _ => None,
         };
+        #[cfg(not(target_os = "android"))]
         if let Some(trouble) = trouble {
             text(ui.painter(), pos2(space.left() + 4.0, y), Align2::LEFT_TOP, trouble, 14.0, false, pal.ink(pal.second), space.width());
             y += 26.0;
@@ -1626,8 +1627,8 @@ impl App {
             self.covers.retain(|_, c| c.is_some());
             self.save();
         }
-        #[cfg(windows)]
-        if self.option(ui, at, (tr!("Mode léger"), tr!("Fond immobile, moins de mémoire et de processeur. Activé d'office sur les petits PC.")), "mode léger", self.light()) {
+        let light = if cfg!(target_os = "android") { tr!("Fond immobile, moins de mémoire et de processeur.") } else { tr!("Fond immobile, moins de mémoire et de processeur. Activé d'office sur les petits PC.") };
+        if cfg!(any(windows, target_os = "android")) && self.option(ui, at, (tr!("Mode léger"), light), "mode léger", self.light()) {
             self.cfg.light = Some(!self.light());
             self.save();
         }
@@ -1637,6 +1638,19 @@ impl App {
     fn games_settings(&mut self, ui: &Ui, at: &mut Rect) {
         if self.action(ui, at, (tr!("Mes jeux et le moteur"), tr!("Ajouter des jeux, régler l'image, la langue et les codes : le menu des jeux 3DS")), "menu moteur", tr!("Ouvrir"), Kind::Primary) {
             self.open_engine();
+        }
+        self.archive_setting(ui, at);
+        if self.action(ui, at, (tr!("Manette"), tr!("Choisis ici le bouton de chaque action.")), "manette", tr!("Boutons"), Kind::Plain) {
+            self.switch(Tab::Settings);
+            self.mapping = true;
+        }
+    }
+
+    fn archive_setting(&mut self, ui: &Ui, at: &mut Rect) {
+        if self.option(ui, at, (tr!("Archiver les jeux délaissés"), tr!("Pas lancés depuis un mois, ils prennent moins de place et reviennent au lancement. Les autres logiciels ne savent pas lire une archive.")), "archiver d'office", self.cfg.auto_archive == Some(true)) {
+            self.cfg.auto_archive = Some(self.cfg.auto_archive != Some(true));
+            self.packing.take_if(|p| p.auto);
+            self.save();
         }
     }
 
@@ -1661,11 +1675,7 @@ impl App {
             self.cfg.prepare ^= true;
             self.save();
         }
-        if self.option(ui, at, (tr!("Archiver les jeux délaissés"), tr!("Pas lancés depuis un mois, ils prennent moins de place et reviennent au lancement. Les autres logiciels ne savent pas lire une archive.")), "archiver d'office", self.cfg.auto_archive == Some(true)) {
-            self.cfg.auto_archive = Some(self.cfg.auto_archive != Some(true));
-            self.packing.take_if(|p| p.auto);
-            self.save();
-        }
+        self.archive_setting(ui, at);
         if self.action(ui, at, (tr!("Dossiers du disque"), tr!("Facultatif : mettre ailleurs jeux compilés, disques convertis, mods ou copies de jeux")), "dossiers", tr!("Choisir"), Kind::Plain) {
             self.open_places();
         }

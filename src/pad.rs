@@ -127,7 +127,6 @@ fn name(button: Button) -> Option<&'static str> {
 }
 
 /// La touche d'un bouton, d'après son nom.
-#[cfg(not(target_os = "android"))]
 fn key(name: &str, map: &[&str; ACTIONS.len()]) -> Option<Key> {
     Some(match name {
         "Haut" => Key::ArrowUp,
@@ -225,6 +224,25 @@ impl Pad {
             .collect()
     }
 
+    /// Sur la console, les jauges du haut montrent déjà les manettes.
+    #[cfg(target_os = "android")]
+    pub fn pads(&self) -> Vec<(String, Option<crate::battery::Charge>)> {
+        vec![]
+    }
+
+    /// Ce que font les boutons tout juste appuyés.
+    fn act(&mut self, names: Vec<&'static str>) -> Vec<Key> {
+        let mut keys = vec![];
+        for name in names {
+            // Le prochain bouton va à l'action qui l'attend, sans rien faire d'autre.
+            match self.waiting {
+                Some(i) if !["Haut", "Bas", "Gauche", "Droite", "Home"].contains(&name) => (self.waiting, self.caught) = (None, Some((i, name))),
+                _ => keys.extend(key(name, &self.map)),
+            }
+        }
+        keys
+    }
+
     /// Les boutons tout juste appuyés, et la direction tenue.
     #[cfg(not(target_os = "android"))]
     fn read(&mut self) -> (Vec<Key>, Option<Key>) {
@@ -253,14 +271,7 @@ impl Pad {
             self.held = None;
             return (vec![], None);
         }
-        let mut keys = vec![];
-        for name in names {
-            // Le prochain bouton va à l'action qui l'attend, sans rien faire d'autre.
-            match self.waiting {
-                Some(i) if !["Haut", "Bas", "Gauche", "Droite", "Home"].contains(&name) => (self.waiting, self.caught) = (None, Some((i, name))),
-                _ => keys.extend(key(name, &self.map)),
-            }
-        }
+        let keys = self.act(names);
         const PAD: [(Button, Key); 4] = [(Button::DPadUp, Key::ArrowUp), (Button::DPadDown, Key::ArrowDown), (Button::DPadLeft, Key::ArrowLeft), (Button::DPadRight, Key::ArrowRight)];
         let direction = self
             .gilrs
@@ -312,11 +323,38 @@ impl Pad {
         })
     }
 
+    #[cfg(target_os = "android")]
+    pub fn live(&self) -> Option<Live> {
+        let l = &self.hands.live;
+        // Celle de l'AYN Thor s'appelle « Odin Controller », et a la forme d'une manette Nintendo.
+        let brand = if l.name.starts_with("Odin") { Brand::Nintendo } else { brand(None, &l.name) };
+        // Android dit la lettre écrite sur le bouton, le dessin attend sa place.
+        let place = |n: &&'static str| match *n {
+            "A" => "B",
+            "B" => "A",
+            "X" => "Y",
+            "Y" => "X",
+            n => n,
+        };
+        // Certaines gâchettes ne sont que des boutons.
+        let trigger = |i: usize, name| if l.pressed.contains(&name) { 1.0 } else { l.triggers[i] };
+        let triggers = [trigger(0, "LT"), trigger(1, "RT")];
+        let pressed = if brand == Brand::Nintendo { l.pressed.iter().map(place).collect() } else { l.pressed.clone() };
+        Some(Live { name: l.name.clone(), brand: Some(brand), pressed, sticks: l.sticks, triggers })
+    }
+
     /// `scale` : pixels par point.
     #[cfg_attr(not(target_os = "android"), allow(unused_variables))]
     pub fn feed(&mut self, raw: &mut RawInput, scale: f32) {
         #[cfg(target_os = "android")]
-        let (mut keys, direction) = self.hands.read(raw, scale);
+        let (mut keys, names, mut direction) = self.hands.read(raw, scale);
+        #[cfg(target_os = "android")]
+        if self.testing {
+            self.testing = !["Start", "Select"].iter().all(|n| self.hands.live.pressed.contains(n));
+            direction = None;
+        } else {
+            keys.extend(self.act(names));
+        }
         #[cfg(not(target_os = "android"))]
         self.rest(raw.focused);
         #[cfg(not(target_os = "android"))]

@@ -903,3 +903,7 @@ Archive it? The game is taken out of its .zip and checked; the .zip is deleted.
 PC: a game in a .zip can be archived too; the .zip is deleted once the game is checked, and its saves follow
 Handheld: games can be archived too, on demand or by themselves while charging, and come back when launched
 A Big Picture button stays at the top right, on every menu
+Choose the button for each action here.
+Press the buttons: they light up and do nothing else. Start + Select together to finish.
+Still background, less memory and processor use.
+of {0} GB

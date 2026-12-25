@@ -903,3 +903,7 @@ Archiver ? Le jeu est sorti de son .zip et vérifié ; le .zip est supprimé.
 PC : un jeu dans un .zip s'archive aussi ; le .zip est supprimé une fois le jeu vérifié, et ses sauvegardes suivent
 Console portable : les jeux s'archivent aussi, à la demande ou tout seuls en charge, et reviennent au lancement
 Un bouton Big Picture reste en haut à droite, sur tous les menus
+Choisis ici le bouton de chaque action.
+Appuie sur les boutons : ils s'allument et ne font rien d'autre. Start + Select ensemble pour finir.
+Fond immobile, moins de mémoire et de processeur.
+sur {0} Go

@@ -37,7 +37,6 @@ mod opening;
 mod pad;
 mod pass;
 mod profile;
-#[cfg(not(target_os = "android"))]
 mod padview;
 mod places;
 mod saves;
@@ -2266,6 +2265,10 @@ impl App {
         }
         if let Some(r) = &self.running {
             status += &format!("  ·  {} : {}", if r.progress.playing { tr!("En cours") } else { &r.progress.label }, r.title);
+        } else if let Some((key, p)) = self.work() {
+            // Un archivage : sur PC, c'est la carte en bas à droite.
+            let title = self.games.iter().find(|g| g.key == key).map_or("", |g| &g.title);
+            status += &format!("  ·  {} {title}", p.label);
         } else if let Some(song) = self.now_playing().filter(|_| self.tab != Tab::Music && !(self.jukebox.menu && self.jukebox.on_game)) {
             status += &tr!("  ·  ♪ {0}", song);
         }
@@ -2374,7 +2377,7 @@ impl App {
         if self.arranging.is_some() { tr!("Édition  ·  {0}", label) } else { label.into() }
     }
 
-    /// Pas à deux écrans : celui du haut ne se touche pas, et montre déjà les jeux en grand.
+    /// À deux écrans, il est au bout de la barre du bas : voir `dock`.
     fn big_button(&self) -> bool {
         !self.cfg.big_picture && !self.dual
     }
@@ -2423,6 +2426,7 @@ impl App {
         } else if free && ui.input(|i| i.key_pressed(Key::ArrowDown)) {
             self.stuck = focused;
         }
+        let big = Id::unique("bouton big picture");
         // Gauche et droite restent dans la barre : egui irait chercher plus haut une fois au bout.
         if let Some(at) = tabs.iter().position(|t| focused == Some(dock_id(t.0))) {
             let sideways = egui::EventFilter { horizontal_arrows: true, ..Default::default() };
@@ -2431,8 +2435,17 @@ impl App {
             let to = (at + usize::from(right)).saturating_sub(usize::from(left)).min(tabs.len() - 1);
             if right && at == tabs.len() - 1 && ui.ctx().read_response(Id::unique("compilation")).is_some() {
                 self.ux.refocus = Some(Id::unique("compilation"));
+            } else if right && at == tabs.len() - 1 && self.dual && !self.cfg.big_picture {
+                self.ux.refocus = Some(big);
             } else if to != at {
                 self.ux.refocus = Some(dock_id(tabs[to].0));
+            }
+        }
+        // À deux écrans, le bouton Big Picture est au bout de la barre : la gauche y ramène.
+        if self.dual && focused == Some(big) {
+            ui.memory_mut(|m| m.set_focus_lock_filter(big, egui::EventFilter { horizontal_arrows: true, ..Default::default() }));
+            if ui.input(|i| i.key_pressed(Key::ArrowLeft)) {
+                self.ux.refocus = Some(dock_id(tabs[tabs.len() - 1].0));
             }
         }
         // Un écran encore vide, le temps d'un chargement : le curseur attend sur sa case, pas sur la première.
@@ -2468,6 +2481,18 @@ impl App {
             }
         }
         if self.dual {
+            if !self.cfg.big_picture {
+                let r = Rect::from_center_size(pos2((bar.right() + screen.right()) / 2.0, bar.center().y), vec2(64.0, 64.0));
+                self.ux.glass(ui.painter(), r, 20.0);
+                let resp = self.ux.hit(ui, r, big, tr!("Passer en Big Picture"));
+                ui::icon(ui.painter(), r.center(), 14.0, Icon::Screen, if resp.has_focus() { pal.ink(pal.accent) } else { pal.text });
+                if resp.has_focus() {
+                    self.ux.ring(ui, r, 20.0);
+                }
+                if resp.clicked() {
+                    self.toggle_big();
+                }
+            }
             return; // le reste est écrit en haut : voir marquee
         }
         let [enter, esc, like, tidy] = if self.pad.used { [Key::Enter, Key::Escape, Key::F, Key::R].map(|k| self.pad.label(k)) } else { [tr!("Entrée"), tr!("Échap"), "F", "R"] };

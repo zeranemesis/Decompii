@@ -903,3 +903,7 @@ Arquivar? O jogo sai do .zip e é verificado; o .zip é eliminado.
 PC: um jogo num .zip também se arquiva; o .zip é eliminado depois de o jogo ser verificado, e os seus dados gravados acompanham-no
 Consola portátil: os jogos também se arquivam, a pedido ou sozinhos durante o carregamento, e voltam ao iniciar
 Um botão Big Picture fica no canto superior direito, em todos os menus
+Escolhe aqui o botão de cada ação.
+Carrega nos botões: acendem-se e não fazem mais nada. Start + Select juntos para terminar.
+Fundo parado, menos memória e processador.
+de {0} GB

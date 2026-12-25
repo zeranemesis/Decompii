@@ -903,3 +903,7 @@ Archiveren? De game wordt uit de .zip gehaald en gecontroleerd; de .zip wordt ve
 Pc: ook een game in een .zip kan worden gearchiveerd; de .zip wordt verwijderd zodra de game is gecontroleerd, en de saves blijven behouden
 Handheld: games kunnen ook hier worden gearchiveerd, op verzoek of vanzelf tijdens het opladen, en komen terug bij het starten
 Rechtsboven staat nu in elk menu een Big Picture-knop
+Kies hier de knop voor elke actie.
+Druk op de knoppen: ze lichten op en doen verder niets. Start + Select samen om te stoppen.
+Stilstaande achtergrond, minder geheugen en processor.
+van {0} GB

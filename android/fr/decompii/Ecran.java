@@ -74,6 +74,8 @@ public class Ecran extends NativeActivity {
 
     static native boolean touche(int code, boolean down);
     static native void stick(float x, float y);
+    static native void axes(float lx, float ly, float rx, float ry, float lt, float rt);
+    static native void manette(String name);
     static native void doigt(int action, int id, float x, float y, boolean up);
     static native void texte(String id, String value);
     static native void fichier(String path);
@@ -102,6 +104,7 @@ public class Ecran extends NativeActivity {
                 bandeau[i].setText(texts[i]);
                 bandeau[i].setVisibility(View.VISIBLE);
             }
+            largeurs(scene.getWidth());
             coin.setVisibility(View.VISIBLE);
             jauges.montrer(batteries);
         });
@@ -110,6 +113,8 @@ public class Ecran extends NativeActivity {
 
     /** Une ligne par batterie, « nom|joueur|pour cent|1 si elle charge » : l'appareil (sans nom, joueur 0), puis les manettes qui le disent. */
     public String batteries() {
+        // Rien touché encore : le test des boutons montre la première manette branchée.
+        if (touchee < 0) for (int id : InputDevice.getDeviceIds()) if (touchee < 0) nommer(InputDevice.getDevice(id));
         StringBuilder out = new StringBuilder();
         Intent state = registerReceiver(null, new IntentFilter(Intent.ACTION_BATTERY_CHANGED));
         if (state != null && state.getBooleanExtra(BatteryManager.EXTRA_PRESENT, true)) {
@@ -325,8 +330,9 @@ public class Ecran extends NativeActivity {
     private void largeurs(int width) {
         if (width == 0) return;
         for (TextView text : bandeau) {
-            text.setMaxWidth(width * (text == bandeau[2] ? 32 : 30) / 100);
-            text.setTextSize(width < 1500 ? 11 : 15); // l'heure doit tenir en entier
+            text.setMaxWidth(width * (text == bandeau[2] ? 32 : text == bandeau[1] ? 34 : 30) / 100);
+            // L'heure doit tenir en entier, et un long titre aussi.
+            text.setTextSize((width < 1500 ? 11 : 15) * (text == bandeau[1] && text.length() > 26 ? 0.8f : 1f));
         }
     }
 
@@ -471,6 +477,7 @@ public class Ecran extends NativeActivity {
     public boolean dispatchKeyEvent(KeyEvent e) {
         boolean down = e.getAction() == KeyEvent.ACTION_DOWN;
         if (down && e.getRepeatCount() > 0) return true;
+        nommer(e.getDevice());
         return touche(e.getKeyCode(), down) || super.dispatchKeyEvent(e);
     }
 
@@ -480,7 +487,19 @@ public class Ecran extends NativeActivity {
         float x = e.getAxisValue(MotionEvent.AXIS_HAT_X), y = e.getAxisValue(MotionEvent.AXIS_HAT_Y);
         boolean hat = x != 0 || y != 0;
         stick(hat ? x : e.getAxisValue(MotionEvent.AXIS_X), hat ? y : e.getAxisValue(MotionEvent.AXIS_Y));
+        nommer(e.getDevice());
+        axes(e.getAxisValue(MotionEvent.AXIS_X), e.getAxisValue(MotionEvent.AXIS_Y), e.getAxisValue(MotionEvent.AXIS_Z), e.getAxisValue(MotionEvent.AXIS_RZ),
+            Math.max(e.getAxisValue(MotionEvent.AXIS_LTRIGGER), e.getAxisValue(MotionEvent.AXIS_BRAKE)), Math.max(e.getAxisValue(MotionEvent.AXIS_RTRIGGER), e.getAxisValue(MotionEvent.AXIS_GAS)));
         return true;
+    }
+
+    /** La dernière manette touchée, dite une fois : c'est elle que le test des boutons montre. */
+    private int touchee = -1;
+
+    private void nommer(InputDevice device) {
+        if (device == null || device.getId() == touchee || (device.getSources() & InputDevice.SOURCE_GAMEPAD) != InputDevice.SOURCE_GAMEPAD) return;
+        touchee = device.getId();
+        manette(device.getName());
     }
 
     @Override

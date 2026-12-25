@@ -37,7 +37,7 @@ fn spoken(secs: f32) -> String {
 
 impl App {
     /// Le jeu qui se prépare : celui qu'on a lancé, sinon celui compilé d'avance.
-    fn work(&self) -> Option<(&str, &Progress)> {
+    pub fn work(&self) -> Option<(&str, &Progress)> {
         if let Some(r) = &self.running {
             return (!r.progress.playing).then_some((r.key.as_str(), &r.progress));
         }

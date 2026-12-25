@@ -240,7 +240,6 @@ impl App {
         }
     }
 
-    #[cfg(not(target_os = "android"))]
     fn storage_widget(&self, p: &Painter, body: Rect, at: Pos2, r: f32, color: Color32, track: Color32) {
         let pal = self.ux.pal;
         let aside = if at.x > body.right() { 0.0 } else { 110.0 };
@@ -252,16 +251,12 @@ impl App {
         };
         let used = 1.0 - disk.free as f32 / disk.total.max(1) as f32;
         text(p, body.left_top(), Align2::LEFT_TOP, &tr!("{0} Go libres", disk.free >> 30), 34.0 * k, true, pal.text, body.width() - aside);
-        text(p, body.left_top() + vec2(0.0, 46.0 * k), Align2::LEFT_TOP, &tr!("sur {0} Go, disque {1}", disk.total >> 30, disk.name), 14.0, false, pal.muted, body.width() - aside);
+        let whole = if disk.name.is_empty() { tr!("sur {0} Go", disk.total >> 30) } else { tr!("sur {0} Go, disque {1}", disk.total >> 30, disk.name) };
+        text(p, body.left_top() + vec2(0.0, 46.0 * k), Align2::LEFT_TOP, &whole, 14.0, false, pal.muted, body.width() - aside);
         gauge(p, at, r, used, 8.0, if used > 0.9 { CORAL } else { color }, track);
         text(p, at, Align2::CENTER_CENTER, &format!("{} %", (used * 100.0).round()), 16.0, true, pal.text, r * 2.0);
     }
 
-    // shortcut: pas d'espace libre sur Android ; l'ajouter via StatFs si le widget y est demandé.
-    #[cfg(target_os = "android")]
-    fn storage_widget(&self, p: &Painter, body: Rect, _: Pos2, _: f32, _: Color32, _: Color32) {
-        text(p, body.left_top(), Align2::LEFT_TOP, tr!("Espace libre inconnu"), 14.0, false, self.ux.pal.muted, body.width());
-    }
 }
 
 #[cfg(test)]

@@ -903,3 +903,7 @@ Archivieren? Das Spiel wird aus der .zip geholt und geprüft; die .zip wird gel�
 PC: Auch ein Spiel in einer .zip lässt sich archivieren; die .zip wird nach der Prüfung gelöscht, die Spielstände bleiben erhalten
 Handheld: Auch hier lassen sich Spiele archivieren, auf Wunsch oder von selbst beim Laden; beim Start kommen sie zurück
 Oben rechts bleibt in jedem Menü eine Big-Picture-Taste
+Wähle hier die Taste für jede Aktion.
+Drücke die Tasten: Sie leuchten auf und tun sonst nichts. Start + Select zusammen zum Beenden.
+Ruhiger Hintergrund, weniger Speicher und Prozessorlast.
+von {0} GB

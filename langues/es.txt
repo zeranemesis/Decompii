@@ -903,3 +903,7 @@ este .zip contiene algo más que un solo juego, se queda como está
 PC: un juego en un .zip también se archiva; el .zip se elimina una vez comprobado el juego, y sus partidas le siguen
 Consola portátil: los juegos también se archivan, a petición o solos durante la carga, y vuelven al iniciarlos
 Un botón de Big Picture queda arriba a la derecha, en todos los menús
+Elige aquí el botón de cada acción.
+Pulsa los botones: se iluminan y no hacen nada más. Start + Select a la vez para terminar.
+Fondo quieto, menos memoria y procesador.
+de {0} GB

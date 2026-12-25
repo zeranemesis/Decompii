@@ -903,3 +903,7 @@ Archiviare? Il gioco viene estratto dal .zip e verificato; il .zip viene elimina
 PC: anche un gioco in un .zip si archivia; il .zip viene eliminato una volta verificato il gioco, e i salvataggi lo seguono
 Console portatile: anche qui i giochi si archiviano, su richiesta o da soli durante la ricarica, e tornano all'avvio
 Un pulsante Big Picture resta in alto a destra, in tutti i menu
+Scegli qui il tasto di ogni azione.
+Premi i tasti: si illuminano e non fanno altro. Start + Select insieme per finire.
+Sfondo fermo, meno memoria e processore.
+su {0} GB

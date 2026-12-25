@@ -48,7 +48,13 @@ static PICKED: Mutex<Option<Pick>> = Mutex::new(None);
 enum Signal {
     Key(Key),
     Arrow(Key, bool),
+    /// Un bouton, sous la lettre écrite dessus.
+    Button(&'static str, bool),
     Stick(f32, f32),
+    /// Les deux sticks (y vers le haut) et les gâchettes, pour le test des boutons.
+    Axes([f32; 4], [f32; 2]),
+    /// Le nom de la manette touchée.
+    Named(String),
     /// Vrai : sur l'écran de la bannière.
     Finger(jint, u64, Pos2, bool),
 }
@@ -136,22 +142,27 @@ extern "system" fn Java_fr_decompii_Ecran_touche(_: JNIEnv, _: JClass, code: jin
     let down = down != 0;
     let arrow = |key| Some(Signal::Arrow(key, down));
     let press = |key| down.then_some(Signal::Key(key));
+    let button = |name| Some(Signal::Button(name, down));
     let found = match code {
         19 => arrow(Key::ArrowUp),
         20 => arrow(Key::ArrowDown),
         21 => arrow(Key::ArrowLeft),
         22 => arrow(Key::ArrowRight),
         // Les lettres écrites sur les boutons, comme dans les jeux du moteur.
-        23 | 66 | 96 | 160 => press(Key::Enter),
-        4 | 97 | 111 => press(Key::Escape),
-        99 => press(Key::F),
-        100 => press(Key::R),
-        102 | 92 => press(Key::PageUp),
-        103 | 93 => press(Key::PageDown),
-        104 => press(Key::Home),
-        105 => press(Key::End),
-        109 => press(Key::F11),
-        108 => press(Key::T),
+        23 | 66 | 160 => press(Key::Enter),
+        4 | 111 => press(Key::Escape),
+        96 => button("A"),
+        97 => button("B"),
+        99 => button("X"),
+        100 => button("Y"),
+        102 | 92 => button("LB"),
+        103 | 93 => button("RB"),
+        104 => button("LT"),
+        105 => button("RT"),
+        106 => button("L3"),
+        107 => button("R3"),
+        108 => button("Start"),
+        109 => button("Select"),
         _ => return 0,
     };
     found.into_iter().for_each(signal);
@@ -164,6 +175,18 @@ extern "system" fn Java_fr_decompii_Ecran_stick(_: JNIEnv, _: JClass, x: jfloat,
 }
 
 #[unsafe(no_mangle)]
+extern "system" fn Java_fr_decompii_Ecran_axes(_: JNIEnv, _: JClass, lx: jfloat, ly: jfloat, rx: jfloat, ry: jfloat, lt: jfloat, rt: jfloat) {
+    signal(Signal::Axes([lx, -ly, rx, -ry], [lt, rt]));
+}
+
+#[unsafe(no_mangle)]
+extern "system" fn Java_fr_decompii_Ecran_manette(mut env: JNIEnv, _: JClass, name: JString) {
+    if let Ok(name) = env.get_string(&name) {
+        signal(Signal::Named(name.into()));
+    }
+}
+
+#[unsafe(no_mangle)]
 extern "system" fn Java_fr_decompii_Ecran_doigt(_: JNIEnv, _: JClass, action: jint, id: jint, x: jfloat, y: jfloat, up: jboolean) {
     signal(Signal::Finger(action, id as u64, pos2(x, y), up != 0));
 }
@@ -171,6 +194,8 @@ extern "system" fn Java_fr_decompii_Ecran_doigt(_: JNIEnv, _: JClass, action: ji
 /// Ce que la manette tient, d'une image à l'autre.
 #[derive(Default)]
 pub struct Hands {
+    /// Ce que la manette fait à l'instant, pour le test des boutons.
+    pub live: crate::pad::Live,
     arrow: Option<Key>,
     stick: Option<Key>,
     /// Le doigt qui tient lieu de souris.
@@ -188,12 +213,21 @@ impl Hands {
         self.steps.back_mut().unwrap()
     }
 
-    /// Les boutons appuyés, et la direction tenue. Les doigts vont droit à egui, comme le ferait winit.
-    pub fn read(&mut self, raw: &mut RawInput, scale: f32) -> (Vec<Key>, Option<Key>) {
-        let mut keys = vec![];
+    /// Les touches, les boutons appuyés, et la direction tenue. Les doigts vont droit à egui, comme le ferait winit.
+    pub fn read(&mut self, raw: &mut RawInput, scale: f32) -> (Vec<Key>, Vec<&'static str>, Option<Key>) {
+        let (mut keys, mut names) = (vec![], vec![]);
         for s in std::mem::take(&mut *lock(&INPUT)) {
             match s {
                 Signal::Key(key) => keys.push(key),
+                Signal::Named(name) => self.live.name = name,
+                Signal::Axes(sticks, triggers) => (self.live.sticks, self.live.triggers) = (sticks, triggers),
+                Signal::Button(name, down) => {
+                    self.live.pressed.retain(|n| *n != name);
+                    if down {
+                        self.live.pressed.push(name);
+                        names.push(name);
+                    }
+                }
                 Signal::Arrow(key, true) => {
                     keys.push(key);
                     self.arrow = Some(key);
@@ -217,7 +251,11 @@ impl Hands {
         if let (false, Some((ctx, _))) = (self.steps.is_empty(), OUT.get()) {
             ctx.request_repaint();
         }
-        (keys, self.arrow.or(self.stick))
+        // La croix, comme sur PC, est aussi un bouton du test.
+        const PAD: [(Key, &str); 4] = [(Key::ArrowUp, "Haut"), (Key::ArrowDown, "Bas"), (Key::ArrowLeft, "Gauche"), (Key::ArrowRight, "Droite")];
+        self.live.pressed.retain(|n| !PAD.iter().any(|p| p.1 == *n));
+        self.live.pressed.extend(PAD.iter().filter(|p| self.arrow == Some(p.0)).map(|p| p.1));
+        (keys, names, self.arrow.or(self.stick))
     }
 
     fn finger(&mut self, raw: &mut RawInput, action: jint, id: u64, pos: Pos2) {
