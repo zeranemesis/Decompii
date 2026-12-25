@@ -67,6 +67,12 @@ mémoire. Il se change dans **Réglages → Affichage et son**.
 un bouton dans **Réglages → Stockage** fait de même pour tes copies, qui restent identiques. Sur Android, il retire le vide à la
 fin des cartouches 3DS.
 
+**Archiver un jeu** : sur PC, un bouton par jeu dans **Réglages → Stockage** remplace ta copie, quelle que soit la
+console, par une archive `.gcnc`, faite avec [gcnc](https://github.com/zeranemesis/gcnc), compris dans Decompii. Mesuré sur un jeu
+de chaque : 1 460 → 827 Mo (GameCube), 537 → 341 Mo (3DS), 12,6 → 6,2 Mo (Nintendo 64), 1 → 0,4 Mo (Game Boy Color). Les copies déjà
+compressées (`.zip`, `.rvz`…) et les jeux Steam n'ont pas ce bouton. La copie n'est supprimée qu'après relecture complète de l'archive ; le jeu
+reste dans la bibliothèque, et le lancer restaure d'abord sa copie, identique à l'octet près.
+
 Au lancement, le boîtier du jeu s'ouvre et son disque d'origine descend dans la fente (une carte 3DS s'enclenche).
 Jaquettes et disques viennent de [GameTDB](https://www.gametdb.com), à partir du seul code du jeu, et les boîtes Nintendo 64,
 Game Boy, Master System et Mega Drive des [images de libretro](https://github.com/libretro-thumbnails) ; **Réglages → Images en

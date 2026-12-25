@@ -80,7 +80,7 @@ impl Prep {
 /// Reste-t-il à compiler ce jeu d'office ?
 fn needed(cfg: &Config, game: &Game) -> bool {
     let Some(engine) = cfg.engines.get(game.engine.id) else { return false };
-    if game.encrypted || game.code.is_empty() || cfg.prepared.get(&game.key).is_some_and(|v| v.is_empty() || *v == engine.version) {
+    if game.encrypted || game.packed || game.code.is_empty() || cfg.prepared.get(&game.key).is_some_and(|v| v.is_empty() || *v == engine.version) {
         return false;
     }
     if game.engine.is_n64() {
@@ -135,7 +135,7 @@ impl App {
 
     /// À chaque image : arrête, ou passe au jeu suivant.
     pub fn keep_building(&mut self) {
-        let blocked = !self.cfg.prepare || self.running.is_some() || self.boarding.is_some() || self.busy() || !self.installs.is_empty() || self.quit;
+        let blocked = !self.cfg.prepare || self.running.is_some() || self.boarding.is_some() || self.busy() || self.packing.is_some() || !self.installs.is_empty() || self.quit;
         if let Some(now) = &self.prep.now {
             if blocked && !now.awaited {
                 self.stop_building();
@@ -295,6 +295,7 @@ mod tests {
             cover: String::new(),
             english: String::new(),
             encrypted: n == "chiffré",
+            packed: false,
         };
         let games = ["a", "b", "c", "à jour", "ancien", "raté", "jamais", "chiffré"].map(game);
         let mut cfg = Config::default();

@@ -7,6 +7,8 @@
 mod langue;
 #[cfg(target_os = "android")]
 mod android;
+#[cfg(windows)]
+mod archive;
 mod arrange;
 mod atelier;
 #[cfg_attr(not(target_os = "android"), allow(dead_code))] // sur le PC, seulement photographiée pour les jaquettes
@@ -219,6 +221,14 @@ enum Event {
     Freed { key: String, done: Result<String, String> },
     /// Compression des jeux : combien sont faits, sur combien.
     Squeezing(usize, usize),
+    #[cfg(windows)]
+    Packing(Progress),
+    /// Un jeu archivé ou restauré, et ce qu'on en dit.
+    #[cfg(windows)]
+    Packed { key: String, packed: bool, done: Result<String, String> },
+    /// Celui qu'on a lancé est restauré : il s'ouvre.
+    #[cfg(windows)]
+    Unpacked { key: String, done: Result<(), String> },
     /// Finie : la place gagnée, et ce qui a empêché un jeu d'en gagner.
     Squeezed(u64, Option<String>),
     /// Un des dossiers du disque change de place : numéro, part faite.
@@ -241,6 +251,14 @@ enum Quick {
 }
 
 /// Le jeu lancé : d'abord préparé par son moteur, puis joué.
+/// Un jeu qu'on archive, ou qu'on restaure sans le lancer.
+struct Packing {
+    key: String,
+    progress: Progress,
+    /// Lâché, il arrête le travail.
+    _wanted: Arc<()>,
+}
+
 struct Running {
     key: String,
     title: String,
@@ -304,6 +322,7 @@ struct App {
     confirm: Option<String>,
     freeing: Option<String>,
     squeezing: Option<(usize, usize)>,
+    packing: Option<Packing>,
     missing: HashMap<&'static str, Vec<&'static str>>,
     games: Arc<Vec<Game>>,
     covers: HashMap<String, Option<Cover>>,
@@ -534,6 +553,7 @@ impl App {
             confirm: None,
             freeing: None,
             squeezing: None,
+            packing: None,
             missing: HashMap::new(),
             games: Arc::default(),
             covers: HashMap::new(),
@@ -907,6 +927,9 @@ impl App {
         if self.moving_files() || self.squeezing.is_some() {
             return;
         }
+        if self.packing.is_some() {
+            return self.toast(tr!("Attends la fin de l'opération en cours"));
+        }
         if self.running.is_some() {
             return self.toast(tr!("Ferme d'abord le jeu"));
         }
@@ -928,6 +951,60 @@ impl App {
             };
             tokio::task::spawn_blocking(work).await.ok()
         });
+    }
+
+    /// Archive ce jeu, ou le restaure s'il l'est déjà.
+    #[cfg(windows)]
+    fn pack(&mut self, game: &Game) {
+        if self.moving_files() {
+            return;
+        }
+        if self.running.is_some() {
+            return self.toast(tr!("Ferme d'abord le jeu"));
+        }
+        if self.packing.is_some() || self.squeezing.is_some() || self.busy() {
+            return self.toast(tr!("Attends la fin de l'opération en cours"));
+        }
+        self.stop_building();
+        let (wanted, game, send) = (Arc::new(()), game.clone(), self.remote());
+        let held = Arc::downgrade(&wanted);
+        let label = if game.packed { tr!("Restauration") } else { tr!("Archivage") };
+        self.packing = Some(Packing { key: game.key.clone(), progress: Progress { label: label.into(), ..Progress::default() }, _wanted: wanted });
+        self.background(async move {
+            let work = move || {
+                let before = storage::weigh(&game.rom);
+                let what = if game.packed { archive::RESTORE } else { archive::ARCHIVE };
+                let done = archive::run(what, &game.rom, &held, |p| send(Event::Packing(p)))?;
+                let said = || if game.packed { tr!("{0} est restauré", game.title) } else { tr!("{0} est archivé : {1} de gagnés", game.title, storage::size(before.saturating_sub(storage::weigh(&archive::place(&game.rom))))) };
+                Some(Event::Packed { done: done.map(|()| said()).map_err(|e| format!("{} : {e}", game.title)), packed: !game.packed, key: game.key })
+            };
+            tokio::task::spawn_blocking(work).await.ok()?
+        });
+    }
+
+    /// Restaure le jeu qu'on lance ; il s'ouvre ensuite.
+    #[cfg(windows)]
+    fn unpack_and_play(&mut self, game: &Game) {
+        let (wanted, game, send) = (Arc::new(()), game.clone(), self.remote());
+        let held = Arc::downgrade(&wanted);
+        let progress = Progress { label: tr!("Restauration").into(), ..Progress::default() };
+        self.running = Some(Running { key: game.key.clone(), title: game.title.clone(), engine: game.engine.id, pid: 0, progress, stopped: None, since: Instant::now(), _wanted: wanted });
+        self.background(async move {
+            let work = move || Some(Event::Unpacked { done: archive::run(archive::RESTORE, &game.rom, &held, |p| send(Event::Progress(p)))?, key: game.key });
+            tokio::task::spawn_blocking(work).await.ok()?
+        });
+    }
+
+    /// Sans attendre que ses dossiers soient relus.
+    #[cfg(windows)]
+    fn note_packed(&mut self, key: &str, packed: bool) {
+        let before = self.games.clone();
+        Arc::make_mut(&mut self.games).iter_mut().filter(|g| g.key == key).for_each(|g| g.packed = packed);
+        library::keep_list(&self.dir, &self.games);
+        self.clock = None;
+        self.refresh_music(&before);
+        self.measure();
+        self.plan_builds();
     }
 
     fn go_online(&mut self) {
@@ -1251,6 +1328,11 @@ impl App {
         if let Some(dir) = places::lost(game.engine) {
             return self.toast(tr!("Rebranche le disque de {0}", dir.display()));
         }
+        #[cfg(windows)]
+        if self.packing.as_ref().is_some_and(|p| p.key == game.key) {
+            return self.toast(tr!("Attends la fin de l'opération en cours sur ce jeu"));
+        }
+        self.packing = None; // un archivage gênerait la partie ; il se refait
         self.pause_music();
         #[cfg(windows)]
         {
@@ -1261,6 +1343,10 @@ impl App {
         }
         if game.engine.is_steam() {
             return self.start_steam(game);
+        }
+        #[cfg(windows)]
+        if game.packed {
+            return self.unpack_and_play(game);
         }
         self.open_case(game);
         if self.waits(game) {
@@ -1690,6 +1776,33 @@ impl App {
                     self.measure();
                 }
                 Event::Measured(usage, disks) => (self.usage, self.disks) = (Some(usage), disks),
+                #[cfg(windows)]
+                Event::Packing(p) => {
+                    if let Some(now) = &mut self.packing {
+                        now.progress = p;
+                    }
+                }
+                #[cfg(windows)]
+                Event::Packed { key, packed, done } => {
+                    self.packing.take_if(|p| p.key == key);
+                    if done.is_ok() {
+                        self.note_packed(&key, packed);
+                    }
+                    self.toast(done.unwrap_or_else(|e| e));
+                }
+                #[cfg(windows)]
+                Event::Unpacked { key, done } => {
+                    if done.is_ok() {
+                        self.note_packed(&key, false);
+                    }
+                    let Some(r) = self.running.take_if(|r| r.pid == 0 && r.key == key) else { continue };
+                    let games = self.games.clone();
+                    match (done, games.iter().find(|g| g.key == key)) {
+                        (Ok(()), Some(game)) => self.launch(game),
+                        (Err(e), _) => self.toast(format!("{} : {e}", r.title)),
+                        _ => {}
+                    }
+                }
                 Event::Squeezing(done, all) => self.squeezing = Some((done, all)),
                 Event::Squeezed(won, failed) => {
                     self.squeezing = None;
@@ -2864,6 +2977,10 @@ fn main() -> eframe::Result {
     #[cfg(windows)]
     if args.get(1).is_some_and(|a| a == install::UNINSTALL) {
         install::uninstall();
+        return Ok(());
+    }
+    #[cfg(windows)]
+    if archive::work(&args).is_some() {
         return Ok(());
     }
     // Lancé avec Windows : la fenêtre attend, cachée, qu'on clique sur l'icône près de l'horloge.

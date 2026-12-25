@@ -876,3 +876,19 @@ Ahorrar espacio
 Comprimir
 PC: los juegos compilados ocupan unas tres veces menos en cuanto están listos
 Ajustes → Almacenamiento: «Ahorrar espacio» adelgaza los juegos que ya tienes, sin cambiar nada del juego
+Archivar
+Restaurar
+Archivando
+Restaurando
+Comprobando
+archivo comprimido
+¿Archivar? Tu copia vuelve, idéntica, al iniciar.
+{0} está restaurado
+{0} está archivado: {1} ganados
+Espera a que termine la operación en curso
+Archivado: primero se restaura tu copia y luego se abre el juego.
+el archivo no coincide con la copia: no se ha borrado nada
+este juego no se puede comprimir más, se queda como está
+hacen falta {0} libres en este disco
+se detuvo antes de terminar
+PC: un juego al que ya no juegas se archiva desde Almacenamiento y vuelve solo cuando lo inicias

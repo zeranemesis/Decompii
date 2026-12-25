@@ -30,6 +30,8 @@ pub struct Game {
     /// Nom sous lequel GameBanana connaît le jeu.
     pub english: String,
     pub encrypted: bool,
+    /// Archivé : `rom` n'est plus là, son archive attend à côté (voir `archive`).
+    pub packed: bool,
 }
 
 #[derive(Serialize, Deserialize, Clone, Copy, Default)]
@@ -178,20 +180,21 @@ impl Default for Config {
 
 /// Un petit PC : quatre cœurs logiques au plus, ou 8 Go de mémoire au plus.
 pub fn modest() -> bool {
-    static MODEST: std::sync::LazyLock<bool> = std::sync::LazyLock::new(|| std::thread::available_parallelism().is_ok_and(|n| n.get() <= 4) || memory().is_some_and(|b| b < 9 << 30));
+    static MODEST: std::sync::LazyLock<bool> = std::sync::LazyLock::new(|| std::thread::available_parallelism().is_ok_and(|n| n.get() <= 4) || memory().is_some_and(|(all, _)| all < 9 << 30));
     *MODEST
 }
 
+/// Toute la mémoire, et celle qui est libre.
 #[cfg(windows)]
-fn memory() -> Option<u64> {
+pub fn memory() -> Option<(u64, u64)> {
     use windows_sys::Win32::System::SystemInformation::{GlobalMemoryStatusEx, MEMORYSTATUSEX};
     let mut s = MEMORYSTATUSEX { dwLength: size_of::<MEMORYSTATUSEX>() as u32, ..Default::default() };
     // SAFETY: `s` est à nous, et annonce sa taille.
-    (unsafe { GlobalMemoryStatusEx(&mut s) } != 0).then_some(s.ullTotalPhys)
+    (unsafe { GlobalMemoryStatusEx(&mut s) } != 0).then_some((s.ullTotalPhys, s.ullAvailPhys))
 }
 
 #[cfg(not(windows))]
-fn memory() -> Option<u64> {
+fn memory() -> Option<(u64, u64)> {
     None
 }
 
@@ -345,9 +348,21 @@ fn utf16(b: &[u8]) -> String {
     String::from_utf16_lossy(&units).replace('\n', " ").trim().to_string()
 }
 
+/// La copie d'un jeu, ou son archive si elle l'a remplacée.
+pub fn open_copy(rom: &Path) -> Option<Box<dyn ReadSeek>> {
+    #[cfg(windows)]
+    if !rom.exists() {
+        return Some(Box::new(crate::archive::peek(&crate::archive::place(rom))?));
+    }
+    Some(Box::new(File::open(rom).ok()?))
+}
+
+pub trait ReadSeek: Read + Seek {}
+impl<T: Read + Seek> ReadSeek for T {}
+
 /// La grande icône d'une ROM 3DS (48 × 48, celle du menu de la console), si elle est lisible en clair.
 pub fn icon_3ds(rom: &Path) -> Option<[u8; 48 * 48 * 4]> {
-    let f = &mut File::open(rom).ok()?;
+    let f = &mut open_copy(rom)?;
     let mut head: [u8; 0x200] = read_at(f, 0)?;
     let mut base = 0;
     if &head[0x100..0x104] == b"NCSD" {
@@ -403,7 +418,7 @@ type Disc = Box<dyn FnMut(u64, usize) -> Option<Vec<u8>>>;
 
 /// Un disque GameCube ouvert : image brute (`.iso`, `.gcm`), ou compressée (`.ciso`, `.gcz`, `.rvz` en zstd ou sans compression).
 /// Un bout de fichier ; la mémoire suit ce qui est vraiment lu, car un disque abîmé peut annoncer n'importe quelle taille.
-fn read_part(f: &mut File, at: u64, len: usize) -> Option<Vec<u8>> {
+fn read_part<F: Read + Seek>(f: &mut F, at: u64, len: usize) -> Option<Vec<u8>> {
     let mut out = vec![];
     f.seek(SeekFrom::Start(at)).ok()?;
     f.take(len as u64).read_to_end(&mut out).ok()?;
@@ -414,9 +429,13 @@ fn read_part(f: &mut File, at: u64, len: usize) -> Option<Vec<u8>> {
 const BLOCK: u64 = 1 << 27;
 
 fn open_disc(path: &Path) -> Option<Disc> {
+    if !path.exists() {
+        let mut f = open_copy(path)?;
+        return Some(Box::new(move |pos, len| read_part(&mut f, pos, len)));
+    }
     let mut f = File::open(path).ok()?;
     let magic: [u8; 4] = read_at(&mut f, 0)?;
-    let at = read_part;
+    let at = read_part::<File>;
     match &magic {
         b"CISO" => {
             let head = at(&mut f, 0, 0x8000)?;
@@ -715,6 +734,7 @@ fn read_3ds(engine: &'static Engine, rom: &Path, f: &mut (impl Read + Seek)) -> 
         code,
         // Chiffrée, sa table de fichiers est illisible ; certains outils déchiffrent sans lever le drapeau.
         encrypted: head[0x18F] & 4 == 0 && &table[..5] != b".code",
+        packed: false,
     })
 }
 
@@ -752,6 +772,7 @@ fn read_n64(engine: &'static Engine, rom: &Path, f: &mut impl Read) -> Option<Ga
         inner: String::new(),
         code,
         encrypted: false,
+        packed: false,
     })
 }
 
@@ -892,6 +913,7 @@ fn read_by_name(rom: &Path, game: &str, inner: &str) -> Option<Game> {
         inner: inner.into(),
         code: String::new(),
         encrypted: false,
+        packed: false,
     })
 }
 
@@ -917,6 +939,7 @@ fn read_gc(engine: &'static Engine, rom: &Path, inner: &str, f: &mut impl Read) 
         inner: inner.into(),
         code,
         encrypted: false,
+        packed: false,
     })
 }
 
@@ -949,6 +972,21 @@ pub fn follow_keys(cfg: &mut Config, games: &[Game]) -> bool {
 
 fn identify(path: &Path) -> Option<Game> {
     let ext = path.extension()?.to_str()?.to_lowercase();
+    #[cfg(windows)]
+    if ext == "gcnc" {
+        // Sa copie est encore là : c'est elle qui compte.
+        let rom = path.with_extension("");
+        let ext = extension(rom.to_str()?);
+        let engine = ENGINES.iter().find(|e| e.exts.contains(&&*ext)).filter(|_| !crate::archive::PACKED.contains(&&*ext) && !rom.exists())?;
+        let f = &mut crate::archive::peek(path)?;
+        let game = match engine.id {
+            "ctrnative" => read_3ds(engine, &rom, f),
+            "dolnative" => read_gc(engine, &rom, "", f),
+            _ if engine.is_n64() => read_n64(engine, &rom, f),
+            _ => (!engine.is_mega_drive() || mega_drive(&ext, f)).then(|| read_by_name(&rom, rom.to_str()?, ""))?,
+        };
+        return game.map(|g| Game { packed: true, ..g });
+    }
     let engine = ENGINES.iter().find(|e| e.exts.contains(&ext.as_str()))?;
     let mut file = File::open(path).ok()?;
     if engine.by_name() {
@@ -984,6 +1022,7 @@ fn identify(path: &Path) -> Option<Game> {
                 code: String::new(),
                 cover: String::new(),
                 encrypted: false,
+                packed: false,
             })
         }
     }
@@ -1015,6 +1054,8 @@ struct Kept {
     cover: String,
     english: String,
     encrypted: bool,
+    #[serde(default)]
+    packed: bool,
 }
 
 fn list_file(dir: &Path) -> PathBuf {
@@ -1023,7 +1064,7 @@ fn list_file(dir: &Path) -> PathBuf {
 
 /// La dernière liste trouvée, gardée pour la montrer dès le démarrage, avant que le disque soit relu.
 pub fn keep_list(dir: &Path, games: &[Game]) {
-    let kept: Vec<Kept> = games.iter().map(|g| Kept { key: g.key.clone(), title: g.title.clone(), engine: g.engine.id.into(), rom: g.rom.clone(), inner: g.inner.clone(), code: g.code.clone(), cover: g.cover.clone(), english: g.english.clone(), encrypted: g.encrypted }).collect();
+    let kept: Vec<Kept> = games.iter().map(|g| Kept { key: g.key.clone(), title: g.title.clone(), engine: g.engine.id.into(), rom: g.rom.clone(), inner: g.inner.clone(), code: g.code.clone(), cover: g.cover.clone(), english: g.english.clone(), encrypted: g.encrypted, packed: g.packed }).collect();
     // Un cache : en cas d'échec, la liste sera seulement relue au prochain démarrage.
     if let Ok(json) = serde_json::to_vec(&kept) {
         let _ = write_atomic(&list_file(dir), &json);
@@ -1035,8 +1076,8 @@ pub fn kept_list(dir: &Path) -> Vec<Game> {
     let kept: Vec<Kept> = fs::read(list_file(dir)).ok().and_then(|b| serde_json::from_slice(&b).ok()).unwrap_or_default();
     let engine = |id: &str| ENGINES.iter().chain([&crate::engines::STEAM]).find(|e| e.id == id);
     kept.into_iter()
-        .filter_map(|k| Some(Game { engine: engine(&k.engine)?, key: k.key, title: k.title, rom: k.rom, inner: k.inner, code: k.code, cover: k.cover, english: k.english, encrypted: k.encrypted }))
-        .filter(|g| g.rom.exists())
+        .filter_map(|k| Some(Game { engine: engine(&k.engine)?, key: k.key, title: k.title, rom: k.rom, inner: k.inner, code: k.code, cover: k.cover, english: k.english, encrypted: k.encrypted, packed: k.packed }))
+        .filter(|g| g.packed || g.rom.exists())
         .collect()
 }
 
@@ -1053,7 +1094,7 @@ pub fn glance(dirs: &[PathBuf]) -> Seen {
             let path = entry.path();
             if kind.is_dir() && depth > 0 {
                 look(&path, depth - 1, out);
-            } else if kind.is_file() && ENGINES.iter().any(|e| e.exts.contains(&extension(&path.to_string_lossy()).as_str())) && let Ok(m) = entry.metadata() {
+            } else if kind.is_file() && (extension(&path.to_string_lossy()) == "gcnc" || ENGINES.iter().any(|e| e.exts.contains(&extension(&path.to_string_lossy()).as_str()))) && let Ok(m) = entry.metadata() {
                 out.insert(path, (m.len(), m.modified().ok()));
             }
         }
@@ -1239,7 +1280,7 @@ mod tests {
         let mut cfg = super::Config::default();
         cfg.favourites.insert(old.clone());
         cfg.style.grid = vec![format!("jeu:{old}"), "jeu:gc:GALE01:0".into()];
-        let game = super::Game { engine: gc, key: "gc:GFTE01:0".into(), title: String::new(), rom, inner: String::new(), code: "GFTE01".into(), cover: String::new(), english: String::new(), encrypted: false };
+        let game = super::Game { engine: gc, key: "gc:GFTE01:0".into(), title: String::new(), rom, inner: String::new(), code: "GFTE01".into(), cover: String::new(), english: String::new(), encrypted: false, packed: false };
         assert!(super::follow_keys(&mut cfg, std::slice::from_ref(&game)));
         assert_eq!(cfg.favourites.iter().collect::<Vec<_>>(), ["gc:GFTE01:0"]);
         assert_eq!(cfg.style.grid, ["jeu:gc:GFTE01:0", "jeu:gc:GALE01:0"]);

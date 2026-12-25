@@ -607,7 +607,7 @@ mod tests {
 
     fn game(engine: &str, rom: &Path, title: &str) -> Game {
         let engine = ENGINES.iter().find(|e| e.id == engine).unwrap();
-        Game { key: "k".into(), title: title.into(), engine, rom: rom.into(), inner: String::new(), code: "nsme00".into(), cover: String::new(), english: title.into(), encrypted: false }
+        Game { key: "k".into(), title: title.into(), engine, rom: rom.into(), inner: String::new(), code: "nsme00".into(), cover: String::new(), english: title.into(), encrypted: false, packed: false }
     }
 
     fn sealed(mut p: Vec<u8>, rom: &[u8], out: &[u8]) -> Vec<u8> {

@@ -142,7 +142,7 @@ impl App {
     pub fn refresh_music(&mut self, before: &[Game]) {
         let games = self.games.clone();
         if let Some(albums) = &mut self.jukebox.albums {
-            albums.retain(|key, _| games.iter().find(|g| g.key == *key).is_some_and(|g| before.iter().any(|b| b.key == *key && b.rom == g.rom)));
+            albums.retain(|key, _| games.iter().find(|g| g.key == *key).is_some_and(|g| before.iter().any(|b| b.key == *key && b.rom == g.rom && b.packed == g.packed)));
         }
         // Sur une console portable, seulement si la page a déjà servi : lire tous les jeux coûte de la batterie.
         if self.running.is_none() && (self.jukebox.albums.is_some() || cfg!(not(target_os = "android"))) {

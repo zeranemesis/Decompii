@@ -876,3 +876,19 @@ Platz sparen
 Komprimieren
 PC: Kompilierte Spiele brauchen etwa dreimal weniger Platz, sobald sie fertig sind
 Einstellungen → Speicher: „Platz sparen“ verkleinert die vorhandenen Spiele, ohne am Spiel etwas zu ändern
+Archivieren
+Wiederherstellen
+Wird archiviert
+Wird wiederhergestellt
+Wird geprüft
+Archiv
+Archivieren? Beim Start kommt deine Kopie identisch zurück.
+{0} ist wiederhergestellt
+{0} ist archiviert: {1} gespart
+Warte, bis der laufende Vorgang fertig ist
+Archiviert: Erst wird deine Kopie wiederhergestellt, dann öffnet sich das Spiel.
+das Archiv passt nicht zur Kopie: nichts wurde gelöscht
+dieses Spiel lässt sich nicht weiter verkleinern und bleibt, wie es ist
+auf diesem Laufwerk müssen {0} frei sein
+vor dem Ende abgebrochen
+PC: Ein Spiel, das du nicht mehr spielst, lässt sich im Speicher archivieren und kommt beim Start von selbst zurück

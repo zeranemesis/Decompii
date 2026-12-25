@@ -182,6 +182,9 @@ impl App {
                 if let Some(step) = self.build_of(&game.key).filter(|_| !engine.is_n64()) {
                     note = tr!("En train d'être compilé en arrière-plan ({0}). Lance-le : il s'ouvrira dès qu'il est prêt.", step);
                 }
+                if game.packed {
+                    note = tr!("Archivé : ta copie se restaure d'abord, puis le jeu s'ouvre.").into();
+                }
                 if button(self, "jouer", tr!("Jouer"), Kind::Primary) {
                     self.launch(game);
                 }

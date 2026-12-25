@@ -943,26 +943,38 @@ impl App {
         let pal = self.ux.pal;
         let asking = self.confirm.as_ref() == Some(&game.key);
         let tight = r.width() < 640.0;
+        #[cfg(windows)]
+        let (doomed, packable) = (format!("archive:{}", game.key), game.packed || crate::archive::can(game));
+        #[cfg(not(windows))]
+        let (doomed, packable) = (String::new(), false);
+        let shelving = packable && self.confirm.as_ref() == Some(&doomed);
+        let packing = self.packing.as_ref().filter(|p| p.key == game.key).map(|p| p.progress.clone());
         let slot = |n: f32| Rect::from_min_size(pos2(r.right() - n * 132.0 - 6.0, r.center().y - 20.0), vec2(124.0, 40.0));
         if ui.is_rect_visible(r) {
             let p = ui.painter();
             gradient(p, r, 20.0, pal.plate);
             self.artwork(p, Rect::from_min_size(r.min + vec2(12.0, 8.0), vec2(43.0, 60.0)), 6.0, game);
             // Étroit, « Mods » s'efface : il reste sur la fiche du jeu.
-            let (x, right) = (r.left() + 72.0, slot(if tight && !asking { 1.0 } else { 2.0 }).left() - 18.0);
+            let (x, right) = (r.left() + 72.0, slot(if asking || shelving || packing.is_some() { 2.0 } else { 2.0 - f32::from(tight) + f32::from(packable) }).left() - 18.0);
             text(p, pos2(right, r.center().y), Align2::RIGHT_CENTER, &size(u.total()), 18.0, true, pal.text, 110.0);
             let width = right - 110.0 - x;
             text(p, pos2(x, r.top() + 10.0), Align2::LEFT_TOP, &game.title, 16.0, true, pal.text, width);
             if asking {
                 self.ux.spoken = tr!("Supprimer {0} pour {1} ? Le jeu sera recompilé.", size(u.freeable()), game.title);
             }
-            let (detail, ink) = if asking {
+            let ask = tr!("Archiver ? Ta copie revient, identique, au lancement.");
+            if shelving {
+                self.ux.spoken = ask.into();
+            }
+            let (detail, ink) = if shelving {
+                (ask.into(), pal.ink(CORAL))
+            } else if asking {
                 (tr!("Supprimer {0} ? Copie, sauvegardes et mods restent ; le jeu sera recompilé.", size(u.freeable())), pal.ink(CORAL))
             } else {
-                let named = [tr!("copie"), tr!("compilé"), tr!("disque converti"), tr!("mods")].into_iter().zip(u.parts()).filter(|(_, n)| *n > 0);
+                let named = [if game.packed { tr!("archive") } else { tr!("copie") }, tr!("compilé"), tr!("disque converti"), tr!("mods")].into_iter().zip(u.parts()).filter(|(_, n)| *n > 0);
                 (named.map(|(name, n)| format!("{name} {}", size(n))).collect::<Vec<_>>().join("  ·  "), pal.muted)
             };
-            text(p, pos2(x, r.top() + 32.0), Align2::LEFT_TOP, &detail, 13.0, asking, ink, width);
+            text(p, pos2(x, r.top() + 32.0), Align2::LEFT_TOP, &detail, 13.0, asking || shelving, ink, width);
             let mut left = x;
             for ((_, color), part) in PARTS.into_iter().zip(u.parts()) {
                 let w = width * (part as f64 / largest as f64) as f32;
@@ -982,6 +994,21 @@ impl App {
         }
         if self.freeing.as_ref() == Some(&game.key) {
             text(ui.painter(), slot(1.0).center(), Align2::CENTER_CENTER, tr!("En cours…"), 14.0, true, pal.ink(pal.second), 124.0);
+        } else if let Some(p) = packing {
+            let step = p.share.map_or_else(|| format!("{}…", p.label), |s| format!("{} {:.0} %", p.label, s * 100.0));
+            text(ui.painter(), slot(2.0).center(), Align2::CENTER_CENTER, &step, 14.0, true, pal.ink(pal.second), 124.0);
+            if self.ux.button(ui, slot(1.0), id("arrêter"), tr!("Annuler"), Kind::Plain) {
+                self.packing = None;
+            }
+        } else if shelving {
+            if self.ux.button(ui, slot(2.0), id("archiver"), tr!("Annuler"), Kind::Plain) {
+                self.confirm = None;
+            }
+            #[cfg(windows)]
+            if self.ux.button(ui, slot(1.0), id("confirmer"), tr!("Archiver"), Kind::Primary) {
+                self.confirm = None;
+                self.pack(game);
+            }
         } else if asking {
             if self.ux.button(ui, slot(2.0), id("libérer"), tr!("Annuler"), Kind::Plain) {
                 self.confirm = None;
@@ -996,6 +1023,14 @@ impl App {
             }
             if u.freeable() > 0 && self.ux.button(ui, slot(1.0), id("libérer"), tr!("Libérer"), Kind::Plain) {
                 self.confirm = Some(game.key.clone());
+            }
+            #[cfg(windows)]
+            if packable && self.ux.button(ui, slot(if tight { 2.0 } else { 3.0 }), id("archiver"), if game.packed { tr!("Restaurer") } else { tr!("Archiver") }, Kind::Plain) {
+                if game.packed {
+                    self.pack(game);
+                } else {
+                    self.confirm = Some(doomed);
+                }
             }
         }
     }

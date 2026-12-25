@@ -876,3 +876,19 @@ Ruimte besparen
 Comprimeren
 Pc: gecompileerde games nemen ongeveer drie keer minder ruimte in zodra ze klaar zijn
 Instellingen → Opslag: ‘Ruimte besparen’ maakt de aanwezige games kleiner, zonder iets aan de game te veranderen
+Archiveren
+Herstellen
+Archiveren
+Herstellen
+Controleren
+archief
+Archiveren? Bij het starten komt je kopie identiek terug.
+{0} is hersteld
+{0} is gearchiveerd: {1} bespaard
+Wacht tot de huidige bewerking klaar is
+Gearchiveerd: eerst wordt je kopie hersteld, dan opent het spel.
+het archief komt niet overeen met de kopie: er is niets verwijderd
+dit spel kan niet kleiner, het blijft zoals het is
+er is {0} vrije ruimte nodig op deze schijf
+gestopt voor het einde
+PC: een spel dat je niet meer speelt, archiveer je vanuit Opslag en komt vanzelf terug als je het start

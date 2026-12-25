@@ -876,3 +876,19 @@ Gagner de la place
 Compresser
 PC : les jeux compilés prennent environ trois fois moins de place, dès qu'ils sont prêts
 Réglages → Stockage : « Gagner de la place » fait maigrir les jeux déjà là, sans rien changer au jeu
+Archiver
+Restaurer
+Archivage
+Restauration
+Vérification
+archive
+Archiver ? Ta copie revient, identique, au lancement.
+{0} est restauré
+{0} est archivé : {1} de gagnés
+Attends la fin de l'opération en cours
+Archivé : ta copie se restaure d'abord, puis le jeu s'ouvre.
+l'archive ne correspond pas à la copie : rien n'a été supprimé
+ce jeu ne se compresse pas plus, il reste tel quel
+il faut {0} de libre sur ce disque
+arrêté avant la fin
+PC : un jeu auquel tu ne joues plus s'archive depuis le Stockage, et revient tout seul quand tu le lances

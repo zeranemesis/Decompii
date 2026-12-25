@@ -466,6 +466,7 @@ mod tests {
             code: String::new(),
             english: String::new(),
             encrypted: false,
+            packed: false,
         };
         assert_eq!(urls(&game(0, "AREP"))[0], "https://art.gametdb.com/3ds/coverHQ/FR/AREP.jpg");
         assert_eq!(urls(&game(0, "A3RP"))[3], "https://art.gametdb.com/3ds/coverM/FR/A3RP.jpg"); // pas numérisée en grand

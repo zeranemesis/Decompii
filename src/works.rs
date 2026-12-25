@@ -41,6 +41,9 @@ impl App {
         if let Some(r) = &self.running {
             return (!r.progress.playing).then_some((r.key.as_str(), &r.progress));
         }
+        if let Some(p) = &self.packing {
+            return Some((&p.key, &p.progress));
+        }
         #[cfg(windows)]
         return self.prep.current();
         #[cfg(not(windows))]
@@ -76,8 +79,9 @@ impl App {
     /// « environ 4 min » ; `None` : ce n'est pas lui qui se compile, ou rien ne permet encore de le dire.
     pub fn remaining(&self, key: &str) -> Option<String> {
         let ((_, p), clock) = (self.work().filter(|w| w.0 == key)?, self.clock.as_ref().filter(|c| c.key == key)?);
-        let engine = self.games.iter().find(|g| g.key == key)?.engine;
-        let usual = self.cfg.build_secs.get(engine.id).copied();
+        let game = self.games.iter().find(|g| g.key == key)?;
+        // Cette durée est celle d'une compilation.
+        let usual = self.cfg.build_secs.get(game.engine.id).copied().filter(|_| !game.packed && self.packing.is_none());
         left(p.share, clock.from, clock.step.elapsed().as_secs_f32(), clock.since.elapsed().as_secs_f32(), usual).map(spoken)
     }
 
@@ -92,7 +96,7 @@ impl App {
         let time = self.remaining(&key);
         let state = p.share.map_or_else(|| format!("{}…", p.label), |s| format!("{}  {:.0} %", p.label, s * 100.0));
         #[cfg(windows)]
-        let more = if self.running.is_none() { self.prep.left() } else { 0 };
+        let more = if self.running.is_none() && self.packing.is_none() { self.prep.left() } else { 0 };
         #[cfg(not(windows))]
         let more = 0;
         let id = Id::unique("compilation");

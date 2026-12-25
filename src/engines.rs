@@ -806,7 +806,7 @@ mod tests {
     #[test]
     fn n64_game_starts_like_from_its_own_menu() {
         let engine = ENGINES.iter().find(|e| e.is_n64()).unwrap();
-        let game = Game { engine, key: String::new(), title: String::new(), english: String::new(), rom: "D:/a b.z64".into(), inner: String::new(), code: "nsme00".into(), cover: String::new(), encrypted: false };
+        let game = Game { engine, key: String::new(), title: String::new(), english: String::new(), rom: "D:/a b.z64".into(), inner: String::new(), code: "nsme00".into(), cover: String::new(), encrypted: false, packed: false };
         let cmd = ultranative(engine, Path::new("D:/moteur"), &game);
         let args: Vec<_> = cmd.get_args().map(|a| a.to_string_lossy().into_owned()).collect();
         assert_eq!((args[0].as_str(), args[1].as_str(), args[2].as_str()), ("--moteur", "D:/a b.z64", "--dir"));

@@ -2,7 +2,6 @@
 //! `stage.rs` la dessine. Un décalage faux rend zéro au lieu de planter : le fichier vient d'une copie que l'on n'a pas vérifiée.
 use std::{
     collections::HashMap,
-    fs::File,
     io::{Read, Seek, SeekFrom},
     path::Path,
 };
@@ -306,7 +305,7 @@ fn unpack(b: &[u8]) -> Option<Vec<u8>> {
 
 /// Le bloc `banner` de la copie d'un jeu.
 fn extract(rom: &Path) -> Option<Vec<u8>> {
-    let mut f = File::open(rom).ok()?;
+    let mut f = crate::library::open_copy(rom)?;
     let mut read = |at: u64, len: usize| {
         let mut out = vec![0; len];
         f.seek(SeekFrom::Start(at)).ok()?;

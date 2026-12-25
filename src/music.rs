@@ -141,7 +141,7 @@ pub fn tracks(game: &Game) -> Option<Vec<Track>> {
     if game.engine.by_name() {
         return Some(vec![]); // chaque jeu a son propre programme de son : rien de commun à lire
     }
-    let path = readable(game)?;
+    let path = readable(game).filter(|p| p.is_file())?;
     let mut f = File::open(&path).ok()?;
     let files = if game.engine.id == "ctrnative" { ctr_files(&mut f) } else { gamecube_files(&mut f) }.unwrap_or_default();
     let mut out = vec![];

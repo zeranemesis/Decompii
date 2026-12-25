@@ -105,6 +105,15 @@ pub fn discs(game: &Game, home: &Path) -> Vec<PathBuf> {
     children(home.join("discs")).filter(of_game).collect()
 }
 
+/// Ce qui tient lieu de copie au joueur : elle-même, ou son archive.
+fn copy(game: &Game) -> PathBuf {
+    #[cfg(windows)]
+    if game.packed {
+        return crate::archive::place(&game.rom);
+    }
+    game.rom.clone()
+}
+
 pub fn measure(games: &[Game]) -> HashMap<String, Usage> {
     let sum = |paths: Vec<PathBuf>| paths.iter().map(|p| held(p)).sum();
     let one = |g: &Game| {
@@ -112,7 +121,7 @@ pub fn measure(games: &[Game]) -> HashMap<String, Usage> {
             return Usage { copy: crate::steam::weight(g), ..Usage::default() };
         }
         let home = g.engine.home();
-        Usage { copy: held(&g.rom), build: sum(builds(g, &home)), disc: sum(discs(g, &home)), mods: g.mods_dir().map_or(0, |d| held(&d)), empty: if cfg!(target_os = "android") { tail(&g.rom).unwrap_or(0) } else { 0 } }
+        Usage { copy: held(&copy(g)), build: sum(builds(g, &home)), disc: sum(discs(g, &home)), mods: g.mods_dir().map_or(0, |d| held(&d)), empty: if cfg!(target_os = "android") { tail(&g.rom).unwrap_or(0) } else { 0 } }
     };
     games.iter().map(|g| (g.key.clone(), one(g))).collect()
 }
@@ -129,7 +138,7 @@ pub fn squeeze(game: &Game) -> io::Result<u64> {
     let home = game.engine.home();
     // Ces formats sont déjà compressés.
     let packed = |p: &Path| p.extension().is_some_and(|e| ["zip", "7z", "rvz", "wia", "gcz"].iter().any(|x| e.eq_ignore_ascii_case(x)));
-    let all = builds(game, &home).into_iter().chain(discs(game, &home)).chain([game.rom.clone()]).filter(|p| !packed(p));
+    let all = builds(game, &home).into_iter().chain(discs(game, &home)).chain([game.rom.clone()]).filter(|p| !packed(p) && p.exists());
     Ok(all.map(|p| {
         let before = held(&p);
         compact(&p);
@@ -194,7 +203,7 @@ pub fn free(game: &Game) -> io::Result<()> {
 }
 
 fn free_in(game: &Game, home: &Path) -> io::Result<()> {
-    if !game.rom.is_file() {
+    if !copy(game).is_file() {
         return Err(io::Error::other(tr!("ta copie du jeu est introuvable")));
     }
     // D'abord les restes d'une suppression coupée : ils bloqueraient le renommage.
@@ -269,6 +278,7 @@ mod tests {
             cover: String::new(),
             english: String::new(),
             encrypted: false,
+            packed: false,
         };
         let gone = [put("games/GZLP01-abc/gen/a.c", 5), put("discs/Zelda (Europe).iso", 7), put("discs/Zelda (Europe).rvz", 3), put("discs/Zelda (Europe).iso.part", 2), put("games/GZLP01-abc.supprime/gen/a.c", 0)];
         let kept = [rom.clone(), put("games/GZLE01-abc/a.c", 5), put("discs/Zelda (USA).iso", 7), put("mods/GZLP01/1/a", 2)];

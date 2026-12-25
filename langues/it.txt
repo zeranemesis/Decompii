@@ -876,3 +876,19 @@ Risparmia spazio
 Comprimi
 PC: i giochi compilati occupano circa tre volte meno spazio appena sono pronti
 Impostazioni → Memoria: «Risparmia spazio» alleggerisce i giochi già presenti, senza cambiare nulla nel gioco
+Archivia
+Ripristina
+Archiviazione
+Ripristino
+Verifica
+archivio
+Archiviare? La tua copia torna, identica, all'avvio.
+{0} è ripristinato
+{0} è archiviato: {1} risparmiati
+Attendi la fine dell'operazione in corso
+Archiviato: prima viene ripristinata la tua copia, poi il gioco si apre.
+l'archivio non corrisponde alla copia: nulla è stato eliminato
+questo gioco non si comprime oltre, resta com'è
+servono {0} liberi su questo disco
+interrotto prima della fine
+PC: un gioco a cui non giochi più si archivia da Archiviazione e torna da solo quando lo avvii

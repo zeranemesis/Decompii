@@ -1,0 +1,421 @@
+//! Archiver un jeu auquel on ne joue plus : gcnc (Native Neuro) en fait un `.gcnc` à côté, bien plus petit, et rend la copie à
+//! l'octet près. Le travail se fait dans un second Decompii sans fenêtre : sa mémoire est rendue à la fin, et l'arrêter ne casse rien.
+use crate::{engines::Progress, library::Game, storage};
+use gcnc_core::{collection, reader::Reader};
+use sha2::{Digest, Sha256};
+use std::{
+    ffi::OsString,
+    fs::{self, File},
+    io::{self, BufRead, BufReader, Read, Seek, SeekFrom, Write},
+    os::windows::fs::OpenOptionsExt,
+    path::{Path, PathBuf},
+    process::Stdio,
+    sync::{Mutex, Weak, atomic::{AtomicBool, Ordering}},
+    time::Duration,
+};
+
+pub const ARCHIVE: &str = "--archiver";
+pub const RESTORE: &str = "--restaurer";
+/// Déjà compressés : il n'y a presque rien à y gagner.
+pub const PACKED: [&str; 6] = ["zip", "7z", "rvz", "wia", "gcz", "ciso"];
+/// Jusqu'à cette taille, celle des cartouches, le mode le plus fort de gcnc rend encore un jeu en quelques secondes.
+const SMALL: u64 = 128 << 20;
+
+type Done<T> = Result<T, Box<dyn std::error::Error>>;
+
+fn beside(rom: &Path, end: &str) -> PathBuf {
+    let mut name = OsString::from(rom);
+    name.push(end);
+    name.into()
+}
+
+/// « Jeu.iso » → « Jeu.iso.gcnc »
+pub fn place(rom: &Path) -> PathBuf {
+    beside(rom, ".gcnc")
+}
+
+pub fn can(game: &Game) -> bool {
+    !game.packed && !game.encrypted && !game.engine.is_steam() && game.rom.extension().is_some_and(|e| !PACKED.iter().any(|x| e.eq_ignore_ascii_case(x)))
+}
+
+/// Un jeu archivé, lu au hasard comme sa copie : assez vite pour son titre et son icône, pas pour y jouer.
+pub struct Peek {
+    inside: Reader,
+    at: u64,
+}
+
+pub fn peek(archive: &Path) -> Option<Peek> {
+    Some(Peek { inside: Reader::open(File::open(archive).ok()?, 0).ok()?, at: 0 })
+}
+
+impl Read for Peek {
+    fn read(&mut self, out: &mut [u8]) -> io::Result<usize> {
+        let n = self.inside.read_at(self.at, out).map_err(|e| io::Error::other(e.to_string()))?;
+        self.at += n as u64;
+        Ok(n)
+    }
+}
+
+impl Seek for Peek {
+    fn seek(&mut self, to: SeekFrom) -> io::Result<u64> {
+        let to = match to {
+            SeekFrom::Start(n) => Some(n),
+            SeekFrom::Current(n) => self.at.checked_add_signed(n),
+            SeekFrom::End(n) => self.inside.size().checked_add_signed(n),
+        };
+        self.at = to.ok_or(io::ErrorKind::InvalidInput)?;
+        Ok(self.at)
+    }
+}
+
+/// Dit au premier Decompii où en est l'étape : « @a 42 ».
+struct Tell {
+    step: char,
+    done: u64,
+    all: u64,
+    said: u64,
+}
+
+impl Tell {
+    fn new(step: char, all: u64) -> Tell {
+        println!("@{step}");
+        Tell { step, done: 0, all: all.max(1), said: 0 }
+    }
+
+    fn add(&mut self, n: usize) {
+        self.done += n as u64;
+        let now = self.done * 100 / self.all;
+        if now > self.said {
+            self.said = now;
+            println!("@{} {now}", self.step);
+        }
+    }
+}
+
+/// Reçoit le jeu sorti de l'archive, et refuse au premier octet qui n'est pas celui de la copie.
+struct Same<'a> {
+    copy: &'a File,
+    chunk: Vec<u8>,
+    tell: Tell,
+}
+
+impl Write for Same<'_> {
+    fn write(&mut self, data: &[u8]) -> io::Result<usize> {
+        self.chunk.resize(data.len(), 0);
+        self.copy.read_exact(&mut self.chunk)?;
+        if self.chunk != data {
+            return Err(io::ErrorKind::InvalidData.into());
+        }
+        self.tell.add(data.len());
+        Ok(data.len())
+    }
+
+    fn flush(&mut self) -> io::Result<()> {
+        Ok(())
+    }
+}
+
+/// Écrit le jeu, et retient l'empreinte de ce qui a été demandé.
+struct Written {
+    file: File,
+    hash: Sha256,
+    tell: Tell,
+}
+
+impl Write for Written {
+    fn write(&mut self, data: &[u8]) -> io::Result<usize> {
+        let n = self.file.write(data)?;
+        self.hash.update(&data[..n]);
+        self.tell.add(n);
+        Ok(n)
+    }
+
+    fn flush(&mut self) -> io::Result<()> {
+        self.file.flush()
+    }
+}
+
+/// Tout ce que l'archive contient est-il exactement `copy`, ni plus ni moins ?
+fn same(archive: &Path, mut copy: &File, threads: usize) -> Done<()> {
+    copy.rewind()?;
+    let len = copy.metadata()?.len();
+    let mut out = Same { copy, chunk: vec![], tell: Tell::new('v', len) };
+    collection::restore(&mut File::open(archive)?, &mut out, None, None, threads).map_err(|_| "!abimee")?;
+    if out.tell.done == len { Ok(()) } else { Err("!abimee".into()) }
+}
+
+fn room(dir: &Path, need: u64) -> Done<()> {
+    match storage::space(dir) {
+        Some((free, _)) if free < need => Err(format!("!place {need}").into()),
+        _ => Ok(()),
+    }
+}
+
+/// Ce qu'on demande à gcnc. « library » rend un disque six fois plus vite que « ncm », mais ne gagne presque rien sur une
+/// cartouche N64 ; il garde le jeu entier en mémoire (jusqu'à 1,5 Gio) et ses tables. Sans cette place, « compact » se
+/// contente de 100 Mo, pour un gain environ moitié moindre.
+fn order(rom: &Path, made: &Path, threads: usize, len: u64, free: u64) -> Done<[String; 5]> {
+    let (rom, made, threads) = (rom.to_str().ok_or("chemin illisible")?, made.to_str().ok_or("chemin illisible")?, threads.to_string());
+    let args = match len {
+        ..=SMALL => ["", "ncm", made, &threads, rom],
+        _ if free < len.min(1536 << 20) / 2 * 3 + (512 << 20) => ["", "compact", rom, made, &threads],
+        _ => ["", "library", made, &threads, rom],
+    };
+    Ok(args.map(String::from))
+}
+
+/// La copie ne disparaît qu'une fois l'archive écrite, relue en entier et comparée.
+fn pack(rom: &Path, threads: usize) -> Done<()> {
+    let (to, work) = (place(rom), beside(rom, ".archivage"));
+    // Les autres peuvent la lire ; personne ne l'écrit ni ne la supprime pendant ce temps.
+    let copy = fs::OpenOptions::new().read(true).share_mode(1).open(rom)?;
+    let len = copy.metadata()?.len();
+    if work.is_dir() {
+        fs::remove_dir_all(&work)?; // un archivage coupé
+    }
+    if to.exists() {
+        same(&to, &copy, threads)?; // coupé juste avant la fin
+    } else {
+        room(rom.parent().unwrap_or(rom), len)?;
+        fs::create_dir(&work)?;
+        let done = (|| -> Done<()> {
+            println!("@a");
+            let made = work.join("jeu");
+            let free = crate::library::memory().map_or(u64::MAX, |(_, free)| free);
+            collection::run(&order(rom, &made, threads, len, free)?)?;
+            same(&made, &copy, threads)?;
+            let file = File::options().write(true).open(&made)?;
+            if file.metadata()?.len() > len / 20 * 19 {
+                return Err("!inutile".into());
+            }
+            // Rendue avec sa date : les moteurs ne croiront pas à un autre fichier.
+            file.set_modified(copy.metadata()?.modified()?)?;
+            file.sync_all()?;
+            drop(file);
+            fs::rename(made, &to)?;
+            Ok(())
+        })();
+        let _ = fs::remove_dir_all(&work);
+        done?;
+    }
+    drop(copy);
+    fs::remove_file(rom).inspect_err(|_| drop(fs::remove_file(&to)))?;
+    Ok(())
+}
+
+/// L'inverse ; l'archive ne disparaît qu'une fois la copie écrite et relue.
+fn unpack(rom: &Path, threads: usize) -> Done<()> {
+    let (from, part) = (place(rom), beside(rom, ".restauration"));
+    if rom.exists() {
+        return Err(io::Error::from(io::ErrorKind::AlreadyExists).into());
+    }
+    let mut archive = File::open(&from)?;
+    let games = Reader::inspect_file(&mut archive).map_err(|_| "!abimee")?;
+    let [(_, len)] = games[..] else { return Err("!abimee".into()) };
+    room(rom.parent().unwrap_or(rom), len)?;
+    let done = (|| -> Done<()> {
+        let file = File::options().read(true).write(true).create(true).truncate(true).open(&part)?;
+        let mut out = Written { file, hash: Sha256::new(), tell: Tell::new('r', len) };
+        // Chaque bloc porte son empreinte : un bloc abîmé arrête tout ici.
+        collection::restore(&mut archive, &mut out, None, None, threads).map_err(|e| if e.is::<io::Error>() { e } else { "!abimee".into() })?;
+        let (mut file, asked) = (out.file, out.hash.finalize());
+        file.set_modified(archive.metadata()?.modified()?)?;
+        file.sync_all()?;
+        file.rewind()?;
+        let (mut hash, mut chunk) = (Sha256::new(), vec![0; 1 << 20]);
+        while let n @ 1.. = file.read(&mut chunk)? {
+            hash.update(&chunk[..n]);
+        }
+        if hash.finalize() != asked {
+            return Err("!abimee".into());
+        }
+        drop(file);
+        fs::rename(&part, rom)?;
+        Ok(())
+    })();
+    if done.is_err() {
+        let _ = fs::remove_file(&part);
+    }
+    done?;
+    drop(archive);
+    // La copie est là : une archive qui ne s'efface pas ne gêne personne.
+    let _ = fs::remove_file(from);
+    Ok(())
+}
+
+/// Le second Decompii. `None` : ce lancement est ordinaire.
+pub fn work(args: &[String]) -> Option<()> {
+    let [_, what, rom] = args else { return None };
+    let cores = std::thread::available_parallelism().map_or(1, |n| n.get());
+    let done = match what.as_str() {
+        // Archiver peut attendre : un cœur reste libre.
+        ARCHIVE => pack(Path::new(rom), (cores - 1).clamp(1, 32)),
+        RESTORE => unpack(Path::new(rom), cores.min(32)),
+        _ => return None,
+    };
+    println!("@{}", done.map_or_else(|e| format!("!{}", e.to_string().trim_start_matches('!')), |()| "fini".into()));
+    Some(())
+}
+
+/// Une panne telle que le joueur la lira.
+fn reason(e: &str) -> String {
+    match e.split_once(' ').unwrap_or((e, "")) {
+        ("abimee", _) => tr!("l'archive ne correspond pas à la copie : rien n'a été supprimé").into(),
+        ("inutile", _) => tr!("ce jeu ne se compresse pas plus, il reste tel quel").into(),
+        ("place", n) => tr!("il faut {0} de libre sur ce disque", storage::size(n.parse().unwrap_or(0))),
+        _ => e.into(),
+    }
+}
+
+/// Lance ce travail et le suit. `None` : le joueur n'en veut plus (`wanted` lâché), et tout est comme avant.
+pub fn run(what: &str, rom: &Path, wanted: &Weak<()>, tell: impl Fn(Progress)) -> Option<Result<(), String>> {
+    let mut cmd = std::process::Command::new(std::env::current_exe().ok()?);
+    // Sans fenêtre ; archiver, en basse priorité.
+    std::os::windows::process::CommandExt::creation_flags(&mut cmd, 0x0800_0000 | if what == ARCHIVE { 0x4000 } else { 0 });
+    let child = cmd.arg(what).arg(rom).stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::null()).spawn();
+    let mut child = match child {
+        Ok(c) => c,
+        Err(e) => return Some(Err(e.to_string())),
+    };
+    let (out, child, over) = (child.stdout.take()?, Mutex::new(child), AtomicBool::new(false));
+    let mut end = None;
+    std::thread::scope(|s| {
+        s.spawn(|| {
+            while !over.load(Ordering::Relaxed) {
+                if wanted.upgrade().is_none() {
+                    let _ = child.lock().unwrap().kill();
+                    break;
+                }
+                std::thread::sleep(Duration::from_millis(200));
+            }
+        });
+        for line in BufReader::new(out).lines().map_while(Result::ok) {
+            // gcnc écrit aussi ses propres lignes.
+            let Some(said) = line.strip_prefix('@') else { continue };
+            let (step, share) = said.split_once(' ').map_or((said, None), |(s, n)| (s, n.parse::<f32>().ok()));
+            let label = match step {
+                "a" => tr!("Archivage"),
+                "v" => tr!("Vérification"),
+                "r" => tr!("Restauration"),
+                "fini" => {
+                    end = Some(Ok(()));
+                    continue;
+                }
+                _ => {
+                    end = said.strip_prefix('!').map(|e| Err(reason(e)));
+                    continue;
+                }
+            };
+            tell(Progress { label: label.into(), share: share.map(|n| n / 100.0), ..Progress::default() });
+        }
+        over.store(true, Ordering::Relaxed);
+    });
+    let _ = child.into_inner().unwrap().wait();
+    if wanted.upgrade().is_none() && end.is_none() {
+        // Arrêté net : seulement ce que ce travail avait commencé.
+        let _ = (fs::remove_dir_all(beside(rom, ".archivage")), fs::remove_file(beside(rom, ".restauration")));
+        return None;
+    }
+    Some(end.unwrap_or_else(|| Err(tr!("arrêté avant la fin").into())))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Dans la bibliothèque, un jeu archivé reste le même jeu, et sa copie passe avant son archive.
+    #[test]
+    fn an_archived_game_stays_in_the_library() {
+        let dir = std::env::temp_dir().join(format!("decompii-rayon-{}", std::process::id()));
+        fs::create_dir_all(&dir).unwrap();
+        let mut n64 = vec![0; 0x20000];
+        n64[..4].copy_from_slice(&[0x80, 0x37, 0x12, 0x40]);
+        n64[0x3B..0x3F].copy_from_slice(b"NSME");
+        let mut md = vec![0; 0x20000];
+        md[0x100..0x104].copy_from_slice(b"SEGA");
+        let mut gc = vec![0; 0x20000];
+        gc[..6].copy_from_slice(b"GFTE01");
+        gc[0x1C..0x20].copy_from_slice(&[0xC2, 0x33, 0x9F, 0x3D]);
+        for (name, data) in [("Mario.z64", &n64), ("Sonic (Europe).md", &md), ("Golf.iso", &gc), ("Tetris (World).gb", &md)] {
+            fs::write(dir.join(name), data).unwrap();
+        }
+        let look = || crate::library::scan(std::slice::from_ref(&dir)).into_iter().filter(|g| !g.engine.is_steam()).collect::<Vec<_>>();
+        let before = look();
+        assert!(before.len() == 4 && before.iter().all(can));
+        before.iter().for_each(|g| pack(&g.rom, 2).unwrap());
+        let after = look();
+        let said = |all: &[Game]| all.iter().map(|g| (g.key.clone(), g.title.clone(), g.rom.clone(), g.code.clone(), g.cover.clone())).collect::<Vec<_>>();
+        assert_eq!(said(&after), said(&before));
+        assert!(after.iter().all(|g| g.packed && !can(g)));
+        fs::copy(place(&after[0].rom), &after[0].rom).unwrap(); // une « copie » illisible, mais là : l'archive se tait
+        assert!(look().iter().all(|g| g.rom != after[0].rom || !g.packed));
+        fs::remove_dir_all(dir).unwrap();
+    }
+
+    /// Un PC de 4 Go n'archive pas un disque entier en mémoire ; un de 16 Go, si. Chaque façon rend le jeu.
+    #[test]
+    fn every_way_gives_the_game_back() {
+        let dir = std::env::temp_dir().join(format!("decompii-facons-{}", std::process::id()));
+        fs::create_dir_all(&dir).unwrap();
+        let rom = dir.join("jeu.iso");
+        fs::write(&rom, (0..2_000_000u32).map(|i| (i / 900) as u8).collect::<Vec<_>>()).unwrap();
+        for (len, free, way) in [(64 << 20, 0, "ncm"), (1_459_978_240, 2 << 30, "compact"), (1_459_978_240, 8 << 30, "library"), (4 << 30, 4 << 30, "library")] {
+            let made = dir.join(format!("{way}{len}"));
+            let args = order(&rom, &made, 2, len, free).unwrap();
+            assert_eq!(args[1], way);
+            collection::run(&args).unwrap();
+            same(&made, &File::open(&rom).unwrap(), 2).unwrap();
+        }
+        fs::remove_dir_all(dir).unwrap();
+    }
+
+    /// Une copie devient une archive, se lit dedans, revient identique ; une archive abîmée ne fait rien perdre.
+    #[test]
+    fn a_game_comes_back_the_same() {
+        let dir = std::env::temp_dir().join(format!("decompii-archive-{}", std::process::id()));
+        fs::create_dir_all(&dir).unwrap();
+        let rom = dir.join("Jeu d'été.iso");
+        let bytes: Vec<u8> = (0..3_000_001u32).map(|i| if i % 9 < 5 { 0 } else { (i / 700) as u8 }).collect();
+        fs::write(&rom, &bytes).unwrap();
+        let date = fs::metadata(&rom).unwrap().modified().unwrap();
+
+        pack(&rom, 2).unwrap();
+        assert!(!rom.exists() && !beside(&rom, ".archivage").exists());
+        assert!(fs::metadata(place(&rom)).unwrap().len() < bytes.len() as u64 / 2);
+        let mut inside = peek(&place(&rom)).unwrap();
+        let mut some = [0; 5000];
+        inside.seek(SeekFrom::Start(1_234_567)).unwrap();
+        inside.read_exact(&mut some).unwrap();
+        assert_eq!(some, bytes[1_234_567..1_239_567]);
+        drop(inside);
+
+        // Abîmée : elle reste là, et aucune copie à moitié écrite.
+        let good = fs::read(place(&rom)).unwrap();
+        let mut bad = good.clone();
+        bad[good.len() / 3] ^= 1;
+        fs::write(place(&rom), &bad).unwrap();
+        assert!(unpack(&rom, 2).is_err());
+        assert!(place(&rom).exists() && !rom.exists() && !beside(&rom, ".restauration").exists());
+
+        let file = File::options().write(true).truncate(true).open(place(&rom)).unwrap();
+        (&file).write_all(&good).unwrap();
+        file.set_modified(date).unwrap();
+        drop(file);
+        unpack(&rom, 2).unwrap();
+        assert!(fs::read(&rom).unwrap() == bytes && !place(&rom).exists());
+        assert_eq!(fs::metadata(&rom).unwrap().modified().unwrap(), date);
+
+        // Une autre archive au même nom : la copie n'est pas supprimée pour elle.
+        fs::write(place(&rom), &good).unwrap();
+        fs::write(&rom, &bytes[1..]).unwrap();
+        assert!(pack(&rom, 2).is_err() && rom.exists() && place(&rom).exists());
+        // Rien à gagner : rien ne change.
+        fs::remove_file(place(&rom)).unwrap();
+        let mut luck = 7u64;
+        let noise: Vec<u8> = (0..1_000_000).map(|_| { luck ^= luck << 13; luck ^= luck >> 7; luck ^= luck << 17; luck as u8 }).collect();
+        fs::write(&rom, &noise).unwrap();
+        assert_eq!(pack(&rom, 2).unwrap_err().to_string(), "!inutile");
+        assert!(rom.exists() && !place(&rom).exists());
+        fs::remove_dir_all(dir).unwrap();
+    }
+}

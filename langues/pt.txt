@@ -876,3 +876,19 @@ Poupar espaço
 Comprimir
 PC: os jogos compilados ocupam cerca de três vezes menos espaço assim que ficam prontos
 Configurações → Armazenamento: «Poupar espaço» emagrece os jogos que já tens, sem mudar nada no jogo
+Arquivar
+Restaurar
+A arquivar
+A restaurar
+A verificar
+arquivo
+Arquivar? A tua cópia volta, idêntica, ao abrir.
+{0} está restaurado
+{0} está arquivado: {1} poupados
+Espera pelo fim da operação em curso
+Arquivado: primeiro a tua cópia é restaurada, depois o jogo abre.
+o arquivo não corresponde à cópia: nada foi apagado
+este jogo não se comprime mais, fica como está
+são precisos {0} livres neste disco
+parou antes do fim
+PC: um jogo que já não jogas arquiva-se em Armazenamento e volta sozinho quando o abres

@@ -12,6 +12,7 @@ pub const NOTES: &[(&str, &[&str])] = &[
             later!("Grandes collections : les jaquettes qu'on ne voit plus libèrent la mémoire"),
             later!("PC : les jeux compilés prennent environ trois fois moins de place, dès qu'ils sont prêts"),
             later!("Réglages → Stockage : « Gagner de la place » fait maigrir les jeux déjà là, sans rien changer au jeu"),
+            later!("PC : un jeu auquel tu ne joues plus s'archive depuis le Stockage, et revient tout seul quand tu le lances"),
         ],
     ),
     (

@@ -876,3 +876,19 @@ Save space
 Compress
 PC: compiled games take about three times less space as soon as they are ready
 Settings → Storage: “Save space” slims down the games already there, without changing anything in the game
+Archive
+Restore
+Archiving
+Restoring
+Checking
+archive
+Archive it? Your copy comes back, identical, at launch.
+{0} is restored
+{0} is archived: {1} saved
+Wait for the current operation to finish
+Archived: your copy is restored first, then the game opens.
+the archive does not match the copy: nothing was deleted
+this game cannot be made any smaller, it stays as it is
+{0} of free space is needed on this drive
+stopped before the end
+PC: a game you no longer play can be archived from Storage, and comes back by itself when you launch it

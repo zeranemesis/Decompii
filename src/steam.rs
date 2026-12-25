@@ -62,6 +62,7 @@ fn game(root: &Path, manifest: &Path) -> Option<Game> {
         code: String::new(),
         cover: cover.map_or_else(|| format!("https://shared.steamstatic.com/store_item_assets/steam/apps/{id}/library_600x900.jpg"), |p| p.to_string_lossy().into()),
         encrypted: false,
+        packed: false,
     })
 }
 
