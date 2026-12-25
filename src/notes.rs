@@ -10,6 +10,8 @@ pub const NOTES: &[(&str, &[&str])] = &[
             later!("Petits PC : un mode léger s'active tout seul, avec un fond immobile et moins de mémoire ; il se change dans Réglages"),
             later!("Réduit, caché ou derrière une autre fenêtre, Decompii ne dessine presque plus rien"),
             later!("Grandes collections : les jaquettes qu'on ne voit plus libèrent la mémoire"),
+            later!("PC : les jeux compilés prennent environ trois fois moins de place, dès qu'ils sont prêts"),
+            later!("Réglages → Stockage : « Gagner de la place » fait maigrir les jeux déjà là, sans rien changer au jeu"),
         ],
     ),
     (

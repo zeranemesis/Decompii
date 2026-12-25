@@ -868,3 +868,11 @@ Still background, less memory and processor use. On by default on small PCs.
 Small PCs: a light mode turns on by itself, with a still background and less memory; change it in Settings
 Minimized, hidden or behind another window, Decompii draws almost nothing
 Large collections: covers you no longer see free their memory
+{0} saved, your games are intact
+Nothing more to save: your games already take as little space as possible
+Removes the empty space at the end of your 3DS cartridges: {0}. The game itself does not change.
+Windows packs your games tighter, often by a third. Your copies stay identical and nothing slows down.
+Save space
+Compress
+PC: compiled games take about three times less space as soon as they are ready
+Settings → Storage: “Save space” slims down the games already there, without changing anything in the game

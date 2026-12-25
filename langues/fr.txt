@@ -868,3 +868,11 @@ Fond immobile, moins de mémoire et de processeur. Activé d'office sur les peti
 Petits PC : un mode léger s'active tout seul, avec un fond immobile et moins de mémoire ; il se change dans Réglages
 Réduit, caché ou derrière une autre fenêtre, Decompii ne dessine presque plus rien
 Grandes collections : les jaquettes qu'on ne voit plus libèrent la mémoire
+{0} gagnés, tes jeux sont intacts
+Rien à gagner de plus : tes jeux prennent déjà le moins de place possible
+Retire le vide à la fin de tes cartouches 3DS : {0}. Le jeu, lui, ne change pas.
+Windows range tes jeux plus serrés, souvent d'un tiers. Tes copies restent identiques et rien n'est ralenti.
+Gagner de la place
+Compresser
+PC : les jeux compilés prennent environ trois fois moins de place, dès qu'ils sont prêts
+Réglages → Stockage : « Gagner de la place » fait maigrir les jeux déjà là, sans rien changer au jeu

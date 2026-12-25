@@ -63,6 +63,10 @@ Un jeu copié dans un de tes dossiers, ou retiré, change la liste en quelques s
 Sur un petit PC (quatre cœurs logiques ou 8 Go de mémoire au plus), un **mode léger** s'active tout seul : fond immobile et moins de
 mémoire. Il se change dans **Réglages → Affichage et son**.
 
+**Gagner de la place** : sur PC, les jeux compilés d'avance sont compressés par Windows (environ trois fois moins de place), et
+un bouton dans **Réglages → Stockage** fait de même pour tes copies, qui restent identiques. Sur Android, il retire le vide à la
+fin des cartouches 3DS.
+
 Au lancement, le boîtier du jeu s'ouvre et son disque d'origine descend dans la fente (une carte 3DS s'enclenche).
 Jaquettes et disques viennent de [GameTDB](https://www.gametdb.com), à partir du seul code du jeu, et les boîtes Nintendo 64,
 Game Boy, Master System et Mega Drive des [images de libretro](https://github.com/libretro-thumbnails) ; **Réglages → Images en

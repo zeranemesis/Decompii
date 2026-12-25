@@ -237,6 +237,14 @@ impl App {
             }
             if done.is_ok() {
                 self.note_pace(&now.key, game.engine.id, true);
+                // Trois fois moins de place. S'il est attendu, il démarre d'abord : le bouton de Stockage le fera.
+                if !now.awaited {
+                    let game = game.clone();
+                    self.background(async move {
+                        let _ = tokio::task::spawn_blocking(move || storage::squeeze_build(&game)).await;
+                        None
+                    });
+                }
             }
             // Raté aussi : on ne recommence qu'avec une autre version du moteur.
             self.cfg.prepared.insert(now.key.clone(), version);

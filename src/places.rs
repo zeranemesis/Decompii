@@ -212,7 +212,7 @@ impl App {
     fn move_place(&mut self, i: usize, chosen: Option<PathBuf>) {
         let (name, _, folder) = PLACES[i];
         let name = t(name);
-        if self.running.is_some() || self.freeing.is_some() || self.modding.is_some() || !self.installs.is_empty() {
+        if self.running.is_some() || self.squeezing.is_some() || self.freeing.is_some() || self.modding.is_some() || !self.installs.is_empty() {
             return self.toast(tr!("Ferme d'abord le jeu et attends la fin des installations"));
         }
         if self.moving_files() {

@@ -868,3 +868,11 @@ Sfondo fermo, meno memoria e processore. Attiva da sola sui PC modesti.
 PC modesti: una modalità leggera si attiva da sola, con sfondo fermo e meno memoria; si cambia in Impostazioni
 Ridotto a icona, nascosto o dietro un'altra finestra, Decompii non disegna quasi più nulla
 Grandi collezioni: le copertine non più visibili liberano la memoria
+{0} risparmiati, i tuoi giochi sono intatti
+Non c'è altro da risparmiare: i tuoi giochi occupano già il minimo spazio possibile
+Toglie lo spazio vuoto alla fine delle tue cartucce 3DS: {0}. Il gioco non cambia.
+Windows compatta i tuoi giochi, spesso di un terzo. Le tue copie restano identiche e niente rallenta.
+Risparmia spazio
+Comprimi
+PC: i giochi compilati occupano circa tre volte meno spazio appena sono pronti
+Impostazioni → Memoria: «Risparmia spazio» alleggerisce i giochi già presenti, senza cambiare nulla nel gioco

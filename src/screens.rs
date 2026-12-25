@@ -902,6 +902,11 @@ impl App {
                 x = text(&p, pos2(x + 13.0, line), Align2::LEFT_CENTER, &format!("{name}  {}", size(bytes)), 13.0, false, pal.muted, 260.0).right() + 26.0;
             }
             y += 40.0;
+            let empty: u64 = usage.values().map(|u| u.empty).sum();
+            if cfg!(windows) || empty > 0 || self.squeezing.is_some() {
+                self.squeeze_row(ui, Rect::from_min_size(pos2(space.left(), y), vec2(space.width(), 76.0)), empty);
+                y += 86.0;
+            }
             let mut rows: Vec<(&Game, Usage)> = games.iter().filter_map(|g| Some((g, *usage.get(&g.key)?))).collect();
             rows.sort_by_key(|(_, u)| std::cmp::Reverse(u.total()));
             let largest = rows.first().map_or(1, |(_, u)| u.total().max(1));
@@ -911,6 +916,27 @@ impl App {
             }
         }
         at.min.y = y;
+    }
+
+    fn squeeze_row(&mut self, ui: &Ui, r: Rect, empty: u64) {
+        let pal = self.ux.pal;
+        gradient(ui.painter(), r, 20.0, pal.plate);
+        let button = Rect::from_min_size(pos2(r.right() - 158.0, r.center().y - 20.0), vec2(144.0, 40.0));
+        let what = if cfg!(target_os = "android") {
+            tr!("Retire le vide à la fin de tes cartouches 3DS : {0}. Le jeu, lui, ne change pas.", size(empty))
+        } else {
+            tr!("Windows range tes jeux plus serrés, souvent d'un tiers. Tes copies restent identiques et rien n'est ralenti.").into()
+        };
+        let width = button.left() - r.left() - 38.0;
+        text(ui.painter(), r.min + vec2(20.0, 10.0), Align2::LEFT_TOP, tr!("Gagner de la place"), 16.0, true, pal.text, width);
+        ui::paragraph(ui.painter(), r.min + vec2(20.0, 32.0), &what, 13.0, false, pal.muted, width, 2);
+        match self.squeezing {
+            Some((done, all)) => {
+                text(ui.painter(), button.center(), Align2::CENTER_CENTER, &format!("{done} / {all}"), 16.0, true, pal.ink(pal.second), 144.0);
+            }
+            None if self.ux.button(ui, button, Id::unique("compresser"), tr!("Compresser"), Kind::Primary) => self.squeeze(),
+            None => {}
+        }
     }
 
     fn storage_row(&mut self, ui: &Ui, r: Rect, game: &Game, u: Usage, largest: u64) {

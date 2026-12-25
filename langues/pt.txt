@@ -868,3 +868,11 @@ Fundo parado, menos memória e processador. Ligado de origem nos PC modestos.
 PC modestos: um modo leve liga-se sozinho, com fundo parado e menos memória; muda-se nas Configurações
 Minimizado, escondido ou atrás de outra janela, o Decompii quase não desenha nada
 Grandes coleções: as capas que já não se veem libertam a memória
+{0} poupados, os teus jogos estão intactos
+Não há mais nada a poupar: os teus jogos já ocupam o mínimo de espaço possível
+Retira o espaço vazio no fim dos teus cartuchos 3DS: {0}. O jogo não muda.
+O Windows arruma os teus jogos mais apertados, muitas vezes um terço a menos. As tuas cópias ficam idênticas e nada fica mais lento.
+Poupar espaço
+Comprimir
+PC: os jogos compilados ocupam cerca de três vezes menos espaço assim que ficam prontos
+Configurações → Armazenamento: «Poupar espaço» emagrece os jogos que já tens, sem mudar nada no jogo

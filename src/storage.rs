@@ -14,6 +14,8 @@ pub struct Usage {
     /// Disque extrait ou converti par dolnative.
     disc: u64,
     mods: u64,
+    /// Le vide au bout de la cartouche, à en croire son en-tête ; seulement sur Android, où il se retire.
+    pub empty: u64,
 }
 
 impl Usage {
@@ -46,13 +48,37 @@ pub fn size(bytes: u64) -> String {
 }
 
 pub fn weigh(path: &Path) -> u64 {
+    add_up(path, |_, len| len)
+}
+
+/// La place vraiment prise sur le disque : moins que la taille quand Windows a compressé le fichier (voir `squeeze`).
+fn held(path: &Path) -> u64 {
+    add_up(path, on_disk)
+}
+
+#[cfg(windows)]
+fn on_disk(path: &Path, len: u64) -> u64 {
+    let name: Vec<u16> = std::os::windows::ffi::OsStrExt::encode_wide(path.as_os_str()).chain([0]).collect();
+    let mut high = 0;
+    // SAFETY: chemin terminé par zéro, et un entier vivant pendant l'appel.
+    let low = unsafe { windows_sys::Win32::Storage::FileSystem::GetCompressedFileSizeW(name.as_ptr(), &mut high) };
+    // 0xFFFF_FFFF dit une erreur, ou par hasard une vraie taille : l'autre est toujours juste.
+    if low == u32::MAX { len } else { (u64::from(high) << 32 | u64::from(low)).min(len) }
+}
+
+#[cfg(not(windows))]
+fn on_disk(_: &Path, len: u64) -> u64 {
+    len
+}
+
+fn add_up(path: &Path, one: fn(&Path, u64) -> u64) -> u64 {
     let Ok(meta) = fs::symlink_metadata(path) else { return 0 };
     if meta.is_file() {
-        return meta.len();
+        return one(path, meta.len());
     }
     // Un lien n'est ni suivi ni compté : il ne prend pas de place ici.
     let inside = fs::read_dir(path).ok().filter(|_| meta.is_dir());
-    inside.into_iter().flatten().flatten().map(|e| weigh(&e.path())).sum()
+    inside.into_iter().flatten().flatten().map(|e| add_up(&e.path(), one)).sum()
 }
 
 fn children(dir: PathBuf) -> impl Iterator<Item = PathBuf> {
@@ -80,15 +106,86 @@ pub fn discs(game: &Game, home: &Path) -> Vec<PathBuf> {
 }
 
 pub fn measure(games: &[Game]) -> HashMap<String, Usage> {
-    let sum = |paths: Vec<PathBuf>| paths.iter().map(|p| weigh(p)).sum();
+    let sum = |paths: Vec<PathBuf>| paths.iter().map(|p| held(p)).sum();
     let one = |g: &Game| {
         if g.engine.is_steam() {
             return Usage { copy: crate::steam::weight(g), ..Usage::default() };
         }
         let home = g.engine.home();
-        Usage { copy: weigh(&g.rom), build: sum(builds(g, &home)), disc: sum(discs(g, &home)), mods: g.mods_dir().map_or(0, |d| weigh(&d)) }
+        Usage { copy: held(&g.rom), build: sum(builds(g, &home)), disc: sum(discs(g, &home)), mods: g.mods_dir().map_or(0, |d| held(&d)), empty: if cfg!(target_os = "android") { tail(&g.rom).unwrap_or(0) } else { 0 } }
     };
     games.iter().map(|g| (g.key.clone(), one(g))).collect()
+}
+
+/// Fait compresser le jeu compilé par Windows : chacun lit toujours les mêmes octets, bien moins de place est prise.
+#[cfg(windows)]
+pub fn squeeze_build(game: &Game) {
+    builds(game, &game.engine.home()).iter().for_each(|d| compact(d));
+}
+
+/// La même chose pour tout ce que garde ce jeu. Sa copie reste identique à l'octet près. Rend la place gagnée.
+#[cfg(windows)]
+pub fn squeeze(game: &Game) -> io::Result<u64> {
+    let home = game.engine.home();
+    // Ces formats sont déjà compressés.
+    let packed = |p: &Path| p.extension().is_some_and(|e| ["zip", "7z", "rvz", "wia", "gcz"].iter().any(|x| e.eq_ignore_ascii_case(x)));
+    let all = builds(game, &home).into_iter().chain(discs(game, &home)).chain([game.rom.clone()]).filter(|p| !packed(p));
+    Ok(all.map(|p| {
+        let before = held(&p);
+        compact(&p);
+        before.saturating_sub(held(&p))
+    }).sum())
+}
+
+/// `compact` est dans tous les Windows depuis la version 10. Un disque qui n'est pas en NTFS refuse, et rien ne change.
+#[cfg(windows)]
+fn compact(path: &Path) {
+    let mut cmd = crate::engines::quiet("compact");
+    // Sans fenêtre et en basse priorité.
+    std::os::windows::process::CommandExt::creation_flags(&mut cmd, 0x0800_0000 | 0x4000);
+    cmd.args(["/c", "/exe:xpress16k", "/i", "/q"]);
+    if path.is_dir() {
+        let mut all = std::ffi::OsString::from("/s:");
+        all.push(path);
+        cmd.arg(all);
+    } else {
+        cmd.arg(path);
+    }
+    let _ = cmd.stdin(std::process::Stdio::null()).stdout(std::process::Stdio::null()).stderr(std::process::Stdio::null()).status();
+}
+
+/// Android n'a pas cette compression : seul le vide au bout des cartouches 3DS est retiré.
+#[cfg(not(windows))]
+pub fn squeeze(game: &Game) -> io::Result<u64> {
+    trim(&game.rom)
+}
+
+/// Combien d'octets suivent la dernière partition d'une cartouche 3DS, d'après son en-tête.
+fn tail(rom: &Path) -> Option<u64> {
+    let mut head = [0; 0x200];
+    let mut file = fs::File::open(rom).ok()?;
+    io::Read::read_exact(&mut file, &mut head).ok()?;
+    let word = |at: usize| u64::from(u32::from_le_bytes(head[at..at + 4].try_into().unwrap()));
+    let end = (0..8).map(|i| (word(0x120 + i * 8) + word(0x124 + i * 8)) * 0x200).max()?;
+    (&head[0x100..0x104] == b"NCSD" && end >= 0x4000).then(|| file.metadata().ok()?.len().checked_sub(end)).flatten()
+}
+
+/// Coupe ce vide, après l'avoir relu en entier : au moindre octet qui n'est pas du remplissage, rien n'est touché.
+#[cfg_attr(windows, allow(dead_code))]
+fn trim(rom: &Path) -> io::Result<u64> {
+    let Some(empty @ 1..) = tail(rom) else { return Ok(0) };
+    let mut file = fs::File::options().read(true).write(true).open(rom)?;
+    let (len, mut chunk) = (file.metadata()?.len(), vec![0; 1 << 20]);
+    io::Seek::seek(&mut file, io::SeekFrom::Start(len - empty))?;
+    loop {
+        match io::Read::read(&mut file, &mut chunk)? {
+            0 => break,
+            n if chunk[..n].iter().any(|b| *b != 0xFF) => return Ok(0),
+            _ => {}
+        }
+    }
+    file.set_len(len - empty)?;
+    Ok(empty)
 }
 
 /// Supprime ce que le moteur refait seul. La copie du joueur, ses sauvegardes et ses mods ne sont pas touchés.
@@ -187,6 +284,40 @@ mod tests {
         let again = put("games/GZLP01-abc/a", 1);
         assert!(free_in(&Game { rom: base.join("absent.iso"), ..game }, &base).is_err() && again.exists());
         fs::remove_dir_all(base).unwrap();
+    }
+
+    #[test]
+    fn only_true_padding_is_cut() {
+        let path = std::env::temp_dir().join(format!("decompii-vide-{}.3ds", std::process::id()));
+        let mut rom = vec![7u8; 0x4000];
+        rom[0x100..0x104].copy_from_slice(b"NCSD");
+        rom[0x120..0x160].fill(0);
+        rom[0x120..0x128].copy_from_slice(&[0x10, 0, 0, 0, 0x10, 0, 0, 0]); // 0x2000 + 0x2000
+        let try_with = |tail: &[u8]| {
+            fs::write(&path, [&rom[..], tail].concat()).unwrap();
+            (trim(&path).unwrap(), fs::read(&path).unwrap())
+        };
+        assert_eq!(try_with(&[0xFF; 3000]), (3000, rom.clone()));
+        assert_eq!(try_with(&[]), (0, rom.clone()));
+        let mut odd = [0xFF; 3000];
+        odd[2999] = 0;
+        assert_eq!(try_with(&odd), (0, [&rom[..], &odd].concat()));
+        fs::write(&path, &rom[..0x3000]).unwrap(); // une copie coupée
+        assert_eq!(trim(&path).unwrap(), 0);
+        fs::remove_file(path).unwrap();
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn squeezed_files_stay_the_same() {
+        let dir = std::env::temp_dir().join(format!("decompii-serre-{}", std::process::id()));
+        fs::create_dir_all(&dir).unwrap();
+        let (file, bytes) = (dir.join("jeu.bin"), vec![0xFF; 4 << 20]);
+        fs::write(&file, &bytes).unwrap();
+        compact(&dir);
+        // Un disque qui n'est pas en NTFS garde la taille d'avant.
+        assert!(held(&dir) <= weigh(&dir) && fs::read(&file).unwrap() == bytes);
+        fs::remove_dir_all(dir).unwrap();
     }
 
     #[test]

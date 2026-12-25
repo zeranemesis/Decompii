@@ -868,3 +868,11 @@ Ruhiger Hintergrund, weniger Speicher und Prozessorlast. Auf kleinen PCs automat
 Kleine PCs: Ein Sparmodus schaltet sich selbst ein, mit ruhigem Hintergrund und weniger Speicher; änderbar in den Einstellungen
 Minimiert, versteckt oder hinter einem anderen Fenster zeichnet Decompii fast nichts mehr
 Große Sammlungen: Nicht mehr sichtbare Cover geben ihren Speicher frei
+{0} gespart, deine Spiele sind unversehrt
+Mehr ist nicht zu holen: Deine Spiele belegen schon so wenig Platz wie möglich
+Entfernt den leeren Bereich am Ende deiner 3DS-Module: {0}. Das Spiel selbst ändert sich nicht.
+Windows packt deine Spiele dichter, oft um ein Drittel. Deine Kopien bleiben identisch und nichts wird langsamer.
+Platz sparen
+Komprimieren
+PC: Kompilierte Spiele brauchen etwa dreimal weniger Platz, sobald sie fertig sind
+Einstellungen → Speicher: „Platz sparen“ verkleinert die vorhandenen Spiele, ohne am Spiel etwas zu ändern

@@ -868,3 +868,11 @@ Fondo quieto, menos memoria y procesador. Activado de serie en los PC modestos.
 PC modestos: un modo ligero se activa solo, con fondo quieto y menos memoria; se cambia en Ajustes
 Minimizado, oculto o detrás de otra ventana, Decompii ya casi no dibuja nada
 Colecciones grandes: las carátulas que ya no se ven liberan la memoria
+{0} ahorrados, tus juegos están intactos
+No se puede ahorrar más: tus juegos ya ocupan el mínimo espacio posible
+Quita el espacio vacío al final de tus cartuchos de 3DS: {0}. El juego no cambia.
+Windows guarda tus juegos más apretados, a menudo un tercio menos. Tus copias siguen idénticas y nada va más lento.
+Ahorrar espacio
+Comprimir
+PC: los juegos compilados ocupan unas tres veces menos en cuanto están listos
+Ajustes → Almacenamiento: «Ahorrar espacio» adelgaza los juegos que ya tienes, sin cambiar nada del juego

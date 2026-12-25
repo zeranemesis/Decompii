@@ -217,6 +217,10 @@ enum Event {
     Decoded(Place, Option<music::Sound>),
     Measured(HashMap<String, Usage>, Vec<Disk>),
     Freed { key: String, done: Result<String, String> },
+    /// Compression des jeux : combien sont faits, sur combien.
+    Squeezing(usize, usize),
+    /// Finie : la place gagnée, et ce qui a empêché un jeu d'en gagner.
+    Squeezed(u64, Option<String>),
     /// Un des dossiers du disque change de place : numéro, part faite.
     Moving(usize, f32),
     Moved(Result<String, String>),
@@ -299,6 +303,7 @@ struct App {
     /// Jeu dont on attend la confirmation avant de libérer sa place, et celui en cours.
     confirm: Option<String>,
     freeing: Option<String>,
+    squeezing: Option<(usize, usize)>,
     missing: HashMap<&'static str, Vec<&'static str>>,
     games: Arc<Vec<Game>>,
     covers: HashMap<String, Option<Cover>>,
@@ -528,6 +533,7 @@ impl App {
             disks: vec![],
             confirm: None,
             freeing: None,
+            squeezing: None,
             missing: HashMap::new(),
             games: Arc::default(),
             covers: HashMap::new(),
@@ -896,6 +902,34 @@ impl App {
         });
     }
 
+    /// Fait prendre moins de place à tous les jeux, un par un.
+    fn squeeze(&mut self) {
+        if self.moving_files() || self.squeezing.is_some() {
+            return;
+        }
+        if self.running.is_some() {
+            return self.toast(tr!("Ferme d'abord le jeu"));
+        }
+        let games: Vec<Game> = self.games.iter().filter(|g| !g.engine.is_steam()).cloned().collect();
+        self.squeezing = Some((0, games.len()));
+        let (tx, ctx) = (self.tx.clone(), self.ctx.clone());
+        self.background(async move {
+            let work = move || {
+                let (mut won, mut failed) = (0, None);
+                for (i, game) in games.iter().enumerate() {
+                    match storage::squeeze(game) {
+                        Ok(bytes) => won += bytes,
+                        Err(e) => failed = Some(format!("{} : {e}", game.title)),
+                    }
+                    let _ = tx.send(Event::Squeezing(i + 1, games.len()));
+                    ctx.request_repaint();
+                }
+                Event::Squeezed(won, failed)
+            };
+            tokio::task::spawn_blocking(work).await.ok()
+        });
+    }
+
     fn go_online(&mut self) {
         let _guard = self.rt.enter();
         if self.cfg.online {
@@ -1209,7 +1243,9 @@ impl App {
         if self.moving_files() {
             return;
         }
-        if self.freeing.as_ref() == Some(&game.key) || self.modding.as_ref() == Some(&game.key) {
+        // Sur Android, sa cartouche est peut-être en train d'être raccourcie ; sous Windows, elle reste lisible.
+        let cutting = cfg!(target_os = "android") && self.squeezing.is_some();
+        if cutting || self.freeing.as_ref() == Some(&game.key) || self.modding.as_ref() == Some(&game.key) {
             return self.toast(tr!("Attends la fin de l'opération en cours sur ce jeu"));
         }
         if let Some(dir) = places::lost(game.engine) {
@@ -1654,6 +1690,15 @@ impl App {
                     self.measure();
                 }
                 Event::Measured(usage, disks) => (self.usage, self.disks) = (Some(usage), disks),
+                Event::Squeezing(done, all) => self.squeezing = Some((done, all)),
+                Event::Squeezed(won, failed) => {
+                    self.squeezing = None;
+                    let failed = failed.map(|e| self.toast(e)).is_some();
+                    if won > 0 || !failed {
+                        self.toast(if won > 0 { tr!("{0} gagnés, tes jeux sont intacts", storage::size(won)) } else { tr!("Rien à gagner de plus : tes jeux prennent déjà le moins de place possible").into() });
+                    }
+                    self.measure();
+                }
                 Event::Freed { key, done } => {
                     self.freeing = None;
                     self.cfg.built.remove(&key);

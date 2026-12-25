@@ -868,3 +868,11 @@ Stilstaande achtergrond, minder geheugen en processor. Vanzelf aan op kleine pc'
 Kleine pc's: een lichte modus gaat vanzelf aan, met stilstaande achtergrond en minder geheugen; te wijzigen in Instellingen
 Geminimaliseerd, verborgen of achter een ander venster tekent Decompii bijna niets meer
 Grote verzamelingen: hoezen die je niet meer ziet geven hun geheugen vrij
+{0} bespaard, je games zijn intact
+Meer valt er niet te besparen: je games nemen al zo weinig mogelijk ruimte in
+Verwijdert de lege ruimte aan het einde van je 3DS-cartridges: {0}. De game zelf verandert niet.
+Windows pakt je games compacter in, vaak met een derde. Je kopieën blijven identiek en niets wordt trager.
+Ruimte besparen
+Comprimeren
+Pc: gecompileerde games nemen ongeveer drie keer minder ruimte in zodra ze klaar zijn
+Instellingen → Opslag: ‘Ruimte besparen’ maakt de aanwezige games kleiner, zonder iets aan de game te veranderen
