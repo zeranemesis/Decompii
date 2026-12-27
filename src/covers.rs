@@ -155,7 +155,7 @@ pub async fn load(http: reqwest::Client, urls: Vec<String>, cache: PathBuf, onli
     Ok(None)
 }
 
-fn save(cache: &Path, file: &Path, bytes: &[u8]) {
+pub fn save(cache: &Path, file: &Path, bytes: &[u8]) {
     // Cache seulement : en cas d'échec, l'image sera redemandée.
     let _ = fs::create_dir_all(cache).and_then(|()| write_atomic(file, bytes));
 }

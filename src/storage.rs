@@ -263,6 +263,13 @@ pub fn own_memory() -> u64 {
     if unsafe { K32GetProcessMemoryInfo(GetCurrentProcess(), &mut m, size) } == 0 { 0 } else { m.WorkingSetSize as u64 }
 }
 
+#[cfg(windows)]
+pub fn give_back_memory() {
+    use windows_sys::Win32::System::Threading::{GetCurrentProcess, SetProcessWorkingSetSize};
+    // SAFETY: deux fois le plus grand nombre : Windows retire du processus toutes les pages qui ne servent pas à l'instant.
+    unsafe { SetProcessWorkingSetSize(GetCurrentProcess(), usize::MAX, usize::MAX) };
+}
+
 #[cfg(not(windows))]
 pub fn own_memory() -> u64 {
     let text = fs::read_to_string("/proc/self/status").unwrap_or_default();

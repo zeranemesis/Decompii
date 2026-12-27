@@ -349,9 +349,9 @@ pub fn run(what: &str, rom: &Path, wanted: &Weak<()>, tell: impl Fn(Progress)) -
         cmd.arg(libs.join("libdecompii.so"));
         cmd
     };
-    // Sans fenêtre ; archiver, en basse priorité.
+    // Sans fenêtre, et en basse priorité : l'interface passe avant. Seul sur le PC, ce travail va aussi vite.
     #[cfg(windows)]
-    std::os::windows::process::CommandExt::creation_flags(&mut cmd, 0x0800_0000 | if what == ARCHIVE { 0x4000 } else { 0 });
+    std::os::windows::process::CommandExt::creation_flags(&mut cmd, 0x0800_0000 | 0x4000);
     let child = cmd.arg(what).arg(rom).stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::null()).spawn();
     let mut child = match child {
         Ok(c) => c,

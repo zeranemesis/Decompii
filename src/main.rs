@@ -524,6 +524,9 @@ struct App {
     surprises: surprises::Surprises,
     /// Dernière fois que quelque chose a bougé à l'écran.
     stirred: Instant,
+    /// Hors de vue, la mémoire a déjà été rendue à Windows.
+    #[cfg(windows)]
+    trimmed: bool,
     /// Heure de la dernière image et total des pauses : l'horloge des animations s'arrête avec elles.
     seen: f64,
     paused: f64,
@@ -706,6 +709,8 @@ impl App {
             restart: false,
             surprises: Default::default(),
             stirred: Instant::now(),
+            #[cfg(windows)]
+            trimmed: false,
             seen: 0.0,
             paused: 0.0,
             #[cfg(target_os = "android")]
@@ -1138,12 +1143,9 @@ impl App {
     fn want_about(&mut self, mod_id: &str) {
         if !self.about.contains_key(mod_id) && self.cfg.fetch_covers {
             self.about.insert(mod_id.into(), Default::default());
-            let (http, id, slots) = (self.http.clone(), mod_id.to_string(), self.slots.clone());
+            let (http, id, slots, cache) = (self.http.clone(), mod_id.to_string(), self.slots.clone(), self.dir.join("images"));
             self.background(async move {
-                let slot = slots.acquire_owned().await.ok()?;
-                let about = mods::about(&http, &id).await;
-                drop(slot);
-                Some(match about {
+                Some(match mods::about(&http, &id, &cache, &slots).await {
                     Some(about) => Event::About { id, about },
                     None => forget(id).await,
                 })
@@ -2676,13 +2678,13 @@ impl App {
         }
     }
 
-    /// À la fréquence de l'écran tant que quelque chose bouge, 30 images par seconde quand personne ne touche à rien
-    /// (il ne reste que le fond, très lent), et une seule quand un jeu nous recouvre, pour lui laisser la machine.
-    /// Sur batterie, le fond s'arrête quand personne ne touche à rien depuis un moment.
+    /// À la fréquence de l'écran tant que quelque chose bouge, puis 30 images par seconde quand personne ne touche à rien
+    /// (il ne reste que le fond, très lent), 20 au bout de dix secondes, et une seule quand un jeu nous recouvre, pour lui
+    /// laisser la machine. Le fond s'arrête quand personne ne touche à rien depuis un moment.
     fn calm(&self) -> bool {
         let still = self.stirred.elapsed();
         // Le mode léger s'arrête presque aussitôt, mais pas au milieu d'une animation : l'horloge en pause, elle ne finirait jamais.
-        cfg!(target_os = "android") && still > Duration::from_secs(15) || self.light() && still > Duration::from_secs(1) && !self.ctx.requested_repaint_last_pass()
+        cfg!(target_os = "android") && still > Duration::from_secs(15) || still > Duration::from_secs(if self.light() { 1 } else { 60 }) && (self.light() || self.sheet.is_none()) && !self.ctx.requested_repaint_last_pass()
     }
 
     /// L'écran du haut : la bannière du jeu sous le curseur, et au départ celle du dernier joué.
@@ -2785,13 +2787,31 @@ impl App {
             let (place, k) = ctx.input(|i| (i.viewport().inner_rect, i.pixels_per_point()));
             place.is_none_or(|r| tray::covered([r.left(), r.top(), r.right(), r.bottom()].map(|v| (v * k) as i32)))
         };
+        // Derrière une autre fenêtre, personne ne voit les animations. Ailleurs que sous Windows, on ne le sait que pendant une partie.
+        let unseen = !focused && self.opening.is_none() && (cfg!(windows) || self.running.as_ref().is_some_and(|r| r.progress.playing)) && behind();
+        self.trim(unseen);
+        let still = self.stirred.elapsed();
         match () {
-            // Derrière une autre fenêtre, personne ne voit les animations. Ailleurs que sous Windows, on ne le sait que pendant une partie.
-            _ if !focused && self.opening.is_none() && (cfg!(windows) || self.running.as_ref().is_some_and(|r| r.progress.playing)) && behind() => ctx.request_repaint_after(Duration::from_secs(1)),
-            _ if self.calm() => ctx.request_repaint_after(Duration::from_secs(1)),
-            _ if self.stirred.elapsed() > Duration::from_secs(2) => ctx.request_repaint_after(Duration::from_millis(33)),
+            _ if unseen || self.calm() => ctx.request_repaint_after(Duration::from_secs(1)),
+            // Une fiche ouverte montre parfois une bannière animée.
+            _ if self.sheet.is_none() && still > Duration::from_secs(10) || !focused && still > Duration::from_millis(700) => ctx.request_repaint_after(Duration::from_millis(50)),
+            // Ce qui glisse encore demande lui-même l'image suivante.
+            _ if still > Duration::from_millis(700) => ctx.request_repaint_after(Duration::from_millis(33)),
             _ => ctx.request_repaint(),
         }
+    }
+
+    /// Hors de vue, Decompii rend sa mémoire vive au jeu ; Windows la lui redonne page par page au retour.
+    fn trim(&mut self, unseen: bool) {
+        #[cfg(windows)]
+        if !unseen {
+            self.trimmed = false;
+        } else if !self.trimmed && self.stirred.elapsed() > Duration::from_secs(5) {
+            self.trimmed = true;
+            storage::give_back_memory();
+        }
+        #[cfg(not(windows))]
+        let _ = unseen;
     }
 
     fn draw_toasts(&mut self, screen: Rect) {
@@ -2960,6 +2980,7 @@ impl eframe::App for App {
             }
         }
         if self.hidden || ctx.input(|i| i.viewport().minimized == Some(true)) {
+            self.trim(true);
             // Rien à suivre : un coup d'œil toutes les cinq secondes. Messages, clics sur l'icône et Select + Start réveillent tout de suite.
             let idle = self.running.is_none() && !self.quit && !self.busy();
             ctx.request_repaint_after(Duration::from_secs(if idle { 5 } else { 1 }));

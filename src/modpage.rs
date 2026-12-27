@@ -69,11 +69,16 @@ impl App {
         let Some(page) = &mut self.mods else { return };
         (page.loading, page.error) = (true, String::new());
         let (game, number) = (page.game.clone(), page.page + 1);
-        let (script, http) = (self.mods_script(&game), self.http.clone());
+        self.ask_mods(game, number, false);
+    }
+
+    /// `ahead` : seulement pour la garder, avant que le joueur la demande.
+    fn ask_mods(&self, game: Game, number: u32, ahead: bool) {
+        let (script, http, cache) = (self.mods_script(&game), self.http.clone(), self.dir.join("images"));
         self.background(async move {
             let key = game.key.clone();
-            let found = tokio::task::spawn_blocking(move || mods::online(&http, script, &game, number)).await.ok()?;
-            Some(Event::ModsFound { key, page: number, found })
+            let found = tokio::task::spawn_blocking(move || mods::online(&http, script, &game, number, &cache)).await.ok()?;
+            (!ahead).then_some(Event::ModsFound { key, page: number, found })
         });
     }
 
@@ -84,10 +89,14 @@ impl App {
             Ok((found, more)) => {
                 page.online.extend(found);
                 (page.page, page.more) = (number, more);
+                let ahead = more.then(|| page.game.clone());
                 // La liste vient d'arriver : le curseur attendait sur « Retour », faute de mieux.
                 let first = page.mine.first().map(|m| ("changer", m)).or(page.online.first().map(|m| ("installer", m)));
                 if let Some((what, m)) = first.filter(|_| number == 1) {
                     self.ux.refocus = Some(Id::unique(("mod", what, &m.id, &m.name)));
+                }
+                if let Some(game) = ahead {
+                    self.ask_mods(game, number + 1, true);
                 }
             }
             Err(e) => page.error = e,
@@ -320,7 +329,8 @@ impl App {
             }
             if self.ux.button(ui, slot(1.0), id("confirmer"), tr!("Supprimer"), Kind::Primary) {
                 self.confirm = None;
-                self.mod_work("", move |_, game| mods::tidy(game).map(|()| tr!("{0} de libérés", size(spare))).map_err(|e| e.to_string()));
+                let cache = self.dir.join("images");
+                self.mod_work("", move |_, game| mods::tidy(game).inspect(|()| mods::forget(&cache, game)).map(|()| tr!("{0} de libérés", size(spare))).map_err(|e| e.to_string()));
             }
             return;
         }
@@ -437,7 +447,8 @@ impl App {
                 }
                 if self.ux.button(ui, slot(1.0), id("confirmer"), tr!("Supprimer"), Kind::Primary) {
                     self.confirm = None;
-                    self.mod_work(&m.id, move |_, game| mods::remove(&me, game).map(|()| tr!("{0} est supprimé", me.name)).map_err(|e| e.to_string()));
+                    let cache = self.dir.join("images");
+                    self.mod_work(&m.id, move |_, game| mods::remove(&me, game).inspect(|()| mods::forget(&cache, game)).map(|()| tr!("{0} est supprimé", me.name)).map_err(|e| e.to_string()));
                 }
             }
             Some(on) => {

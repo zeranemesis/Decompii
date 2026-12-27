@@ -1033,8 +1033,11 @@ impl App {
         } else if let Some(p) = packing {
             let step = p.share.map_or_else(|| format!("{}…", p.label), |s| format!("{} {:.0} %", p.label, s * 100.0));
             text(ui.painter(), slot(2.0).center(), Align2::CENTER_CENTER, &step, 14.0, true, pal.ink(pal.second), 124.0);
-            if self.ux.button(ui, slot(1.0), id("arrêter"), tr!("Annuler"), Kind::Plain) && self.packing.take().is_some_and(|p| p.auto) {
-                self.keep_whole(&game.key);
+            if self.ux.button(ui, slot(1.0), id("arrêter"), tr!("Annuler"), Kind::Plain) {
+                self.ux.refocus = Some(id("fiche"));
+                if self.packing.take().is_some_and(|p| p.auto) {
+                    self.keep_whole(&game.key);
+                }
             }
         } else if shelving {
             if self.ux.button(ui, slot(2.0), id("archiver"), tr!("Annuler"), Kind::Plain) {
@@ -1043,6 +1046,7 @@ impl App {
             if self.ux.button(ui, slot(1.0), id("confirmer"), tr!("Archiver"), Kind::Primary) {
                 self.confirm = None;
                 self.pack(game, false);
+                self.ux.refocus = Some(id("fiche"));
             }
         } else if asking {
             if self.ux.button(ui, slot(2.0), id("libérer"), tr!("Annuler"), Kind::Plain) {
@@ -1062,6 +1066,7 @@ impl App {
             if packable && self.ux.button(ui, slot(if tight { 2.0 } else { 3.0 }), id("archiver"), if game.packed { tr!("Restaurer") } else { tr!("Archiver") }, Kind::Plain) {
                 if game.packed {
                     self.pack(game, false);
+                    self.ux.refocus = Some(id("fiche"));
                 } else {
                     self.confirm = Some(doomed);
                 }

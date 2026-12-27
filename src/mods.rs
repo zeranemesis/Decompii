@@ -1,11 +1,12 @@
 //! Les mods d'un jeu. Recherche et installation passent par l'outil `mods.py` de chaque moteur : c'est lui qui sait
 //! ce que le moteur accepte, et il refuse les exécutables. Ici : ce qui est installé, l'affichage et les aperçus.
-use crate::{cartridge, friends, library::Game, storage};
+use crate::{cartridge, covers, friends, langue, library::Game, storage};
 use serde_json::Value;
 use std::{
     fs, io,
-    path::PathBuf,
+    path::{Path, PathBuf},
     process::Command,
+    time::Duration,
 };
 
 #[derive(Clone, Debug, PartialEq)]
@@ -129,8 +130,50 @@ fn run(script: Option<Command>, args: &[&str]) -> Result<Vec<String>, String> {
     Err(last.trim_start_matches("[mods] ").trim_start_matches("erreur\t").to_string())
 }
 
-/// Une page de GameBanana, les plus téléchargés d'abord, et s'il en reste après elle.
-pub fn online(http: &reqwest::Client, script: Option<Command>, game: &Game, page: u32) -> Result<(Vec<Mod>, bool), String> {
+/// GameBanana met parfois cinq secondes à répondre : ce qu'il a dit sert toute la journée.
+const FRESH: Duration = Duration::from_secs(24 * 3600);
+
+fn fresh(file: &Path) -> Option<Vec<u8>> {
+    let age = fs::metadata(file).ok()?.modified().ok()?.elapsed().ok()?;
+    if age < FRESH { fs::read(file).ok() } else { None }
+}
+
+/// Une page de GameBanana, les plus téléchargés d'abord, et s'il en reste après elle. `cache` : les réponses gardées ;
+/// une vieille vaut mieux que rien quand le site ne répond pas.
+pub fn online(http: &reqwest::Client, script: Option<Command>, game: &Game, page: u32, cache: &Path) -> Result<(Vec<Mod>, bool), String> {
+    let file = place(cache, game, page);
+    if let Some(found) = fresh(&file).and_then(|b| unkeep(&b)) {
+        return Ok(found);
+    }
+    match ask(http, script, game, page) {
+        Ok(found) => {
+            covers::save(cache, &file, &keep(&found));
+            Ok(found)
+        }
+        Err(e) => fs::read(&file).ok().and_then(|b| unkeep(&b)).ok_or(e),
+    }
+}
+
+fn place(cache: &Path, game: &Game, page: u32) -> PathBuf {
+    covers::kept(cache, &format!("mods {} {} {page}", langue::code(), game.key))
+}
+
+/// Un mod retiré doit revenir dans la liste, dont certains outils ôtent ceux qui sont installés.
+pub fn forget(cache: &Path, game: &Game) {
+    let _ = (1..).take_while(|&page| fs::remove_file(place(cache, game, page)).is_ok()).count();
+}
+
+fn keep((mods, more): &(Vec<Mod>, bool)) -> Vec<u8> {
+    let mods: Vec<_> = mods.iter().map(|m| [&m.id, &m.name, &m.detail]).collect();
+    serde_json::to_vec(&(mods, more)).unwrap_or_default()
+}
+
+fn unkeep(bytes: &[u8]) -> Option<(Vec<Mod>, bool)> {
+    let (mods, more): (Vec<[String; 3]>, bool) = serde_json::from_slice(bytes).ok()?;
+    Some((mods.into_iter().map(|[id, name, detail]| Mod { id, name, detail, on: None, bytes: 0, dir: PathBuf::new() }).collect(), more))
+}
+
+fn ask(http: &reqwest::Client, script: Option<Command>, game: &Game, page: u32) -> Result<(Vec<Mod>, bool), String> {
     if game.engine.is_program() {
         return tokio::runtime::Handle::current().block_on(cartridge::online(http, game, page));
     }
@@ -181,10 +224,20 @@ pub fn install(http: &reqwest::Client, script: Option<Command>, game: &Game, id:
 }
 
 /// La description du mod, ses images et le poids de ses fichiers.
-pub async fn about(http: &reqwest::Client, id: &str) -> Option<About> {
+pub async fn about(http: &reqwest::Client, id: &str, cache: &Path, queue: &tokio::sync::Semaphore) -> Option<About> {
     let url = format!("https://gamebanana.com/apiv11/Mod/{}?_csvProperties=_sDescription,_sText,_aPreviewMedia,_bIsNsfw,_aFiles", id.parse::<u64>().ok()?);
-    let body = http.get(url).send().await.ok()?.error_for_status().ok()?.bytes().await.ok()?;
-    let info: Value = serde_json::from_slice(&body).ok()?;
+    let file = covers::kept(cache, &url);
+    let info: Value = match fresh(&file).and_then(|b| serde_json::from_slice(&b).ok()) {
+        Some(info) => info,
+        None => {
+            // Seul le réseau attend son tour.
+            let _turn = queue.acquire().await.ok()?;
+            let body = http.get(url).send().await.ok()?.error_for_status().ok()?.bytes().await.ok()?;
+            let info = serde_json::from_slice(&body).ok()?;
+            covers::save(cache, &file, &body);
+            info
+        }
+    };
     // Le sous-titre puis le texte de la page : l'un ou l'autre est souvent vide ou trop court.
     let text: Vec<String> = [&info["_sDescription"], &info["_sText"]].into_iter().filter_map(Value::as_str).map(plain).filter(|t| !t.is_empty()).collect();
     Some(About { text: text.join("\n"), images: pictures(&info), sizes: sizes(&info) })
@@ -254,6 +307,19 @@ mod tests {
         assert!(!parse(&lines("[mods] 31 mods pour ce jeu"), 2).1);
         let (mods, more) = parse(&lines("mod\t5\ton\tDéjà là\tA\t\tnote\nmod\t9\t-\tPlage\tB\tMaps\t3 j'aime\npages\t1\t2"), 1);
         assert_eq!((mods.len(), mods[0].name.as_str(), more), (1, "Plage", true), "les installés viennent du disque");
+    }
+
+    #[test]
+    fn kept_lists_come_back() {
+        let list = (parse(&["mod\t12\tKarts\tSkins\t7\tAlex".to_string()], 1).0, true);
+        assert_eq!(unkeep(&keep(&list)), Some(list));
+        assert_eq!(unkeep(b"{coup"), None);
+        let file = std::env::temp_dir().join(format!("decompii-liste-{}", std::process::id()));
+        fs::write(&file, "x").unwrap();
+        assert!(fresh(&file).is_some());
+        fs::File::options().write(true).open(&file).unwrap().set_modified(std::time::SystemTime::now() - FRESH * 2).unwrap();
+        assert!(fresh(&file).is_none(), "une vieille réponse est redemandée");
+        fs::remove_file(file).unwrap();
     }
 
     #[test]
