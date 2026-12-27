@@ -527,6 +527,8 @@ struct App {
     /// Hors de vue, la mémoire a déjà été rendue à Windows.
     #[cfg(windows)]
     trimmed: bool,
+    #[cfg(windows)]
+    beat: window::Beat,
     /// Heure de la dernière image et total des pauses : l'horloge des animations s'arrête avec elles.
     seen: f64,
     paused: f64,
@@ -569,7 +571,7 @@ impl App {
         fonts(ctx);
         let plain = Wall { blur: None, accent: IRIS };
         let mut app = App {
-            rt: ManuallyDrop::new(tokio::runtime::Runtime::new().map_err(|e| e.to_string())?),
+            rt: ManuallyDrop::new(runtime().map_err(|e| e.to_string())?),
             #[cfg(not(target_os = "android"))]
             dialogs,
             slots: Arc::new(tokio::sync::Semaphore::new(6)),
@@ -711,6 +713,8 @@ impl App {
             stirred: Instant::now(),
             #[cfg(windows)]
             trimmed: false,
+            #[cfg(windows)]
+            beat: window::Beat::new(),
             seen: 0.0,
             paused: 0.0,
             #[cfg(target_os = "android")]
@@ -3011,6 +3015,8 @@ impl eframe::App for App {
     }
 
     fn raw_input_hook(&mut self, ctx: &Context, raw: &mut egui::RawInput) {
+        #[cfg(windows)]
+        self.beat.wait();
         if let Some(now) = raw.time {
             if self.calm() {
                 self.paused += now - self.seen;
@@ -3140,6 +3146,12 @@ async fn photographed(key: String, rom: PathBuf, cache: PathBuf) -> Option<Event
 }
 
 /// Une panne de réseau : on redemandera dans une minute, si c'est encore à l'écran.
+/// Ces fils ne font qu'attendre le réseau ; un par cœur, c'est autant de mémoire pour rien.
+fn runtime() -> std::io::Result<tokio::runtime::Runtime> {
+    let cores = std::thread::available_parallelism().map_or(2, |n| n.get());
+    tokio::runtime::Builder::new_multi_thread().worker_threads(cores.clamp(2, 4)).enable_all().build()
+}
+
 async fn forget(key: String) -> Event {
     tokio::time::sleep(Duration::from_secs(60)).await;
     Event::Forget(key)

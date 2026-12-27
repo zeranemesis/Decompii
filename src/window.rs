@@ -1,8 +1,8 @@
 //! La fenêtre du jeu 3DS en plein écran : ctrnative n'a pas de réglage pour s'ouvrir ainsi, seulement la touche F11.
-use std::{mem::size_of, time::Duration};
+use std::{mem::size_of, time::{Duration, Instant}};
 use windows_sys::Win32::{
     Foundation::{CloseHandle, FILETIME, HWND, INVALID_HANDLE_VALUE, LPARAM, RECT},
-    Graphics::Gdi::{GetMonitorInfoW, MONITOR_DEFAULTTONEAREST, MONITORINFO, MonitorFromWindow},
+    Graphics::Gdi::{DEVMODEW, ENUM_CURRENT_SETTINGS, EnumDisplaySettingsW, GetMonitorInfoW, MONITOR_DEFAULTTONEAREST, MONITORINFO, MONITORINFOEXW, MonitorFromWindow},
     System::Diagnostics::ToolHelp::{CreateToolhelp32Snapshot, PROCESSENTRY32W, Process32FirstW, Process32NextW, TH32CS_SNAPPROCESS},
     System::Threading::{GetProcessTimes, OpenProcess, PROCESS_QUERY_LIMITED_INFORMATION, PROCESS_TERMINATE, TerminateProcess},
     UI::WindowsAndMessaging::{
@@ -173,6 +173,51 @@ fn window_of(family: &[u32]) -> Option<HWND> {
     search.1
 }
 
+/// La fréquence de l'écran où est notre fenêtre.
+fn hertz() -> Option<u32> {
+    let window = window_of(&[std::process::id()])?;
+    let mut screen = MONITORINFOEXW::default();
+    screen.monitorInfo.cbSize = size_of::<MONITORINFOEXW>() as u32;
+    let mut mode = DEVMODEW { dmSize: size_of::<DEVMODEW>() as u16, ..Default::default() };
+    // SAFETY: les deux structures annoncent leur taille et vivent pendant les appels.
+    let known = unsafe {
+        GetMonitorInfoW(MonitorFromWindow(window, MONITOR_DEFAULTTONEAREST), &mut screen as *mut _ as *mut MONITORINFO) != 0
+            && EnumDisplaySettingsW(screen.szDevice.as_ptr(), ENUM_CURRENT_SETTINGS, &mut mode) != 0
+    };
+    // 0 et 1 : « celle du matériel », inconnue.
+    Some(mode.dmDisplayFrequency).filter(|&hz| known && hz > 1)
+}
+
+/// Jamais plus d'images que l'écran n'en montre, même si le pilote est réglé pour ne pas l'attendre.
+pub struct Beat {
+    next: Instant,
+    gap: Duration,
+    asked: Option<Instant>,
+}
+
+impl Beat {
+    pub fn new() -> Beat {
+        Beat { next: Instant::now(), gap: Duration::ZERO, asked: None }
+    }
+
+    pub fn wait(&mut self) {
+        // La fenêtre peut changer d'écran.
+        if self.asked.is_none_or(|at| at.elapsed() > Duration::from_secs(2)) {
+            self.asked = Some(Instant::now());
+            self.gap = hertz().map_or(Duration::ZERO, |hz| Duration::from_secs_f64(0.97 / hz as f64));
+        }
+        let now = Instant::now();
+        std::thread::sleep(self.turn(now));
+    }
+
+    /// Combien attendre. Une image d'avance est permise : celles que l'écran cadence déjà n'attendent jamais.
+    fn turn(&mut self, now: Instant) -> Duration {
+        let left = self.next.saturating_duration_since(now);
+        self.next = self.next.max(now.checked_sub(self.gap).unwrap_or(now)) + self.gap;
+        left
+    }
+}
+
 fn fills(window: HWND) -> bool {
     let mut at = RECT::default();
     let mut screen = MONITORINFO { cbSize: size_of::<MONITORINFO>() as u32, ..Default::default() };
@@ -187,6 +232,24 @@ fn fills(window: HWND) -> bool {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn frames_never_outrun_the_screen() {
+        use std::time::{Duration, Instant};
+        let start = Instant::now();
+        let ms = Duration::from_micros;
+        // Calées sur l'écran, à un peu près : aucune attente.
+        let mut beat = super::Beat { next: start, gap: ms(9_700), asked: None };
+        for i in 0..100u64 {
+            assert_eq!(beat.turn(start + ms(i * 10_000 + i % 3 * 900)), Duration::ZERO);
+        }
+        // Un pilote qui n'attend pas : 100 images prennent bien 100 tours.
+        let (mut beat, mut now) = (super::Beat { next: start, gap: ms(9_700), asked: None }, start);
+        for _ in 0..100 {
+            now += beat.turn(now) + ms(500);
+        }
+        assert!(now - start > ms(98 * 9_700));
+    }
+
     #[test]
     fn the_game_is_found_behind_its_launcher() {
         // 10 lance python (20), qui lance le jeu (30) ; 40 est à quelqu'un d'autre, et 10 se croit son propre père.
