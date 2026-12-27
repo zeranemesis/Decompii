@@ -2778,6 +2778,8 @@ impl App {
     }
 
     fn pace(&mut self, ctx: &Context) {
+        // L'anneau du curseur a fini de glisser ; chaque image coûte autant, qu'elle montre un mouvement ou non.
+        const SETTLED: Duration = Duration::from_millis(350);
         let (focused, input) = ctx.input(|i| (i.focused, !i.events.is_empty()));
         let news = self.toasts.iter().any(|n| n.at.is_none_or(|at| at.elapsed() < Duration::from_secs(1)));
         if input || news || self.fade < 1.0 || self.opening.is_some() {
@@ -2798,9 +2800,9 @@ impl App {
         match () {
             _ if unseen || self.calm() => ctx.request_repaint_after(Duration::from_secs(1)),
             // Une fiche ouverte montre parfois une bannière animée.
-            _ if self.sheet.is_none() && still > Duration::from_secs(10) || !focused && still > Duration::from_millis(700) => ctx.request_repaint_after(Duration::from_millis(50)),
+            _ if self.sheet.is_none() && still > Duration::from_secs(10) || !focused && still > SETTLED => ctx.request_repaint_after(Duration::from_millis(50)),
             // Ce qui glisse encore demande lui-même l'image suivante.
-            _ if still > Duration::from_millis(700) => ctx.request_repaint_after(Duration::from_millis(33)),
+            _ if still > SETTLED => ctx.request_repaint_after(Duration::from_millis(33)),
             _ => ctx.request_repaint(),
         }
     }
