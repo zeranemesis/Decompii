@@ -407,7 +407,7 @@ I miei giochi e il motore
 Aggiungere giochi, regolare immagine, lingua e trucchi: il menu dei giochi 3DS
 Cartella predefinita
 Le mie cartelle di giochi
-Le tue copie: .3ds e .cci decifrati, dischi GameCube .iso, .rvz, .zip, cartucce Nintendo 64 .z64, .n64, .v64, NES, Game Boy, Mega Drive…
+Le tue copie: .3ds e .cci decifrati, dischi GameCube .iso, .rvz, .zip, cartucce Nintendo 64 .z64, .n64, .v64, NES, SNES, Game Boy, Mega Drive…
 Aggiungi
 Cartelle del disco
 Facoltativo: mettere altrove giochi compilati, dischi convertiti, mod o copie dei giochi

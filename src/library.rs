@@ -789,14 +789,15 @@ fn bare(title: &str) -> String {
     title.chars().filter(|c| c.is_alphanumeric()).flat_map(char::to_lowercase).collect()
 }
 
-/// Les boîtes de libretro, par extension de cartouche (« md » pour toutes celles d'une Mega Drive) : le nom de leur collection, et leur liste.
-const SHELVES: [(&str, &str, &str); 6] = [
+/// Les boîtes de libretro, par extension de cartouche (« md » pour toutes celles d'une Mega Drive, « sfc » d'une Super Nintendo) : le nom de leur collection, et leur liste.
+const SHELVES: [(&str, &str, &str); 7] = [
     ("md", "Sega_-_Mega_Drive_-_Genesis", include_str!("../assets/md.txt")),
     ("sms", "Sega_-_Master_System_-_Mark_III", include_str!("../assets/sms.txt")),
     ("gb", "Nintendo_-_Game_Boy", include_str!("../assets/gb.txt")),
     ("gbc", "Nintendo_-_Game_Boy_Color", include_str!("../assets/gbc.txt")),
     ("gba", "Nintendo_-_Game_Boy_Advance", include_str!("../assets/gba.txt")),
     ("nes", "Nintendo_-_Nintendo_Entertainment_System", include_str!("../assets/nes.txt")),
+    ("sfc", "Nintendo_-_Super_Nintendo_Entertainment_System", include_str!("../assets/snes.txt")),
 ];
 
 /// Les mots d'un titre qui le distinguent, et ses numéros à part : « Rockman 3 » n'est pas « Rockman 4 ».
@@ -907,6 +908,8 @@ fn read_by_name(rom: &Path, game: &str, inner: &str) -> Option<Game> {
     let engine = ENGINES.iter().find(|e| e.by_name() && e.exts.contains(&ext.as_str()))?;
     if engine.is_mega_drive() {
         ext = "md".into();
+    } else if engine.is_snes() {
+        ext = "sfc".into();
     }
     let name = rom.file_stem()?.to_string_lossy();
     let title = title_from_name(Path::new(&format!("{name} ().{ext}")))?;
@@ -1205,6 +1208,7 @@ mod tests {
         pack("Metroid Fusion (Europe).zip", &["m.GBA"]);
         std::fs::write(dir.join("ninja, the (USA, Europe).sms"), [0; 16]).unwrap();
         std::fs::write(dir.join("Legend of Zelda, The (Europe).nes"), b"NES\x1a").unwrap();
+        std::fs::write(dir.join("Super Mario World (Europe).smc"), [0; 16]).unwrap();
         // Une cartouche Mega Drive se reconnaît à son en-tête, au milieu d'autres `.md` et `.bin`.
         let mut rom = vec![0u8; 0x200];
         rom[0x100..0x10F].copy_from_slice(b"SEGA MEGA DRIVE");
@@ -1221,7 +1225,8 @@ mod tests {
         let mut keys: Vec<_> = games.iter().map(|g| (g.key.as_str(), g.engine.id)).collect();
         keys.sort();
         let ninja = ("sms:ninja, the (usa, europe)", "segamark3native");
-        assert_eq!(keys, [("gb:tetris (world)", "gb-recomp"), ("gba:metroid fusion (europe)", "gb-recomp"), ("md:sonic the hedgehog (usa, europe)", "mk-1601native"), ("nes:legend of zelda, the (europe)", "nes-recomp"), ninja, ninja]);
+        assert_eq!(keys, [("gb:tetris (world)", "gb-recomp"), ("gba:metroid fusion (europe)", "gb-recomp"), ("md:sonic the hedgehog (usa, europe)", "mk-1601native"), ("nes:legend of zelda, the (europe)", "nes-recomp"), ("sfc:super mario world (europe)", "snes-recomp"), ninja, ninja]);
+        assert!(games.iter().any(|g| g.cover.starts_with("Nintendo_-_Super_Nintendo_Entertainment_System/Super Mario World (Europe)")));
         assert!(games.iter().any(|g| g.title == "The Legend of Zelda" && g.cover == "Nintendo_-_Nintendo_Entertainment_System/Legend of Zelda, The (Europe)"));
         assert!(games.iter().any(|g| g.cover == "Sega_-_Mega_Drive_-_Genesis/Sonic The Hedgehog (USA, Europe)"));
         assert!(games.iter().any(|g| g.title == "The Ninja" && g.cover.starts_with("Sega_-_Master_System_-_Mark_III/Ninja, The (")));

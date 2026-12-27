@@ -407,7 +407,7 @@ Meine Spiele und die Engine
 Spiele hinzufügen, Bild, Sprache und Cheats einstellen: das Menü der 3DS-Spiele
 Standardordner
 Meine Spieleordner
-Deine Kopien: entschlüsselte .3ds und .cci, GameCube-Discs .iso, .rvz, .zip, Nintendo-64-Module .z64, .n64, .v64, NES, Game Boy, Mega Drive …
+Deine Kopien: entschlüsselte .3ds und .cci, GameCube-Discs .iso, .rvz, .zip, Nintendo-64-Module .z64, .n64, .v64, NES, SNES, Game Boy, Mega Drive …
 Hinzufügen
 Ordner auf dem Laufwerk
 Optional: kompilierte Spiele, umgewandelte Discs, Mods oder Spielkopien woanders ablegen

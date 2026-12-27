@@ -407,7 +407,7 @@ Mes jeux et le moteur
 Ajouter des jeux, régler l'image, la langue et les codes : le menu des jeux 3DS
 Dossier par défaut
 Mes dossiers de jeux
-Tes copies : .3ds et .cci déchiffrés, disques GameCube .iso, .rvz, .zip, cartouches Nintendo 64 .z64, .n64, .v64, NES, Game Boy, Mega Drive…
+Tes copies : .3ds et .cci déchiffrés, disques GameCube .iso, .rvz, .zip, cartouches Nintendo 64 .z64, .n64, .v64, NES, SNES, Game Boy, Mega Drive…
 Ajouter
 Dossiers du disque
 Facultatif : mettre ailleurs jeux compilés, disques convertis, mods ou copies de jeux

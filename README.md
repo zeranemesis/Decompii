@@ -1,9 +1,9 @@
 # Decompii
 
-Un lanceur pour tes jeux Nintendo 3DS, GameCube, Nintendo 64, NES, Game Boy, Master System et Mega Drive **recompilés en natif** avec
+Un lanceur pour tes jeux Nintendo 3DS, GameCube, Nintendo 64, NES, Super Nintendo, Game Boy, Master System et Mega Drive **recompilés en natif** avec
 [ctrnative](https://github.com/zeranemesis/ctrnative), [dolnative](https://github.com/zeranemesis/dolnative),
 [ultranative](https://github.com/zeranemesis/ultranative), [gb-recomp](https://github.com/zeranemesis/gb-recomp),
-[nes-recomp](https://github.com/zeranemesis/nes-recomp),
+[nes-recomp](https://github.com/zeranemesis/nes-recomp), [snes-recomp](https://github.com/zeranemesis/snesnative),
 [segamark3native](https://github.com/zeranemesis/segamark3native) et [mk-1601native](https://github.com/zeranemesis/mk-1601native), et pour tes jeux Steam.
 Écrit en Rust. Aucun émulateur, et aucun moyen d'en ajouter un.
 
@@ -31,7 +31,7 @@ Au premier démarrage, Decompii te guide pour créer ton Mii, puis :
 
 1. **Réglages → Moteurs** : installe ctrnative (3DS), dolnative (GameCube), ultranative (Nintendo 64), gb-recomp (Game Boy,
    Color et Advance), segamark3native (Master System), mk-1601native (Mega Drive),
-   nes-recomp (NES), ou tous.
+   nes-recomp (NES), snes-recomp (Super Nintendo), ou tous.
 2. Choisis le dossier où sont déjà tes copies : Decompii le demande en installant un moteur (ensuite, **Choisir mon dossier** à l'accueil, ou **Réglages → Mes dossiers de jeux**) : rien
    n'est copié ni déplacé. Tu peux en ajouter plusieurs. Sinon, dépose-les dans le dossier de Decompii (**Réglages → Dossier
    par défaut**).
@@ -226,7 +226,7 @@ Ton code ami est une clé publique, créée sur ton PC. Les échanges vont direc
 ## Sous Linux
 
 Le même Decompii, compilé des mêmes sources : mêmes écrans, réglages, amis, musiques et sauvegardes. **segamark3native,
-mk-1601native et nes-recomp** s'y jouent (il leur faut SDL2 : `libsdl2-2.0-0` sous Ubuntu), dès qu'ils publient leur paquet Linux ;
+mk-1601native, nes-recomp et snes-recomp** s'y jouent (il leur faut SDL2 : `libsdl2-2.0-0` sous Ubuntu), dès qu'ils publient leur paquet Linux ;
 les autres moteurs n'ont encore qu'une version Windows, leurs jeux s'affichent sans se lancer. Pas encore de paquet de Decompii à télécharger :
 `cargo build --release`, avec `libasound2-dev libudev-dev libwayland-dev libxkbcommon-dev pkg-config` sous Ubuntu.
 
@@ -295,11 +295,11 @@ débloque rien.
 ## Licence et marques
 
 Le code est sous [licence MIT](LICENSE). Elle ne couvre ni la police Rounded M+ (licence OFL, dans `assets/fonts`), ni les logos des
-consoles et de Steam, ni `assets/sms.txt`, `md.txt`, `gb.txt`, `gbc.txt`, `gba.txt` et `nes.txt`, les listes des jaquettes de
+consoles et de Steam, ni `assets/sms.txt`, `md.txt`, `gb.txt`, `gbc.txt`, `gba.txt`, `nes.txt` et `snes.txt`, les listes des jaquettes de
 [libretro-thumbnails](https://github.com/libretro-thumbnails/Sega_-_Master_System_-_Mark_III), ni `assets/n64.txt`, la liste des cartouches Nintendo 64, tirée de
 [libretro-database](https://github.com/libretro/libretro-database) (CC BY-SA 4.0).
 
-Decompii n'est ni fait ni approuvé par Nintendo, Sega ou Valve. Nintendo 3DS, GameCube, Nintendo 64, NES et leurs logos sont des marques de
+Decompii n'est ni fait ni approuvé par Nintendo, Sega ou Valve. Nintendo 3DS, GameCube, Nintendo 64, NES, Super Nintendo et leurs logos sont des marques de
 Nintendo ; ces logos viennent de Wikimedia Commons et de Wikipédia. Steam et son logo sont des marques de Valve.
 
 ## Vérifier

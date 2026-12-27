@@ -407,7 +407,7 @@ Mis juegos y el motor
 Añadir juegos, ajustar la imagen, el idioma y los trucos: el menú de juegos de 3DS
 Carpeta por defecto
 Mis carpetas de juegos
-Tus copias: .3ds y .cci descifrados, discos de GameCube .iso, .rvz, .zip, cartuchos de Nintendo 64 .z64, .n64, .v64, NES, Game Boy, Mega Drive…
+Tus copias: .3ds y .cci descifrados, discos de GameCube .iso, .rvz, .zip, cartuchos de Nintendo 64 .z64, .n64, .v64, NES, SNES, Game Boy, Mega Drive…
 Añadir
 Carpetas del disco
 Opcional: guardar en otro sitio juegos compilados, discos convertidos, mods o copias de juegos

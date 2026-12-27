@@ -407,7 +407,7 @@ My games and the engine
 Add games, set the picture, the language and the cheats: the 3DS games menu
 Default folder
 My game folders
-Your copies: decrypted .3ds and .cci, GameCube discs .iso, .rvz, .zip, Nintendo 64 cartridges .z64, .n64, .v64, NES, Game Boy, Mega Drive…
+Your copies: decrypted .3ds and .cci, GameCube discs .iso, .rvz, .zip, Nintendo 64 cartridges .z64, .n64, .v64, NES, SNES, Game Boy, Mega Drive…
 Add
 Disk folders
 Optional: keep compiled games, converted discs, mods or game copies elsewhere

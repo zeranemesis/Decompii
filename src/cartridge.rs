@@ -1,7 +1,7 @@
 //! Les mods des jeux sur cartouche. Leurs moteurs n'ont pas l'outil `mods.py` de ctrnative et dolnative : tout se fait ici, dans
 //! les dossiers et sous les noms de leurs propres menus, qui voient donc les mêmes mods et les mêmes sauvegardes.
 //! gb-recomp, segamark3native, mk-1601native et nes-recomp jouent un mod à la fois, posé sur une copie du jeu au lancement ; ultranative les
-//! pose lui-même, d'après son `mods.txt`. La copie du joueur n'est jamais modifiée.
+//! pose lui-même, d'après son `mods.txt`, et snes-recomp d'après ses réglages. La copie du joueur n'est jamais modifiée.
 use crate::{
     engines::{self, Engine},
     library::{Game, write_atomic},
@@ -36,6 +36,9 @@ fn stem(path: &Path) -> String {
 /// Un fichier qui est un mod pour ce moteur : un correctif, ou un jeu entier qui prend la place de l'autre.
 fn wanted(engine: &Engine, path: &Path) -> bool {
     let e = ext(path);
+    if engine.is_snes() {
+        return ["ips", "ebp", "bps", "zspr", "xdelta", "xdelta3", "vcdiff"].contains(&e.as_str());
+    }
     let more: &[&str] = match engine.id {
         "ultranative" => &["xdelta", "xdelta3", "vcdiff"],
         "mk-1601native" => &["bin", "md", "gen", "smd"],
@@ -57,7 +60,7 @@ pub fn dir(game: &Game) -> PathBuf {
     let (settings, key, id) = match game.engine.id {
         "ultranative" => ("menu.txt", "mods", game.code.clone()),
         "mk-1601native" => ("reglages.txt", "dossier_mods", name),
-        "nes-recomp" => ("", "", name),
+        "nes-recomp" | "snes-recomp" => ("", "", name),
         _ => ("", "", format!("{name}.{}", kind(game))),
     };
     let moved = engines::pairs(&home.join(settings)).remove(key).filter(|d| !d.is_empty());
@@ -83,20 +86,43 @@ fn order(dir: &Path) -> Vec<(bool, String)> {
     text.lines().filter_map(|l| l.split_once(' ')).map(|(on, name)| (on == "1", name.to_string())).collect()
 }
 
+/// Ce que snes-recomp note d'un mod actif, une ligne « mod= » de ses réglages : le jeu, puis le fichier, seul ou dans le dossier de son mod.
+fn mark(game: &Game, dir: &Path, file: &Path) -> String {
+    let inside = file.strip_prefix(dir).unwrap_or(file).to_string_lossy().replace('\\', "/");
+    format!("mod={}|{inside}", stem(&game.rom))
+}
+
+/// Ses réglages une fois ce mod activé, seul de ce jeu, ou écarté. Tout le reste est au joueur.
+fn marked(settings: &str, mark: &str, on: bool) -> String {
+    let game = mark.split_once('|').map_or(mark, |(game, _)| game);
+    let mut lines: Vec<&str> = settings.lines().filter(|l| if on { l.split_once('|').is_none_or(|(g, _)| g != game) } else { *l != mark }).collect();
+    if on {
+        lines.push(mark);
+    }
+    lines.iter().flat_map(|l| [l, "\n"]).collect()
+}
+
 pub fn list(game: &Game) -> Vec<Mod> {
     let (dir, n64) = (dir(game), game.engine.is_n64());
     let (notes, order) = (notes(&dir), order(&dir));
-    let mut paths: Vec<PathBuf> = fs::read_dir(&dir).into_iter().flatten().flatten().map(|e| e.path()).collect();
+    let inside = |d: &Path| fs::read_dir(d).into_iter().flatten().flatten().map(|e| e.path()).collect::<Vec<PathBuf>>();
+    let mut paths = inside(&dir);
+    let settings = if game.engine.is_snes() { fs::read_to_string(game.engine.home().join("reglages.txt")).unwrap_or_default() } else { String::new() };
+    if game.engine.is_snes() {
+        // Son menu range chaque mod dans un dossier.
+        let more: Vec<PathBuf> = paths.iter().filter(|p| p.is_dir()).flat_map(|d| inside(d)).collect();
+        paths.extend(more);
+    }
     paths.retain(|p| if p.is_dir() { n64 && !name_of(p).starts_with('.') } else { wanted(game.engine, p) });
     paths.sort();
     let one = |path: PathBuf| {
         let file = name_of(&path);
         let info = &notes["mods"][&file];
         let word = |key: &str| info[key].as_str().unwrap_or_default().to_string();
-        let on = if n64 { order.iter().any(|(on, name)| *on && *name == file) } else { notes["actif"].as_str() == Some(&file) };
+        let on = if n64 { order.iter().any(|(on, name)| *on && *name == file) } else if game.engine.is_snes() { settings.lines().any(|l| l == mark(game, &dir, &path)) } else { notes["actif"].as_str() == Some(&file) };
         let effect = if path.is_dir() {
             tr!("remplace des textures")
-        } else if n64 || PATCHES.contains(&ext(&path).as_str()) {
+        } else if n64 || game.engine.is_snes() || PATCHES.contains(&ext(&path).as_str()) {
             tr!("change le code du jeu")
         } else {
             tr!("prend la place du jeu")
@@ -124,6 +150,14 @@ pub fn set_on(m: &Mod, on: bool, game: &Game) -> Result<(), String> {
         let text: String = lines.iter().map(|(on, name)| format!("{} {name}\n", *on as u32)).collect();
         return write_atomic(&dir.join("mods.txt"), text.as_bytes()).map_err(|e| e.to_string());
     }
+    if game.engine.is_snes() {
+        let file = game.engine.home().join("reglages.txt");
+        let settings = match fs::read_to_string(&file) {
+            Err(e) if e.kind() != std::io::ErrorKind::NotFound => return Err(e.to_string()),
+            read => read.unwrap_or_default(),
+        };
+        return write_atomic(&file, marked(&settings, &mark(game, &dir, &m.dir), on).as_bytes()).map_err(|e| e.to_string());
+    }
     let mut notes = notes(&dir);
     if on {
         notes["actif"] = file.into();
@@ -141,6 +175,14 @@ pub fn remove(m: &Mod) -> std::io::Result<()> {
     for beside in [m.dir.with_file_name(format!("{file}.fiche")), m.dir.with_extension("txt"), m.dir.with_extension("jpg")] {
         if file != name_of(&beside) {
             let _ = fs::remove_file(beside); // la plupart n'existent pas
+        }
+    }
+    // snes-recomp : l'image et la description du mod, une fois son dernier correctif parti.
+    if let Some(home) = m.dir.parent() {
+        let left: Vec<PathBuf> = fs::read_dir(home).into_iter().flatten().flatten().map(|e| e.path()).collect();
+        if !left.is_empty() && left.iter().all(|p| ["image", "description.txt"].contains(&name_of(p).as_str())) {
+            left.iter().for_each(|p| drop(fs::remove_file(p)));
+            let _ = fs::remove_dir(home);
         }
     }
     Ok(())
@@ -165,6 +207,10 @@ fn cartridge(game: &Game) -> Result<Vec<u8>, String> {
             _ => {}
         }
     }
+    // Les anciens copieurs mettaient 512 octets devant les jeux Super Nintendo.
+    if game.engine.is_snes() && rom.len() % 1024 == 512 {
+        rom.drain(..512);
+    }
     Ok(if game.engine.is_mega_drive() { straight(rom) } else { rom })
 }
 
@@ -188,9 +234,23 @@ fn straight(mut rom: Vec<u8>) -> Vec<u8> {
     rom
 }
 
-/// Le jeu une fois ce mod posé. `None` : seul ultranative sait lire ce format.
+/// Le jeu une fois ce mod posé. `None` : seul son moteur sait lire ce format.
 fn try_on(game: &Game, file: &Path) -> Result<Option<Vec<u8>>, String> {
     let with = fs::read(file).map_err(|e| e.to_string())?;
+    if game.engine.is_snes() {
+        return if [&[0xD6, 0xC3, 0xC4, 0][..], b"ZSPR"].iter().any(|h| with.starts_with(h)) {
+            Ok(None)
+        } else if with.starts_with(b"BPS1") {
+            // Fait pour le jeu seul, ou pour une copie avec l'en-tête d'un copieur, comme les essaie snes-recomp.
+            let rom = cartridge(game)?;
+            let [low, high] = [rom.len() >> 13, rom.len() >> 21].map(|b| b as u8);
+            let front = |start: &[u8]| [start, &vec![0; 512 - start.len()], &rom].concat();
+            let copied = [&[][..], &[low, high], &[low, high, 0, 0, 0, 0, 0, 0, 0xAA, 0xBB, 4]].into_iter().find_map(|start| apply(&front(start), &with).ok());
+            copied.map_or_else(|| apply(&rom, &with), Ok).map(Some)
+        } else {
+            apply(&cartridge(game)?, &with).map(Some)
+        };
+    }
     let patch = [&b"PATCH"[..], b"BPS1", b"UPS1"].iter().any(|h| with.starts_with(h));
     if !patch && PATCHES.contains(&ext(file).as_str()) {
         return Err(tr!("Ce correctif est illisible").into());
@@ -217,6 +277,9 @@ fn try_on(game: &Game, file: &Path) -> Result<Option<Vec<u8>>, String> {
 /// Le fichier à ouvrir : la copie du joueur, ou celle qui porte son mod actif, refaite à chaque fois. Elle a le nom que le moteur
 /// donne à ce mélange, « Jeu + Mod » : la partie est la même, lancée d'ici ou de son menu.
 pub fn to_play(game: &Game, data: &Path) -> Result<PathBuf, String> {
+    if game.engine.is_snes() {
+        return Ok(game.rom.clone()); // il pose ses mods lui-même
+    }
     let ready = data.join("cartouches").join(game.engine.id);
     let _ = fs::remove_dir_all(&ready); // celle de la partie d'avant
     let mods = dir(game);
@@ -440,7 +503,8 @@ fn about(page: &str, game: &Game) -> Option<usize> {
         // Le site distingue l'original de ses reprises par son année.
         "mk-1601native" => &["Genesis", "Mega Drive", "(1988", "(1989", "(199"],
         "gb-recomp" => &["Game Boy", "GB"],
-        "nes-recomp" => &["NES", "Famicom", "(198", "(199"],
+        "nes-recomp" => &["(NES", "Famicom", "(198", "(199"],
+        "snes-recomp" => &["SNES", "Super Nintendo", "Super Famicom", "(199"],
         _ => &["64"],
     };
     match page.find('(') {
@@ -649,6 +713,58 @@ mod tests {
     }
 
     #[test]
+    fn super_nintendo_mods() {
+        let dir = std::env::temp_dir().join(format!("decompii-snes-{}", std::process::id()));
+        fs::create_dir_all(dir.join("Beau")).unwrap();
+        let rom: Vec<u8> = (0..0x8000).map(|i| ((i * 7) >> 3) as u8).collect();
+        let copied = [&[4, 0][..], &[0; 510], &rom].concat();
+        fs::write(dir.join("Jeu (Europe).smc"), &copied).unwrap();
+        let game = game("snes-recomp", &dir.join("Jeu (Europe).smc"), "Jeu");
+        assert_eq!(cartridge(&game).unwrap(), rom);
+        // Un correctif BPS fait pour la copie et son en-tête : tout lire de la source.
+        let number = |mut v: usize| {
+            let mut out = vec![];
+            loop {
+                let low = v as u8 & 127;
+                v >>= 7;
+                if v == 0 {
+                    out.push(low | 128);
+                    return out;
+                }
+                out.push(low);
+                v -= 1;
+            }
+        };
+        let body = [b"BPS1".to_vec(), number(copied.len()), number(copied.len()), number(0), number((copied.len() - 1) << 2)].concat();
+        fs::write(dir.join("a.bps"), sealed(body.clone(), &copied, &copied)).unwrap();
+        assert_eq!(try_on(&game, &dir.join("a.bps")), Ok(Some(copied.clone())));
+        fs::write(dir.join("b.bps"), sealed(body, b"autre", &copied)).unwrap();
+        assert!(try_on(&game, &dir.join("b.bps")).unwrap_err().contains("autre version"));
+        fs::write(dir.join("c.zspr"), b"ZSPR").unwrap();
+        fs::write(dir.join("d.ips"), b"<html>").unwrap();
+        assert!(try_on(&game, &dir.join("c.zspr")) == Ok(None) && try_on(&game, &dir.join("d.ips")).is_err());
+
+        // Ses réglages : un mod à la fois pour ce jeu, sans toucher aux autres lignes.
+        let mine = mark(&game, &dir, &dir.join("Beau").join("a.ips"));
+        assert_eq!(mine, "mod=Jeu (Europe)|Beau/a.ips");
+        let before = "jeton=x|y\nmod=Jeu (Europe)|vieux.ips\nmod=Jeu|autre.ips\ncode=1|Jeu (Europe)|7E0DBE05\n";
+        let after = marked(before, &mine, true);
+        assert_eq!(after, format!("jeton=x|y\nmod=Jeu|autre.ips\ncode=1|Jeu (Europe)|7E0DBE05\n{mine}\n"));
+        assert_eq!(marked(&after, &mine, false), after.replace(&format!("{mine}\n"), ""));
+
+        // Le dossier d'un mod part avec son dernier correctif, pas avant.
+        for name in ["a.ips", "b.ips", "image", "description.txt"] {
+            fs::write(dir.join("Beau").join(name), "").unwrap();
+        }
+        let gone = |name: &str| remove(&Mod { id: String::new(), name: String::new(), detail: String::new(), on: None, bytes: 0, dir: dir.join("Beau").join(name) }).unwrap();
+        gone("a.ips");
+        assert!(dir.join("Beau/image").exists());
+        gone("b.ips");
+        assert!(!dir.join("Beau").exists());
+        fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
     fn pages_of_the_site() {
         let is = |engine: &str, page: &str, title: &str| about(page, &game(engine, Path::new("x"), title));
         assert_eq!(is("gb-recomp", "Pokémon Red and Blue", "Pokemon - Red Version"), Some(1));
@@ -661,6 +777,9 @@ mod tests {
         assert_eq!(is("mk-1601native", "Sonic the Hedgehog (2006)", "Sonic The Hedgehog"), None);
         assert_eq!(is("nes-recomp", "Metroid (NES)", "Metroid"), Some(0));
         assert_eq!(is("nes-recomp", "Metroid (Game Boy)", "Metroid"), None);
+        assert_eq!(is("nes-recomp", "Metroid (SNES)", "Metroid"), None);
+        assert_eq!(is("snes-recomp", "Contra III (SNES)", "Contra III"), Some(0));
+        assert_eq!(is("snes-recomp", "Contra III (NES)", "Contra III"), None);
         assert_eq!(is("ultranative", "GoldenEye 007", "GoldenEye"), Some(1));
         assert_eq!(is("ultranative", "Super Mario 64 DS", "Super Mario 64"), None);
         assert_eq!(safe("../..\\C:\\Windows?*"), "CWindows");

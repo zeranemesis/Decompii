@@ -1486,7 +1486,7 @@ impl App {
             Ok(child) => child,
             Err(e) => return self.toast(e),
         };
-        // segamark3native, mk-1601native, gb-recomp et nes-recomp n'écrivent rien : la partie commence avec eux.
+        // segamark3native, mk-1601native, gb-recomp, nes-recomp et snes-recomp n'écrivent rien : la partie commence avec eux.
         let progress = Progress { label: tr!("Démarrage").into(), playing: game.engine.by_name(), ..Progress::default() };
         self.running = Some(Running { key: game.key.clone(), title: game.title.clone(), engine: game.engine.id, pid: child.id(), progress: progress.clone(), stopped: None, since: Instant::now(), _wanted: Arc::default() });
         self.cfg.stats.entry(game.key.clone()).or_default().last = chrono::Utc::now().timestamp();

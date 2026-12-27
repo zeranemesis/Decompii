@@ -184,6 +184,23 @@ pub static ENGINES: &[Engine] = &[
         tools: &[],
         vars: &[],
     },
+    // snes-recomp aussi, dans un dépôt d'un autre nom.
+    #[cfg(not(target_os = "android"))]
+    Engine {
+        id: "snes-recomp",
+        console: "Super Nintendo",
+        short: "SNES",
+        logo: include_bytes!("../assets/consoles/snes.png"),
+        color: [30, 122, 98],
+        box_ratio: 1.37,
+        repo: "zeranemesis/snesnative",
+        exts: &["sfc", "smc", "swc"],
+        script: "snes-recomp.exe",
+        dirs_key: "dossier",
+        product: "",
+        tools: &[],
+        vars: &[],
+    },
 ];
 
 /// Les jeux Steam n'ont pas de moteur : hors de `ENGINES`, rien ne s'installe ni ne se compile pour eux.
@@ -255,9 +272,13 @@ impl Engine {
         self.id == "nes-recomp"
     }
 
+    pub fn is_snes(&self) -> bool {
+        self.id == "snes-recomp"
+    }
+
     /// Vendus dans une boîte en carton, et non dans un boîtier qui s'ouvre.
     pub fn cardboard(&self) -> bool {
-        self.is_n64() || self.is_nes() || self.id == "gb-recomp"
+        self.is_n64() || self.is_nes() || self.is_snes() || self.id == "gb-recomp"
     }
 
     /// Boîtier noir en plastique, cartouche noire et large.
@@ -265,9 +286,9 @@ impl Engine {
         self.id == "segamark3native" || self.is_mega_drive()
     }
 
-    /// Ouvre le fichier du jeu tel quel, le connaît par son nom, et garde tout dans %APPDATA% : segamark3native, mk-1601native, gb-recomp, nes-recomp.
+    /// Ouvre le fichier du jeu tel quel, le connaît par son nom, et garde tout dans %APPDATA% : segamark3native, mk-1601native, gb-recomp, nes-recomp, snes-recomp.
     pub fn by_name(&self) -> bool {
-        self.is_sega() || self.is_nes() || self.id == "gb-recomp"
+        self.is_sega() || self.is_nes() || self.is_snes() || self.id == "gb-recomp"
     }
 
     /// Un programme et non des scripts Python : rien à préparer avant de jouer.
@@ -468,7 +489,7 @@ pub fn fetch_names(repo: &str, dir: &Path) -> Result<(), String> {
     fs::rename(&part, dir).map_err(|e| e.to_string())
 }
 
-/// Les réglages d'ultranative, de segamark3native, de mk-1601native, de gb-recomp et de nes-recomp : « clé=valeur », une par ligne.
+/// Les réglages d'ultranative, de segamark3native, de mk-1601native, de gb-recomp, de nes-recomp et de snes-recomp : « clé=valeur », une par ligne.
 pub fn pairs(path: &Path) -> std::collections::HashMap<String, String> {
     let text = fs::read_to_string(path).unwrap_or_default();
     text.lines().filter_map(|l| l.split_once('=')).map(|(k, v)| (k.trim().into(), v.trim().into())).collect()

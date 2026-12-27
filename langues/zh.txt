@@ -407,7 +407,7 @@ Windows 拒绝复制：请重试，或手动抄写代码
 添加游戏、设置画面、语言与金手指：3DS 游戏菜单
 默认文件夹
 我的游戏文件夹
-你的拷贝：解密的 .3ds 和 .cci，GameCube 光盘 .iso、.rvz、.zip，Nintendo 64 卡带 .z64、.n64、.v64，NES、Game Boy、Mega Drive……
+你的拷贝：解密的 .3ds 和 .cci，GameCube 光盘 .iso、.rvz、.zip，Nintendo 64 卡带 .z64、.n64、.v64，NES、SNES、Game Boy、Mega Drive……
 添加
 磁盘文件夹
 可选：把已编译的游戏、转换的光盘、模组或游戏拷贝放到别处

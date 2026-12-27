@@ -1679,7 +1679,7 @@ impl App {
 
     #[cfg(not(target_os = "android"))]
     fn games_settings(&mut self, ui: &Ui, at: &mut Rect) {
-        if self.action(ui, at, (tr!("Mes dossiers de jeux"), tr!("Tes copies : .3ds et .cci déchiffrés, disques GameCube .iso, .rvz, .zip, cartouches Nintendo 64 .z64, .n64, .v64, NES, Game Boy, Mega Drive…")), "ajout dossier", tr!("Ajouter"), Kind::Primary) {
+        if self.action(ui, at, (tr!("Mes dossiers de jeux"), tr!("Tes copies : .3ds et .cci déchiffrés, disques GameCube .iso, .rvz, .zip, cartouches Nintendo 64 .z64, .n64, .v64, NES, SNES, Game Boy, Mega Drive…")), "ajout dossier", tr!("Ajouter"), Kind::Primary) {
             self.pick(Pick::Games(""));
         }
         for dir in self.cfg.game_dirs.clone() {

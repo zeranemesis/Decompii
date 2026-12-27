@@ -407,7 +407,7 @@ Windows 拒絕複製：請再試一次，或手動抄寫代碼
 新增遊戲、設定畫面、語言與金手指：3DS 遊戲選單
 預設資料夾
 我的遊戲資料夾
-你的拷貝：解密的 .3ds 和 .cci，GameCube 光碟 .iso、.rvz、.zip，Nintendo 64 卡帶 .z64、.n64、.v64，NES、Game Boy、Mega Drive……
+你的拷貝：解密的 .3ds 和 .cci，GameCube 光碟 .iso、.rvz、.zip，Nintendo 64 卡帶 .z64、.n64、.v64，NES、SNES、Game Boy、Mega Drive……
 新增
 磁碟資料夾
 選用：把已編譯的遊戲、轉換的光碟、模組或遊戲拷貝放到別處

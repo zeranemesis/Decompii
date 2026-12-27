@@ -25,9 +25,9 @@ fn roots() -> Vec<(&'static str, PathBuf, fn(&Path) -> bool)> {
         found.push(("ultranative", n64.home().join("jeux"), |rel| rel.extension().is_some_and(|e| ["eep", "sra", "fla", "mpk"].iter().any(|x| e == *x))));
     }
     // segamark3native, mk-1601native et gb-recomp : sauvegardes\<jeu>.sms.sav, et leurs états .etat ; nes-recomp numérote les
-    // siens .etat2, .etat3…, et garde la partie quittée dans .reprise.
+    // siens .etat2, .etat3…, et garde la partie quittée dans .reprise ; snes-recomp sauve en .srm.
     for engine in crate::engines::ENGINES.iter().filter(|e| e.by_name()) {
-        found.push((engine.id, engine.home().join("sauvegardes"), |rel| rel.extension().is_some_and(|e| e == "sav" || e == "reprise" || e.to_string_lossy().starts_with("etat"))));
+        found.push((engine.id, engine.home().join("sauvegardes"), |rel| rel.extension().is_some_and(|e| e == "sav" || e == "srm" || e == "reprise" || e.to_string_lossy().starts_with("etat"))));
     }
     found
 }

@@ -171,7 +171,6 @@ fn console(out: &mut Vec<f32>, short: &str) {
             [131.0, 196.0, 294.0].iter().for_each(|f| voice(out, (0.0, *f), (0.01, 0.13), 0.12, metal));
             [147.0, 220.0, 330.0, 494.0].iter().for_each(|f| voice(out, (0.3, *f), (0.02, 0.36), 0.1, metal));
         }
-        // Trois gouttes de petite puce.
         // Deux voix carrées qui se répondent, et le triangle de la basse.
         "NES" => {
             let triangle = |x: f32, _: f32| 1.0 - 4.0 * (x.fract() - 0.5).abs();
@@ -179,6 +178,16 @@ fn console(out: &mut Vec<f32>, short: &str) {
             [(0.0, 131.0), (0.16, 165.0), (0.36, 131.0)].iter().for_each(|&(t, f)| voice(out, (t, f), (0.003, 0.2), 0.14, triangle));
             voice(out, (0.36, 1319.0), (0.002, 0.26), 0.05, pulse(0.5));
         }
+        // Des cordes échantillonnées qui s'ouvrent, une cloche, et l'écho de sa puce.
+        "SNES" => {
+            let strings = move |x: f32, t: f32| (1..5).map(|k| sine(x * k as f32 + 0.03 * sine(t * 5.0)) / (k * k) as f32).sum::<f32>();
+            let bell = move |x: f32, t: f32| sine(x) + 0.4 * sine(x * 2.76) * (-t * 12.0).exp();
+            [175.0, 262.0, 349.0, 440.0].iter().for_each(|f| voice(out, (0.0, *f), (0.12, 0.3), 0.07, strings));
+            for (late, gain) in [(0.0, 0.1), (0.13, 0.045), (0.26, 0.02)] {
+                [(0.12, 698.0), (0.24, 880.0), (0.36, 1047.0), (0.5, 1397.0)].iter().for_each(|&(t, f)| voice(out, (t + late, f), (0.003, 0.16), gain, bell));
+            }
+        }
+        // Trois gouttes de petite puce.
         "GB" => {
             [(0.0, 784.0, 0.05), (0.09, 1175.0, 0.05), (0.18, 1568.0, 0.3)].iter().for_each(|&(t, f, fade)| voice(out, (t, f), (0.002, fade), 0.09, pulse(0.25)));
         }
