@@ -939,7 +939,7 @@ impl App {
         let pal = self.ux.pal;
         gradient(ui.painter(), r, 20.0, pal.plate);
         let button = Rect::from_min_size(pos2(r.right() - 158.0, r.center().y - 20.0), vec2(144.0, 40.0));
-        let what = if cfg!(target_os = "android") {
+        let what = if cfg!(not(windows)) {
             tr!("Retire le vide à la fin de tes cartouches 3DS : {0}. Le jeu, lui, ne change pas.", size(empty))
         } else {
             tr!("Windows range tes jeux plus serrés, souvent d'un tiers. Tes copies restent identiques et rien n'est ralenti.").into()
@@ -1464,7 +1464,7 @@ impl App {
         }
         #[cfg(not(target_os = "android"))]
         let trouble = match crate::gcpad::status() {
-            crate::gcpad::Status::NoDriver => Some(tr!("L'adaptateur GameCube est branché, mais sans son pilote WinUSB : installe-le avec Zadig, en choisissant WUP-028.")),
+            crate::gcpad::Status::NoDriver => Some(if cfg!(windows) { tr!("L'adaptateur GameCube est branché, mais sans son pilote WinUSB : installe-le avec Zadig, en choisissant WUP-028.") } else { tr!("L'adaptateur GameCube est branché, mais Linux en réserve l'accès : ajoute une règle udev pour 057e:0337.") }),
             crate::gcpad::Status::Busy => Some(tr!("L'adaptateur GameCube est pris par un autre programme.")),
             _ => None,
         };
@@ -1651,7 +1651,7 @@ impl App {
             self.save();
         }
         let light = if cfg!(target_os = "android") { tr!("Fond immobile, moins de mémoire et de processeur.") } else { tr!("Fond immobile, moins de mémoire et de processeur. Activé d'office sur les petits PC.") };
-        if cfg!(any(windows, target_os = "android")) && self.option(ui, at, (tr!("Mode léger"), light), "mode léger", self.light()) {
+        if self.option(ui, at, (tr!("Mode léger"), light), "mode léger", self.light()) {
             self.cfg.light = Some(!self.light());
             self.save();
         }
@@ -1693,7 +1693,7 @@ impl App {
         if self.action(ui, at, (tr!("Dossier par défaut"), &usual.to_string_lossy()), "ouvrir jeux", tr!("Ouvrir"), Kind::Plain) {
             self.open_games_dir();
         }
-        #[cfg(windows)]
+        #[cfg(not(target_os = "android"))]
         if self.option(ui, at, (tr!("Compiler les jeux d'avance"), &self.builds_note()), "compiler d'avance", self.cfg.prepare) {
             self.cfg.prepare ^= true;
             self.save();
@@ -1746,11 +1746,11 @@ impl App {
         if self.option(ui, at, (tr!("Menu de la console"), tr!("Il s'ouvrira à l'allumage et avec le bouton Accueil. Son bouton d'arrêt mènera au menu d'Android, avec tes autres applications.")), "menu de la console", crate::android::is_menu()) {
             crate::android::call("devenirMenu", &[""]);
         }
-        #[cfg(windows)]
+        #[cfg(not(target_os = "android"))]
         {
-            let on = crate::install::starts_with_windows();
-            if self.option(ui, at, (tr!("Lancer au démarrage de Windows"), tr!("Caché près de l'horloge : tes amis et leurs messages arrivent dès l'allumage.")), "au démarrage", on)
-                && let Err(e) = crate::install::start_with_windows(!on)
+            let on = crate::install::starts_with_session();
+            if self.option(ui, at, (if cfg!(windows) { tr!("Lancer au démarrage de Windows") } else { tr!("Lancer Decompii au démarrage du PC") }, tr!("Caché près de l'horloge : tes amis et leurs messages arrivent dès l'allumage.")), "au démarrage", on)
+                && let Err(e) = crate::install::start_with_session(!on)
             {
                 self.toast(e);
             }
@@ -1759,7 +1759,7 @@ impl App {
                 self.cfg.console = !active;
                 // Sans démarrage avec Windows, le mode console n'aurait rien à faire.
                 if self.cfg.console && !on
-                    && let Err(e) = crate::install::start_with_windows(true)
+                    && let Err(e) = crate::install::start_with_session(true)
                 {
                     self.toast(e);
                 }
@@ -1769,7 +1769,7 @@ impl App {
                 if self.action(ui, at, (tr!("Installation"), &crate::install::home().to_string_lossy()), "désinstaller", tr!("Désinstaller"), Kind::Plain) {
                     let _ = std::process::Command::new(crate::install::exe()).arg(crate::install::UNINSTALL).spawn();
                 }
-            } else if self.action(ui, at, (tr!("Installation"), tr!("Pas encore installé : menu Démarrer, raccourci, désinstallation par Windows")), "installer", tr!("Installer"), Kind::Primary) {
+            } else if self.action(ui, at, (tr!("Installation"), if cfg!(windows) { tr!("Pas encore installé : menu Démarrer, raccourci, désinstallation par Windows") } else { tr!("Pas encore installé : menu des applications, raccourci, désinstallation") }), "installer", tr!("Installer"), Kind::Primary) {
                 self.setup = Some(crate::install::Setup::default());
             }
         }

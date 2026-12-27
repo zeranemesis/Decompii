@@ -1,7 +1,7 @@
 //! Decompii se met à jour depuis ses versions GitHub : la nouvelle prend la place de l'ancienne, et s'ouvre au démarrage suivant.
 use crate::engines::{Release, fetch, latest};
 use std::fs;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 pub const REPO: &str = "zeranemesis/Decompii";
 /// La page de dons de son auteur. Elle s'ouvre dans le navigateur : aucun paiement ne passe par Decompii.
@@ -11,6 +11,16 @@ pub const VERSION: &str = env!("CARGO_PKG_VERSION");
 pub const AFTER: &str = "--apres";
 /// Suivi de la version qui a planté : l'ancienne, revenue, le dit.
 pub const BACK: &str = "--revenu";
+
+/// Le nom du programme dans son paquet.
+const PROGRAM: &str = if cfg!(windows) { "decompii.exe" } else { "decompii" };
+
+/// Ce programme, là où il a démarré : renommé par une mise à jour, il se croirait sous Linux à la place de l'ancien.
+/// `main` le demande avant tout échange.
+pub fn me() -> std::io::Result<PathBuf> {
+    static ME: std::sync::LazyLock<Option<PathBuf>> = std::sync::LazyLock::new(|| std::env::current_exe().ok());
+    ME.clone().ok_or(std::io::ErrorKind::NotFound.into())
+}
 
 #[derive(Clone)]
 pub enum State {
@@ -53,7 +63,7 @@ async fn install(http: &reqwest::Client, rel: &Release, dir: &Path) -> Result<()
 
 /// Où attend l'APK téléchargé.
 #[cfg(target_os = "android")]
-pub fn apk(dir: &Path) -> std::path::PathBuf {
+pub fn apk(dir: &Path) -> PathBuf {
     dir.join("decompii-maj.apk")
 }
 
@@ -79,7 +89,7 @@ async fn install(http: &reqwest::Client, rel: &Release, dir: &Path) -> Result<()
     let (asset, sha) = &rel.package;
     let part = dir.join("decompii.part");
     fetch(http, asset, sha, &part, |_| ()).await?;
-    let exe = std::env::current_exe().map_err(|e| e.to_string())?;
+    let exe = me().map_err(|e| e.to_string())?;
     tokio::task::spawn_blocking(move || {
         let done = replace(&part, &exe);
         let _ = fs::remove_file(part);
@@ -95,8 +105,11 @@ fn replace(package: &Path, exe: &Path) -> Result<(), String> {
     let (fresh, old) = (exe.with_extension("neuf"), exe.with_extension("ancien"));
     let text = |e: std::io::Error| format!("{e} ({})", exe.display());
     let mut zip = zip::ZipArchive::new(fs::File::open(package).map_err(text)?).map_err(|e| e.to_string())?;
-    let mut inside = zip.by_name("decompii.exe").map_err(|e| e.to_string())?;
+    let mut inside = zip.by_name(PROGRAM).map_err(|e| e.to_string())?;
     let written = fs::File::create(&fresh).and_then(|mut f| std::io::copy(&mut inside, &mut f).and_then(|_| f.sync_all()));
+    // Un fichier sorti d'un zip n'a pas le droit de s'exécuter.
+    #[cfg(unix)]
+    let written = written.and_then(|()| fs::set_permissions(&fresh, std::os::unix::fs::PermissionsExt::from_mode(0o755)));
     let swapped = written.and_then(|()| fs::rename(exe, &old)).and_then(|()| fs::rename(&fresh, exe).inspect_err(|_| drop(fs::rename(&old, exe))));
     if swapped.is_err() {
         let _ = fs::remove_file(fresh);
@@ -108,7 +121,7 @@ fn replace(package: &Path, exe: &Path) -> Result<(), String> {
 
 /// Une version qui a planté au démarrage n'est plus jamais réinstallée ; la suivante, si.
 fn refused(tag: &str) -> bool {
-    let file = std::env::current_exe().map(|exe| exe.with_extension("refusee"));
+    let file = me().map(|exe| exe.with_extension("refusee"));
     file.and_then(fs::read_to_string).is_ok_and(|v| v.trim() == tag.trim_start_matches('v'))
 }
 
@@ -134,7 +147,7 @@ pub fn roll_back(exe: &Path, version: &str) -> bool {
 
 /// Fermée normalement pendant son essai : elle n'a pas planté. Une mise à jour juste téléchargée, elle, garde sa marque.
 pub fn closed_cleanly() {
-    let trial = std::env::current_exe().map(|exe| exe.with_extension("essai"));
+    let trial = me().map(|exe| exe.with_extension("essai"));
     if trial.and_then(fs::read_to_string).is_ok_and(|seen| !seen.is_empty()) {
         clean();
     }
@@ -142,7 +155,7 @@ pub fn closed_cleanly() {
 
 /// Démarrée sans planter : la nouvelle version est gardée, et ce que la mise à jour a laissé s'efface.
 pub fn clean() {
-    if let Ok(exe) = std::env::current_exe() {
+    if let Ok(exe) = me() {
         for end in ["ancien", "essai", "casse"] {
             let _ = fs::remove_file(exe.with_extension(end));
         }
@@ -175,7 +188,7 @@ mod tests {
         pack("autre.exe");
         assert!(replace(&package, &exe).is_err());
         assert_eq!(fs::read(&exe).unwrap(), b"vieux");
-        pack("decompii.exe");
+        pack(PROGRAM);
         replace(&package, &exe).unwrap();
         assert_eq!((fs::read(&exe).unwrap(), fs::read(dir.join("decompii.ancien")).unwrap()), (b"neuf".to_vec(), b"vieux".to_vec()));
         fs::remove_dir_all(dir).unwrap();

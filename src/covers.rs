@@ -475,7 +475,7 @@ mod tests {
         assert_eq!(disc_urls(&game(1, "GM4P01"))[1], "https://art.gametdb.com/wii/disc/EN/GM4P01.png");
         assert!(disc_urls(&game(0, "AREP")).is_empty());
         assert!(urls(&game(1, "")).is_empty() && urls(&game(1, "../../x")).is_empty());
-        #[cfg(windows)]
+        #[cfg(not(target_os = "android"))]
         {
             let n64 = crate::engines::ENGINES.iter().position(|e| e.is_n64()).unwrap();
             let logos = logo_urls(&game(n64, "Super Mario 64 (USA)"));

@@ -308,6 +308,7 @@ mod tests {
         assert_eq!(order(&cfg, &games), ["c", "b", "a", "ancien"]);
     }
 
+    #[cfg(windows)]
     #[test]
     fn stopping_takes_the_children_too() {
         let job = Job::new();

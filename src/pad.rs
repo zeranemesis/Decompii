@@ -289,7 +289,7 @@ impl Pad {
     /// depuis cinq secondes, il est fermé, puis rouvert au retour au premier plan ou quand le guet en voit une.
     #[cfg(not(target_os = "android"))]
     fn rest(&mut self, focused: bool) {
-        let near = cfg!(windows) && PADS_NEAR.load(std::sync::atomic::Ordering::Relaxed);
+        let near = PADS_NEAR.load(std::sync::atomic::Ordering::Relaxed);
         let pads = self.gilrs.as_ref().is_some_and(|g| g.gamepads().next().is_some());
         if focused || near || pads {
             self.idle = None;
@@ -434,6 +434,25 @@ pub fn watch_chord(wake: impl Fn() + Send + 'static) {
                 wake();
             }
             std::thread::sleep(Duration::from_millis(100));
+        }
+    });
+}
+
+/// Linux donne les boutons même derrière un jeu : un second gilrs suffit, qui dort entre deux évènements.
+#[cfg(target_os = "linux")]
+pub fn watch_chord(wake: impl Fn() + Send + 'static) {
+    crate::gcpad::watch();
+    std::thread::spawn(move || {
+        let Ok(mut gilrs) = Gilrs::new() else { return };
+        let (mut since, mut fired) = (None, false);
+        loop {
+            gilrs.next_event_blocking(Some(Duration::from_millis(100)));
+            while gilrs.next_event().is_some() {}
+            let both = gilrs.gamepads().any(|(_, g)| g.is_pressed(gilrs::Button::Select) && g.is_pressed(gilrs::Button::Start));
+            PADS_NEAR.store(gilrs.gamepads().next().is_some(), std::sync::atomic::Ordering::Relaxed);
+            if chord(both || crate::gcpad::both(), &mut since, &mut fired, Instant::now()) {
+                wake();
+            }
         }
     });
 }

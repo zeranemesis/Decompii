@@ -136,7 +136,6 @@ pub fn release() {
     }
 }
 
-#[cfg(windows)]
 pub fn watch() {
     let wanted = || WANTED.load(SeqCst) && crate::window::in_front();
     std::thread::spawn(move || {
@@ -158,6 +157,44 @@ pub fn watch() {
             std::thread::sleep(Duration::from_millis(if status == Status::Open { 100 } else { 2000 }));
         }
     });
+}
+
+/// Linux en fait un « hidraw » : un fichier d'où sortent les mêmes rapports. Son accès demande une règle udev, comme pour Dolphin.
+#[cfg(not(windows))]
+mod usb {
+    use super::{Status, adapter};
+    use std::{fs, io::{ErrorKind, Read, Write}, os::fd::AsRawFd, path::PathBuf};
+
+    /// Cherche l'adaptateur et le lit tant que `wanted`. `Open` : il a été lu.
+    pub fn session(wanted: impl Fn() -> bool) -> Status {
+        let ours = |dir: &PathBuf| fs::read_to_string(dir.join("device/uevent")).is_ok_and(|t| t.lines().any(|l| l.starts_with("HID_ID=") && l.ends_with(":0000057E:00000337")));
+        let found = fs::read_dir("/sys/class/hidraw").into_iter().flatten().flatten().map(|e| e.path()).find(ours);
+        let Some(name) = found.as_ref().and_then(|d| d.file_name()) else { return Status::Absent };
+        let mut file = match fs::File::options().read(true).write(true).open(PathBuf::from("/dev").join(name)) {
+            Ok(f) => f,
+            Err(e) if e.kind() == ErrorKind::PermissionDenied => return Status::NoDriver,
+            Err(_) => return Status::Busy,
+        };
+        // Muet sans cette demande.
+        if file.write_all(&[0x13]).is_err() {
+            return Status::Busy;
+        }
+        adapter().status = Status::Open;
+        let mut report = [0u8; 64];
+        while wanted() {
+            let mut ready = libc::pollfd { fd: file.as_raw_fd(), events: libc::POLLIN, revents: 0 };
+            // SAFETY: un seul descripteur, ouvert tant que `file` vit.
+            match unsafe { libc::poll(&mut ready, 1, 100) } {
+                0 => {}
+                1 if ready.revents & libc::POLLIN != 0 => match file.read(&mut report) {
+                    Ok(n) => adapter().take(&report[..n]),
+                    Err(_) => break,
+                },
+                _ => break, // débranché
+            }
+        }
+        Status::Open
+    }
 }
 
 #[cfg(windows)]

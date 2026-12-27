@@ -1,14 +1,22 @@
 //! Decompii près de l'horloge : fermer la fenêtre le cache, et le relancer rouvre celui qui tourne déjà.
+#[cfg(target_os = "linux")]
+#[path = "tray/linux.rs"]
+mod linux;
+#[cfg(target_os = "linux")]
+pub use linux::*;
 #[cfg(windows)]
 pub use win::{Tray, covered, only_one, wait_for, wait_for_others};
 
-/// Ailleurs que sous Windows, fermer la fenêtre quitte : il n'y a pas d'icône pour la rouvrir.
-#[cfg(not(windows))]
+/// Android n'a pas d'icône près de l'horloge.
+#[cfg(target_os = "android")]
 pub struct Tray;
-#[cfg(not(windows))]
+#[cfg(target_os = "android")]
 impl Tray {
     pub fn new(_: &std::path::Path, _: impl Fn(crate::Event) + Send + Sync + 'static) -> Option<Tray> {
         None
+    }
+    pub fn stays(&self) -> bool {
+        false
     }
     pub fn tell(&self, _: &str) {}
     pub fn notify(&self, _: &str, _: crate::friends::Caller, _: Option<&std::path::Path>) {}
@@ -16,7 +24,7 @@ impl Tray {
     pub fn clear(&self) {}
 }
 
-#[cfg(not(windows))]
+#[cfg(target_os = "android")]
 pub fn covered(_: [i32; 4]) -> bool {
     true
 }
@@ -123,6 +131,11 @@ mod win {
                 }
             })));
             Some(Tray(tray, notices))
+        }
+
+        /// L'icône est là : la fenêtre peut se fermer sans quitter.
+        pub fn stays(&self) -> bool {
+            true
         }
 
         pub fn tell(&self, text: &str) {
@@ -236,7 +249,7 @@ mod tests {
         assert_eq!(super::win::wide::<4>("ab🍌"), [97, 98, 0, 0]); // l'émoji prend deux places
     }
 
-    #[cfg(windows)]
+    #[cfg(not(target_os = "android"))]
     #[test]
     fn second_start_wakes_the_first() {
         let dir = std::env::temp_dir().join(format!("decompii-seul-{}", std::process::id()));

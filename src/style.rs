@@ -402,7 +402,7 @@ impl App {
 
         let at = row(ui, tr!("Lumière"));
         let follow = self.cfg.style.follow;
-        for (i, (name, on)) in [(tr!("Sombre"), !follow && self.cfg.dark), (tr!("Clair"), !follow && !self.cfg.dark), (if cfg!(target_os = "android") { tr!("Système") } else { tr!("Comme Windows") }, follow)].into_iter().enumerate() {
+        for (i, (name, on)) in [(tr!("Sombre"), !follow && self.cfg.dark), (tr!("Clair"), !follow && !self.cfg.dark), (if cfg!(not(windows)) { tr!("Système") } else { tr!("Comme Windows") }, follow)].into_iter().enumerate() {
             if self.ux.button(ui, slot(at, i), Id::unique(("thème", i)), name, kind(on)) {
                 self.cfg.style.follow = i == 2;
                 if i < 2 {

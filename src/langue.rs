@@ -139,11 +139,14 @@ mod tests {
     #[test]
     fn every_text_of_the_code_is_listed() {
         let known: std::collections::HashSet<_> = FR.lines().collect();
-        for file in std::fs::read_dir(concat!(env!("CARGO_MANIFEST_DIR"), "/src")).unwrap().flatten() {
-            if file.file_name() == "langue.rs" {
+        let list = |dir: &std::path::Path| std::fs::read_dir(dir).unwrap().flatten().map(|f| f.path()).collect::<Vec<_>>();
+        let (dirs, mut files): (Vec<_>, Vec<_>) = list(concat!(env!("CARGO_MANIFEST_DIR"), "/src").as_ref()).into_iter().partition(|p| p.is_dir());
+        files.extend(dirs.iter().flat_map(|d| list(d)));
+        for file in files {
+            if file.ends_with("langue.rs") {
                 continue;
             }
-            let code = std::fs::read_to_string(file.path()).unwrap();
+            let code = std::fs::read_to_string(&file).unwrap();
             for (at, start) in ["tr!(\"", "later!(\""].iter().flat_map(|m| code.match_indices(m)) {
                 if code[..at].ends_with("include_s") {
                     continue;

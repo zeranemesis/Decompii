@@ -28,8 +28,15 @@ impl App {
             if let Some((_, pid)) = game {
                 if self.ux.button(ui, slot(0.0, 0.0), Id::unique("rapide reprendre"), tr!("Reprendre"), ui::Kind::Primary) {
                     close = true;
+                    #[cfg(windows)]
                     if !window::bring_front(pid) {
                         self.toast(tr!("La fenêtre du jeu est introuvable"));
+                    }
+                    // Decompii s'efface : le bureau rend la main au jeu.
+                    #[cfg(not(windows))]
+                    {
+                        let _ = pid;
+                        ctx.send_viewport_cmd(eframe::egui::ViewportCommand::Minimized(true));
                     }
                 }
                 if self.ux.button(ui, slot(0.0, 1.0), Id::unique("rapide quitter"), tr!("Quitter le jeu"), ui::Kind::Plain) {

@@ -44,9 +44,9 @@ impl App {
         if let Some(p) = &self.packing {
             return Some((&p.key, &p.progress));
         }
-        #[cfg(windows)]
+        #[cfg(not(target_os = "android"))]
         return self.prep.current();
-        #[cfg(not(windows))]
+        #[cfg(target_os = "android")]
         None
     }
 
@@ -95,9 +95,9 @@ impl App {
         let r = Rect::from_min_size(pos2(right.right() - wide, right.top()), vec2(wide, 66.0));
         let time = self.remaining(&key);
         let state = p.share.map_or_else(|| format!("{}…", p.label), |s| format!("{}  {:.0} %", p.label, s * 100.0));
-        #[cfg(windows)]
+        #[cfg(not(target_os = "android"))]
         let more = if self.running.is_none() && self.packing.is_none() { self.prep.left() } else { 0 };
-        #[cfg(not(windows))]
+        #[cfg(target_os = "android")]
         let more = 0;
         let id = Id::unique("compilation");
         let spoken = [Some(game.title.clone()), Some(state.clone()), time.clone()].into_iter().flatten().collect::<Vec<_>>().join("  ·  ");

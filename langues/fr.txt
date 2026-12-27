@@ -928,3 +928,10 @@ Ouverture du dossier…
 Éteindre le PC ?
 Mémoire vive
 Decompii en utilise {0}
+Fermer la fenêtre laisse Decompii ouvert près de l'horloge. Le bouton rond en haut à droite le quitte.
+Aucune version publiée pour Linux
+Pour toi seul, sans droits d'administrateur : Decompii rejoint le menu des applications, d'où un clic droit le désinstalle. Tes jeux, tes réglages et ton Mii ne bougent pas.
+Lancer Decompii au démarrage du PC
+En plus du menu des applications.
+Pas encore installé : menu des applications, raccourci, désinstallation
+L'adaptateur GameCube est branché, mais Linux en réserve l'accès : ajoute une règle udev pour 057e:0337.

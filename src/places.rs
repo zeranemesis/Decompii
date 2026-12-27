@@ -36,6 +36,11 @@ fn link(at: &Path, to: &Path) -> io::Result<()> {
     std::os::unix::fs::symlink(to, at)
 }
 
+/// Retire un lien, jamais ce qu'il montre.
+fn unlink(at: &Path) -> io::Result<()> {
+    if cfg!(windows) { fs::remove_dir(at) } else { fs::remove_file(at) }
+}
+
 /// Copie un dossier entier, et annonce chaque fichier copié.
 fn copy(from: &Path, to: &Path, tell: Tell) -> io::Result<()> {
     fs::create_dir_all(to)?;
@@ -81,12 +86,12 @@ fn relocate(place: &Path, dest: Option<&Path>, far: bool, tell: Tell) -> io::Res
         fs::create_dir_all(home)?;
     }
     fs::create_dir_all(to)?;
-    let _ = fs::remove_dir(&spare); // d'un déplacement coupé
+    let _ = unlink(&spare); // d'un déplacement coupé
     if dest.is_some() {
         link(&spare, to)?; // avant toute copie : un disque qui ne convient pas se voit tout de suite
     }
     let undo = |e: io::Error| {
-        let _ = fs::remove_dir(&spare);
+        let _ = unlink(&spare);
         e
     };
     let used = |_| io::Error::other(tr!("un jeu ou un moteur s'en sert : ferme-le, puis réessaie"));
@@ -109,7 +114,7 @@ fn relocate(place: &Path, dest: Option<&Path>, far: bool, tell: Tell) -> io::Res
     // L'échange. `mend` le termine si le PC s'éteint au milieu.
     let swap = || {
         if linked.is_some() {
-            fs::remove_dir(place)?; // le lien seul
+            unlink(place)?; // le lien seul
         } else if place.exists() {
             fs::rename(place, &old)?;
         }
@@ -167,7 +172,11 @@ fn whereabouts(folder: &str) -> Option<PathBuf> {
 /// Déplace ce dossier pour les moteurs qui en ont un ; ceux des cartouches ne gardent rien de gros. `chosen` : le dossier choisi, qui en reçoit un par moteur.
 fn relocate_all(folder: &str, chosen: Option<&Path>, tell: impl Fn(f32)) -> Result<(), String> {
     let home = |e: &Engine| e.home().join(folder);
+    #[cfg(windows)]
     let disk = |p: &Path| p.components().next().map(|c| c.as_os_str().to_ascii_uppercase());
+    // Un dossier pas encore créé ira sur le disque de son parent.
+    #[cfg(not(windows))]
+    let disk = |p: &Path| p.ancestors().find_map(|a| fs::metadata(a).ok()).map(|m| std::os::unix::fs::MetadataExt::dev(&m));
     let real = |e: &Engine| fs::read_link(home(e)).unwrap_or_else(|_| home(e));
     let dest = |e: &Engine| chosen.map(|c| c.join(e.id).join(folder));
     if chosen.is_some_and(|c| ENGINES.iter().any(|e| fs::canonicalize(c).ok().is_some_and(|c| fs::canonicalize(e.home()).is_ok_and(|h| c.join(e.id) == h || c.starts_with(&h))))) {
@@ -341,7 +350,7 @@ mod tests {
         fs::rename(&place, beside(&place, "lien")).unwrap();
         mend_one(&place);
         assert_eq!(file(&place), "compilé");
-        fs::remove_dir(&place).unwrap();
+        unlink(&place).unwrap();
         fs::remove_dir_all(base).unwrap();
     }
 }

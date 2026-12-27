@@ -223,6 +223,19 @@ Ton code ami est une clé publique, créée sur ton PC. Les échanges vont direc
 - Une demande refusée ne revient pas. Pour changer d'avis, ajoute toi-même le code de cette personne.
 - Seuls les amis que tu as acceptés voient ton activité ; **Réglages → Partager mon activité** la coupe.
 
+## Sous Linux
+
+Le même Decompii, compilé des mêmes sources : mêmes écrans, réglages, amis, musiques et sauvegardes. **Les moteurs n'ont encore que des
+versions Windows** : tes jeux s'affichent et se rangent, mais seuls ceux de Steam se lancent. Pas encore de paquet à télécharger :
+`cargo build --release`, avec `libasound2-dev libudev-dev libwayland-dev libxkbcommon-dev pkg-config` sous Ubuntu.
+
+- **Installation** : dans `~/.local/lib/decompii` et le menu des applications ; clic droit sur l'icône pour le désinstaller.
+- **Près de l'horloge** : KDE, Cinnamon, XFCE… GNOME demande une extension (AppIndicator) ; sans elle, fermer la fenêtre quitte.
+- **Notifications** : partout, avec leurs boutons ; écrire la réponse dedans dépend du bureau (KDE, oui).
+- **Adaptateur GameCube** : ton compte doit pouvoir le lire, par une règle udev pour `057e:0337`.
+- **Gagner de la place** : pas de compression comme celle de Windows ; seul le vide au bout des cartouches 3DS est retiré.
+- Les données sont dans `~/.local/share/decompii`.
+
 ## Sur Android (AYN Thor)
 
 Installe `Decompii-android-arm64.apk`, sur la page des versions : il contient aussi ctrnative, et aucun jeu. Il remplace l'application
@@ -261,7 +274,7 @@ python android/apk.py moteur.apk AndroidManifest.xml decompii.apk
 - **Amis dans deux langues** : un même jeu peut avoir deux titres ; son Mii n'apparaît alors pas sur ta jaquette.
 - **Mii dans les jeux 3DS** : les visages sont dessinés avec les données de la console, que ctrnative remplace par des formes
   simples tant que tu n'as pas fourni les tiennes.
-- Testé sous Windows 11, et sur AYN Thor (Android 13).
+- Testé sous Windows 11, sur AYN Thor (Android 13), et sous Ubuntu 26.04 sur un écran virtuel, pas encore sur un vrai bureau.
 
 ## Fichiers
 

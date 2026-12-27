@@ -313,7 +313,7 @@ pub fn work(args: &[String]) -> Option<()> {
         // Archiver peut attendre : un cœur reste libre.
         ARCHIVE => {
             // SAFETY: change seulement la priorité de ce processus, qui ne fait que cela. Sous Windows, `run` s'en charge.
-            #[cfg(target_os = "android")]
+            #[cfg(not(windows))]
             unsafe {
                 libc::setpriority(libc::PRIO_PROCESS, 0, 10);
             }
@@ -340,7 +340,7 @@ fn reason(e: &str) -> String {
 /// Lance ce travail et le suit. `None` : le joueur n'en veut plus (`wanted` lâché), et tout est comme avant.
 pub fn run(what: &str, rom: &Path, wanted: &Weak<()>, tell: impl Fn(Progress)) -> Option<Result<(), String>> {
     #[cfg(not(target_os = "android"))]
-    let mut cmd = std::process::Command::new(std::env::current_exe().ok()?);
+    let mut cmd = std::process::Command::new(crate::updating::me().ok()?);
     // Un processus d'Android ne se relance pas : un petit programme de l'APK ouvre la bibliothèque et y entre par `decompii_travail`.
     #[cfg(target_os = "android")]
     let mut cmd = {
@@ -478,9 +478,9 @@ fn drop_spare_discs(cfg: &Config, games: &[Game], now: i64) -> bool {
 
 impl App {
     fn can_archive_idle(&self) -> bool {
-        #[cfg(windows)]
+        #[cfg(not(target_os = "android"))]
         let building = self.prep.current().is_some();
-        #[cfg(not(windows))]
+        #[cfg(target_os = "android")]
         let building = false;
         self.cfg.auto_archive == Some(true) && !building && self.running.is_none() && self.boarding.is_none() && self.packing.is_none() && self.squeezing.is_none() && !self.busy() && self.installs.is_empty() && !self.quit
     }
@@ -498,9 +498,9 @@ impl App {
             return;
         }
         // Un jeu qui attend d'être compilé a besoin de sa copie.
-        #[cfg(not(windows))]
+        #[cfg(target_os = "android")]
         let busy = VecDeque::new();
-        #[cfg(windows)]
+        #[cfg(not(target_os = "android"))]
         let busy = if self.cfg.prepare { self.prep.queue.clone() } else { VecDeque::new() };
         let (cfg, games) = (self.cfg.clone(), self.games.clone());
         let work = move || {

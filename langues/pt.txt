@@ -928,3 +928,10 @@ Abrindo a pasta…
 Desligar o PC?
 Memória RAM
 O Decompii usa {0}
+Ao fechar a janela, o Decompii continua aberto junto ao relógio. O botão redondo no canto superior direito o encerra.
+Nenhuma versão publicada para Linux
+Só para ti, sem direitos de administrador: o Decompii entra no menu de aplicações, onde um clique direito o desinstala. Os teus jogos, definições e Mii ficam onde estão.
+Iniciar o Decompii ao ligar o PC
+Além do menu de aplicações.
+Ainda não instalado: menu de aplicações, atalho, desinstalação
+O adaptador GameCube está ligado, mas o Linux restringe o acesso: adiciona uma regra udev para 057e:0337.

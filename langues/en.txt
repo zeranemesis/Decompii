@@ -928,3 +928,10 @@ Opening the folder…
 Shut down the PC?
 Memory (RAM)
 Decompii uses {0}
+Closing the window leaves Decompii open next to the clock. The round button at the top right quits it.
+No version published for Linux
+Just for you, no administrator rights: Decompii joins the applications menu, where a right click uninstalls it. Your games, settings and Mii stay where they are.
+Start Decompii when the PC starts
+In addition to the applications menu.
+Not installed yet: applications menu, shortcut, uninstall
+The GameCube adapter is plugged in, but Linux restricts access to it: add a udev rule for 057e:0337.

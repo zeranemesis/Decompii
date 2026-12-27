@@ -93,7 +93,7 @@ pub static ENGINES: &[Engine] = &[
         ],
     },
     // ultranative n'existe que pour Windows.
-    #[cfg(windows)]
+    #[cfg(not(target_os = "android"))]
     Engine {
         id: "ultranative",
         console: "Nintendo 64",
@@ -117,7 +117,7 @@ pub static ENGINES: &[Engine] = &[
         ],
     },
     // segamark3native non plus.
-    #[cfg(windows)]
+    #[cfg(not(target_os = "android"))]
     Engine {
         id: "segamark3native",
         console: "Master System",
@@ -134,7 +134,7 @@ pub static ENGINES: &[Engine] = &[
         vars: &[],
     },
     // mk-1601native aussi.
-    #[cfg(windows)]
+    #[cfg(not(target_os = "android"))]
     Engine {
         id: "mk-1601native",
         console: "Mega Drive",
@@ -151,7 +151,7 @@ pub static ENGINES: &[Engine] = &[
         vars: &[],
     },
     // gb-recomp a la même forme.
-    #[cfg(windows)]
+    #[cfg(not(target_os = "android"))]
     Engine {
         id: "gb-recomp",
         console: "Game Boy",
@@ -168,7 +168,7 @@ pub static ENGINES: &[Engine] = &[
         vars: &[],
     },
     // nes-recomp encore.
-    #[cfg(windows)]
+    #[cfg(not(target_os = "android"))]
     Engine {
         id: "nes-recomp",
         console: "NES",
@@ -276,7 +276,7 @@ impl Engine {
         #[cfg(target_os = "android")]
         return crate::android::home();
         #[cfg(not(target_os = "android"))]
-        std::env::var_os(if self.by_name() { "APPDATA" } else { "LOCALAPPDATA" }).map_or_else(|| PathBuf::from("."), PathBuf::from).join(if self.is_n64() { "n64native" } else { self.id })
+        std::env::var_os(if self.by_name() { "APPDATA" } else { "LOCALAPPDATA" }).map(PathBuf::from).or_else(|| Some(PathBuf::from(std::env::var_os("HOME")?).join(".local/share"))).unwrap_or_else(|| ".".into()).join(if self.is_n64() { "n64native" } else { self.id })
     }
 
     pub fn settings(&self) -> serde_json::Map<String, serde_json::Value> {
@@ -529,7 +529,7 @@ pub fn launch_command(cfg: &Config, game: &Game, data: &Path) -> Result<Command,
 }
 
 /// La même commande, qui s'arrête une fois le jeu prêt ; en basse priorité, comme les compilateurs qu'elle lance.
-#[cfg(windows)]
+#[cfg(not(target_os = "android"))]
 pub fn prepare_command(cfg: &Config, game: &Game, data: &Path) -> Result<Command, String> {
     let mut cmd = launch_command(cfg, game, data)?;
     if game.engine.is_n64() {
@@ -539,6 +539,7 @@ pub fn prepare_command(cfg: &Config, game: &Game, data: &Path) -> Result<Command
     } else {
         cmd.arg(if game.engine.id == "dolnative" { "--no-run" } else { "--build-only" });
     }
+    #[cfg(windows)]
     std::os::windows::process::CommandExt::creation_flags(&mut cmd, 0x0800_0000 | 0x4000);
     Ok(cmd)
 }
@@ -654,7 +655,7 @@ impl Release {
 }
 
 /// Le paquet de cette plateforme : le zip pour Windows, l'APK pour Android.
-const PACKAGE: (&str, &str) = if cfg!(target_os = "android") { ("android", ".apk") } else { ("windows", ".zip") };
+const PACKAGE: (&str, &str) = if cfg!(target_os = "android") { ("android", ".apk") } else if cfg!(windows) { ("windows", ".zip") } else { ("linux", ".zip") };
 
 fn choose(releases: Vec<GithubRelease>) -> Result<Release, String> {
     // mk-1601native ne nomme pas Windows, sa seule plateforme.
@@ -665,7 +666,7 @@ fn choose(releases: Vec<GithubRelease>) -> Result<Release, String> {
     let usable = |r: &&GithubRelease| mine(r).is_some();
     // Une version stable passe avant une préversion, même plus récente.
     let found = releases.iter().filter(|r| !r.prerelease).find(usable).or_else(|| releases.iter().find(usable));
-    let (release, asset) = found.and_then(|r| Some((r, mine(r)?))).ok_or(if cfg!(target_os = "android") { tr!("Aucune version publiée pour Android") } else { tr!("Aucune version publiée pour Windows") })?;
+    let (release, asset) = found.and_then(|r| Some((r, mine(r)?))).ok_or(if cfg!(target_os = "android") { tr!("Aucune version publiée pour Android") } else if cfg!(windows) { tr!("Aucune version publiée pour Windows") } else { tr!("Aucune version publiée pour Linux") })?;
     let sha = asset.digest.as_deref().and_then(|d| d.strip_prefix("sha256:")).ok_or(tr!("Paquet sans empreinte, impossible à vérifier"))?.to_lowercase();
     Ok(Release { tag: release.tag_name.clone(), package: (asset, sha) })
 }
@@ -785,11 +786,12 @@ mod tests {
 
     #[test]
     fn picks_the_release() {
-        let zip = ["x-android-arm64.apk", "x-windows-x64.zip"];
+        let zip = ["x-android-arm64.apk", "x-windows-x64.zip", "x-linux-x64.zip"];
         let found = choose(vec![release("v2-beta", true, &zip), release("v1", false, &zip)]).unwrap();
         assert_eq!((found.tag.as_str(), found.package.1.as_str()), ("v1", "ab"));
         assert!(choose(vec![release("v1", false, &zip[..1])]).is_err());
         // Un seul zip : c'est lui, même sans le nom de Windows ; entre deux, on ne devine pas.
+        #[cfg(windows)]
         assert_eq!(choose(vec![release("v3", false, &[]), release("v1", true, &["mk.zip", "mk.zip.sha256"])]).unwrap().package.0.name, "mk.zip");
         assert!(choose(vec![release("v1", false, &["a.zip", "b.zip"])]).is_err());
 
@@ -823,7 +825,7 @@ mod tests {
         fs::remove_dir_all(base).unwrap();
     }
 
-    #[cfg(windows)]
+    #[cfg(not(target_os = "android"))]
     #[test]
     fn n64_game_starts_like_from_its_own_menu() {
         let engine = ENGINES.iter().find(|e| e.is_n64()).unwrap();

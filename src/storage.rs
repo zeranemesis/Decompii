@@ -66,9 +66,10 @@ fn on_disk(path: &Path, len: u64) -> u64 {
     if low == u32::MAX { len } else { (u64::from(high) << 32 | u64::from(low)).min(len) }
 }
 
+/// Un fichier à trous, ou compressé par son disque, prend moins que sa taille.
 #[cfg(not(windows))]
-fn on_disk(_: &Path, len: u64) -> u64 {
-    len
+fn on_disk(path: &Path, len: u64) -> u64 {
+    fs::metadata(path).map_or(len, |m| (std::os::unix::fs::MetadataExt::blocks(&m) * 512).min(len))
 }
 
 fn add_up(path: &Path, one: fn(&Path, u64) -> u64) -> u64 {
@@ -120,9 +121,19 @@ pub fn measure(games: &[Game]) -> HashMap<String, Usage> {
             return Usage { copy: crate::steam::weight(g), ..Usage::default() };
         }
         let home = g.engine.home();
-        Usage { copy: held(&copy(g)), build: sum(builds(g, &home)), disc: sum(discs(g, &home)), mods: g.mods_dir().map_or(0, |d| held(&d)), empty: if cfg!(target_os = "android") { tail(&g.rom).unwrap_or(0) } else { 0 } }
+        Usage { copy: held(&copy(g)), build: sum(builds(g, &home)), disc: sum(discs(g, &home)), mods: g.mods_dir().map_or(0, |d| held(&d)), empty: if cfg!(not(windows)) { tail(&g.rom).unwrap_or(0) } else { 0 } }
     };
     games.iter().map(|g| (g.key.clone(), one(g))).collect()
+}
+
+/// Sans la compression de Windows, le jeu compilé reste tel quel.
+#[cfg(target_os = "linux")]
+pub fn squeeze_build(_: &Game) {}
+
+#[cfg(target_os = "linux")]
+pub fn give_back_memory() {
+    // SAFETY: rend au système ce que l'allocateur garde libre ; aucune donnée n'est touchée.
+    unsafe { libc::malloc_trim(0) };
 }
 
 /// Fait compresser le jeu compilé par Windows : chacun lit toujours les mêmes octets, bien moins de place est prise.
@@ -225,7 +236,7 @@ pub fn disks<'a>(mut dirs: impl Iterator<Item = &'a Path>) -> Vec<Disk> {
 }
 
 /// Les disques qui portent ces dossiers, sans doublon.
-#[cfg(not(target_os = "android"))]
+#[cfg(windows)]
 pub fn disks<'a>(dirs: impl Iterator<Item = &'a Path>) -> Vec<Disk> {
     let root = |d: &Path| match d.components().next() {
         Some(std::path::Component::Prefix(p)) => Some(p.as_os_str().to_string_lossy().to_uppercase()),
@@ -244,10 +255,30 @@ pub fn space(dir: &Path) -> Option<(u64, u64)> {
     (ok != 0 && total > 0).then_some((free, total))
 }
 
-// shortcut: pas de jauge sous Linux ni macOS ; l'ajouter quand les moteurs y tourneront.
-#[cfg(not(any(windows, target_os = "android")))]
-pub fn space(_: &Path) -> Option<(u64, u64)> {
-    None
+/// Les disques qui portent ces dossiers, sans doublon : chacun a pour nom le dossier où il est monté.
+#[cfg(target_os = "linux")]
+pub fn disks<'a>(dirs: impl Iterator<Item = &'a Path>) -> Vec<Disk> {
+    use std::os::unix::fs::MetadataExt;
+    let mount = |d: &Path| {
+        // Un dossier pas encore créé ira sur le disque de son parent.
+        let d = d.ancestors().find_map(|a| a.canonicalize().ok())?;
+        let on = |p: &Path| fs::metadata(p).ok().map(|m| m.dev());
+        let own = on(&d)?;
+        d.ancestors().take_while(|a| on(a) == Some(own)).last().map(Path::to_path_buf)
+    };
+    let roots: std::collections::BTreeSet<PathBuf> = dirs.filter_map(mount).collect();
+    roots.into_iter().filter_map(|r| space(&r).map(|(free, total)| Disk { name: r.display().to_string(), free, total })).collect()
+}
+
+#[cfg(target_os = "linux")]
+pub fn space(dir: &Path) -> Option<(u64, u64)> {
+    let path = std::ffi::CString::new(dir.as_os_str().as_encoded_bytes()).ok()?;
+    // SAFETY: chemin terminé par zéro, et une structure à nous que l'appel ne fait que remplir.
+    let (ok, s) = unsafe {
+        let mut s: libc::statvfs = std::mem::zeroed();
+        (libc::statvfs(path.as_ptr(), &mut s), s)
+    };
+    (ok == 0 && s.f_blocks > 0).then_some((s.f_bavail * s.f_frsize, s.f_blocks * s.f_frsize))
 }
 
 #[cfg(target_os = "android")]

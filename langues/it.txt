@@ -928,3 +928,10 @@ Apertura della cartella…
 Spegnere il PC?
 Memoria RAM
 Decompii ne usa {0}
+Chiudendo la finestra, Decompii resta aperto vicino all'orologio. Il pulsante rotondo in alto a destra lo chiude.
+Nessuna versione pubblicata per Linux
+Solo per te, senza diritti di amministratore: Decompii entra nel menu delle applicazioni, dove un clic destro lo disinstalla. Giochi, impostazioni e Mii restano dove sono.
+Avvia Decompii all'accensione del PC
+Oltre al menu delle applicazioni.
+Non ancora installato: menu delle applicazioni, collegamento, disinstallazione
+L'adattatore GameCube è collegato, ma Linux ne limita l'accesso: aggiungi una regola udev per 057e:0337.

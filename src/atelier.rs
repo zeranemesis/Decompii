@@ -371,7 +371,7 @@ impl App {
         let tour = [
             (ui::Icon::Pad, ui::IRIS, tr!("Mes jeux"), tr!("Choisis le dossier où sont déjà tes jeux : rien n'est copié ni déplacé.")),
             (ui::Icon::Smile, TEAL, tr!("Amis"), tr!("Échangez vos codes pour vous voir, vous écrire et vous inviter.")),
-            (ui::Icon::Power, CORAL, tr!("Près de l'horloge"), tr!("Fermer la fenêtre laisse Decompii ouvert en bas à droite de Windows. Le bouton rond en haut à droite le quitte.")),
+            (ui::Icon::Power, CORAL, tr!("Près de l'horloge"), if cfg!(windows) { tr!("Fermer la fenêtre laisse Decompii ouvert en bas à droite de Windows. Le bouton rond en haut à droite le quitte.") } else { tr!("Fermer la fenêtre laisse Decompii ouvert près de l'horloge. Le bouton rond en haut à droite le quitte.") }),
         ];
         for (icon, color, name, words) in tour {
             p.circle_filled(pos2(x + 21.0, at + 21.0), 21.0, color.gamma_multiply(0.26));

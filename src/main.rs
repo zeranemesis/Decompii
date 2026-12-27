@@ -22,7 +22,6 @@ mod cseq;
 mod engines;
 mod friends;
 #[cfg(not(target_os = "android"))]
-#[cfg_attr(not(windows), allow(dead_code))]
 mod gcpad;
 mod jaudio;
 mod jukebox;
@@ -33,7 +32,7 @@ mod mods;
 mod music;
 mod n64seq;
 mod musyx;
-#[cfg(windows)]
+#[cfg(not(target_os = "android"))]
 mod notice;
 mod opening;
 mod pad;
@@ -63,13 +62,13 @@ mod home;
 mod notes;
 #[cfg(windows)]
 mod hidpads;
-#[cfg(windows)]
+#[cfg(not(target_os = "android"))]
 mod install;
-#[cfg(windows)]
+#[cfg(not(target_os = "android"))]
 mod prep;
-#[cfg(windows)]
+#[cfg(not(target_os = "android"))]
 mod quick;
-#[cfg(windows)]
+#[cfg(not(target_os = "android"))]
 mod window;
 mod works;
 
@@ -176,7 +175,7 @@ enum Event {
     Missing(&'static str, Vec<&'static str>),
     Open,
     /// Select + Start tenus sur une manette : Decompii revient, avec son menu rapide.
-    #[cfg(windows)]
+    #[cfg(not(target_os = "android"))]
     Chord,
     /// La langue du téléphone a changé.
     #[cfg(target_os = "android")]
@@ -188,6 +187,7 @@ enum Event {
     /// Une demande d'ami acceptée, ou refusée, depuis une notification.
     Judge(EndpointId, bool),
     /// Windows n'a pas montré cette notification.
+    #[cfg_attr(not(windows), allow(dead_code))]
     Unshown(String, EndpointId),
     Quit,
     /// Une annonce, et l'ami qui attend une réponse s'il y en a un.
@@ -217,13 +217,13 @@ enum Event {
     Saves(Result<String, String>),
     Progress(Progress),
     /// Les jeux à compiler d'avance ; où en est celui en cours, par numéro ; sa fin (voir `prep.rs`).
-    #[cfg(windows)]
+    #[cfg(not(target_os = "android"))]
     ToBuild(std::collections::VecDeque<String>),
     /// Des disques convertis sont-ils partis ? Et le jeu délaissé à archiver.
     ToPack(bool, Option<Game>),
-    #[cfg(windows)]
+    #[cfg(not(target_os = "android"))]
     Building(u64, Progress),
-    #[cfg(windows)]
+    #[cfg(not(target_os = "android"))]
     Built(u64, Result<(), String>),
     /// Noms des fonctions du jeu, pris avant sa première compilation.
     Named { key: String, done: Result<(), String> },
@@ -383,7 +383,7 @@ struct App {
     /// Se rouvrir une fois fermé, sur la nouvelle version.
     restart: bool,
     running: Option<Running>,
-    #[cfg(windows)]
+    #[cfg(not(target_os = "android"))]
     prep: prep::Prep,
     /// Android : l'installation de la nouvelle version a été lancée.
     #[cfg(target_os = "android")]
@@ -403,7 +403,7 @@ struct App {
     /// La visite de Deco, au premier démarrage.
     tour: Option<guide::Tour>,
     /// L'écran qui propose d'installer Decompii sur le PC.
-    #[cfg(windows)]
+    #[cfg(not(target_os = "android"))]
     setup: Option<install::Setup>,
     sounded: Instant,
     /// Où étaient l'onglet et le curseur à l'image d'avant.
@@ -485,15 +485,14 @@ struct App {
     /// La question « quitter ? » est posée, et la réponse est oui.
     leaving: bool,
     /// Le PC s'éteint ou redémarre une fois Decompii fermé ; avant, si un jeu est ouvert, il demande.
-    #[cfg(windows)]
+    #[cfg(not(target_os = "android"))]
     power: Option<window::Power>,
-    #[cfg(windows)]
+    #[cfg(not(target_os = "android"))]
     power_asked: Option<window::Power>,
     #[cfg(not(target_os = "android"))]
     browser: Option<dossiers::Browser>,
     /// Les touches de cette image, pour la fenêtre du dessus seulement (clavier à l'écran, dossiers).
     keys: Vec<Key>,
-    #[cfg(any(windows, target_os = "android"))]
     ask_later: bool,
     /// Quand chercher un autre jeu délaissé.
     next_pack: Instant,
@@ -517,7 +516,7 @@ struct App {
     /// Les batteries de l'appareil et des manettes, relues de temps en temps ; celles déjà signalées presque vides.
     charges: Vec<battery::Charge>,
     /// Le menu rapide est ouvert : reprendre ou quitter le jeu, mettre le PC en veille.
-    #[cfg(windows)]
+    #[cfg(not(target_os = "android"))]
     quick_menu: bool,
     charged: Option<Instant>,
     warned: std::collections::HashSet<String>,
@@ -525,9 +524,9 @@ struct App {
     /// Dernière fois que quelque chose a bougé à l'écran.
     stirred: Instant,
     /// Hors de vue, la mémoire a déjà été rendue à Windows.
-    #[cfg(windows)]
+    #[cfg(not(target_os = "android"))]
     trimmed: bool,
-    #[cfg(windows)]
+    #[cfg(not(target_os = "android"))]
     beat: window::Beat,
     /// Heure de la dernière image et total des pauses : l'horloge des animations s'arrête avec elles.
     seen: f64,
@@ -622,9 +621,9 @@ impl App {
             opening: None,
             boarding: None,
             tour: None,
-            #[cfg(windows)]
+            #[cfg(not(target_os = "android"))]
             setup: None,
-            #[cfg(windows)]
+            #[cfg(not(target_os = "android"))]
             prep: Default::default(),
             speaker: sounds::speaker(),
             cue: None,
@@ -679,14 +678,13 @@ impl App {
             arrival: 0.0,
             told: 0,
             leaving: false,
-            #[cfg(windows)]
+            #[cfg(not(target_os = "android"))]
             power: None,
-            #[cfg(windows)]
+            #[cfg(not(target_os = "android"))]
             power_asked: None,
             #[cfg(not(target_os = "android"))]
             browser: None,
             keys: vec![],
-            #[cfg(any(windows, target_os = "android"))]
             ask_later: false,
             next_pack: Instant::now() + archive::PAUSE,
             dual: false,
@@ -698,7 +696,7 @@ impl App {
             #[cfg(target_os = "android")]
             shown: Default::default(),
             charges: vec![],
-            #[cfg(windows)]
+            #[cfg(not(target_os = "android"))]
             quick_menu: false,
             charged: None,
             warned: Default::default(),
@@ -711,9 +709,9 @@ impl App {
             restart: false,
             surprises: Default::default(),
             stirred: Instant::now(),
-            #[cfg(windows)]
+            #[cfg(not(target_os = "android"))]
             trimmed: false,
-            #[cfg(windows)]
+            #[cfg(not(target_os = "android"))]
             beat: window::Beat::new(),
             seen: 0.0,
             paused: 0.0,
@@ -754,11 +752,11 @@ impl App {
             Ok(at) if at.starts_with("boite:") => app.opening = app.games.iter().find(|g| g.engine.short == &at[6..]).map(|g| (g.clone(), Instant::now() + Duration::from_secs(5))),
             Ok("pass") => app.tab = Tab::Pass,
             Ok("perso") => (app.tab, app.styling) = (Tab::Settings, true),
-            #[cfg(windows)]
+            #[cfg(not(target_os = "android"))]
             Ok("menu") => app.quick_menu = true,
             _ => {}
         }
-        #[cfg(windows)]
+        #[cfg(not(target_os = "android"))]
         if install::running_installed() {
             // Après une mise à jour, Windows doit montrer la bonne version.
             let _ = install::register();
@@ -962,7 +960,7 @@ impl App {
         if self.freeing.is_some() {
             return self.toast(tr!("Une suppression est déjà en cours"));
         }
-        #[cfg(windows)]
+        #[cfg(not(target_os = "android"))]
         self.never_build(&game.key);
         self.freeing = Some(game.key.clone());
         let game = game.clone();
@@ -1018,7 +1016,7 @@ impl App {
         if self.packing.is_some() || self.squeezing.is_some() || self.busy() {
             return self.toast(tr!("Attends la fin de l'opération en cours"));
         }
-        #[cfg(windows)]
+        #[cfg(not(target_os = "android"))]
         self.stop_building();
         let (wanted, game, games, send) = (Arc::new(()), game.clone(), self.games.clone(), self.remote());
         let held = Arc::downgrade(&wanted);
@@ -1063,7 +1061,7 @@ impl App {
         self.clock = None;
         self.refresh_music(&before);
         self.measure();
-        #[cfg(windows)]
+        #[cfg(not(target_os = "android"))]
         self.plan_builds();
     }
 
@@ -1090,7 +1088,7 @@ impl App {
 
     /// Peu d'animations et peu de mémoire : choisi dans les Réglages, ou d'office sur un petit PC.
     fn light(&self) -> bool {
-        self.cfg.light.unwrap_or_else(|| cfg!(windows) && library::modest())
+        self.cfg.light.unwrap_or_else(|| cfg!(not(target_os = "android")) && library::modest())
     }
 
     /// Les jaquettes qu'on ne voit plus libèrent la mémoire ; le disque les garde.
@@ -1216,8 +1214,8 @@ impl App {
 
     /// Decompii reste ouvert des jours près de l'horloge : il regarde toutes les six heures, pas seulement au démarrage.
     fn follow_updates(&self) {
-        if cfg!(debug_assertions) || cfg!(not(any(windows, target_os = "android"))) {
-            return; // un programme en cours d'écriture ne se remplace pas, et les paquets sont pour Windows et Android
+        if cfg!(debug_assertions) {
+            return; // un programme en cours d'écriture ne se remplace pas
         }
         #[cfg(target_os = "android")]
         updating::clean_apk(&self.dir);
@@ -1315,7 +1313,7 @@ impl App {
         if !self.cfg.engines.contains_key(engine.id) && !self.games.iter().any(|g| g.engine.id == engine.id) {
             self.pick(Pick::Games(engine.console));
         }
-        #[cfg(windows)]
+        #[cfg(not(target_os = "android"))]
         self.stop_building();
         let (http, root, tx, ctx, dir) = (self.http.clone(), self.dir.join("moteurs"), self.tx.clone(), self.ctx.clone(), self.dir.clone());
         self.background(async move {
@@ -1390,7 +1388,7 @@ impl App {
         }
         self.packing = None; // un archivage gênerait la partie ; il se refait
         self.pause_music();
-        #[cfg(windows)]
+        #[cfg(not(target_os = "android"))]
         {
             if self.await_build(game) {
                 return;
@@ -1424,7 +1422,7 @@ impl App {
     }
 
     fn start_steam(&mut self, game: &Game) {
-        #[cfg(windows)]
+        #[cfg(not(target_os = "android"))]
         gcpad::release();
         if let Err(e) = steam::start(game) {
             return self.toast(e);
@@ -1473,7 +1471,7 @@ impl App {
 
     #[cfg(not(target_os = "android"))]
     fn start_game(&mut self, game: &Game) {
-        #[cfg(windows)]
+        #[cfg(not(target_os = "android"))]
         gcpad::release();
         let log = self.log_of(&game.key);
         let logs = self.dir.join("journaux");
@@ -1510,11 +1508,11 @@ impl App {
         let Some(r) = &mut self.running else { return };
         if r.pid == 0 {
             let key = self.running.take().map(|r| r.key);
-            #[cfg(windows)]
+            #[cfg(not(target_os = "android"))]
             if let Some(key) = key.filter(|k| self.build_of(k).is_some()) {
                 self.never_build(&key);
             }
-            #[cfg(not(windows))]
+            #[cfg(target_os = "android")]
             let _ = key;
             return;
         }
@@ -1579,10 +1577,10 @@ impl App {
                 }
                 Event::Missing(id, tools) => {
                     self.missing.insert(id, tools);
-                    #[cfg(windows)]
+                    #[cfg(not(target_os = "android"))]
                     self.plan_builds();
                 }
-                #[cfg(windows)]
+                #[cfg(not(target_os = "android"))]
                 Event::ToBuild(queue) => self.builds_planned(queue),
                 Event::ToPack(freed, game) => {
                     if freed {
@@ -1590,9 +1588,9 @@ impl App {
                     }
                     game.iter().for_each(|g| self.archive_idle(g));
                 }
-                #[cfg(windows)]
+                #[cfg(not(target_os = "android"))]
                 Event::Building(id, p) => self.building(id, p),
-                #[cfg(windows)]
+                #[cfg(not(target_os = "android"))]
                 Event::Built(id, done) => self.build_ended(id, done),
                 Event::Toast(text, from) => {
                     let away = self.hidden || !self.ctx.input(|i| i.focused);
@@ -1611,10 +1609,10 @@ impl App {
                     self.call(text, from);
                 }
                 Event::Open => self.reveal(),
-                #[cfg(windows)]
+                #[cfg(not(target_os = "android"))]
                 // Pendant le test des boutons, Select + Start le terminent seulement.
                 Event::Chord if self.pad.testing => {}
-                #[cfg(windows)]
+                #[cfg(not(target_os = "android"))]
                 Event::Chord => {
                     self.reveal();
                     self.quick_menu = true;
@@ -1666,7 +1664,7 @@ impl App {
                     self.tell_friends();
                     self.refresh_trophies(None);
                     self.measure();
-                    #[cfg(windows)]
+                    #[cfg(not(target_os = "android"))]
                     self.plan_builds();
                 }
                 Event::Icon(key, image, texts) => {
@@ -1755,7 +1753,7 @@ impl App {
                             self.toast(tr!("{0} {1} est prêt", id, installed.version));
                             self.cfg.engines.insert(id.into(), installed);
                             self.save();
-                            #[cfg(windows)]
+                            #[cfg(not(target_os = "android"))]
                             self.plan_builds();
                         }
                         Err(e) => self.toast(e),
@@ -1949,7 +1947,7 @@ impl App {
         }
     }
 
-    #[cfg(not(windows))]
+    #[cfg(target_os = "android")]
     fn close_quick(&mut self) -> bool {
         false
     }
@@ -2006,11 +2004,16 @@ impl App {
         self.moving.is_some() || self.modding.is_some() || self.freeing.is_some()
     }
 
+    /// Decompii peut rester près de l'horloge, fenêtre fermée.
+    fn stays(&self) -> bool {
+        self.tray.as_ref().is_some_and(tray::Tray::stays)
+    }
+
     /// L'écran d'installation est-il ouvert ?
     fn setup_open(&self) -> bool {
-        #[cfg(windows)]
+        #[cfg(not(target_os = "android"))]
         return self.setup.is_some();
-        #[cfg(not(windows))]
+        #[cfg(target_os = "android")]
         false
     }
 
@@ -2030,7 +2033,7 @@ impl App {
         self.rescan(); // un jeu a pu être installé, dans Steam ou dans un dossier
         // Rouvrir pendant qu'il finit un travail, c'est changer d'avis.
         (self.hidden, self.quit, self.restart) = (false, false, false);
-        #[cfg(windows)]
+        #[cfg(not(target_os = "android"))]
         {
             self.power = None;
         }
@@ -2057,7 +2060,7 @@ impl App {
         }
         (self.ux.first, self.ux.last) = (None, None);
         // Une appli Android n'a pas le droit d'éteindre la console.
-        let low = if cfg!(windows) { 58.0 } else { 0.0 };
+        let low = if cfg!(target_os = "android") { 0.0 } else { 58.0 };
         let beside = ui::popup(ctx, "quitter ?", vec2(600.0, 236.0 + low), 150, self.upper, |ui, rect| {
             let (pal, p) = (self.ux.pal, ui.painter().clone());
             self.ux.shadow(&p, rect, 30.0, 24);
@@ -2077,13 +2080,13 @@ impl App {
             if self.ux.button(ui, slot(0.0), Id::unique("rester"), tr!("Annuler"), ui::Kind::Plain) {
                 self.leaving = false;
             }
-            if self.tray.is_some() && self.ux.button(ui, slot(1.0), Id::unique("arrière-plan"), tr!("En arrière-plan"), ui::Kind::Plain) {
+            if self.stays() && self.ux.button(ui, slot(1.0), Id::unique("arrière-plan"), tr!("En arrière-plan"), ui::Kind::Plain) {
                 self.hide();
             }
             if self.ux.button(ui, slot(2.0), Id::unique("quitter"), tr!("Quitter"), ui::Kind::Primary) {
                 self.leave();
             }
-            #[cfg(windows)]
+            #[cfg(not(target_os = "android"))]
             for (i, (what, label)) in [(window::Power::Sleep, tr!("Veille")), (window::Power::Restart, tr!("Redémarrer le PC")), (window::Power::Off, tr!("Éteindre le PC"))].into_iter().enumerate() {
                 if self.ux.button(ui, slot(i as f32).translate(vec2(0.0, low)), Id::unique(("quitter pc", i)), label, ui::Kind::Plain) {
                     self.leaving = false;
@@ -2103,7 +2106,7 @@ impl App {
     }
 
     /// Decompii finit d'abord ce qu'il fait, comme en quittant. Windows laisse les autres programmes demander d'enregistrer.
-    #[cfg(windows)]
+    #[cfg(not(target_os = "android"))]
     fn power(&mut self, what: window::Power) {
         if what != window::Power::Sleep {
             self.power = Some(what);
@@ -2114,7 +2117,7 @@ impl App {
         }
     }
 
-    #[cfg(windows)]
+    #[cfg(not(target_os = "android"))]
     fn ask_power(&mut self, ctx: &Context) {
         let Some(what) = self.power_asked else { return };
         let game = self.running.as_ref().map_or_else(String::new, |r| r.title.clone());
@@ -2129,7 +2132,7 @@ impl App {
 
     /// Le clavier à l'écran et les dossiers, par-dessus tout le reste.
     fn overlays(&mut self, ctx: &Context) {
-        #[cfg(windows)]
+        #[cfg(not(target_os = "android"))]
         self.ask_power(ctx);
         #[cfg(not(target_os = "android"))]
         self.folders(ctx);
@@ -2145,9 +2148,8 @@ impl App {
     }
 
     /// Une seule fois, l'accueil et les nouveautés passés ; ensuite, c'est dans les réglages.
-    #[cfg(any(windows, target_os = "android"))]
     fn asking(&self) -> bool {
-        #[cfg(windows)]
+        #[cfg(not(target_os = "android"))]
         let wanted = self.cfg.auto_archive.is_none() && self.cfg.welcomed && self.running.is_none() && !self.quick_menu;
         #[cfg(target_os = "android")]
         let wanted = !self.cfg.menu_asked || self.cfg.auto_archive.is_none() && self.running.is_none();
@@ -2155,7 +2157,6 @@ impl App {
     }
 
     /// `careful` : le curseur attend sur « Non », pour qu'un appui de trop n'accepte rien.
-    #[cfg(any(windows, target_os = "android"))]
     fn question(&mut self, ctx: &Context, (question, note): (&str, &str), careful: bool) -> Option<bool> {
         (self.ux.first, self.ux.last) = (None, None);
         let mut answer = None;
@@ -2194,7 +2195,6 @@ impl App {
         }
     }
 
-    #[cfg(any(windows, target_os = "android"))]
     fn ask(&mut self, ctx: &Context) {
         if !self.asking() {
             return;
@@ -2273,12 +2273,11 @@ impl App {
             self.ux.escaped = true; // à la manette, la réponse en cours n'est pas un champ d'egui
             return;
         }
-        #[cfg(windows)]
+        #[cfg(not(target_os = "android"))]
         if self.power_asked.is_some() {
             self.power_asked = self.power_asked.filter(|_| !esc);
             return;
         }
-        #[cfg(any(windows, target_os = "android"))]
         if self.asking() {
             // Retour remet la question au prochain démarrage.
             self.ask_later = esc;
@@ -2763,9 +2762,8 @@ impl App {
         }
         self.show_sheet(&ctx);
         self.ask_to_leave(&ctx);
-        #[cfg(any(windows, target_os = "android"))]
         self.ask(&ctx);
-        #[cfg(windows)]
+        #[cfg(not(target_os = "android"))]
         self.show_quick(&ctx);
         if self.tour.is_none() {
             self.show_notes(&ctx);
@@ -2814,14 +2812,14 @@ impl App {
 
     /// Hors de vue, Decompii rend sa mémoire vive au jeu ; Windows la lui redonne page par page au retour.
     fn trim(&mut self, unseen: bool) {
-        #[cfg(windows)]
+        #[cfg(not(target_os = "android"))]
         if !unseen {
             self.trimmed = false;
         } else if !self.trimmed && self.stirred.elapsed() > Duration::from_secs(5) {
             self.trimmed = true;
             storage::give_back_memory();
         }
-        #[cfg(not(windows))]
+        #[cfg(target_os = "android")]
         let _ = unseen;
     }
 
@@ -2962,7 +2960,7 @@ impl eframe::App for App {
         self.warm_focused();
         #[cfg(not(target_os = "android"))]
         self.update_engines();
-        #[cfg(windows)]
+        #[cfg(not(target_os = "android"))]
         self.keep_building();
         self.keep_archiving();
         // Android : la nouvelle version s'installe d'elle-même, jamais pendant une partie (l'installation ferme l'appli).
@@ -2975,7 +2973,7 @@ impl eframe::App for App {
         }
         if ctx.input(|i| i.viewport().close_requested()) {
             // Sans icône près de l'horloge, fermer la fenêtre, c'est quitter.
-            self.quit |= self.tray.is_none();
+            self.quit |= !self.stays();
             if self.busy() || !self.quit {
                 ctx.send_viewport_cmd(egui::ViewportCommand::CancelClose);
                 self.hide();
@@ -2999,25 +2997,29 @@ impl eframe::App for App {
     }
 
     fn on_exit(&mut self, _: Option<&eframe::glow::Context>) {
-        #[cfg(windows)]
+        #[cfg(not(target_os = "android"))]
         self.stop_building();
         if let Some(tray) = &self.tray {
             tray.clear();
         }
-        #[cfg(windows)]
+        #[cfg(not(target_os = "android"))]
         if let Some(what) = self.power {
             let _ = window::power(what);
         }
         if self.restart
-            && let Ok(exe) = std::env::current_exe()
+            && let Ok(exe) = updating::me()
         {
             let _ = std::process::Command::new(exe).args([updating::AFTER, &std::process::id().to_string()]).spawn();
         }
     }
 
     fn raw_input_hook(&mut self, ctx: &Context, raw: &mut egui::RawInput) {
-        #[cfg(windows)]
-        self.beat.wait();
+        #[cfg(not(target_os = "android"))]
+        {
+            self.beat.wait(raw.viewport().monitor_refresh_rate);
+            #[cfg(not(windows))]
+            window::FRONT.store(raw.focused, std::sync::atomic::Ordering::Relaxed);
+        }
         if let Some(now) = raw.time {
             if self.calm() {
                 self.paused += now - self.seen;
@@ -3026,7 +3028,7 @@ impl eframe::App for App {
             raw.time = Some(now - self.paused);
         }
         // Seuls les jeux GameCube et Steam se servent de l'adaptateur.
-        #[cfg(windows)]
+        #[cfg(not(target_os = "android"))]
         gcpad::want(!self.running.as_ref().is_some_and(|r| ["dolnative", "steam"].contains(&r.engine)));
         self.pad.feed(raw, ctx.pixels_per_point());
     }
@@ -3082,13 +3084,13 @@ impl eframe::App for App {
             return;
         }
         if self.setup_open() || self.atelier.is_some() {
-            #[cfg(windows)]
+            #[cfg(not(target_os = "android"))]
             if self.setup.is_some() {
                 self.setup_screen(ui, screen);
             } else {
                 self.atelier_screen(ui, screen);
             }
-            #[cfg(not(windows))]
+            #[cfg(target_os = "android")]
             self.atelier_screen(ui, screen);
             self.overlays(&ctx);
             self.draw_toasts(screen);
@@ -3111,9 +3113,8 @@ impl eframe::App for App {
         self.tour_overlay(ui, screen);
         self.show_sheet(&ctx);
         self.ask_to_leave(&ctx);
-        #[cfg(any(windows, target_os = "android"))]
         self.ask(&ctx);
-        #[cfg(windows)]
+        #[cfg(not(target_os = "android"))]
         self.show_quick(&ctx);
         if self.tour.is_none() {
             self.show_notes(&ctx);
@@ -3146,13 +3147,13 @@ async fn photographed(key: String, rom: PathBuf, cache: PathBuf) -> Option<Event
     tokio::task::spawn_blocking(work).await.ok()?
 }
 
-/// Une panne de réseau : on redemandera dans une minute, si c'est encore à l'écran.
 /// Ces fils ne font qu'attendre le réseau ; un par cœur, c'est autant de mémoire pour rien.
 fn runtime() -> std::io::Result<tokio::runtime::Runtime> {
     let cores = std::thread::available_parallelism().map_or(2, |n| n.get());
     tokio::runtime::Builder::new_multi_thread().worker_threads(cores.clamp(2, 4)).enable_all().build()
 }
 
+/// Une panne de réseau : on redemandera dans une minute, si c'est encore à l'écran.
 async fn forget(key: String) -> Event {
     tokio::time::sleep(Duration::from_secs(60)).await;
     Event::Forget(key)
@@ -3188,8 +3189,29 @@ fn follow(mut child: Child, log: &Path, mut progress: Progress, tell: impl Fn(Pr
     }
 }
 
-/// Les polices de l'appareil pour les écritures que la nôtre n'a pas : fichiers normal et gras, et place dans le fichier.
-fn native_fonts(code: &str) -> Option<([PathBuf; 2], u32)> {
+/// Les polices de l'appareil pour les écritures que la nôtre n'a pas, normale et grasse : fichier, et place dans le fichier.
+/// Leur nom change d'une distribution à l'autre : fontconfig, qu'elles ont toutes, dit laquelle sait écrire cette langue.
+#[cfg(target_os = "linux")]
+fn native_fonts(code: &str) -> Option<[(PathBuf, u32); 2]> {
+    let lang = match code {
+        "ru" | "ja" | "ko" => code,
+        "zh" => "zh-cn",
+        "zh-tw" => code,
+        _ => return None,
+    };
+    let find = |weight: &str| {
+        let out = engines::quiet("fc-match").args(["-f", "%{index} %{file}", &format!("sans:lang={lang}:weight={weight}")]).output().ok()?;
+        let text = String::from_utf8(out.stdout).ok()?;
+        let (index, file) = text.split_once(' ')?;
+        // Les bits du haut choisissent une variante d'une police variable.
+        Some((file.into(), index.parse::<u32>().ok()? & 0xFFFF))
+    };
+    Some([find("medium")?, find("bold")?])
+}
+
+/// Les polices de l'appareil pour les écritures que la nôtre n'a pas, normale et grasse : fichier, et place dans le fichier.
+#[cfg(not(target_os = "linux"))]
+fn native_fonts(code: &str) -> Option<[(PathBuf, u32); 2]> {
     let (medium, bold, index) = if cfg!(target_os = "android") {
         let cjk = "NotoSansCJK-Regular.ttc";
         match code {
@@ -3211,7 +3233,7 @@ fn native_fonts(code: &str) -> Option<([PathBuf; 2], u32)> {
         }
     };
     let dir = if cfg!(target_os = "android") { "/system/fonts".into() } else { Path::new(&std::env::var_os("WINDIR")?).join("Fonts") };
-    Some(([dir.join(medium), dir.join(bold)], index))
+    Some([(dir.join(medium), index), (dir.join(bold), index)])
 }
 
 fn fonts(ctx: &Context) {
@@ -3225,14 +3247,21 @@ fn fonts(ctx: &Context) {
     let mut fallback = defs.families[&FontFamily::Proportional].clone();
     // Celles d'egui n'ont pas tous les émojis que des amis s'envoient (dont la main de « Coucou ») ; Windows, si.
     #[cfg(windows)]
-    if let Ok(bytes) = std::fs::read(Path::new(&std::env::var_os("WINDIR").unwrap_or_default()).join("Fonts/seguisym.ttf")) {
+    let symbols = Path::new(&std::env::var_os("WINDIR").unwrap_or_default()).join("Fonts/seguisym.ttf");
+    // Une police en noir et blanc qui a la main ; celles en couleurs ne se dessinent pas ici.
+    #[cfg(not(windows))]
+    let symbols = if cfg!(target_os = "android") { Vec::new() } else { engines::quiet("fc-list").args(["-f", "%{file}\n", ":charset=1f44b:color=false"]).output().map(|o| o.stdout).unwrap_or_default() };
+    #[cfg(not(windows))]
+    let symbols = Path::new(std::str::from_utf8(&symbols).unwrap_or_default().lines().next().unwrap_or_default());
+    if let Ok(bytes) = std::fs::read(symbols) {
         defs.font_data.insert("symboles".into(), Arc::new(FontData::from_owned(bytes)));
         fallback.insert(0, "symboles".into());
     }
     for (family, name) in [(FontFamily::Proportional, "medium"), (FontFamily::Name("bold".into()), "bold")] {
-        let own = native_fonts(langue::code()).and_then(|(files, index)| {
+        let own = native_fonts(langue::code()).and_then(|[normal, thick]| {
+            let (file, index) = if name == "bold" { thick } else { normal };
             let name = format!("{name} du système");
-            let bytes = std::fs::read(&files[usize::from(name.starts_with("bold"))]).ok()?;
+            let bytes = std::fs::read(file).ok()?;
             defs.font_data.insert(name.clone(), Arc::new(FontData { index, ..FontData::from_owned(bytes) }));
             Some(name)
         });
@@ -3245,38 +3274,38 @@ fn main() -> eframe::Result {
     langue::follow();
     let dir = library::data_dir();
     let args: Vec<String> = std::env::args().collect();
-    #[cfg(windows)]
+    #[cfg(not(target_os = "android"))]
     if args.get(1).is_some_and(|a| a == install::UNINSTALL) {
         install::uninstall();
         return Ok(());
     }
-    #[cfg(windows)]
+    #[cfg(not(target_os = "android"))]
     if archive::work(&args).is_some() {
         return Ok(());
     }
     // Lancé avec Windows : la fenêtre attend, cachée, qu'on clique sur l'icône près de l'horloge.
-    let hidden = cfg!(windows) && args.get(1).is_some_and(|a| a == "--demarrage");
-    #[cfg(windows)]
+    let hidden = cfg!(not(target_os = "android")) && args.get(1).is_some_and(|a| a == "--demarrage");
+    #[cfg(not(target_os = "android"))]
     if let [_, flag, pid] = &std::env::args().collect::<Vec<_>>()[..]
         && flag == updating::AFTER
         && let Ok(pid) = pid.parse()
     {
         tray::wait_for(pid);
     }
-    #[cfg(windows)]
-    if let Ok(exe) = std::env::current_exe()
+    #[cfg(not(target_os = "android"))]
+    if let Ok(exe) = updating::me()
         && updating::roll_back(&exe, updating::VERSION)
     {
         let _ = std::process::Command::new(exe).args([updating::BACK, updating::VERSION]).spawn();
         return Ok(());
     }
-    #[cfg(windows)]
+    #[cfg(not(target_os = "android"))]
     let Some(signal) = tray::only_one(&dir) else { return Ok(()) };
     let icon = egui::IconData { rgba: tray::logo(128), width: 128, height: 128 };
     let options = eframe::NativeOptions {
         #[cfg(target_os = "android")]
         android_app: android::app(),
-        viewport: egui::ViewportBuilder::default().with_title("Decompii").with_icon(icon).with_inner_size([1280.0, 720.0]).with_min_inner_size([720.0, 440.0]).with_visible(!hidden),
+        viewport: egui::ViewportBuilder::default().with_title("Decompii").with_app_id("decompii").with_icon(icon).with_inner_size([1280.0, 720.0]).with_min_inner_size([720.0, 440.0]).with_visible(!hidden),
         ..Default::default()
     };
     let result = eframe::run_native(
@@ -3295,13 +3324,14 @@ fn main() -> eframe::Result {
             // Un PC console : ouvert en grand dès l'allumage.
             let console = hidden && app.cfg.console;
             app.cfg.big_picture |= console;
-            let hidden = hidden && !console;
+            // Sans icône près de l'horloge, plus rien ne la rouvrirait.
+            let hidden = hidden && !console && app.stays();
             app.hidden = hidden;
             if hidden {
                 // eframe montre la fenêtre après sa première image, quoi que dise `with_visible`.
                 cc.egui_ctx.send_viewport_cmd(egui::ViewportCommand::Visible(false));
             }
-            #[cfg(windows)]
+            #[cfg(not(target_os = "android"))]
             {
                 let wake = app.remote();
                 tray::wait_for_others(signal, move || wake(Event::Open));
@@ -3311,7 +3341,7 @@ fn main() -> eframe::Result {
             Ok(Box::new(app))
         }),
     );
-    #[cfg(windows)]
+    #[cfg(not(target_os = "android"))]
     if result.is_ok() {
         updating::closed_cleanly();
     }

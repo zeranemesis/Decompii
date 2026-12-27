@@ -928,3 +928,10 @@ Ordner wird geöffnet …
 PC ausschalten?
 Arbeitsspeicher
 Decompii nutzt {0}
+Wenn du das Fenster schließt, bleibt Decompii neben der Uhr offen. Der runde Knopf oben rechts beendet es.
+Keine Version für Linux veröffentlicht
+Nur für dich, ohne Administratorrechte: Decompii kommt ins Anwendungsmenü und lässt sich dort per Rechtsklick deinstallieren. Spiele, Einstellungen und Mii bleiben, wo sie sind.
+Decompii beim Start des PCs öffnen
+Zusätzlich zum Anwendungsmenü.
+Noch nicht installiert: Anwendungsmenü, Verknüpfung, Deinstallation
+Der GameCube-Adapter ist angeschlossen, aber Linux beschränkt den Zugriff: Füge eine udev-Regel für 057e:0337 hinzu.

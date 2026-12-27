@@ -1177,7 +1177,7 @@ mod tests {
         }
     }
 
-    #[cfg(windows)]
+    #[cfg(not(target_os = "android"))]
     #[test]
     fn cartridges_are_known_by_their_name() {
         let named = |ext: &str, name: &str| super::box_of(ext, name).map(|b| b.split_once('/').unwrap().1.to_string());

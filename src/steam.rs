@@ -10,6 +10,9 @@ use std::{
 /// Steam peut demander une connexion, ou mettre le jeu à jour, avant de l'ouvrir.
 const PATIENCE: Duration = Duration::from_secs(180);
 
+#[cfg(not(windows))]
+const FLATPAK: &str = ".var/app/com.valvesoftware.Steam/.local/share/Steam";
+
 /// Ce que Steam range parmi les jeux sans en être.
 fn tool(id: &str, name: &str) -> bool {
     id == "228980" || name.starts_with("Proton ") || name.starts_with("Steam Linux Runtime")
@@ -85,8 +88,18 @@ fn id(game: &Game) -> &str {
 }
 
 pub fn start(game: &Game) -> Result<(), String> {
-    let exe = root().ok_or(tr!("Steam est introuvable"))?.join("steam.exe");
-    crate::engines::quiet(exe).arg(format!("steam://rungameid/{}", id(game))).spawn().map(drop).map_err(|e| tr!("Steam ne s'ouvre pas : {0}", e))
+    let root = root().ok_or(tr!("Steam est introuvable"))?;
+    #[cfg(windows)]
+    let mut cmd = crate::engines::quiet(root.join("steam.exe"));
+    #[cfg(not(windows))]
+    let mut cmd = if root.ends_with(FLATPAK) {
+        let mut c = crate::engines::quiet("flatpak");
+        c.args(["run", "com.valvesoftware.Steam"]);
+        c
+    } else {
+        crate::engines::quiet("steam")
+    };
+    cmd.arg(format!("steam://rungameid/{}", id(game))).spawn().map(drop).map_err(|e| tr!("Steam ne s'ouvre pas : {0}", e))
 }
 
 /// Suit un jeu jusqu'à sa fin. `None` : le joueur n'attend plus, ou Decompii est passé à autre chose.
@@ -123,12 +136,14 @@ fn registry(path: &str, name: &str) -> Option<Vec<u8>> {
     out.truncate(len as usize);
     (code == 0).then_some(out)
 }
-// shortcut: Steam n'est cherché que sous Windows ; lire ~/.steam quand les moteurs tourneront ailleurs.
+/// Installé par la distribution, par Valve, ou en Flatpak.
 #[cfg(not(windows))]
-fn registry(_: &str, _: &str) -> Option<Vec<u8>> {
-    None
+fn root() -> Option<PathBuf> {
+    let home = PathBuf::from(std::env::var_os("HOME")?);
+    [".steam/steam", ".local/share/Steam", FLATPAK].iter().map(|d| home.join(d)).find(|d| d.join("steamapps").is_dir())
 }
 
+#[cfg(windows)]
 fn root() -> Option<PathBuf> {
     let text: Vec<u16> = registry("", "SteamPath")?.chunks_exact(2).map(|c| u16::from_le_bytes([c[0], c[1]])).take_while(|&c| c != 0).collect();
     Some(String::from_utf16_lossy(&text).into()).filter(|p: &PathBuf| p.is_dir())
@@ -143,6 +158,15 @@ pub fn wide_art(id: &str) -> (Option<PathBuf>, Option<PathBuf>) {
     (find("library_hero.jpg"), find("logo.png"))
 }
 
+/// Steam lance chaque jeu, Proton compris, sous un petit programme qui porte son numéro.
+#[cfg(not(windows))]
+fn running(id: &str) -> bool {
+    let mark = format!("AppId={id}");
+    let plays = |command: Vec<u8>| command.split(|&b| b == 0).any(|word| word == mark.as_bytes());
+    fs::read_dir("/proc").into_iter().flatten().flatten().any(|p| fs::read(p.path().join("cmdline")).is_ok_and(plays))
+}
+
+#[cfg(windows)]
 fn running(id: &str) -> bool {
     registry(&format!("\\Apps\\{id}"), "Running").is_some_and(|v| v.iter().any(|&b| b != 0))
 }
