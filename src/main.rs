@@ -1842,6 +1842,10 @@ impl App {
                 }
                 Event::Packed { key, packed, done } => {
                     let auto = self.packing.take_if(|p| p.key == key).is_some_and(|p| p.auto);
+                    // « Annuler » disparaît avec le travail : le curseur reste sur le jeu.
+                    if self.ctx.memory(|m| m.has_focus(Id::unique(("place", "arrêter", &key)))) {
+                        self.ux.refocus = Some(Id::unique(("place", "fiche", &key)));
+                    }
                     if done.is_ok() {
                         self.note_packed(&key, packed);
                     } else if auto {
