@@ -225,8 +225,9 @@ Ton code ami est une clé publique, créée sur ton PC. Les échanges vont direc
 
 ## Sous Linux
 
-Le même Decompii, compilé des mêmes sources : mêmes écrans, réglages, amis, musiques et sauvegardes. **Les moteurs n'ont encore que des
-versions Windows** : tes jeux s'affichent et se rangent, mais seuls ceux de Steam se lancent. Pas encore de paquet à télécharger :
+Le même Decompii, compilé des mêmes sources : mêmes écrans, réglages, amis, musiques et sauvegardes. **segamark3native,
+mk-1601native et nes-recomp** s'y jouent (il leur faut SDL2 : `libsdl2-2.0-0` sous Ubuntu), dès qu'ils publient leur paquet Linux ;
+les autres moteurs n'ont encore qu'une version Windows, leurs jeux s'affichent sans se lancer. Pas encore de paquet de Decompii à télécharger :
 `cargo build --release`, avec `libasound2-dev libudev-dev libwayland-dev libxkbcommon-dev pkg-config` sous Ubuntu.
 
 - **Installation** : dans `~/.local/lib/decompii` et le menu des applications ; clic droit sur l'icône pour le désinstaller.

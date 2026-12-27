@@ -234,6 +234,10 @@ pub fn quiet(program: impl AsRef<std::ffi::OsStr>) -> Command {
     cmd
 }
 
+fn bare(program: &'static str) -> &'static str {
+    if cfg!(windows) { program } else { program.trim_end_matches(".exe") }
+}
+
 impl Engine {
     pub fn is_steam(&self) -> bool {
         self.id == STEAM.id
@@ -276,7 +280,7 @@ impl Engine {
         #[cfg(target_os = "android")]
         return crate::android::home();
         #[cfg(not(target_os = "android"))]
-        std::env::var_os(if self.by_name() { "APPDATA" } else { "LOCALAPPDATA" }).map(PathBuf::from).or_else(|| Some(PathBuf::from(std::env::var_os("HOME")?).join(".local/share"))).unwrap_or_else(|| ".".into()).join(if self.is_n64() { "n64native" } else { self.id })
+        std::env::var_os(if self.by_name() { "APPDATA" } else { "LOCALAPPDATA" }).or_else(|| std::env::var_os("XDG_DATA_HOME").filter(|d| Path::new(d).is_absolute())).map(PathBuf::from).or_else(|| Some(PathBuf::from(std::env::var_os("HOME")?).join(".local/share"))).unwrap_or_else(|| ".".into()).join(if self.is_n64() { "n64native" } else { self.id })
     }
 
     pub fn settings(&self) -> serde_json::Map<String, serde_json::Value> {
@@ -304,8 +308,13 @@ impl Engine {
         self.tools.iter().copied().filter(|t| !found(t)).collect()
     }
 
+    /// Ce qui se lance dans son dossier. Les programmes n'ont pas d'extension sous Linux.
+    fn script(&self) -> &'static str {
+        bare(self.script)
+    }
+
     fn is_root(&self, dir: &Path) -> bool {
-        dir.join(self.script).is_file()
+        dir.join(self.script()).is_file()
     }
 
     /// Une commande python d'un outil du moteur, avec les réglages du joueur dans l'environnement.
@@ -387,7 +396,7 @@ impl Engine {
         let code = &game.code;
         let of_game = |e: &fs::DirEntry| e.file_name().to_str().is_some_and(|n| n.starts_with(&format!("{code}-")) && !n.ends_with(".supprime"));
         let dirs = fs::read_dir(self.home().join("games"));
-        !code.is_empty() && dirs.into_iter().flatten().flatten().any(|e| of_game(&e) && e.path().join(self.product).is_file())
+        !code.is_empty() && dirs.into_iter().flatten().flatten().any(|e| of_game(&e) && e.path().join(bare(self.product)).is_file())
     }
 }
 
@@ -475,7 +484,7 @@ fn ultranative(engine: &Engine, root: &Path, game: &Game) -> Command {
         let _ = fs::create_dir_all(&dir).and_then(|()| fs::copy(jobs.join(&game.code).join("reglages.txt"), dir.join("reglages.txt")));
     }
     let chosen = pairs(&dir.join("reglages.txt"));
-    let mut cmd = quiet(root.join(engine.script));
+    let mut cmd = quiet(root.join(engine.script()));
     cmd.current_dir(root).arg("--moteur").arg(&game.rom).arg("--dir").arg(dir).env("N64_PLEIN", "1");
     cmd.arg("--mods").arg(crate::cartridge::dir(game)).args(["--correctifs", &patches]);
     cmd.envs(engine.vars.iter().map(|(key, var, default)| (*var, chosen.get(*key).map_or(*default, String::as_str).to_string())));
@@ -486,7 +495,7 @@ pub fn launch_command(cfg: &Config, game: &Game, data: &Path) -> Result<Command,
     let engine = game.engine;
     let installed = cfg.engines.get(engine.id).ok_or_else(|| tr!("{0} n'est pas installé", engine.id))?;
     if !engine.is_root(&installed.root) {
-        return Err(tr!("{0} introuvable dans {1}", engine.script, installed.root.display()));
+        return Err(tr!("{0} introuvable dans {1}", engine.script(), installed.root.display()));
     }
     if game.encrypted {
         return Err(tr!("Cette ROM est chiffrée : il faut ta copie déchiffrée").into());
@@ -504,11 +513,11 @@ pub fn launch_command(cfg: &Config, game: &Game, data: &Path) -> Result<Command,
         if engine.is_mega_drive() && !settings.exists() {
             let _ = fs::create_dir_all(engine.home()).and_then(|()| fs::write(settings, "plein_ecran=1\n"));
         }
-        let mut cmd = quiet(installed.root.join(engine.script));
+        let mut cmd = quiet(installed.root.join(engine.script()));
         cmd.current_dir(&installed.root).arg(crate::cartridge::to_play(game, data)?);
         return Ok(cmd);
     }
-    let mut cmd = engine.python(&installed.root, engine.script);
+    let mut cmd = engine.python(&installed.root, engine.script());
     cmd.arg(&game.rom);
     if let Some((_, names)) = names_of(cfg, game, data).filter(|(_, dir)| dir.is_dir()) {
         cmd.arg("--decomp").arg(names);
@@ -654,13 +663,13 @@ impl Release {
     }
 }
 
-/// Le paquet de cette plateforme : le zip pour Windows, l'APK pour Android.
-const PACKAGE: (&str, &str) = if cfg!(target_os = "android") { ("android", ".apk") } else if cfg!(windows) { ("windows", ".zip") } else { ("linux", ".zip") };
+/// Le paquet de cette plateforme : le zip pour Windows, l'APK pour Android, le tar.gz ou le zip pour Linux.
+const PACKAGE: (&str, &[&str]) = if cfg!(target_os = "android") { ("android", &[".apk"]) } else if cfg!(windows) { ("windows", &[".zip"]) } else { ("linux", &[".tar.gz", ".zip"]) };
 
 fn choose(releases: Vec<GithubRelease>) -> Result<Release, String> {
     // mk-1601native ne nomme pas Windows, sa seule plateforme.
     let mine = |r: &GithubRelease| {
-        let zips: Vec<_> = r.assets.iter().filter(|a| a.name.ends_with(PACKAGE.1)).collect();
+        let zips: Vec<_> = r.assets.iter().filter(|a| PACKAGE.1.iter().any(|end| a.name.ends_with(end))).collect();
         zips.iter().find(|a| a.name.contains(PACKAGE.0)).or(zips.first().filter(|_| cfg!(windows) && zips.len() == 1)).map(|a| (*a).clone())
     };
     let usable = |r: &&GithubRelease| mine(r).is_some();
@@ -721,11 +730,20 @@ pub async fn fetch(http: &reqwest::Client, asset: &Asset, sha: &str, part: &Path
 }
 
 fn unzip(part: &Path, dir: &Path) -> Result<(), String> {
-    let done = File::open(part).map_err(|e| e.to_string()).and_then(|file| {
+    let mut magic = [0; 2];
+    let gzip = File::open(part).and_then(|mut f| io::Read::read_exact(&mut f, &mut magic)).is_ok() && magic == [0x1f, 0x8b];
+    // Un .tar.gz ne vient que sous Linux, où tar est toujours là et refuse de lui-même de sortir du dossier.
+    let done = if gzip { untar(part, dir) } else { File::open(part).map_err(|e| e.to_string()).and_then(|file| {
         zip::ZipArchive::new(file).and_then(|mut z| z.extract(dir)).map_err(|e| tr!("Archive illisible : {0}", e))
-    });
+    }) };
     let _ = fs::remove_file(part);
     done
+}
+
+fn untar(part: &Path, dir: &Path) -> Result<(), String> {
+    fs::create_dir_all(dir).map_err(|e| e.to_string())?;
+    let out = quiet("tar").arg("-xzf").arg(part).arg("-C").arg(dir).arg("--no-same-owner").output().map_err(|e| e.to_string())?;
+    out.status.success().then_some(()).ok_or_else(|| tr!("Archive illisible : {0}", String::from_utf8_lossy(&out.stderr).trim()))
 }
 
 /// Le paquet a parfois un dossier de tête.
@@ -784,6 +802,27 @@ mod tests {
         GithubRelease { tag_name: tag.into(), prerelease, assets: names.iter().map(asset).collect() }
     }
 
+    /// Un vrai paquet de moteur sous Linux : un .tar.gz, un dossier de tête, un programme sans extension.
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn opens_a_linux_package() {
+        use std::os::unix::fs::PermissionsExt;
+        let base = std::env::temp_dir().join(format!("decompii-paquet-{}", std::process::id()));
+        let inside = base.join("nes-recomp-linux-x64");
+        fs::create_dir_all(&inside).unwrap();
+        fs::write(inside.join("nes-recomp"), "x").unwrap();
+        fs::set_permissions(inside.join("nes-recomp"), fs::Permissions::from_mode(0o755)).unwrap();
+        let (part, to) = (base.join("p.part"), base.join("neuf"));
+        assert!(quiet("tar").arg("-czf").arg(&part).arg("-C").arg(&base).arg("nes-recomp-linux-x64").status().unwrap().success());
+        unzip(&part, &to).unwrap();
+        let engine = ENGINES.iter().find(|e| e.is_nes()).unwrap();
+        let root = find_root(engine, &to).unwrap();
+        assert!(!part.exists() && fs::metadata(root.join("nes-recomp")).unwrap().permissions().mode() & 0o111 != 0);
+        fs::write(&part, [0x1f, 0x8b, 0]).unwrap();
+        assert!(unzip(&part, &to).is_err());
+        let _ = fs::remove_dir_all(&base);
+    }
+
     #[test]
     fn picks_the_release() {
         let zip = ["x-android-arm64.apk", "x-windows-x64.zip", "x-linux-x64.zip"];
@@ -794,6 +833,8 @@ mod tests {
         #[cfg(windows)]
         assert_eq!(choose(vec![release("v3", false, &[]), release("v1", true, &["mk.zip", "mk.zip.sha256"])]).unwrap().package.0.name, "mk.zip");
         assert!(choose(vec![release("v1", false, &["a.zip", "b.zip"])]).is_err());
+        #[cfg(target_os = "linux")]
+        assert_eq!(choose(vec![release("v4", false, &["mk.zip", "mk-linux-x64.tar.gz"])]).unwrap().package.0.name, "mk-linux-x64.tar.gz");
 
         let have = |version: &str, digest: &str| Installed { version: version.into(), digest: digest.into(), root: PathBuf::new() };
         assert!(!found.replaces(&have("v1", "ab")));
