@@ -2687,12 +2687,14 @@ impl App {
     }
 
     /// À la fréquence de l'écran tant que quelque chose bouge, puis 30 images par seconde quand personne ne touche à rien
-    /// (il ne reste que le fond, très lent), 20 au bout de dix secondes, et une seule quand un jeu nous recouvre, pour lui
-    /// laisser la machine. Le fond s'arrête quand personne ne touche à rien depuis un moment.
+    /// (il ne reste que le fond, très lent), et une seule quand un jeu nous recouvre, pour lui laisser la machine. Le fond
+    /// s'arrête au bout de dix secondes, sauf devant une fiche : elle montre parfois une bannière animée.
     fn calm(&self) -> bool {
         let still = self.stirred.elapsed();
+        // Ce qu'on regarde sans y toucher bouge plus longtemps : le guide, une barre qui avance, des tuiles qu'on range.
+        let watched = self.tour.is_some() || self.setup_open() || self.arranging.is_some() || self.work().is_some();
         // Le mode léger s'arrête presque aussitôt, mais pas au milieu d'une animation : l'horloge en pause, elle ne finirait jamais.
-        cfg!(target_os = "android") && still > Duration::from_secs(15) || still > Duration::from_secs(if self.light() { 1 } else { 60 }) && (self.light() || self.sheet.is_none()) && !self.ctx.requested_repaint_last_pass()
+        cfg!(target_os = "android") && still > Duration::from_secs(15) || still > Duration::from_secs(if self.light() { 1 } else if watched { 60 } else { 10 }) && (self.light() || self.sheet.is_none()) && !self.ctx.requested_repaint_last_pass()
     }
 
     /// L'écran du haut : la bannière du jeu sous le curseur, et au départ celle du dernier joué.
@@ -2803,8 +2805,7 @@ impl App {
         let still = self.stirred.elapsed();
         match () {
             _ if unseen || self.calm() => ctx.request_repaint_after(Duration::from_secs(1)),
-            // Une fiche ouverte montre parfois une bannière animée.
-            _ if self.sheet.is_none() && still > Duration::from_secs(10) || !focused && still > SETTLED => ctx.request_repaint_after(Duration::from_millis(50)),
+            _ if !focused && still > SETTLED => ctx.request_repaint_after(Duration::from_millis(50)),
             // Ce qui glisse encore demande lui-même l'image suivante.
             _ if still > SETTLED => ctx.request_repaint_after(Duration::from_millis(33)),
             _ => ctx.request_repaint(),
