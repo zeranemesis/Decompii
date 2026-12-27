@@ -299,6 +299,29 @@ fn cartridge(p: &Painter, c: Pos2, r: f32, face: Option<(TextureId, Vec2)>, colo
         }
         return;
     }
+    if engine.is_nes() {
+        // Presque carrée ; l'étiquette en haut à droite, des stries à gauche et une flèche en bas.
+        let gray = Color32::from_gray;
+        let body = Rect::from_center_size(c, vec2(r * 1.62, r * 1.8));
+        p.rect_filled(body.translate(vec2(0.0, r * 0.06)).expand(2.0), r * 0.06, Color32::from_black_alpha(100));
+        p.rect(body, r * 0.05, gray(150), Stroke::new(1.5, gray(184)), StrokeKind::Inside);
+        let on = |u: f32, v: f32| body.lerp_inside(vec2(u, v));
+        for i in 0..7 {
+            let y = on(0.0, 0.08 + 0.085 * i as f32).y;
+            p.hline(on(0.05, 0.0).x..=on(0.2, 0.0).x, y, Stroke::new(r * 0.035, gray(112)));
+        }
+        p.hline(body.x_range().shrink(r * 0.04), on(0.0, 0.74).y, Stroke::new(1.5, gray(112)));
+        p.add(eframe::egui::Shape::convex_polygon(vec![on(0.43, 0.82), on(0.57, 0.82), on(0.5, 0.92)], gray(118), Stroke::NONE));
+        let label = Rect::from_min_max(on(0.26, 0.05), on(0.94, 0.68));
+        match face {
+            Some((tex, size)) => {
+                let fill = label.size() / size;
+                ui::picture(p, label, r * 0.02, tex, Rect::from_center_size(pos2(0.5, 0.5), fill / fill.max_elem()), Color32::WHITE);
+            }
+            None => drop(p.rect_filled(label, r * 0.02, color)),
+        }
+        return;
+    }
     // Sans ergot hors de la 3DS : grise pour la Game Boy.
     let (shell, line) = if engine.by_name() { (158, 128) } else { (226, 196) };
     p.rect_filled(body.translate(vec2(0.0, r * 0.06)).expand(2.0), r * 0.14, Color32::from_black_alpha(90));
@@ -409,7 +432,7 @@ impl App {
         self.ux.shadow(&p, shut, 10.0, 26);
         // Aux proportions d'origine : disque de 80 mm dans un boîtier de 135, carte de 35 dans un boîtier haut de 125.
         let card = game.engine.id != "dolnative";
-        let seat = if sega { height * 0.3 } else if game.engine.by_name() { height * 0.22 } else if card { height * 35.0 / 125.0 / 1.5 } else { shut.width() * 80.0 / 135.0 / 2.0 };
+        let seat = if sega || game.engine.is_nes() { height * 0.3 } else if game.engine.by_name() { height * 0.22 } else if card { height * 35.0 / 125.0 / 1.5 } else { shut.width() * 80.0 / 135.0 / 2.0 };
         let home = if carton { shut.center() } else { tray(&p, shut, seat, card, sega) };
         // La tranche, visible une fois ouvert.
         let spine = shut.width() * 0.07 * open;

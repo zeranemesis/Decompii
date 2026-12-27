@@ -407,7 +407,7 @@ Mes jeux et le moteur
 Ajouter des jeux, régler l'image, la langue et les codes : le menu des jeux 3DS
 Dossier par défaut
 Mes dossiers de jeux
-Tes copies : .3ds et .cci déchiffrés, disques GameCube .iso, .rvz, .zip, cartouches Nintendo 64 .z64, .n64, .v64, Game Boy, Mega Drive…
+Tes copies : .3ds et .cci déchiffrés, disques GameCube .iso, .rvz, .zip, cartouches Nintendo 64 .z64, .n64, .v64, NES, Game Boy, Mega Drive…
 Ajouter
 Dossiers du disque
 Facultatif : mettre ailleurs jeux compilés, disques convertis, mods ou copies de jeux
@@ -907,3 +907,24 @@ Choisis ici le bouton de chaque action.
 Appuie sur les boutons : ils s'allument et ne font rien d'autre. Start + Select ensemble pour finir.
 Fond immobile, moins de mémoire et de processeur.
 sur {0} Go
+Maj
+Espace
+Effacer
+Bureau
+Téléchargements
+Documents
+Dossier personnel
+Tes disques et tes dossiers
+Ce dossier ne se laisse pas ouvrir
+Aucun dossier à l'intérieur
+Rien à choisir ici
+{0} jeu{1} ici
+Dossier du dessus
+Choisir ce dossier
+Redémarrer le PC
+Redémarrer le PC ?
+Ouverture du dossier…
+{0} est ouvert : ce que tu n'y as pas sauvegardé sera perdu.
+Éteindre le PC ?
+Mémoire vive
+Decompii en utilise {0}

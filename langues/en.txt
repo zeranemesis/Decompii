@@ -407,7 +407,7 @@ My games and the engine
 Add games, set the picture, the language and the cheats: the 3DS games menu
 Default folder
 My game folders
-Your copies: decrypted .3ds and .cci, GameCube discs .iso, .rvz, .zip, Nintendo 64 cartridges .z64, .n64, .v64, Game Boy, Mega Drive…
+Your copies: decrypted .3ds and .cci, GameCube discs .iso, .rvz, .zip, Nintendo 64 cartridges .z64, .n64, .v64, NES, Game Boy, Mega Drive…
 Add
 Disk folders
 Optional: keep compiled games, converted discs, mods or game copies elsewhere
@@ -907,3 +907,24 @@ Choose the button for each action here.
 Press the buttons: they light up and do nothing else. Start + Select together to finish.
 Still background, less memory and processor use.
 of {0} GB
+Shift
+Space
+Delete
+Desktop
+Downloads
+Documents
+Home folder
+Your drives and folders
+This folder can't be opened
+No folders inside
+Nothing to pick here
+Games here: {0}
+Parent folder
+Choose this folder
+Restart the PC
+Restart the PC?
+Opening the folder…
+{0} is open: anything you haven't saved in it will be lost.
+Shut down the PC?
+Memory (RAM)
+Decompii uses {0}

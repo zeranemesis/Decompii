@@ -40,7 +40,7 @@ pub fn volume(up: bool) {
     unsafe { SendInput(keys.len() as u32, keys.as_ptr(), size_of::<INPUT>() as i32) };
 }
 
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, PartialEq)]
 pub enum Power {
     Sleep,
     Off,
@@ -57,7 +57,8 @@ pub fn power(what: Power) -> std::io::Result<()> {
             c
         }
         Power::Off | Power::Restart => {
-            let mut c = crate::engines::quiet("shutdown");
+            // `DECOMPII_ARRET` : le programme lancé à la place, pour essayer sans rien éteindre.
+            let mut c = crate::engines::quiet(std::env::var_os("DECOMPII_ARRET").unwrap_or("shutdown".into()));
             c.args([if matches!(what, Power::Off) { "/s" } else { "/r" }, "/t", "0"]);
             c
         }

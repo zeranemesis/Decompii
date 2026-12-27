@@ -790,12 +790,13 @@ fn bare(title: &str) -> String {
 }
 
 /// Les boîtes de libretro, par extension de cartouche (« md » pour toutes celles d'une Mega Drive) : le nom de leur collection, et leur liste.
-const SHELVES: [(&str, &str, &str); 5] = [
+const SHELVES: [(&str, &str, &str); 6] = [
     ("md", "Sega_-_Mega_Drive_-_Genesis", include_str!("../assets/md.txt")),
     ("sms", "Sega_-_Master_System_-_Mark_III", include_str!("../assets/sms.txt")),
     ("gb", "Nintendo_-_Game_Boy", include_str!("../assets/gb.txt")),
     ("gbc", "Nintendo_-_Game_Boy_Color", include_str!("../assets/gbc.txt")),
     ("gba", "Nintendo_-_Game_Boy_Advance", include_str!("../assets/gba.txt")),
+    ("nes", "Nintendo_-_Nintendo_Entertainment_System", include_str!("../assets/nes.txt")),
 ];
 
 /// Les mots d'un titre qui le distinguent, et ses numéros à part : « Rockman 3 » n'est pas « Rockman 4 ».
@@ -1034,6 +1035,11 @@ fn identify(path: &Path) -> Option<Game> {
     }
 }
 
+/// Un fichier abîmé qui ferait échouer la lecture ne doit pas emporter toute la bibliothèque.
+pub fn recognise(path: &Path) -> Option<Game> {
+    std::panic::catch_unwind(|| identify(path)).ok().flatten()
+}
+
 fn walk(dir: &Path, depth: u8, out: &mut Vec<Game>) {
     for entry in fs::read_dir(dir).into_iter().flatten().flatten() {
         // file_type() ne suit pas les liens : pas de boucle possible.
@@ -1041,8 +1047,7 @@ fn walk(dir: &Path, depth: u8, out: &mut Vec<Game>) {
         if kind.is_dir() && depth > 0 && !crate::archive::is_work(&entry.path()) {
             walk(&entry.path(), depth - 1, out);
         } else if kind.is_file() {
-            // Un fichier abîmé qui ferait échouer la lecture ne doit pas emporter toute la bibliothèque.
-            out.extend(std::panic::catch_unwind(|| identify(&entry.path())).ok().flatten());
+            out.extend(recognise(&entry.path()));
         }
     }
 }
@@ -1199,6 +1204,7 @@ mod tests {
         pack("collection.zip", &["a.sms", "b.gba"]);
         pack("Metroid Fusion (Europe).zip", &["m.GBA"]);
         std::fs::write(dir.join("ninja, the (USA, Europe).sms"), [0; 16]).unwrap();
+        std::fs::write(dir.join("Legend of Zelda, The (Europe).nes"), b"NES\x1a").unwrap();
         // Une cartouche Mega Drive se reconnaît à son en-tête, au milieu d'autres `.md` et `.bin`.
         let mut rom = vec![0u8; 0x200];
         rom[0x100..0x10F].copy_from_slice(b"SEGA MEGA DRIVE");
@@ -1215,7 +1221,8 @@ mod tests {
         let mut keys: Vec<_> = games.iter().map(|g| (g.key.as_str(), g.engine.id)).collect();
         keys.sort();
         let ninja = ("sms:ninja, the (usa, europe)", "segamark3native");
-        assert_eq!(keys, [("gb:tetris (world)", "gb-recomp"), ("gba:metroid fusion (europe)", "gb-recomp"), ("md:sonic the hedgehog (usa, europe)", "mk-1601native"), ninja, ninja]);
+        assert_eq!(keys, [("gb:tetris (world)", "gb-recomp"), ("gba:metroid fusion (europe)", "gb-recomp"), ("md:sonic the hedgehog (usa, europe)", "mk-1601native"), ("nes:legend of zelda, the (europe)", "nes-recomp"), ninja, ninja]);
+        assert!(games.iter().any(|g| g.title == "The Legend of Zelda" && g.cover == "Nintendo_-_Nintendo_Entertainment_System/Legend of Zelda, The (Europe)"));
         assert!(games.iter().any(|g| g.cover == "Sega_-_Mega_Drive_-_Genesis/Sonic The Hedgehog (USA, Europe)"));
         assert!(games.iter().any(|g| g.title == "The Ninja" && g.cover.starts_with("Sega_-_Master_System_-_Mark_III/Ninja, The (")));
     }

@@ -540,9 +540,11 @@ impl App {
                     self.cfg.sort = self.cfg.sort.next();
                     self.save();
                 }
-                if self.ux.field(ui, field, Id::unique("recherche"), &mut self.search, tr!("Rechercher un jeu"), 60) && first.is_some() {
+                // Une image plus tard : le premier jeu est alors celui de la nouvelle recherche.
+                if std::mem::take(&mut self.searched) && first.is_some() {
                     self.ux.refocus = first;
                 }
+                self.searched = self.ux.field(ui, field, Id::unique("recherche"), &mut self.search, tr!("Rechercher un jeu"), 60);
                 if first.is_none() && !self.search.is_empty() {
                     let at = rect.center_bottom() + vec2(0.0, 70.0);
                     text(ui.painter(), at, Align2::CENTER_CENTER, tr!("Aucun jeu ne correspond"), 17.0, true, self.ux.pal.muted, rect.width());
@@ -886,6 +888,22 @@ impl App {
                 let used = (d.total - d.free) as f32 / d.total as f32;
                 p.rect_filled(bar, 7.0, pal.bg[0]);
                 p.rect_filled(bar.with_max_x(bar.left() + bar.width() * used.max(0.02)), 7.0, color);
+            }
+            // La mémoire vive : une autre place que celle des disques, mais c'est ici qu'on la cherche.
+            if let Some((all, free)) = crate::library::memory() {
+                let r = Rect::from_min_size(pos2(space.left(), y), vec2(space.width(), 74.0));
+                y += 84.0;
+                gradient(&p, r, 22.0, pal.plate);
+                let name = text(&p, r.min + vec2(20.0, 14.0), Align2::LEFT_TOP, tr!("Mémoire vive"), 17.0, true, pal.text, 220.0);
+                let mine = crate::storage::own_memory();
+                if mine > 0 {
+                    text(&p, pos2(name.right() + 14.0, name.bottom() - 2.0), Align2::LEFT_BOTTOM, &tr!("Decompii en utilise {0}", size(mine)), 13.0, false, pal.muted, 300.0);
+                }
+                let color = if free < all / 10 { CORAL } else { GREEN };
+                text(&p, r.right_top() + vec2(-20.0, 15.0), Align2::RIGHT_TOP, &tr!("{0} libres sur {1}", size(free), size(all)), 15.0, true, color, 400.0);
+                let bar = Rect::from_min_max(r.min + vec2(20.0, 46.0), r.max - vec2(20.0, 14.0));
+                p.rect_filled(bar, 7.0, pal.bg[0]);
+                p.rect_filled(bar.with_max_x(bar.left() + bar.width() * ((all - free.min(all)) as f32 / all as f32).max(0.02)), 7.0, color);
             }
             let mut sum = [0; 4];
             usage.values().for_each(|u| (0..4).for_each(|i| sum[i] += u.parts()[i]));
@@ -1656,7 +1674,7 @@ impl App {
 
     #[cfg(not(target_os = "android"))]
     fn games_settings(&mut self, ui: &Ui, at: &mut Rect) {
-        if self.action(ui, at, (tr!("Mes dossiers de jeux"), tr!("Tes copies : .3ds et .cci déchiffrés, disques GameCube .iso, .rvz, .zip, cartouches Nintendo 64 .z64, .n64, .v64, Game Boy, Mega Drive…")), "ajout dossier", tr!("Ajouter"), Kind::Primary) {
+        if self.action(ui, at, (tr!("Mes dossiers de jeux"), tr!("Tes copies : .3ds et .cci déchiffrés, disques GameCube .iso, .rvz, .zip, cartouches Nintendo 64 .z64, .n64, .v64, NES, Game Boy, Mega Drive…")), "ajout dossier", tr!("Ajouter"), Kind::Primary) {
             self.pick(Pick::Games(""));
         }
         for dir in self.cfg.game_dirs.clone() {

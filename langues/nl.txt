@@ -407,7 +407,7 @@ Mijn spellen en de engine
 Games toevoegen, beeld, taal en cheats instellen: het menu van de 3DS-games
 Standaardmap
 Mijn spelmappen
-Je kopieën: ontsleutelde .3ds en .cci, GameCube-schijven .iso, .rvz, .zip, Nintendo 64-cartridges .z64, .n64, .v64, Game Boy, Mega Drive…
+Je kopieën: ontsleutelde .3ds en .cci, GameCube-schijven .iso, .rvz, .zip, Nintendo 64-cartridges .z64, .n64, .v64, NES, Game Boy, Mega Drive…
 Toevoegen
 Mappen op de schijf
 Optioneel: gecompileerde spellen, omgezette schijven, mods of spelkopieën elders bewaren
@@ -907,3 +907,24 @@ Kies hier de knop voor elke actie.
 Druk op de knoppen: ze lichten op en doen verder niets. Start + Select samen om te stoppen.
 Stilstaande achtergrond, minder geheugen en processor.
 van {0} GB
+Shift
+Spatie
+Wissen
+Bureaublad
+Downloads
+Documenten
+Persoonlijke map
+Je schijven en mappen
+Deze map kan niet worden geopend
+Geen mappen hierin
+Hier valt niets te kiezen
+Spellen hier: {0}
+Bovenliggende map
+Deze map kiezen
+Pc opnieuw starten
+Pc opnieuw starten?
+Map wordt geopend…
+{0} is open: wat je daarin niet hebt opgeslagen, gaat verloren.
+Pc uitschakelen?
+Werkgeheugen
+Decompii gebruikt {0}

@@ -1,8 +1,9 @@
 # Decompii
 
-Un lanceur pour tes jeux Nintendo 3DS, GameCube, Nintendo 64, Game Boy, Master System et Mega Drive **recompilés en natif** avec
+Un lanceur pour tes jeux Nintendo 3DS, GameCube, Nintendo 64, NES, Game Boy, Master System et Mega Drive **recompilés en natif** avec
 [ctrnative](https://github.com/zeranemesis/ctrnative), [dolnative](https://github.com/zeranemesis/dolnative),
 [ultranative](https://github.com/zeranemesis/ultranative), [gb-recomp](https://github.com/zeranemesis/gb-recomp),
+[nes-recomp](https://github.com/zeranemesis/nes-recomp),
 [segamark3native](https://github.com/zeranemesis/segamark3native) et [mk-1601native](https://github.com/zeranemesis/mk-1601native), et pour tes jeux Steam.
 Écrit en Rust. Aucun émulateur, et aucun moyen d'en ajouter un.
 
@@ -29,7 +30,8 @@ Pour le compiler toi-même : `cargo run --release`.
 Au premier démarrage, Decompii te guide pour créer ton Mii, puis :
 
 1. **Réglages → Moteurs** : installe ctrnative (3DS), dolnative (GameCube), ultranative (Nintendo 64), gb-recomp (Game Boy,
-   Color et Advance), segamark3native (Master System), mk-1601native (Mega Drive), ou tous.
+   Color et Advance), segamark3native (Master System), mk-1601native (Mega Drive),
+   nes-recomp (NES), ou tous.
 2. Choisis le dossier où sont déjà tes copies : Decompii le demande en installant un moteur (ensuite, **Choisir mon dossier** à l'accueil, ou **Réglages → Mes dossiers de jeux**) : rien
    n'est copié ni déplacé. Tu peux en ajouter plusieurs. Sinon, dépose-les dans le dossier de Decompii (**Réglages → Dossier
    par défaut**).
@@ -189,6 +191,15 @@ Et Deco, qui fait la visite du premier lancement, cache quelques surprises.
 | Changer d'onglet | Page préc. / suiv. | LB / RB |
 | Menu rapide, même en jeu | | Select + Start, tenus |
 
+**Écrire à la manette** : valider un champ ouvre un clavier à l'écran, dans l'ordre des lettres de ta langue, avec les accents et
+les signes ; sous chaque commande est écrit son bouton (majuscule, autre page, effacer, espace, valider). Il n'écrit ni le
+chinois, ni le japonais, ni le coréen. Dès que tu tapes au vrai clavier, le champ ordinaire reprend. **Choisir un dossier ou un
+fichier** se fait aussi dans Decompii quand la manette mène ; à la souris, c'est toujours la fenêtre de Windows. Sur Android, le
+clavier est le même, et les fichiers se choisissent dans la fenêtre d'Android.
+
+**Éteindre le PC** : le bouton d'arrêt en haut à droite propose aussi la veille, le redémarrage et l'arrêt. Decompii finit d'abord
+ce qu'il fait sur tes fichiers, et demande confirmation si un jeu est ouvert. Android ne laisse pas une appli éteindre la console.
+
 **Manette GameCube** : l'adaptateur de Nintendo (ou un autre en mode « Wii U ») est lu directement, avec le pilote WinUSB que
 Dolphin demande aussi ([Zadig](https://zadig.akeo.ie), WUP-028). A valide, B revient, L et R changent d'onglet, Z sert de
 Select. Un seul programme peut le tenir : Decompii le lâche dès qu'il n'est plus au premier plan ou qu'un jeu GameCube ou Steam
@@ -237,7 +248,7 @@ python android/apk.py moteur.apk AndroidManifest.xml decompii.apk
 - **Nintendo 64** : Windows seulement ; une ROM `.z64`, `.n64` ou `.v64`, pas dans un zip. Le juke-box lit la musique d'un jeu sur six
   environ, celle au format de Nintendo ; les autres ont le leur. Les codes de triche se choisissent dans le lanceur d'ultranative. Deux copies de la
   même cartouche et de la même version n'en font qu'une. Sauvegardes et réglages sont ceux du menu d'ultranative.
-- **Game Boy, Master System et Mega Drive** : Windows seulement ; un `.gb`, `.gbc`, `.gba`, `.sms`, `.md`, `.gen`, `.smd`, `.68k` ou `.bin`, ou un `.zip` qui n'en contient qu'un. La jaquette vient du nom du fichier.
+- **NES, Game Boy, Master System et Mega Drive** : Windows seulement ; un `.nes`, `.gb`, `.gbc`, `.gba`, `.sms`, `.md`, `.gen`, `.smd`, `.68k` ou `.bin`, ou un `.zip` qui n'en contient qu'un. La jaquette vient du nom du fichier.
   Réglages et succès sont dans le menu du jeu (Échap). Un seul mod à la fois. Pas de juke-box :
   chaque jeu y a son propre programme de son.
 - **Succès montrés aux amis** : le détail vient de RetroAchievements. Dans Amis → Personnaliser, connecte-toi avec ton
@@ -270,11 +281,11 @@ débloque rien.
 ## Licence et marques
 
 Le code est sous [licence MIT](LICENSE). Elle ne couvre ni la police Rounded M+ (licence OFL, dans `assets/fonts`), ni les logos des
-consoles et de Steam, ni `assets/sms.txt`, `md.txt`, `gb.txt`, `gbc.txt` et `gba.txt`, les listes des jaquettes de
+consoles et de Steam, ni `assets/sms.txt`, `md.txt`, `gb.txt`, `gbc.txt`, `gba.txt` et `nes.txt`, les listes des jaquettes de
 [libretro-thumbnails](https://github.com/libretro-thumbnails/Sega_-_Master_System_-_Mark_III), ni `assets/n64.txt`, la liste des cartouches Nintendo 64, tirée de
 [libretro-database](https://github.com/libretro/libretro-database) (CC BY-SA 4.0).
 
-Decompii n'est ni fait ni approuvé par Nintendo, Sega ou Valve. Nintendo 3DS, GameCube, Nintendo 64 et leurs logos sont des marques de
+Decompii n'est ni fait ni approuvé par Nintendo, Sega ou Valve. Nintendo 3DS, GameCube, Nintendo 64, NES et leurs logos sont des marques de
 Nintendo ; ces logos viennent de Wikimedia Commons et de Wikipédia. Steam et son logo sont des marques de Valve.
 
 ## Vérifier

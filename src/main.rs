@@ -16,6 +16,8 @@ mod battery;
 mod cartridge;
 mod chat;
 mod covers;
+#[cfg(not(target_os = "android"))]
+mod dossiers;
 mod cseq;
 mod engines;
 mod friends;
@@ -39,6 +41,7 @@ mod pass;
 mod profile;
 mod padview;
 mod places;
+mod saisie;
 mod saves;
 mod screens;
 mod sheet;
@@ -146,7 +149,27 @@ enum Pick {
     PartArt,
 }
 
+/// Les images que Decompii sait lire.
+#[cfg(not(target_os = "android"))]
+const PICTURES: [&str; 4] = ["png", "jpg", "jpeg", "webp"];
+
+#[cfg(not(target_os = "android"))]
+fn pick_title(what: Pick) -> String {
+    match what {
+        Pick::Games("") => tr!("Dossier de tes jeux").into(),
+        Pick::Games(console) => format!("{} ({console})", tr!("Dossier de tes jeux")),
+        Pick::Place(_, name) => name.into(),
+        Pick::Backdrop | Pick::PartArt => tr!("Ton image de fond").into(),
+        Pick::Mii => tr!("Un Mii de ta 3DS, ou son CFL_DB.dat").into(),
+        Pick::SavesOut => tr!("Où ranger la copie de tes sauvegardes").into(),
+        Pick::SavesIn => tr!("Une copie de sauvegardes faite par Decompii").into(),
+    }
+}
+
 enum Event {
+    /// Ce que contient un dossier parcouru à la manette (voir `dossiers.rs`).
+    #[cfg(not(target_os = "android"))]
+    Listed(Option<PathBuf>, dossiers::Listing),
     Picked(Pick, PathBuf),
     /// Image ou description que le réseau n'a pas donnée : à redemander.
     Forget(String),
@@ -311,6 +334,8 @@ struct App {
     full: bool,
     rail: String,
     search: String,
+    /// La recherche vient d'être validée.
+    searched: bool,
     /// Description de chaque mod vu, par numéro GameBanana.
     about: HashMap<String, mods::About>,
     jukebox: Jukebox,
@@ -459,6 +484,15 @@ struct App {
     told: u32,
     /// La question « quitter ? » est posée, et la réponse est oui.
     leaving: bool,
+    /// Le PC s'éteint ou redémarre une fois Decompii fermé ; avant, si un jeu est ouvert, il demande.
+    #[cfg(windows)]
+    power: Option<window::Power>,
+    #[cfg(windows)]
+    power_asked: Option<window::Power>,
+    #[cfg(not(target_os = "android"))]
+    browser: Option<dossiers::Browser>,
+    /// Les touches de cette image, pour la fenêtre du dessus seulement (clavier à l'écran, dossiers).
+    keys: Vec<Key>,
     #[cfg(any(windows, target_os = "android"))]
     ask_later: bool,
     /// Quand chercher un autre jeu délaissé.
@@ -467,8 +501,8 @@ struct App {
     dual: bool,
     /// À deux écrans, le menu ouvert l'a été depuis la barre du bas : le curseur y reviendra.
     docked: bool,
-    /// L'élément d'où « bas » vient de partir : s'il a encore le curseur, rien n'était dessous.
-    stuck: Option<Id>,
+    /// L'élément d'où « bas », ou « haut » (vrai), vient de partir : s'il a encore le curseur, rien n'était de ce côté.
+    stuck: Option<(Id, bool)>,
     /// La place de cet écran dans l'interface : fenêtres et menus s'y ouvrent.
     upper: Option<Rect>,
     /// L'accueil ou les jeux, gardés sur l'écran principal pendant qu'un menu est ouvert sur l'autre.
@@ -547,6 +581,7 @@ impl App {
             full: false,
             rail: String::new(),
             search: String::new(),
+            searched: false,
             about: HashMap::new(),
             jukebox: Jukebox::default(),
             usage: None,
@@ -639,6 +674,13 @@ impl App {
             arrival: 0.0,
             told: 0,
             leaving: false,
+            #[cfg(windows)]
+            power: None,
+            #[cfg(windows)]
+            power_asked: None,
+            #[cfg(not(target_os = "android"))]
+            browser: None,
+            keys: vec![],
             #[cfg(any(windows, target_os = "android"))]
             ask_later: false,
             next_pack: Instant::now() + archive::PAUSE,
@@ -795,18 +837,19 @@ impl App {
         android::pick(what);
     }
 
-    /// Ouvre la fenêtre de choix de Windows sans arrêter l'affichage ni la musique.
+    /// Ouvre la fenêtre de choix de Windows sans arrêter l'affichage ni la musique ; à la manette, la nôtre.
     #[cfg(not(target_os = "android"))]
-    fn pick(&self, what: Pick) {
-        let dialog = self.dialogs.clone();
+    fn pick(&mut self, what: Pick) {
+        if self.pad.used {
+            return self.browse(what);
+        }
+        let dialog = self.dialogs.clone().set_title(pick_title(what));
         let found: std::pin::Pin<Box<dyn Future<Output = Option<rfd::FileHandle>> + Send>> = match what {
-            Pick::Games("") => Box::pin(dialog.set_title(tr!("Dossier de tes jeux")).pick_folder()),
-            Pick::Games(console) => Box::pin(dialog.set_title(format!("{} ({console})", tr!("Dossier de tes jeux"))).pick_folder()),
-            Pick::Place(_, name) => Box::pin(dialog.set_title(name).pick_folder()),
-            Pick::Backdrop | Pick::PartArt => Box::pin(dialog.set_title(tr!("Ton image de fond")).add_filter(tr!("Images"), &["png", "jpg", "jpeg", "webp"]).pick_file()),
-            Pick::Mii => Box::pin(dialog.set_title(tr!("Un Mii de ta 3DS, ou son CFL_DB.dat")).pick_file()),
-            Pick::SavesOut => Box::pin(dialog.set_title(tr!("Où ranger la copie de tes sauvegardes")).set_file_name("sauvegardes-decompii.zip").add_filter("zip", &["zip"]).save_file()),
-            Pick::SavesIn => Box::pin(dialog.set_title(tr!("Une copie de sauvegardes faite par Decompii")).add_filter("zip", &["zip"]).pick_file()),
+            Pick::Games(_) | Pick::Place(..) => Box::pin(dialog.pick_folder()),
+            Pick::Backdrop | Pick::PartArt => Box::pin(dialog.add_filter(tr!("Images"), &PICTURES).pick_file()),
+            Pick::Mii => Box::pin(dialog.pick_file()),
+            Pick::SavesOut => Box::pin(dialog.set_file_name(dossiers::COPY).add_filter("zip", &["zip"]).save_file()),
+            Pick::SavesIn => Box::pin(dialog.add_filter("zip", &["zip"]).pick_file()),
         };
         self.background(async move { found.await.map(|f| Event::Picked(what, f.into())) });
     }
@@ -1439,7 +1482,7 @@ impl App {
             Ok(child) => child,
             Err(e) => return self.toast(e),
         };
-        // segamark3native, mk-1601native et gb-recomp n'écrivent rien : la partie commence avec eux.
+        // segamark3native, mk-1601native, gb-recomp et nes-recomp n'écrivent rien : la partie commence avec eux.
         let progress = Progress { label: tr!("Démarrage").into(), playing: game.engine.by_name(), ..Progress::default() };
         self.running = Some(Running { key: game.key.clone(), title: game.title.clone(), engine: game.engine.id, pid: child.id(), progress: progress.clone(), stopped: None, since: Instant::now(), _wanted: Arc::default() });
         self.cfg.stats.entry(game.key.clone()).or_default().last = chrono::Utc::now().timestamp();
@@ -1510,6 +1553,8 @@ impl App {
     fn receive(&mut self) {
         while let Ok(event) = self.rx.try_recv() {
             match event {
+                #[cfg(not(target_os = "android"))]
+                Event::Listed(dir, list) => self.listed(dir, list),
                 Event::Picked(what, path) => match what {
                     Pick::Games(_) => self.add_folder(path),
                     Pick::Place(i, _) => self.change_place(i, Some(path)),
@@ -1975,6 +2020,10 @@ impl App {
         self.rescan(); // un jeu a pu être installé, dans Steam ou dans un dossier
         // Rouvrir pendant qu'il finit un travail, c'est changer d'avis.
         (self.hidden, self.quit, self.restart) = (false, false, false);
+        #[cfg(windows)]
+        {
+            self.power = None;
+        }
         for command in [egui::ViewportCommand::Visible(true), egui::ViewportCommand::Minimized(false), egui::ViewportCommand::Focus] {
             self.ctx.send_viewport_cmd(command);
         }
@@ -1997,7 +2046,9 @@ impl App {
             return;
         }
         (self.ux.first, self.ux.last) = (None, None);
-        let beside = ui::popup(ctx, "quitter ?", vec2(600.0, 236.0), 150, self.upper, |ui, rect| {
+        // Une appli Android n'a pas le droit d'éteindre la console.
+        let low = if cfg!(windows) { 58.0 } else { 0.0 };
+        let beside = ui::popup(ctx, "quitter ?", vec2(600.0, 236.0 + low), 150, self.upper, |ui, rect| {
             let (pal, p) = (self.ux.pal, ui.painter().clone());
             self.ux.shadow(&p, rect, 30.0, 24);
             ui::gradient(&p, rect, 30.0, [pal.plate[1], pal.bg[0]]);
@@ -2012,7 +2063,7 @@ impl App {
             };
             self.ux.spoken = tr!("Quitter Decompii ? {0}", words);
             ui::paragraph(&p, title.left_bottom() + vec2(0.0, 10.0), &words, 15.0, false, pal.muted, 536.0, 2);
-            let slot = |i: f32| Rect::from_min_size(pos2(rect.left() + 32.0 + i * 184.0, rect.bottom() - 74.0), vec2(168.0, 46.0));
+            let slot = |i: f32| Rect::from_min_size(pos2(rect.left() + 32.0 + i * 184.0, rect.bottom() - 74.0 - low), vec2(168.0, 46.0));
             if self.ux.button(ui, slot(0.0), Id::unique("rester"), tr!("Annuler"), ui::Kind::Plain) {
                 self.leaving = false;
             }
@@ -2022,12 +2073,65 @@ impl App {
             if self.ux.button(ui, slot(2.0), Id::unique("quitter"), tr!("Quitter"), ui::Kind::Primary) {
                 self.leave();
             }
+            #[cfg(windows)]
+            for (i, (what, label)) in [(window::Power::Sleep, tr!("Veille")), (window::Power::Restart, tr!("Redémarrer le PC")), (window::Power::Off, tr!("Éteindre le PC"))].into_iter().enumerate() {
+                if self.ux.button(ui, slot(i as f32).translate(vec2(0.0, low)), Id::unique(("quitter pc", i)), label, ui::Kind::Plain) {
+                    self.leaving = false;
+                    if what != window::Power::Sleep && self.running.as_ref().is_some_and(|r| r.progress.playing) {
+                        self.power_asked = Some(what);
+                    } else {
+                        self.power(what);
+                    }
+                }
+            }
         });
         if beside {
             self.leaving = false;
         } else if self.leaving && !self.ux.aside && self.ux.last.is_none() && self.ux.refocus.is_none() {
             self.ux.refocus = self.ux.first;
         }
+    }
+
+    /// Decompii finit d'abord ce qu'il fait, comme en quittant. Windows laisse les autres programmes demander d'enregistrer.
+    #[cfg(windows)]
+    fn power(&mut self, what: window::Power) {
+        if what != window::Power::Sleep {
+            self.power = Some(what);
+            return self.leave();
+        }
+        if let Err(e) = window::power(what) {
+            self.toast(tr!("Impossible : {0}", e));
+        }
+    }
+
+    #[cfg(windows)]
+    fn ask_power(&mut self, ctx: &Context) {
+        let Some(what) = self.power_asked else { return };
+        let game = self.running.as_ref().map_or_else(String::new, |r| r.title.clone());
+        let said = tr!("{0} est ouvert : ce que tu n'y as pas sauvegardé sera perdu.", game);
+        let title = if what == window::Power::Off { tr!("Éteindre le PC ?") } else { tr!("Redémarrer le PC ?") };
+        let Some(yes) = self.question(ctx, (title, &said), true) else { return };
+        self.power_asked = None;
+        if yes {
+            self.power(what);
+        }
+    }
+
+    /// Le clavier à l'écran et les dossiers, par-dessus tout le reste.
+    fn overlays(&mut self, ctx: &Context) {
+        #[cfg(windows)]
+        self.ask_power(ctx);
+        #[cfg(not(target_os = "android"))]
+        self.folders(ctx);
+        self.keyboard(ctx);
+    }
+
+    fn overlaid(&self) -> bool {
+        #[cfg(not(target_os = "android"))]
+        if self.browser.is_some() {
+            return true;
+        }
+        self.ux.typing.is_some()
     }
 
     /// Une seule fois, l'accueil et les nouveautés passés ; ensuite, c'est dans les réglages.
@@ -2112,6 +2216,26 @@ impl App {
     }
 
     fn shortcuts(&mut self) {
+        self.keys.clear();
+        if self.overlaid() {
+            // Entrée reste : c'est elle qui appuie sur la touche choisie. Les écrans du dessous ne doivent rien voir des autres.
+            let keys = &mut self.keys;
+            self.ctx.input_mut(|i| i.events.retain(|e| match e {
+                egui::Event::Key { key, pressed: true, .. } if *key != Key::Enter => {
+                    keys.push(*key);
+                    false
+                }
+                _ => true,
+            }));
+            if self.keys.contains(&Key::Escape) {
+                self.cue = Some(sounds::Cue::Back);
+                #[cfg(not(target_os = "android"))]
+                if self.ux.typing.is_none() {
+                    self.folder_up();
+                }
+            }
+            return;
+        }
         if !self.ux.was_editing() && self.tour.is_none() && self.atelier.is_none() && !self.leaving {
             self.follow_code();
         }
@@ -2134,6 +2258,15 @@ impl App {
         }
         if esc {
             self.cue = Some(sounds::Cue::Back);
+        }
+        if esc && self.quick.is_some() {
+            self.ux.escaped = true; // à la manette, la réponse en cours n'est pas un champ d'egui
+            return;
+        }
+        #[cfg(windows)]
+        if self.power_asked.is_some() {
+            self.power_asked = self.power_asked.filter(|_| !esc);
+            return;
         }
         #[cfg(any(windows, target_os = "android"))]
         if self.asking() {
@@ -2418,13 +2551,23 @@ impl App {
             ui.painter().rect_filled(chip, 7.0, pal.text);
             ui::text(ui.painter(), chip.center(), Align2::CENTER_CENTER, name, 11.0, true, pal.bg[0], 42.0);
         }
-        // Du bord de l'écran, egui ne voit pas la barre : elle est trop de côté. « Bas » y mène quand même.
+        // Du bord de l'écran, egui ne voit pas la barre : elle est trop de côté. « Bas » y mène quand même ; « Haut » mène au
+        // tri et à la recherche, puis aux boutons du haut.
         let focused = ui.memory(|m| m.focused());
         let free = !self.ux.fenced && ui.memory(|m| m.top_modal_layer().is_none()) && self.ux.refocus.is_none();
-        if self.stuck.take().is_some_and(|id| focused == Some(id)) && free {
-            self.ux.refocus = Some(dock_id(self.tab));
-        } else if free && ui.input(|i| i.key_pressed(Key::ArrowDown)) {
-            self.stuck = focused;
+        let pressed = |k| ui.input(|i| i.key_pressed(k));
+        let top = ["mon mii", "bouton quitter", "bouton big picture"].map(Id::unique);
+        let tools = ["tri", "recherche"].map(Id::unique);
+        if let Some((_, up)) = self.stuck.take().filter(|(id, _)| focused == Some(*id) && free) {
+            self.ux.refocus = match focused {
+                _ if !up => Some(dock_id(self.tab)),
+                Some(id) if top.contains(&id) => None,
+                Some(id) if !tools.contains(&id) && ui.ctx().read_response(tools[0]).is_some() => Some(tools[0]),
+                _ if self.dual => None,
+                _ => Some(top[1]),
+            };
+        } else if free && (pressed(Key::ArrowDown) || self.arranging.is_none() && pressed(Key::ArrowUp)) {
+            self.stuck = focused.map(|id| (id, pressed(Key::ArrowUp)));
         }
         let big = Id::unique("bouton big picture");
         // Gauche et droite restent dans la barre : egui irait chercher plus haut une fois au bout.
@@ -2615,6 +2758,7 @@ impl App {
         if self.tour.is_none() {
             self.show_notes(&ctx);
         }
+        self.overlays(&ctx);
         self.draw_opening(top);
         self.draw_surprise(&ctx, top);
         self.draw_toasts(top);
@@ -2828,6 +2972,10 @@ impl eframe::App for App {
         if let Some(tray) = &self.tray {
             tray.clear();
         }
+        #[cfg(windows)]
+        if let Some(what) = self.power {
+            let _ = window::power(what);
+        }
         if self.restart
             && let Ok(exe) = std::env::current_exe()
         {
@@ -2886,6 +3034,7 @@ impl eframe::App for App {
         }
         self.follow_windows();
         self.ux.begin(&ctx);
+        self.ux.pad = self.pad.used;
         self.shortcuts();
 
         let screen = ctx.content_rect();
@@ -2907,6 +3056,7 @@ impl eframe::App for App {
             }
             #[cfg(not(windows))]
             self.atelier_screen(ui, screen);
+            self.overlays(&ctx);
             self.draw_toasts(screen);
             self.announce(&ctx);
             self.ux.end(&ctx);
@@ -2934,6 +3084,7 @@ impl eframe::App for App {
         if self.tour.is_none() {
             self.show_notes(&ctx);
         }
+        self.overlays(&ctx);
         self.draw_opening(screen);
         self.draw_surprise(&ctx, screen);
         self.draw_toasts(screen);

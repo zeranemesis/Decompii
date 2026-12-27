@@ -253,6 +253,22 @@ pub fn space(_: &Path) -> Option<(u64, u64)> {
 #[cfg(target_os = "android")]
 pub use crate::android::space;
 
+/// La mémoire vive que Decompii occupe à l'instant.
+#[cfg(windows)]
+pub fn own_memory() -> u64 {
+    use windows_sys::Win32::System::{ProcessStatus::{K32GetProcessMemoryInfo, PROCESS_MEMORY_COUNTERS}, Threading::GetCurrentProcess};
+    let mut m = PROCESS_MEMORY_COUNTERS::default();
+    let size = size_of::<PROCESS_MEMORY_COUNTERS>() as u32;
+    // SAFETY: `m` est à nous, et sa taille est dite.
+    if unsafe { K32GetProcessMemoryInfo(GetCurrentProcess(), &mut m, size) } == 0 { 0 } else { m.WorkingSetSize as u64 }
+}
+
+#[cfg(not(windows))]
+pub fn own_memory() -> u64 {
+    let text = fs::read_to_string("/proc/self/status").unwrap_or_default();
+    text.lines().find_map(|l| l.strip_prefix("VmRSS:")?.split_whitespace().next()?.parse::<u64>().ok()).unwrap_or(0) << 10
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

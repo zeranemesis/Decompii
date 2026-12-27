@@ -14,6 +14,8 @@ pub struct Pad {
     hands: crate::android::Hands,
     /// Vrai si la dernière action venait de la manette : change les touches affichées.
     pub used: bool,
+    /// `DECOMPII_MANETTE` : le clavier passe pour une manette, pour les essais.
+    played: bool,
     held: Option<(Key, Instant)>,
     /// Le bouton de chaque action, dans l'ordre de `ACTIONS`.
     map: [&'static str; ACTIONS.len()],
@@ -169,6 +171,7 @@ impl Pad {
             #[cfg(target_os = "android")]
             hands: Default::default(),
             used: cfg!(target_os = "android"),
+            played: std::env::var_os("DECOMPII_MANETTE").is_some(),
             held: None,
             map: ACTIONS.map(|a| a.2),
             waiting: None,
@@ -362,6 +365,7 @@ impl Pad {
         let typed = raw.events.iter().any(|e| matches!(e, Event::Key { .. } | Event::PointerMoved(_)));
         // Sur la console, la manette est toujours là, même après un toucher.
         self.used &= !typed || cfg!(target_os = "android");
+        self.used |= self.played;
         // Le jeu au premier plan garde la manette pour lui.
         if !raw.focused {
             self.held = None;

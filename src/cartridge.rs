@@ -1,6 +1,6 @@
 //! Les mods des jeux sur cartouche. Leurs moteurs n'ont pas l'outil `mods.py` de ctrnative et dolnative : tout se fait ici, dans
 //! les dossiers et sous les noms de leurs propres menus, qui voient donc les mêmes mods et les mêmes sauvegardes.
-//! gb-recomp, segamark3native et mk-1601native jouent un mod à la fois, posé sur une copie du jeu au lancement ; ultranative les
+//! gb-recomp, segamark3native, mk-1601native et nes-recomp jouent un mod à la fois, posé sur une copie du jeu au lancement ; ultranative les
 //! pose lui-même, d'après son `mods.txt`. La copie du joueur n'est jamais modifiée.
 use crate::{
     engines::{self, Engine},
@@ -40,6 +40,7 @@ fn wanted(engine: &Engine, path: &Path) -> bool {
         "ultranative" => &["xdelta", "xdelta3", "vcdiff"],
         "mk-1601native" => &["bin", "md", "gen", "smd"],
         "segamark3native" => &["sms"],
+        "nes-recomp" => &["nes"],
         _ => &[],
     };
     PATCHES.contains(&e.as_str()) || more.contains(&e.as_str())
@@ -56,6 +57,7 @@ pub fn dir(game: &Game) -> PathBuf {
     let (settings, key, id) = match game.engine.id {
         "ultranative" => ("menu.txt", "mods", game.code.clone()),
         "mk-1601native" => ("reglages.txt", "dossier_mods", name),
+        "nes-recomp" => ("", "", name),
         _ => ("", "", format!("{name}.{}", kind(game))),
     };
     let moved = engines::pairs(&home.join(settings)).remove(key).filter(|d| !d.is_empty());
@@ -438,6 +440,7 @@ fn about(page: &str, game: &Game) -> Option<usize> {
         // Le site distingue l'original de ses reprises par son année.
         "mk-1601native" => &["Genesis", "Mega Drive", "(1988", "(1989", "(199"],
         "gb-recomp" => &["Game Boy", "GB"],
+        "nes-recomp" => &["NES", "Famicom", "(198", "(199"],
         _ => &["64"],
     };
     match page.find('(') {
@@ -656,6 +659,8 @@ mod tests {
         assert_eq!(is("mk-1601native", "Sonic the Hedgehog (Master System)", "Sonic The Hedgehog"), None);
         assert_eq!(is("mk-1601native", "Sonic The Hedgehog (1991)", "Sonic The Hedgehog"), Some(0));
         assert_eq!(is("mk-1601native", "Sonic the Hedgehog (2006)", "Sonic The Hedgehog"), None);
+        assert_eq!(is("nes-recomp", "Metroid (NES)", "Metroid"), Some(0));
+        assert_eq!(is("nes-recomp", "Metroid (Game Boy)", "Metroid"), None);
         assert_eq!(is("ultranative", "GoldenEye 007", "GoldenEye"), Some(1));
         assert_eq!(is("ultranative", "Super Mario 64 DS", "Super Mario 64"), None);
         assert_eq!(safe("../..\\C:\\Windows?*"), "CWindows");

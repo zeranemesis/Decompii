@@ -407,7 +407,7 @@ I miei giochi e il motore
 Aggiungere giochi, regolare immagine, lingua e trucchi: il menu dei giochi 3DS
 Cartella predefinita
 Le mie cartelle di giochi
-Le tue copie: .3ds e .cci decifrati, dischi GameCube .iso, .rvz, .zip, cartucce Nintendo 64 .z64, .n64, .v64, Game Boy, Mega Drive…
+Le tue copie: .3ds e .cci decifrati, dischi GameCube .iso, .rvz, .zip, cartucce Nintendo 64 .z64, .n64, .v64, NES, Game Boy, Mega Drive…
 Aggiungi
 Cartelle del disco
 Facoltativo: mettere altrove giochi compilati, dischi convertiti, mod o copie dei giochi
@@ -907,3 +907,24 @@ Scegli qui il tasto di ogni azione.
 Premi i tasti: si illuminano e non fanno altro. Start + Select insieme per finire.
 Sfondo fermo, meno memoria e processore.
 su {0} GB
+Maiusc
+Spazio
+Cancella
+Desktop
+Download
+Documenti
+Cartella personale
+I tuoi dischi e le tue cartelle
+Questa cartella non si può aprire
+Nessuna cartella all'interno
+Niente da scegliere qui
+Giochi qui: {0}
+Cartella superiore
+Scegli questa cartella
+Riavvia il PC
+Riavviare il PC?
+Apertura della cartella…
+{0} è aperto: ciò che non hai salvato andrà perso.
+Spegnere il PC?
+Memoria RAM
+Decompii ne usa {0}

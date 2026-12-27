@@ -407,7 +407,7 @@ Meine Spiele und die Engine
 Spiele hinzufügen, Bild, Sprache und Cheats einstellen: das Menü der 3DS-Spiele
 Standardordner
 Meine Spieleordner
-Deine Kopien: entschlüsselte .3ds und .cci, GameCube-Discs .iso, .rvz, .zip, Nintendo-64-Module .z64, .n64, .v64, Game Boy, Mega Drive …
+Deine Kopien: entschlüsselte .3ds und .cci, GameCube-Discs .iso, .rvz, .zip, Nintendo-64-Module .z64, .n64, .v64, NES, Game Boy, Mega Drive …
 Hinzufügen
 Ordner auf dem Laufwerk
 Optional: kompilierte Spiele, umgewandelte Discs, Mods oder Spielkopien woanders ablegen
@@ -907,3 +907,24 @@ Wähle hier die Taste für jede Aktion.
 Drücke die Tasten: Sie leuchten auf und tun sonst nichts. Start + Select zusammen zum Beenden.
 Ruhiger Hintergrund, weniger Speicher und Prozessorlast.
 von {0} GB
+Umsch
+Leerzeichen
+Löschen
+Desktop
+Downloads
+Dokumente
+Eigener Ordner
+Deine Laufwerke und Ordner
+Dieser Ordner lässt sich nicht öffnen
+Keine Ordner darin
+Hier gibt es nichts zu wählen
+Spiele hier: {0}
+Ordner darüber
+Diesen Ordner wählen
+PC neu starten
+PC neu starten?
+Ordner wird geöffnet …
+{0} ist geöffnet: Was du dort nicht gespeichert hast, geht verloren.
+PC ausschalten?
+Arbeitsspeicher
+Decompii nutzt {0}

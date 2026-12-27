@@ -172,6 +172,13 @@ fn console(out: &mut Vec<f32>, short: &str) {
             [147.0, 220.0, 330.0, 494.0].iter().for_each(|f| voice(out, (0.3, *f), (0.02, 0.36), 0.1, metal));
         }
         // Trois gouttes de petite puce.
+        // Deux voix carrées qui se répondent, et le triangle de la basse.
+        "NES" => {
+            let triangle = |x: f32, _: f32| 1.0 - 4.0 * (x.fract() - 0.5).abs();
+            [(0.0, 523.0), (0.08, 659.0), (0.16, 784.0), (0.28, 659.0), (0.36, 1047.0)].iter().for_each(|&(t, f)| voice(out, (t, f), (0.002, 0.08), 0.06, pulse(0.25)));
+            [(0.0, 131.0), (0.16, 165.0), (0.36, 131.0)].iter().for_each(|&(t, f)| voice(out, (t, f), (0.003, 0.2), 0.14, triangle));
+            voice(out, (0.36, 1319.0), (0.002, 0.26), 0.05, pulse(0.5));
+        }
         "GB" => {
             [(0.0, 784.0, 0.05), (0.09, 1175.0, 0.05), (0.18, 1568.0, 0.3)].iter().for_each(|&(t, f, fade)| voice(out, (t, f), (0.002, fade), 0.09, pulse(0.25)));
         }

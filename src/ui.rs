@@ -75,6 +75,20 @@ pub enum Kind {
     Plain,
 }
 
+/// Un texte en train de s'écrire à la manette (voir `saisie.rs`).
+pub struct Typing {
+    pub id: Id,
+    pub hint: String,
+    pub value: String,
+    pub limit: usize,
+    pub secret: bool,
+    /// Le curseur, en lettres depuis le début.
+    pub at: usize,
+    pub page: usize,
+    pub capital: bool,
+    pub cancelled: bool,
+}
+
 /// État de navigation partagé par tous les écrans. Le focus lui-même est celui d'egui.
 pub struct Ux {
     pub pal: Pal,
@@ -94,6 +108,11 @@ pub struct Ux {
     pub aside: bool,
     /// Ce qu'on dessine se touche, mais la manette est occupée sur l'autre écran.
     pub fenced: bool,
+    /// La manette mène : un champ ouvre le clavier à l'écran.
+    pub pad: bool,
+    pub typing: Option<Typing>,
+    /// Ce clavier s'est fermé : le champ, son nouveau texte, et s'il est validé.
+    pub written: Option<(Id, String, bool)>,
     was_editing: bool,
     /// La souris mène : la vue ne doit pas courir après le curseur.
     pub moved: bool,
@@ -108,7 +127,7 @@ pub struct Ux {
 
 impl Ux {
     pub fn new(pal: Pal) -> Ux {
-        Ux { pal, label: String::new(), first: None, last: None, refocus: None, editing: false, escaped: false, pressed: false, spoken: String::new(), aside: false, fenced: false, was_editing: false, moved: false, ring: None, joined: None, chase: None, speed: 0.0 }
+        Ux { pal, label: String::new(), first: None, last: None, refocus: None, editing: false, escaped: false, pressed: false, spoken: String::new(), aside: false, fenced: false, pad: false, typing: None, written: None, was_editing: false, moved: false, ring: None, joined: None, chase: None, speed: 0.0 }
     }
 
     pub fn begin(&mut self, ctx: &Context) {
@@ -257,9 +276,24 @@ impl Ux {
         let radius = 14.0;
         ui.painter().rect_filled(rect, radius, self.pal.plate[1]);
         ui.painter().rect_stroke(rect, radius, Stroke::new(1.0, self.pal.edge), StrokeKind::Inside);
-        // Sur Android, la saisie est celle du système, avec son clavier, ses accents et ses émojis.
-        #[cfg(target_os = "android")]
-        {
+        let back = self.written.take_if(|w| w.0 == id);
+        let entered = back.as_ref().is_some_and(|w| w.2);
+        if let Some((_, text, _)) = back {
+            *value = text;
+            self.refocus = Some(id);
+        }
+        let left = self.draw_entry(ui, rect, radius, id, value, hint, limit, secret);
+        if entered {
+            // Valider vaut Entrée : le message part, la connexion se fait.
+            let key = eframe::egui::Key::Enter;
+            ui.input_mut(|i| i.events.push(eframe::egui::Event::Key { key, physical_key: None, pressed: true, repeat: false, modifiers: Default::default() }));
+        }
+        left || entered
+    }
+
+    fn draw_entry(&mut self, ui: &mut Ui, rect: Rect, radius: f32, id: Id, value: &mut String, hint: &str, limit: usize, secret: bool) -> bool {
+        // Au doigt sur Android, la saisie est celle du système, avec son clavier, ses accents et ses émojis.
+        if self.pad || cfg!(target_os = "android") {
             let resp = self.hit(ui, rect, id, hint);
             let dots = "•".repeat(if secret { value.chars().count() } else { 0 });
             let (shown, ink) = match () {
@@ -271,18 +305,30 @@ impl Ux {
             if resp.has_focus() {
                 self.ring(ui, rect, radius);
             }
-            if resp.clicked() {
-                crate::android::dress(&self.pal);
-                crate::android::ask(id, hint, value, limit, secret);
+            #[cfg(target_os = "android")]
+            {
+                if resp.clicked() && !ui.input(|i| i.key_pressed(eframe::egui::Key::Enter)) {
+                    crate::android::dress(&self.pal);
+                    crate::android::ask(id, hint, value, limit, secret);
+                    return false;
+                }
+                if let Some(new) = crate::android::typed(id) {
+                    *value = new;
+                    // La fenêtre de saisie a pris le curseur, et la page est remontée : elle revient à ce champ.
+                    self.refocus = Some(id);
+                    return true;
+                }
             }
-            let Some(new) = crate::android::typed(id) else { return false };
-            *value = new;
-            // La fenêtre de saisie a pris le curseur, et la page est remontée : elle revient à ce champ.
-            self.refocus = Some(id);
-            true
+            if resp.clicked() {
+                let at = value.chars().count();
+                self.typing = Some(Typing { id, hint: hint.into(), value: value.clone(), limit, secret, at, page: 0, capital: false, cancelled: false });
+            }
+            return false;
         }
         #[cfg(not(target_os = "android"))]
-        self.edit(ui, rect, radius, id, value, hint, limit, secret)
+        return self.edit(ui, rect, radius, id, value, hint, limit, secret);
+        #[cfg(target_os = "android")]
+        false
     }
 
     #[cfg(not(target_os = "android"))]
@@ -622,6 +668,10 @@ pub enum Icon {
     Sliders,
     Power,
     Screen,
+    #[cfg_attr(target_os = "android", allow(dead_code))]
+    Folder,
+    #[cfg_attr(target_os = "android", allow(dead_code))]
+    Sheet,
 }
 
 /// Icônes du dock, dessinées.
@@ -630,6 +680,16 @@ pub fn icon(p: &Painter, c: Pos2, s: f32, which: Icon, color: Color32) {
     let line = Stroke::new(s * 0.17, color);
     let rect = |x0, y0, x1, y1| Rect::from_min_max(at(x0, y0), at(x1, y1));
     match which {
+        Icon::Folder => {
+            p.rect_filled(rect(-1.0, -0.75, -0.05, 0.0), s * 0.15, color);
+            p.rect_filled(rect(-1.0, -0.5, 1.0, 0.8), s * 0.18, color);
+        }
+        Icon::Sheet => {
+            p.rect_stroke(rect(-0.65, -0.85, 0.65, 0.85), s * 0.15, line, StrokeKind::Middle);
+            for y in [-0.3, 0.05, 0.4] {
+                p.line_segment([at(-0.3, y), at(0.3, y)], line);
+            }
+        }
         Icon::Save => {
             // Une disquette.
             p.rect_stroke(rect(-0.85, -0.85, 0.85, 0.85), s * 0.2, line, StrokeKind::Middle);
