@@ -935,3 +935,11 @@ Decompii starten bij het opstarten van de pc
 Naast het toepassingenmenu.
 Nog niet geïnstalleerd: toepassingenmenu, snelkoppeling, verwijderen
 De GameCube-adapter is aangesloten, maar Linux beperkt de toegang: voeg een udev-regel toe voor 057e:0337.
+Super Nintendo en NES: je cartridges komen in de bibliotheek, met hun dozen, mods en saves
+Decompii is er nu ook voor Linux, met dezelfde schermen en instellingen
+Alles kan met de controller: een toetsenbord op het scherm en het kiezen van je bestanden en mappen
+Pc: bij het afsluiten kun je de computer ook in slaapstand zetten, herstarten of uitzetten
+Veel minder processor- en geheugengebruik, en animaties die de frequentie van je scherm volgen
+GameBanana-mods die je al zag, verschijnen meteen
+Instellingen → Opslag toont ook het werkgeheugen
+Handheld: zelf gekozen knoppen met een test, lichte modus en een instelling voor archiveren

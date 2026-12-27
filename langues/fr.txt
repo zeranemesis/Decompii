@@ -935,3 +935,11 @@ Lancer Decompii au démarrage du PC
 En plus du menu des applications.
 Pas encore installé : menu des applications, raccourci, désinstallation
 L'adaptateur GameCube est branché, mais Linux en réserve l'accès : ajoute une règle udev pour 057e:0337.
+Super Nintendo et NES : tes cartouches rejoignent la bibliothèque, avec leurs boîtes, leurs mods et leurs sauvegardes
+Decompii existe aussi pour Linux, avec les mêmes écrans et les mêmes réglages
+Tout se fait à la manette : un clavier à l'écran, et le choix de tes fichiers et de tes dossiers
+PC : en quittant, tu peux aussi mettre l'ordinateur en veille, le redémarrer ou l'éteindre
+Bien moins de processeur et de mémoire, et des animations qui suivent la fréquence de ton écran
+Les mods de GameBanana déjà vus s'affichent tout de suite
+Réglages → Stockage montre aussi la mémoire vive
+Console portable : boutons au choix avec leur test, mode léger et réglage de l'archivage

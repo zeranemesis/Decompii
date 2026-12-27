@@ -5,6 +5,19 @@ use eframe::egui::{Align2, Context, Id, OpenUrl, Rect, pos2, vec2};
 
 pub const NOTES: &[(&str, &[&str])] = &[
     (
+        "0.6.5",
+        &[
+            later!("Super Nintendo et NES : tes cartouches rejoignent la bibliothèque, avec leurs boîtes, leurs mods et leurs sauvegardes"),
+            later!("Decompii existe aussi pour Linux, avec les mêmes écrans et les mêmes réglages"),
+            later!("Tout se fait à la manette : un clavier à l'écran, et le choix de tes fichiers et de tes dossiers"),
+            later!("PC : en quittant, tu peux aussi mettre l'ordinateur en veille, le redémarrer ou l'éteindre"),
+            later!("Bien moins de processeur et de mémoire, et des animations qui suivent la fréquence de ton écran"),
+            later!("Les mods de GameBanana déjà vus s'affichent tout de suite"),
+            later!("Réglages → Stockage montre aussi la mémoire vive"),
+            later!("Console portable : boutons au choix avec leur test, mode léger et réglage de l'archivage"),
+        ],
+    ),
+    (
         "0.6.4",
         &[
             later!("Un bouton Big Picture reste en haut à droite, sur tous les menus"),

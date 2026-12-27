@@ -226,9 +226,12 @@ Ton code ami est une clé publique, créée sur ton PC. Les échanges vont direc
 ## Sous Linux
 
 Le même Decompii, compilé des mêmes sources : mêmes écrans, réglages, amis, musiques et sauvegardes. **segamark3native,
-mk-1601native, nes-recomp et snes-recomp** s'y jouent (il leur faut SDL2 : `libsdl2-2.0-0` sous Ubuntu), dès qu'ils publient leur paquet Linux ;
-les autres moteurs n'ont encore qu'une version Windows, leurs jeux s'affichent sans se lancer. Pas encore de paquet de Decompii à télécharger :
-`cargo build --release`, avec `libasound2-dev libudev-dev libwayland-dev libxkbcommon-dev pkg-config` sous Ubuntu.
+mk-1601native, nes-recomp et snes-recomp** s'y jouent (il leur faut SDL2 : `libsdl2-2.0-0` sous Ubuntu) ;
+les autres moteurs n'ont encore qu'une version Windows, leurs jeux s'affichent sans se lancer.
+
+Télécharge `Decompii-linux-x64.zip` dans les [Releases](https://github.com/zeranemesis/Decompii/releases), décompresse-le et lance `decompii`
+(PC 64 bits, Ubuntu 22.04 ou plus récent, ou l'équivalent) ; si rien ne s'ouvre, autorise-le d'abord : `chmod +x decompii`. Il se met ensuite à jour tout seul,
+comme sous Windows. Pour le compiler : `cargo build --release`, avec `libasound2-dev libudev-dev libwayland-dev libxkbcommon-dev pkg-config` sous Ubuntu.
 
 - **Installation** : dans `~/.local/lib/decompii` et le menu des applications ; clic droit sur l'icône pour le désinstaller.
 - **Près de l'horloge** : KDE, Cinnamon, XFCE… GNOME demande une extension (AppIndicator) ; sans elle, fermer la fenêtre quitte.
