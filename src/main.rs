@@ -1208,7 +1208,7 @@ impl App {
         if matches!(self.releases.get(engine.id), None | Some(Some(Err(_)))) {
             self.releases.insert(engine.id, None);
             let http = self.http.clone();
-            self.background(async move { Some(Event::Release(engine.id, engines::latest(&http, engine.repo).await)) });
+            self.background(async move { Some(Event::Release(engine.id, engines::latest_engine(&http, engine.repo).await)) });
         }
     }
 
@@ -1728,7 +1728,7 @@ impl App {
                     self.tried.clear();
                     for engine in ENGINES.iter().filter(|e| !cfg!(target_os = "android") && self.cfg.engines.contains_key(e.id)) {
                         let http = self.http.clone();
-                        self.background(async move { Some(Event::Release(engine.id, engines::latest(&http, engine.repo).await)) });
+                        self.background(async move { Some(Event::Release(engine.id, engines::latest_engine(&http, engine.repo).await)) });
                     }
                 }
                 Event::Updated(state) => {
@@ -3271,6 +3271,8 @@ fn fonts(ctx: &Context) {
 }
 
 fn main() -> eframe::Result {
+    #[cfg(windows)]
+    window::only_windows_dlls();
     langue::follow();
     let dir = library::data_dir();
     let args: Vec<String> = std::env::args().collect();

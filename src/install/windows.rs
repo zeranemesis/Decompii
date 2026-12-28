@@ -7,7 +7,6 @@ use std::{
     io,
     os::windows::process::CommandExt,
     path::{Path, PathBuf},
-    process::Command,
 };
 use windows_sys::Win32::System::Registry::{HKEY_CURRENT_USER, REG_SZ, RRF_RT_REG_SZ, RegDeleteKeyValueW, RegDeleteTreeW, RegGetValueW, RegSetKeyValueW};
 
@@ -92,7 +91,7 @@ pub fn shortcuts(make: bool, desktop: bool) -> Result<(), String> {
            Remove-Item -LiteralPath (Join-Path $p 'Decompii.lnk') -ErrorAction SilentlyContinue
          }"
     };
-    let status = Command::new("powershell")
+    let status = crate::engines::quiet("powershell")
         .args(["-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-Command", script])
         .env("DECOMPII_EXE", exe())
         .env("DECOMPII_HOME", home())
@@ -152,7 +151,7 @@ pub fn remove(wipe: Option<&Path>) {
         Start-Sleep -Milliseconds 500
         Remove-Item -LiteralPath $env:DECOMPII_HOME -Recurse -Force -ErrorAction SilentlyContinue
         if ($env:DECOMPII_EFFACER -eq '1') { Remove-Item -LiteralPath $env:DECOMPII_DONNEES -Recurse -Force -ErrorAction SilentlyContinue }";
-    let _ = Command::new("powershell")
+    let _ = crate::engines::quiet("powershell")
         .args(["-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-Command", script])
         .env("DECOMPII_PID", std::process::id().to_string())
         .env("DECOMPII_HOME", home())

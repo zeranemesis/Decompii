@@ -41,6 +41,13 @@ pub fn volume(up: bool) {
     unsafe { SendInput(keys.len() as u32, keys.as_ptr(), size_of::<INPUT>() as i32) };
 }
 
+/// Les DLL demandées en cours de route ne se cherchent plus à côté du programme (celles du démarrage : `build.rs`).
+pub fn only_windows_dlls() {
+    use windows_sys::Win32::System::LibraryLoader::{LOAD_LIBRARY_SEARCH_SYSTEM32, LOAD_LIBRARY_SEARCH_USER_DIRS, SetDefaultDllDirectories};
+    // SAFETY: deux drapeaux, sans pointeur.
+    unsafe { SetDefaultDllDirectories(LOAD_LIBRARY_SEARCH_SYSTEM32 | LOAD_LIBRARY_SEARCH_USER_DIRS) };
+}
+
 /// Veille, arrêt ou redémarrage du PC, depuis la manette.
 pub fn power(what: Power) -> std::io::Result<()> {
     let mut cmd = match what {

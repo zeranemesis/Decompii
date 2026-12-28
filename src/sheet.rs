@@ -10,7 +10,7 @@ use std::{path::Path, time::Duration};
 
 pub fn open_folder(path: &Path) -> std::io::Result<()> {
     let opener = if cfg!(windows) { "explorer" } else { "xdg-open" };
-    std::process::Command::new(opener).arg(path).spawn().map(drop)
+    crate::engines::quiet(opener).arg(path).spawn().map(drop)
 }
 
 /// Boutons posés à la suite, avec retour à la ligne.

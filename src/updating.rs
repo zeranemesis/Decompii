@@ -49,6 +49,14 @@ fn vouched(key: &[u8; 32], tag: &str, sha: &str, seal: &[u8]) -> bool {
     key.verify(format!("decompii-maj\n{tag}\n{sha}").as_bytes(), &seal).is_ok()
 }
 
+/// La liste des moteurs approuvés : sa signature en première ligne, le reste seulement si elle est juste.
+pub fn approved(text: &str) -> Option<&str> {
+    let (seal, list) = text.split_once('\n')?;
+    let seal: Option<Vec<u8>> = seal.trim().as_bytes().chunks(2).map(|p| u8::from_str_radix(std::str::from_utf8(p).ok()?, 16).ok()).collect();
+    let (key, seal) = (iroh::PublicKey::from_bytes(KEY).ok()?, iroh::Signature::try_from(&seal?[..]).ok()?);
+    key.verify(format!("decompii-moteurs\n{list}").as_bytes(), &seal).is_ok().then_some(list)
+}
+
 async fn signed(http: &reqwest::Client, rel: &Release) -> Result<(), String> {
     let refusal = || tr!("signature absente ou fausse, installation refusée").to_string();
     let seal = rel.seal.as_ref().filter(|s| s.size == 64).ok_or_else(refusal)?;
@@ -207,6 +215,14 @@ mod tests {
         let real = "85a3543886591f29bb30a15ce998f454f8e0dafd4cb9d7358f14d8a9d261e941abf96472fb21f846c010d1e9a8d0cdc1adc2eb3c2a9887512a10c1a7802e4b03";
         let real: Vec<u8> = (0..64).map(|i| u8::from_str_radix(&real[2 * i..2 * i + 2], 16).unwrap()).collect();
         assert!(vouched(KEY, "v0.0.0", "essai", &real) && !vouched(KEY, "v0.0.1", "essai", &real));
+    }
+
+    #[test]
+    fn the_engine_list_is_signed() {
+        let list = include_str!("../moteurs.txt");
+        let lines = approved(list).expect("moteurs.txt : relancer approuver.py");
+        assert!(lines.lines().count() > 8 && lines.lines().all(|l| l.split(' ').count() == 3 && l.contains(" sha256:")));
+        assert!(approved(&format!("{list}zeranemesis/ctrnative v9 sha256:00\n")).is_none() && approved(lines).is_none() && approved("").is_none());
     }
 
     #[test]

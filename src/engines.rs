@@ -242,8 +242,28 @@ fn on_path(tool: &str) -> bool {
     std::env::split_paths(&std::env::var_os("PATH").unwrap_or_default()).any(|d| d.join(&exe).is_file())
 }
 
+/// Windows cherche d'abord un programme à côté de celui qui l'appelle : un faux « powershell.exe » posé dans « Téléchargements »
+/// passerait avant le vrai. Un nom seul est donc cherché dans Windows, puis dans le PATH.
+#[cfg(windows)]
+fn genuine(program: &std::ffi::OsStr) -> PathBuf {
+    let name = Path::new(program);
+    if name.components().count() != 1 {
+        return name.into();
+    }
+    let file = if name.extension().is_some() { name.into() } else { name.with_extension("exe") };
+    let windows = PathBuf::from(std::env::var_os("SystemRoot").unwrap_or(r"C:\Windows".into()));
+    let own = [windows.join("System32"), windows.join(r"System32\WindowsPowerShell\v1.0"), windows];
+    let path = std::env::var_os("PATH").unwrap_or_default();
+    // Sans suivre les liens : le python du Microsoft Store n'est qu'un renvoi.
+    let found = own.into_iter().chain(std::env::split_paths(&path).filter(|d| d.is_absolute())).map(|d| d.join(&file)).find(|p| p.symlink_metadata().is_ok());
+    // Introuvable : un chemin qui n'existe pas, plutôt que de laisser Windows chercher à côté.
+    found.unwrap_or_else(|| Path::new(r"C:\introuvable").join(file))
+}
+
 /// Programme sans fenêtre de console.
 pub fn quiet(program: impl AsRef<std::ffi::OsStr>) -> Command {
+    #[cfg(windows)]
+    let program = genuine(program.as_ref());
     #[allow(unused_mut)]
     let mut cmd = Command::new(program);
     #[cfg(windows)]
@@ -705,13 +725,39 @@ fn choose(releases: Vec<GithubRelease>) -> Result<Release, String> {
 }
 
 pub async fn latest(http: &reqwest::Client, repo: &str) -> Result<Release, String> {
+    choose(releases(http, repo).await?)
+}
+
+/// Les paquets de moteurs approuvés par l'auteur, signés avec la même clé que Decompii (voir `updating::approved`).
+const APPROVED: &str = "https://raw.githubusercontent.com/zeranemesis/Decompii/main/moteurs.txt";
+
+/// La dernière version approuvée d'un moteur : une version publiée sans l'accord de l'auteur n'est pas proposée.
+pub async fn latest_engine(http: &reqwest::Client, repo: &str) -> Result<Release, String> {
+    let list = async {
+        let resp = http.get(APPROVED).send().await.and_then(|r| r.error_for_status()).map_err(|_| tr!("GitHub est injoignable"))?;
+        resp.text().await.map_err(|_| tr!("GitHub est injoignable").to_string())
+    };
+    let (list, mut found) = tokio::try_join!(list, releases(http, repo))?;
+    keep_approved(&mut found, repo, crate::updating::approved(&list).ok_or(tr!("signature absente ou fausse, installation refusée"))?);
+    choose(found)
+}
+
+/// Une ligne par paquet : « dépôt version empreinte ».
+fn keep_approved(releases: &mut [GithubRelease], repo: &str, list: &str) {
+    for r in releases {
+        let tag = &r.tag_name;
+        r.assets.retain(|a| a.digest.as_ref().is_some_and(|d| list.lines().any(|l| l.eq_ignore_ascii_case(&format!("{repo} {tag} {d}")))));
+    }
+}
+
+async fn releases(http: &reqwest::Client, repo: &str) -> Result<Vec<GithubRelease>, String> {
     let url = format!("https://api.github.com/repos/{}/releases?per_page=10", repo);
     let resp = http.get(url).send().await.map_err(|_| tr!("GitHub est injoignable"))?;
     if resp.status() == 403 || resp.status() == 429 {
         return Err(tr!("Limite de requêtes GitHub atteinte, réessaie dans une heure").into());
     }
     let body = resp.error_for_status().map_err(|e| e.to_string())?.bytes().await.map_err(|e| e.to_string())?;
-    choose(serde_json::from_slice(&body).map_err(|e| e.to_string())?)
+    serde_json::from_slice(&body).map_err(|e| e.to_string())
 }
 
 /// Prépare la nouvelle version à côté, puis l'échange d'un coup avec l'ancienne.
@@ -866,6 +912,25 @@ mod tests {
         let have = |version: &str, digest: &str| Installed { version: version.into(), digest: digest.into(), root: PathBuf::new() };
         assert!(!found.replaces(&have("v1", "ab")));
         assert!(found.replaces(&have("v0", "ab")) && found.replaces(&have("v1", "cd")));
+    }
+
+    #[test]
+    fn only_approved_engines_are_offered() {
+        let zip = ["x-android-arm64.apk", "x-windows-x64.zip", "x-linux-x64.zip"];
+        let mut found = vec![release("v2", false, &zip), release("v1", false, &zip)];
+        keep_approved(&mut found, "z/moteur", "z/moteur v1 sha256:ab\nz/autre v2 sha256:ab\nz/moteur v2 sha256:cd\n");
+        assert_eq!(choose(found).unwrap().tag, "v1", "v2 n'a ni ce dépôt, ni cette empreinte");
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn windows_tools_are_the_real_ones() {
+        for tool in ["powershell", "cmd", "shutdown", "taskkill", "explorer", "compact"] {
+            let path = genuine(tool.as_ref());
+            assert!(path.starts_with(std::env::var_os("SystemRoot").unwrap()) && path.is_file(), "{}", path.display());
+        }
+        assert!(!genuine("faux-outil".as_ref()).exists());
+        assert_eq!(genuine(r"D:\jeux\moteur.exe".as_ref()), Path::new(r"D:\jeux\moteur.exe"));
     }
 
     #[test]
