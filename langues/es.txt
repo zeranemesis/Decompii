@@ -489,7 +489,6 @@ Medianas
 Grandes
 Consolas
 Recientes
-Ambiente
 Caja animada
 Sonidos
 Restablecer todo
@@ -939,8 +938,112 @@ Super Nintendo y NES: tus cartuchos se unen a la biblioteca, con sus cajas, sus 
 Decompii también existe para Linux, con las mismas pantallas y los mismos ajustes
 Todo se hace con el mando: un teclado en pantalla y la elección de tus archivos y carpetas
 PC: al salir, también puedes suspender, reiniciar o apagar el ordenador
-Mucho menos procesador y memoria, y animaciones que siguen la frecuencia de tu pantalla
-Los mods de GameBanana ya vistos aparecen al instante
-Ajustes → Almacenamiento muestra también la memoria RAM
+Mucho menos procesador y memoria; mover un icono del inicio ya no cierra Decompii
 Consola portátil: botones a elegir con su prueba, modo ligero y ajuste del archivado
 firma ausente o falsa, instalación rechazada
+Deshacer
+Disposición original
+Todo vuelve a estar en su sitio.
+Elige una imagen
+Una fuente .ttf u .otf
+El programa que se abrirá
+Dónde guardar este inicio
+Un inicio guardado por Decompii
+Fuente
+Programa
+Inicio no guardado: {0}
+este archivo no es un inicio de Decompii
+este inicio pesa demasiado
+Esta imagen no se puede leer: debe ser PNG, JPEG, WebP o GIF
+Este GIF pesa demasiado: 16 MB como máximo
+Último juego
+Imagen
+Programa no encontrado: {0}
+No se puede leer el inicio: {0}
+Mi inicio
+Inicio {0}
+Inicio guardado en {0}
+Inicio añadido: {0}
+Esta fuente no se puede leer: debe ser un archivo .ttf u .otf
+Color original
+Añadir al inicio
+Luego puedes mover, redimensionar y ajustar cada casilla.
+Imagen o GIF
+Tu propia decoración, animada si quieres
+Unas palabras para nombrar un rincón
+Retoma tu partida, en grande
+Una carpeta que se llena sola
+Widget
+Guarda varios juegos en una casilla
+Abre otro programa desde aquí
+Cada cambio se aplica al momento. Esc para volver al inicio.
+Anchura
+Automática
+Icono
+Caja
+Mi imagen…
+Usar su carátula de fondo
+Tu texto
+Programa…
+Elegir…
+Entera
+Completa
+Color
+Juegos y color de la carpeta
+Listo
+Original
+Esta carátula
+Este juego aún no tiene carátula
+Crear
+Copiar este
+Empezar de cero
+Compartir
+Guardar este…
+Abrir un inicio…
+Este
+Nombre del inicio
+Usar
+¿Seguro?
+Un inicio guarda sus casillas, imágenes, colores, fuente y sonidos. Un archivo compartido no contiene ni tus juegos ni tus programas.
+Interfaz
+Mis inicios
+Incluidos
+Original
+Parejas
+Segundo
+Tono
+El tono colorea fondos y paneles. Un color demasiado oscuro o claro se ajusta para que todo se lea bien.
+Nitidez
+Nítida
+Suave
+Borrosa
+Velo
+Ligero
+Normal
+Fuerte
+Animación
+Inmóvil
+Nombres
+Forma
+Redondeada
+Cuadrada
+Muy redonda
+Cursor
+Dos colores
+Un color
+Grueso
+Fino
+La mía…
+Al lanzar
+Estilo
+Volumen
+Sintonías
+Pon aquí tus sonidos en .wav o .mp3: curseur (cursor), appui (pulsar), retour (volver), onglet (pestaña) y message (mensaje). Por ejemplo, appui.wav. Luego elige los tuyos.
+Ajustar
+Un inicio de verdad tuyo: casillas de cualquier tamaño, imágenes y GIF, títulos, widgets y carpetas que se llenan solas
+Colores, fuente y sonidos a tu gusto, y carátula propia para cada juego; guarda varios inicios y compártelos en un archivo
+Una música .mp3 o .wav
+Rotación
+Espejo
+Paneles claros
+Mi archivo…

@@ -48,6 +48,8 @@ pub enum Cell {
     EditBar,
     /// Un dossier de la grille : le rang de la rubrique du joueur (voir `grille.rs`).
     Folder(usize),
+    /// Une case à soi de la grille : dessinée par `App::piece_tile`.
+    Piece,
     /// Titre de la liste, tri et recherche ; puis le premier jeu trouvé.
     Tools(String, Option<Id>),
 }
@@ -524,7 +526,8 @@ impl App {
             Cell::EditBar => self.edit_bar(ui, rect),
             Cell::Folder(_) => {}
             Cell::Resume(i) => self.resume_tile(ui, rect, &games[i]),
-            Cell::Widget(id) => self.widget_tile(ui, rect, games, id),
+            Cell::Widget(id) => self.widget_tile(ui, rect, games, id, ""),
+            Cell::Piece => {} // seulement dans la grille (voir `grille.rs`)
             Cell::Title(title) => {
                 text(ui.painter(), rect.left_center() + vec2(4.0, 0.0), Align2::LEFT_CENTER, &title, 17.0, true, self.ux.pal.text, rect.width());
             }

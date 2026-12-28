@@ -489,7 +489,6 @@ Médias
 Grandes
 Consoles
 Recentes
-Ambiente
 Caixa animada
 Sons
 Redefinir tudo
@@ -939,8 +938,112 @@ Super Nintendo e NES: seus cartuchos entram na biblioteca, com caixas, mods e jo
 O Decompii também existe para Linux, com as mesmas telas e os mesmos ajustes
 Tudo se faz com o controle: um teclado na tela e a escolha dos seus arquivos e pastas
 PC: ao sair, você também pode suspender, reiniciar ou desligar o computador
-Muito menos processador e memória, e animações que seguem a frequência da sua tela
-Os mods do GameBanana já vistos aparecem na hora
-Ajustes → Armazenamento mostra também a memória RAM
+Muito menos processador e memória; mover um ícone do início já não fecha o Decompii
 Console portátil: botões à escolha com teste, modo leve e ajuste do arquivamento
 assinatura ausente ou inválida, instalação recusada
+Desfazer
+Disposição original
+Tudo voltou ao seu lugar.
+Escolha uma imagem
+Uma fonte .ttf ou .otf
+O programa a abrir
+Onde salvar esta tela inicial
+Uma tela inicial salva pelo Decompii
+Fonte
+Programa
+Tela inicial não salva: {0}
+este arquivo não é uma tela inicial do Decompii
+esta tela inicial é grande demais
+Esta imagem não pode ser lida: use PNG, JPEG, WebP ou GIF
+Este GIF é grande demais: 16 MB no máximo
+Último jogo
+Imagem
+Programa não encontrado: {0}
+Tela inicial ilegível: {0}
+Meu início
+Início {0}
+Tela inicial salva em {0}
+Tela inicial adicionada: {0}
+Esta fonte não pode ser lida: use um arquivo .ttf ou .otf
+Cor original
+Adicionar ao início
+Depois, cada bloco pode ser movido, redimensionado e ajustado.
+Imagem ou GIF
+Sua própria decoração, animada se quiser
+Algumas palavras para um canto do início
+Retome sua partida, em destaque
+Uma pasta que se enche sozinha
+Widget
+Guarde vários jogos em um bloco
+Abre outro programa daqui
+Cada escolha vale na hora. Esc para voltar ao início.
+Largura
+Automática
+Ícone
+Caixa
+Minha imagem…
+Usar a capa como fundo
+Seu texto
+Programa…
+Escolher…
+Inteira
+Preencher
+Cor
+Jogos e cor da pasta
+Pronto
+Original
+Esta capa
+Este jogo ainda não tem capa
+Criar
+Copiar esta
+Começar do zero
+Compartilhar
+Salvar esta…
+Abrir uma…
+Esta
+Nome da tela inicial
+Usar
+Mesmo?
+Uma tela inicial guarda blocos, imagens, cores, fonte e sons. Um arquivo compartilhado não contém seus jogos nem seus programas.
+Interface
+Meus inícios
+Inclusos
+Original
+Pares
+Segunda
+Tom
+O tom colore fundos e painéis. Uma cor escura ou clara demais é ajustada para que tudo continue legível.
+Nitidez
+Nítida
+Suave
+Desfocada
+Véu
+Leve
+Normal
+Forte
+Animação
+Parado
+Nomes
+Forma
+Arredondada
+Quadrada
+Bem redonda
+Cursor
+Duas cores
+Uma cor
+Grosso
+Fino
+A minha…
+Ao iniciar
+Estilo
+Volume
+Vinhetas
+Coloque aqui seus sons em .wav ou .mp3: curseur (cursor), appui (apertar), retour (voltar), onglet (aba) e message (mensagem). Por exemplo, appui.wav. Depois escolha os seus.
+Ajustar
+Uma tela inicial só sua: blocos de qualquer tamanho, imagens e GIFs, títulos, widgets e pastas que se enchem sozinhas
+Cores, fonte, sons e capa de cada jogo à sua escolha; guarde várias telas iniciais e compartilhe-as em um arquivo
+Uma música .mp3 ou .wav
+Rotação
+Espelhar
+Painéis claros
+Meu arquivo…

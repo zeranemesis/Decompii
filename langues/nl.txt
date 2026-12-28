@@ -489,7 +489,6 @@ Middel
 Groot
 Consoles
 Recent
-Sfeer
 Bewegend doosje
 Geluiden
 Alles herstellen
@@ -939,8 +938,112 @@ Super Nintendo en NES: je cartridges komen in de bibliotheek, met hun dozen, mod
 Decompii is er nu ook voor Linux, met dezelfde schermen en instellingen
 Alles kan met de controller: een toetsenbord op het scherm en het kiezen van je bestanden en mappen
 Pc: bij het afsluiten kun je de computer ook in slaapstand zetten, herstarten of uitzetten
-Veel minder processor- en geheugengebruik, en animaties die de frequentie van je scherm volgen
-GameBanana-mods die je al zag, verschijnen meteen
-Instellingen → Opslag toont ook het werkgeheugen
+Veel minder processor en geheugen; een pictogram op het startscherm verplaatsen sluit Decompii niet meer af
 Handheld: zelf gekozen knoppen met een test, lichte modus en een instelling voor archiveren
 handtekening ontbreekt of klopt niet, installatie geweigerd
+Ongedaan maken
+Oorspronkelijke indeling
+Alles staat weer op zijn plek.
+Kies een afbeelding
+Een lettertype (.ttf of .otf)
+Het programma om te openen
+Waar dit startscherm wordt opgeslagen
+Een door Decompii opgeslagen startscherm
+Lettertype
+Programma
+Startscherm niet opgeslagen: {0}
+dit bestand is geen startscherm van Decompii
+dit startscherm is te groot
+Deze afbeelding is niet leesbaar: kies PNG, JPEG, WebP of GIF
+Deze GIF is te groot: hoogstens 16 MB
+Laatste spel
+Afbeelding
+Programma niet gevonden: {0}
+Startscherm niet leesbaar: {0}
+Mijn start
+Start {0}
+Startscherm opgeslagen in {0}
+Startscherm toegevoegd: {0}
+Dit lettertype is niet leesbaar: kies een .ttf- of .otf-bestand
+Oorspronkelijke kleur
+Aan start toevoegen
+Elk vak kun je daarna verplaatsen, vergroten en instellen.
+Afbeelding of GIF
+Je eigen versiering, bewegend als je wilt
+Een paar woorden voor een hoekje
+Ga verder met je spel, in het groot
+Een map die zichzelf vult
+Widget
+Meerdere spellen in één vak
+Opent een ander programma vanaf hier
+Elke keuze geldt meteen. Esc brengt je terug naar start.
+Breedte
+Automatisch
+Pictogram
+Doos
+Mijn beeld…
+Hoes als achtergrond gebruiken
+Jouw tekst
+Programma…
+Kiezen…
+Heel
+Vullend
+Kleur
+Spellen en kleur van de map
+Klaar
+Origineel
+Deze hoes
+Dit spel heeft nog geen hoes
+Maken
+Deze kopiëren
+Leeg beginnen
+Delen
+Deze opslaan…
+Eén openen…
+Deze
+Naam van het startscherm
+Gebruiken
+Echt?
+Een startscherm bewaart zijn vakken, afbeeldingen, kleuren, lettertype en geluiden. Een gedeeld bestand bevat geen spellen of programma's van jou.
+Interface
+Mijn starts
+Meegeleverd
+Origineel
+Paren
+Tweede
+Tint
+De tint kleurt achtergronden en vlakken. Een te donkere of te lichte kleur wordt bijgesteld zodat alles leesbaar blijft.
+Scherpte
+Scherp
+Zacht
+Wazig
+Sluier
+Licht
+Normaal
+Sterk
+Animatie
+Stilstaand
+Namen
+Vorm
+Afgerond
+Vierkant
+Heel rond
+Cursor
+Twee kleuren
+Eén kleur
+Dik
+Dun
+Mijn eigen…
+Starten
+Stijl
+Volume
+Jingles
+Zet hier je geluiden als .wav of .mp3: curseur (cursor), appui (drukken), retour (terug), onglet (tabblad) en message (bericht). Bijvoorbeeld appui.wav. Kies daarna je eigen geluiden.
+Instellen
+Een startscherm dat echt van jou is: vakken in elke maat, afbeeldingen en GIF's, titels, widgets en mappen die zichzelf vullen
+Kleuren, lettertype, geluiden en de hoes van elk spel naar keuze; bewaar meerdere startschermen en deel ze als bestand
+Muziek (.mp3 of .wav)
+Draaiing
+Spiegelen
+Doorzichtig
+Mijn bestand…

@@ -102,11 +102,17 @@ les a. Une traduction à corriger : `langues/<code>.txt`, une ligne par texte, d
 
 ## Personnaliser
 
-**Réglages → Personnaliser** : thèmes (Nuit, Plage, Sous-bois, Arcade, Matin, ou les tiens avec **Enregistrer**, qui
+**Réglages → Personnaliser** se parcourt page par page. **Thèmes** : ceux fournis (Nuit, Plage, Sous-bois, Arcade, Matin, ou les tiens avec **Enregistrer**, qui
 gardent aussi ton image et tes musiques de menu ; choisis-en un pour le renommer, le supprimer ou l'offrir à un ami en
-ligne, sans image ni musiques), clair, sombre ou comme Windows, huit couples de couleurs
-(et ceux gagnés dans le pass), fond (jaquette floutée, couleurs ou ta propre image), vagues, sons de l'interface (clochette, bulle, bois, rétro), taille des jaquettes,
-contenu de l'accueil, animation du boîtier. Chaque choix s'applique aussitôt. Ton image est copiée dans le dossier de
+ligne, sans image ni musiques). **Couleurs** : clair, sombre ou comme Windows, huit couples de couleurs
+(et ceux gagnés dans le pass), ou n'importe quelle couleur par le nuancier ou son code `#RRGGBB`, et une teinte pour les
+fonds et les panneaux ; une couleur illisible est ajustée. **Fond** : jaquette floutée, couleurs ou ta propre image, plus
+ou moins nette et voilée, animé ou immobile. **Accueil** : disposition, forme et cadre des icônes, noms, contenu.
+**Interface** : taille de 85 à 116 %, curseur, police (celle de Decompii, du système, ou la tienne en `.ttf` ou `.otf`),
+animation du boîtier. **Sons** : clochette, bulle, bois, rétro ou les tiens, leur force, à part de celle des jingles, et ta propre musique de menu.
+**Mes accueils** : garde plusieurs accueils et passe de l'un à l'autre ; **Enregistrer celui-ci** en fait un fichier à
+partager, **Ouvrir un accueil** en ajoute un sans toucher aux tiens. Ce fichier ne contient ni tes jeux ni tes
+programmes. Chaque choix s'applique aussitôt. Ton image est copiée dans le dossier de
 Decompii (`fond.jpg`, `fonds/`) et ne part nulle part.
 
 ### Ton accueil, à ta façon
@@ -122,7 +128,14 @@ dossier) parmi les jeux. Au-dessus, **Disposition** choisit l'accueil en fenêtr
 celui du plein écran (grille ou défilement).
 
 En mode édition (**Modifier**, ou R / Y à la manette), choisis une icône puis sa nouvelle case, ou fais-la glisser à la
-souris ou au doigt : n'importe quelle case, même vide ou plus loin. Posé sur un dossier, un jeu y entre. **Nouveau dossier** en crée un, que l'on nomme et colore ;
+souris ou au doigt : n'importe quelle case, même vide ou plus loin. Posé sur un dossier, un jeu y entre.
+
+- **Ajouter**, ou une case libre : une image ou un GIF, un titre, le dernier jeu, un dossier qui se remplit seul (joués
+  récemment, favoris), un widget, un dossier à toi, ou un programme du PC ;
+- **⋯** sur une case (ou T, Start à la manette) : sa taille, de 1 × 1 à 6 × 4, son image, sa couleur ; pour un jeu, icône,
+  boîte, jaquette ou ta propre image, et une autre jaquette parmi celles trouvées en ligne ;
+- **Défaire** (ou Ctrl + Z) revient en arrière, jusqu'à trente fois, tant que tu n'as pas terminé.
+
 **Jeux et tuiles** choisit ce qui apparaît dans la grille. La croix (ou F / X) retire une icône ; un dossier défait rend
 ses jeux.
 

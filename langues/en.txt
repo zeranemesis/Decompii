@@ -489,7 +489,6 @@ Medium
 Large
 Consoles
 Recent
-Mood
 Animated case
 Sounds
 Reset all
@@ -939,8 +938,112 @@ Super Nintendo and NES: your cartridges join the library, with their boxes, mods
 Decompii now runs on Linux too, with the same screens and settings
 Everything works with a controller: an on-screen keyboard, and picking your files and folders
 PC: when quitting, you can also put the computer to sleep, restart it or shut it down
-Much less processor and memory use, and animations that follow your screen's refresh rate
-GameBanana mods you have already seen show up right away
-Settings → Storage also shows memory (RAM)
+Much less processor and memory use; moving an icon on the home screen no longer closes Decompii
 Handheld: choose your buttons and test them, light mode, and an archiving setting
 missing or invalid signature, installation refused
+Undo
+Original layout
+Everything is back in its place.
+Choose a picture
+A .ttf or .otf font
+The program to open
+Where to save this home
+A home saved by Decompii
+Font
+Program
+Home not saved: {0}
+this file is not a Decompii home
+this home is too large
+This picture can't be read: it must be a PNG, JPEG, WebP or GIF
+This GIF is too large: 16 MB at most
+Last game
+Picture
+Program not found: {0}
+Home can't be read: {0}
+My home
+Home {0}
+Home saved to {0}
+Home added: {0}
+This font can't be read: it must be a .ttf or .otf file
+Original colour
+Add to the home
+Each tile can then be moved, resized and set up.
+Picture or GIF
+Your own decoration, animated if you like
+A few words to name a corner of the home
+Pick up your game, in large
+A folder that fills itself
+Widget
+Keep several games in one tile
+Opens another program from here
+Each choice applies at once. Esc goes back to the home.
+Width
+Automatic
+Icon
+Box
+My picture…
+Use its cover as background
+Your text
+Program…
+Choose…
+Whole
+Full frame
+Colour
+Games and colour of the folder
+Done
+Original
+This cover
+This game has no cover yet
+Create
+Copy this one
+Start afresh
+Share
+Save this one…
+Open a home…
+This one
+Name of the home
+Use
+Really?
+A home keeps its tiles, pictures, colours, font and sounds. A shared file holds neither your games nor your programs.
+Interface
+My homes
+Included
+Original
+Pairs
+Second
+Tint
+The tint colours backgrounds and panels. A colour too dark or too light is adjusted so everything stays readable.
+Sharpness
+Sharp
+Soft
+Blurred
+Veil
+Light
+Normal
+Strong
+Animation
+Still
+Names
+Shape
+Rounded
+Square
+Very round
+Cursor
+Two colours
+One colour
+Thick
+Thin
+Mine…
+Launch
+Style
+Volume
+Jingles
+Put your sounds here as .wav or .mp3: curseur (cursor), appui (press), retour (back), onglet (tab) and message. For example appui.wav. Then choose "Mine".
+Set up
+A home that is truly yours: tiles of any size, pictures and GIFs, titles, widgets and folders that fill themselves
+Any colours, font and sounds, and a cover of your own for each game; keep several homes and share them as a file
+A .mp3 or .wav music file
+Rotation
+Mirror
+Clear panels
+My file…

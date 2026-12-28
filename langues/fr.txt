@@ -489,7 +489,6 @@ Moyennes
 Grandes
 Consoles
 Récents
-Ambiance
 Boîtier animé
 Sons
 Tout remettre
@@ -939,8 +938,112 @@ Super Nintendo et NES : tes cartouches rejoignent la bibliothèque, avec leurs b
 Decompii existe aussi pour Linux, avec les mêmes écrans et les mêmes réglages
 Tout se fait à la manette : un clavier à l'écran, et le choix de tes fichiers et de tes dossiers
 PC : en quittant, tu peux aussi mettre l'ordinateur en veille, le redémarrer ou l'éteindre
-Bien moins de processeur et de mémoire, et des animations qui suivent la fréquence de ton écran
-Les mods de GameBanana déjà vus s'affichent tout de suite
-Réglages → Stockage montre aussi la mémoire vive
+Bien moins de processeur et de mémoire ; déplacer une icône de l'accueil ne ferme plus Decompii
 Console portable : boutons au choix avec leur test, mode léger et réglage de l'archivage
 signature absente ou fausse, installation refusée
+Défaire
+Disposition d'origine
+Tout est de nouveau à sa place.
+Choisis une image
+Une police .ttf ou .otf
+Le programme à ouvrir
+Où enregistrer cet accueil
+Un accueil enregistré par Decompii
+Police
+Programme
+Accueil non enregistré : {0}
+ce fichier n'est pas un accueil de Decompii
+cet accueil est trop lourd
+Cette image ne se lit pas : il faut un PNG, un JPEG, un WebP ou un GIF
+Ce GIF est trop lourd : 16 Mo au plus
+Dernier jeu
+Image
+Programme introuvable : {0}
+Accueil illisible : {0}
+Mon accueil
+Accueil {0}
+Accueil enregistré dans {0}
+Accueil ajouté : {0}
+Cette police ne se lit pas : il faut un fichier .ttf ou .otf
+Couleur d'origine
+Ajouter à l'accueil
+Chaque case se déplace, change de taille et se règle ensuite.
+Image ou GIF
+Un décor à toi, animé si tu veux
+Quelques mots pour nommer un coin de l'accueil
+Reprends ta partie, en grand
+Un dossier qui se remplit tout seul
+Widget
+Range plusieurs jeux dans une case
+Ouvre un autre logiciel d'ici
+Chaque choix s'applique aussitôt. Échap pour revenir à l'accueil.
+Largeur
+Automatique
+Icône
+Boîte
+Mon image…
+Mettre sa jaquette en fond
+Ton texte
+Programme…
+Choisir…
+Entière
+Plein cadre
+Couleur
+Jeux et couleur du dossier
+Terminé
+D'origine
+Cette jaquette
+Ce jeu n'a pas encore de jaquette
+Créer
+Copier celui-ci
+Partir de zéro
+Partager
+Enregistrer celui-ci…
+Ouvrir un accueil…
+Celui-ci
+Nom de l'accueil
+Utiliser
+Vraiment ?
+Un accueil garde ses cases, ses images, ses couleurs, sa police et ses sons. Un fichier partagé ne contient ni tes jeux ni tes programmes.
+Interface
+Mes accueils
+Fournis
+Origine
+Paires
+Appoint
+Teinte
+La teinte colore les fonds et les panneaux. Une couleur trop sombre ou trop claire est ajustée pour que tout reste lisible.
+Netteté
+Nette
+Douce
+Floue
+Voile
+Léger
+Normal
+Fort
+Animation
+Immobile
+Noms
+Forme
+Arrondie
+Carrée
+Très ronde
+Curseur
+Deux couleurs
+Une couleur
+Épais
+Fin
+La mienne…
+Lancement
+Style
+Force
+Jingles
+Pose ici tes sons en .wav ou .mp3 : curseur, appui, retour, onglet et message. Par exemple appui.wav. Choisis ensuite « Les miens ».
+Régler
+Un accueil vraiment à toi : cases de toutes tailles, images et GIF, titres, widgets et dossiers qui se remplissent seuls
+Couleurs, police, sons et jaquette de chaque jeu au choix ; garde plusieurs accueils et partage-les dans un fichier
+Une musique .mp3 ou .wav
+Rotation
+Miroir
+Panneaux transparents
+Mon fichier…

@@ -15,7 +15,46 @@ const IDLE: Duration = Duration::from_secs(if cfg!(target_os = "android") { 10 }
 
 /// Le jeu de sons choisi dans Personnaliser (0 clochette, 1 bulle, 2 bois, 3 rétro), lu à chaque note.
 pub static CHIME: std::sync::atomic::AtomicU8 = std::sync::atomic::AtomicU8::new(0);
-pub const CHIMES: [&str; 4] = [later!("Clochette"), later!("Bulle"), later!("Bois"), later!("Rétro")];
+pub const CHIMES: [&str; 5] = [later!("Clochette"), later!("Bulle"), later!("Bois"), later!("Rétro"), later!("Les miens")];
+/// La force des sons de l'interface, et celle des airs (jingles, allumage des consoles), sur 100.
+pub static LOUD: [std::sync::atomic::AtomicU8; 2] = [const { std::sync::atomic::AtomicU8::new(100) }; 2];
+/// Les sons fournis par le joueur, pour le jeu « Les miens » (voir `perso::CUES`).
+static MINE: std::sync::RwLock<Vec<(&str, Sound)>> = std::sync::RwLock::new(vec![]);
+
+fn loud(which: usize) -> f32 {
+    (LOUD[which].load(std::sync::atomic::Ordering::Relaxed).min(100) as f32 / 100.0).powi(2)
+}
+
+/// Relit les sons du joueur, deux secondes au plus chacun.
+pub fn read_mine(dir: std::path::PathBuf) {
+    std::thread::spawn(move || {
+        let found = crate::perso::CUES.into_iter().filter_map(|name| {
+            let mut s = own(&dir, name)?;
+            let most = s.rate as usize * 2;
+            s.channels.iter_mut().for_each(|c| c.truncate(most));
+            Some((name, s))
+        });
+        let found = found.collect();
+        if let Ok(mut mine) = MINE.write() {
+            *mine = found;
+        }
+    });
+}
+
+fn mine(cue: &Cue) -> Option<SamplesBuffer> {
+    let name = match cue {
+        Cue::Move => "curseur",
+        Cue::Press => "appui",
+        Cue::Back => "retour",
+        Cue::Tab => "onglet",
+        Cue::Message => "message",
+        _ => return None,
+    };
+    let all = MINE.read().ok().filter(|_| CHIME.load(std::sync::atomic::Ordering::Relaxed) == 4)?;
+    let s = &all.iter().find(|s| s.0 == name)?.1;
+    let samples: Vec<f32> = (0..s.channels[0].len()).flat_map(|i| s.channels.iter().map(move |c| c[i] as f32 / 32768.0 * 0.5 * loud(0))).collect();
+    Some(SamplesBuffer::new(NonZero::new(s.channels.len() as u16)?, NonZero::new(s.rate)?, samples))
+}
 
 #[derive(Clone, Debug, PartialEq)]
 pub enum Cue {
@@ -59,14 +98,17 @@ pub fn speaker() -> Sender<Cue> {
                         let samples: Vec<f32> = (0..s.channels[0].len()).flat_map(|i| s.channels.iter().map(move |c| c[i] as f32 / 32768.0)).collect();
                         if let (Some(channels), Some(rate)) = (NonZero::new(s.channels.len() as u16), NonZero::new(s.rate)) {
                             let player = Player::connect_new(out.mixer());
-                            player.set_volume(0.5);
+                            player.set_volume(0.5 * loud(1));
                             player.append(SamplesBuffer::new(channels, rate, samples));
                             _tune = Some(player);
                         }
                         continue;
                     }
-                    if let (Some(out), Some(rate)) = (&out, NonZero::new(RATE)) {
-                        out.mixer().add(SamplesBuffer::new(NonZero::<u16>::MIN, rate, render(cue)));
+                    if let (Some(out), Some(own)) = (&out, mine(&cue)) {
+                        out.mixer().add(own);
+                    } else if let (Some(out), Some(rate)) = (&out, NonZero::new(RATE)) {
+                        let loud = loud(usize::from(matches!(cue, Cue::Console(_))));
+                        out.mixer().add(SamplesBuffer::new(NonZero::<u16>::MIN, rate, render(cue).into_iter().map(|s| s * loud).collect::<Vec<_>>()));
                     }
                 }
                 Err(RecvTimeoutError::Timeout) => out = None,

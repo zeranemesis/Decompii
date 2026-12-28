@@ -85,9 +85,9 @@ fn badge(p: &Painter, c: Pos2, id: &str, ink: Color32) {
 impl App {
     /// Un widget : une plaque teintée de sa couleur, son nom à côté de son dessin, puis ce qu'il montre en grand.
     /// Un clic mène à l'écran qui en dit plus.
-    pub fn widget_tile(&mut self, ui: &Ui, rect: Rect, games: &[Game], id: &'static str) {
+    pub fn widget_tile(&mut self, ui: &Ui, rect: Rect, games: &[Game], id: &'static str, place: &str) {
         let name = WIDGETS.iter().find(|w| w.0 == id).map_or(id, |w| crate::langue::t(w.1));
-        let (r, clicked, focus) = self.tile(ui, rect, Id::unique(("widget", id)), name);
+        let (r, clicked, focus) = self.tile(ui, rect, if place.is_empty() { Id::unique(("widget", id)) } else { Id::unique(("widget", place)) }, name);
         // Petit widget : les chiffres seuls, le dessin d'à côté est poussé hors de la tuile, que la peinture coupe.
         let narrow = r.width() < 260.0;
         let aside = if narrow { 0.0 } else { 110.0 };

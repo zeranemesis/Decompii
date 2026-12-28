@@ -17,6 +17,9 @@ pub static FOLLOW: std::sync::Mutex<Option<Arc<Player>>> = std::sync::Mutex::new
 /// Les musiques de chaque jeu ; `None` pour une copie compressée, illisible avant sa conversion.
 pub type Albums = HashMap<String, Option<Vec<Track>>>;
 
+/// La musique de menu apportée par le joueur, à la place d'une clé de jeu ; son fichier est dans l'accueil (voir `perso.rs`).
+pub const OWN: &str = "fichier";
+
 /// Un morceau : la clé de son jeu et son rang dedans.
 pub type Place = (String, usize);
 
@@ -158,7 +161,29 @@ impl App {
         self.songs(key).get(*i)
     }
 
+    /// L'accueil a changé, ou ses musiques : celle des menus recommence avec les siennes.
+    pub fn restart_menu_music(&mut self) {
+        self.jukebox.asked = false;
+        if self.jukebox.menu {
+            (self.jukebox.now, self.jukebox.player) = (None, None);
+        }
+    }
+
+    /// Le fichier du joueur est lu au fil de l'eau : décodé d'un coup, un long morceau prendrait cent mégaoctets.
+    fn play_own(&mut self, place: Place) {
+        let source = std::fs::File::open(self.look_dir().join(crate::perso::SONG)).ok().and_then(|f| rodio::Decoder::try_from(f).ok());
+        self.jukebox.now = Some(place.clone());
+        if let Err(e) = source.ok_or(tr!("Cette musique est illisible").to_string()).and_then(|s| self.start(s)) {
+            self.jukebox.now = None;
+            self.cfg.menu_songs.retain(|p| *p != place);
+            self.toast(e);
+        }
+    }
+
     fn play(&mut self, place: Place) {
+        if place.0 == OWN {
+            return self.play_own(place);
+        }
         let Some(track) = self.song(&place).cloned() else { return };
         self.jukebox.player = None;
         self.jukebox.now = Some(place.clone());
@@ -172,7 +197,8 @@ impl App {
         if self.jukebox.now.as_ref() != Some(&place) {
             return; // on a déjà changé de morceau
         }
-        let started = self.start(sound);
+        let sound = sound.and_then(|s| Some(SamplesBuffer::new(s.channels.try_into().ok()?, s.rate.try_into().ok()?, s.samples)));
+        let started = sound.ok_or(tr!("Cette musique est illisible").to_string()).and_then(|s| self.start(s));
         if let Err(e) = started {
             self.jukebox.now = None;
             // Sinon elle reviendrait sans fin.
@@ -181,9 +207,7 @@ impl App {
         }
     }
 
-    fn start(&mut self, sound: Option<Sound>) -> Result<(), String> {
-        let sound = sound.and_then(|s| Some(SamplesBuffer::new(s.channels.try_into().ok()?, s.rate.try_into().ok()?, s.samples)));
-        let sound = sound.ok_or(tr!("Cette musique est illisible"))?;
+    fn start(&mut self, sound: impl rodio::Source + Send + 'static) -> Result<(), String> {
         if self.jukebox.out.is_none() {
             let mut out = DeviceSinkBuilder::open_default_sink().map_err(|e| tr!("Aucune sortie audio : {0}", e))?;
             out.log_on_drop(false);
@@ -292,7 +316,7 @@ impl App {
     fn next_song(&mut self) {
         let menu = self.jukebox.menu;
         let all: Vec<Place> = if menu {
-            self.cfg.menu_songs.iter().filter(|p| self.song(p).is_some()).cloned().collect()
+            self.cfg.menu_songs.iter().filter(|p| p.0 == OWN || self.song(p).is_some()).cloned().collect()
         } else {
             self.games.iter().flat_map(|g| (0..self.songs(&g.key).len()).map(|i| (g.key.clone(), i))).collect()
         };

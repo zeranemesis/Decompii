@@ -489,7 +489,6 @@ Medie
 Grandi
 Console
 Recenti
-Atmosfera
 Custodia animata
 Suoni
 Ripristina tutto
@@ -939,8 +938,112 @@ Super Nintendo e NES: le tue cartucce entrano nella libreria, con scatole, mod e
 Decompii esiste anche per Linux, con le stesse schermate e le stesse impostazioni
 Si fa tutto con il controller: una tastiera sullo schermo e la scelta di file e cartelle
 PC: uscendo puoi anche mettere il computer in standby, riavviarlo o spegnerlo
-Molto meno processore e memoria, e animazioni che seguono la frequenza del tuo schermo
-Le mod di GameBanana già viste compaiono subito
-Impostazioni → Archiviazione mostra anche la memoria RAM
+Molto meno processore e memoria; spostare un'icona della home non chiude più Decompii
 Console portatile: pulsanti a scelta con la loro prova, modalità leggera e impostazione dell'archiviazione
 firma assente o non valida, installazione rifiutata
+Annulla
+Disposizione originale
+Tutto è tornato al suo posto.
+Scegli un'immagine
+Un font .ttf o .otf
+Il programma da aprire
+Dove salvare questa home
+Una home salvata da Decompii
+Font
+Programma
+Home non salvata: {0}
+questo file non è una home di Decompii
+questa home è troppo pesante
+Questa immagine non si legge: serve un PNG, JPEG, WebP o GIF
+Questa GIF è troppo pesante: 16 MB al massimo
+Ultimo gioco
+Immagine
+Programma non trovato: {0}
+Home illeggibile: {0}
+La mia home
+Home {0}
+Home salvata in {0}
+Home aggiunta: {0}
+Questo font non si legge: serve un file .ttf o .otf
+Colore originale
+Aggiungi alla home
+Ogni casella si può poi spostare, ridimensionare e regolare.
+Immagine o GIF
+Una decorazione tua, anche animata
+Qualche parola per un angolo della home
+Riprendi la partita, in grande
+Una cartella che si riempie da sola
+Widget
+Più giochi in una sola casella
+Apre un altro programma da qui
+Ogni scelta vale subito. Esc per tornare alla home.
+Larghezza
+Automatica
+Icona
+Scatola
+La mia immagine…
+Usa la copertina come sfondo
+Il tuo testo
+Programma…
+Scegli…
+Intera
+A tutto campo
+Colore
+Giochi e colore della cartella
+Fatto
+Originale
+Questa copertina
+Questo gioco non ha ancora una copertina
+Crea
+Copia questa
+Parti da zero
+Condividi
+Salva questa…
+Apri una home…
+Questa
+Nome della home
+Usa
+Davvero?
+Una home conserva caselle, immagini, colori, font e suoni. Un file condiviso non contiene né i tuoi giochi né i tuoi programmi.
+Interfaccia
+Le mie home
+Inclusi
+Origine
+Coppie
+Secondario
+Tinta
+La tinta colora sfondi e pannelli. Un colore troppo scuro o troppo chiaro viene corretto perché tutto resti leggibile.
+Nitidezza
+Nitida
+Morbida
+Sfocata
+Velo
+Leggero
+Normale
+Forte
+Animazione
+Immobile
+Nomi
+Forma
+Arrotondata
+Quadrata
+Molto tonda
+Cursore
+Due colori
+Un colore
+Spesso
+Sottile
+Il mio…
+Avvio
+Stile
+Volume
+Jingle
+Metti qui i tuoi suoni in .wav o .mp3: curseur (cursore), appui (pressione), retour (indietro), onglet (scheda) e message (messaggio). Per esempio appui.wav. Poi scegli i tuoi.
+Regola
+Una home davvero tua: caselle di ogni misura, immagini e GIF, titoli, widget e cartelle che si riempiono da sole
+Colori, font, suoni e copertina di ogni gioco a scelta; conserva più home e condividile in un file
+Una musica .mp3 o .wav
+Rotazione
+Specchio
+Pannelli trasparenti
+Il mio file…

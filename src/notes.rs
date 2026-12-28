@@ -7,13 +7,13 @@ pub const NOTES: &[(&str, &[&str])] = &[
     (
         "0.6.5",
         &[
+            later!("Un accueil vraiment à toi : cases de toutes tailles, images et GIF, titres, widgets et dossiers qui se remplissent seuls"),
+            later!("Couleurs, police, sons et jaquette de chaque jeu au choix ; garde plusieurs accueils et partage-les dans un fichier"),
             later!("Super Nintendo et NES : tes cartouches rejoignent la bibliothèque, avec leurs boîtes, leurs mods et leurs sauvegardes"),
             later!("Decompii existe aussi pour Linux, avec les mêmes écrans et les mêmes réglages"),
             later!("Tout se fait à la manette : un clavier à l'écran, et le choix de tes fichiers et de tes dossiers"),
             later!("PC : en quittant, tu peux aussi mettre l'ordinateur en veille, le redémarrer ou l'éteindre"),
-            later!("Bien moins de processeur et de mémoire, et des animations qui suivent la fréquence de ton écran"),
-            later!("Les mods de GameBanana déjà vus s'affichent tout de suite"),
-            later!("Réglages → Stockage montre aussi la mémoire vive"),
+            later!("Bien moins de processeur et de mémoire ; déplacer une icône de l'accueil ne ferme plus Decompii"),
             later!("Console portable : boutons au choix avec leur test, mode léger et réglage de l'archivage"),
         ],
     ),

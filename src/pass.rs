@@ -629,7 +629,7 @@ impl App {
     fn worn(&self, reward: Reward) -> bool {
         let (style, pass) = (&self.cfg.style, &self.cfg.pass);
         match reward {
-            Color(n) => style.colors == n,
+            Color(n) => style.own.is_none() && style.colors == n,
             Frame(n) => pass.frame == n,
             Hat(n) => pass.hat == n,
             Title(n) => pass.title == n,
@@ -642,7 +642,7 @@ impl App {
         let on = !self.worn(reward);
         let (style, pass) = (&mut self.cfg.style, &mut self.cfg.pass);
         match reward {
-            Color(n) => style.colors = if on { n } else { 0 },
+            Color(n) => (style.colors, style.own) = (if on { n } else { 0 }, None),
             Frame(n) => pass.frame = if on { n } else { 0 },
             Hat(n) => pass.hat = if on { n } else { 0 },
             Title(n) => pass.title = if on { n } else { 0 },

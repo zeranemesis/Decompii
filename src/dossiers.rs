@@ -8,6 +8,7 @@ use std::path::{Path, PathBuf};
 
 /// Le nom de la copie des sauvegardes.
 pub const COPY: &str = "sauvegardes-decompii.zip";
+pub const HOME: &str = "accueil-decompii.zip";
 
 pub struct Browser {
     what: Pick,
@@ -35,9 +36,12 @@ pub struct Listing {
 /// Les fichiers que ce choix accepte ; `None` : il attend un dossier.
 fn wanted(what: Pick) -> Option<&'static [&'static str]> {
     match what {
-        Pick::Games(_) | Pick::Place(..) | Pick::SavesOut => None,
+        Pick::Games(_) | Pick::Place(..) | Pick::SavesOut | Pick::HomeOut => None,
         Pick::Backdrop | Pick::PartArt => Some(&crate::PICTURES),
-        Pick::SavesIn => Some(&["zip"]),
+        Pick::SavesIn | Pick::HomeIn => Some(&["zip"]),
+        Pick::Font => Some(&["ttf", "otf"]),
+        Pick::Song => Some(&crate::SONGS),
+        Pick::Program => Some(&crate::PROGRAMS),
         Pick::Mii => Some(&[]), // tous : un Mii n'a pas d'extension sûre
     }
 }
@@ -91,9 +95,9 @@ fn roots() -> Vec<(PathBuf, String, bool)> {
 }
 
 /// `sauvegardes-decompii.zip`, ou le premier numéro libre : la fenêtre de Windows demandait avant de remplacer.
-fn fresh(dir: &Path) -> PathBuf {
-    let numbered = (2..).map(|n| dir.join(COPY.replace(".zip", &format!(" ({n}).zip"))));
-    std::iter::once(dir.join(COPY)).chain(numbered).find(|p| !p.exists()).unwrap_or_else(|| dir.join(COPY))
+fn fresh(dir: &Path, name: &str) -> PathBuf {
+    let numbered = (2..).map(|n| dir.join(name.replace(".zip", &format!(" ({n}).zip"))));
+    std::iter::once(dir.join(name)).chain(numbered).find(|p| !p.exists()).unwrap_or_else(|| dir.join(name))
 }
 
 impl App {
@@ -220,7 +224,11 @@ impl App {
         }
         let what = b.what;
         if let Some(path) = take {
-            let path = if matches!(what, Pick::SavesOut) { fresh(&path) } else { path };
+            let path = match what {
+                Pick::SavesOut => fresh(&path, COPY),
+                Pick::HomeOut => fresh(&path, HOME),
+                _ => path,
+            };
             self.ux.refocus = b.opener;
             return self.background(async move { Some(Event::Picked(what, path)) });
         }
@@ -255,9 +263,9 @@ mod tests {
         assert_eq!((names(&folders), folders.games), (vec!["Zelda".to_string()], 1));
         assert!(read(Some(&dir.join("absent")), None).unreadable);
         // Une copie déjà là n'est jamais remplacée.
-        assert_eq!(fresh(&dir), dir.join(COPY));
+        assert_eq!(fresh(&dir, COPY), dir.join(COPY));
         std::fs::write(dir.join(COPY), b"x").unwrap();
-        assert_eq!(fresh(&dir), dir.join("sauvegardes-decompii (2).zip"));
+        assert_eq!(fresh(&dir, COPY), dir.join("sauvegardes-decompii (2).zip"));
         std::fs::remove_dir_all(&dir).unwrap();
     }
 }

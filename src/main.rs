@@ -37,6 +37,7 @@ mod notice;
 mod opening;
 mod pad;
 mod pass;
+mod perso;
 mod profile;
 mod padview;
 mod places;
@@ -144,13 +145,28 @@ enum Pick {
     SavesOut,
     /// Une copie de sauvegardes à remettre.
     SavesIn,
-    /// L'image de fond d'une rubrique de l'accueil (voir `App::art_for`).
+    /// L'image d'une rubrique, d'une case ou d'un jeu (voir `App::art_for`).
     PartArt,
+    Font,
+    /// Une musique à soi pour les menus.
+    Song,
+    /// Un logiciel de l'ordinateur à poser sur l'accueil.
+    #[cfg(not(target_os = "android"))]
+    Program,
+    /// Où ranger un accueil à partager ; un accueil reçu.
+    #[cfg(not(target_os = "android"))]
+    HomeOut,
+    HomeIn,
 }
 
 /// Les images que Decompii sait lire.
 #[cfg(not(target_os = "android"))]
-const PICTURES: [&str; 4] = ["png", "jpg", "jpeg", "webp"];
+const SONGS: [&str; 2] = ["mp3", "wav"];
+const PICTURES: [&str; 5] = ["png", "jpg", "jpeg", "webp", "gif"];
+#[cfg(windows)]
+const PROGRAMS: [&str; 3] = ["exe", "lnk", "url"];
+#[cfg(not(any(windows, target_os = "android")))]
+const PROGRAMS: [&str; 3] = ["desktop", "AppImage", "sh"];
 
 #[cfg(not(target_os = "android"))]
 fn pick_title(what: Pick) -> String {
@@ -158,7 +174,13 @@ fn pick_title(what: Pick) -> String {
         Pick::Games("") => tr!("Dossier de tes jeux").into(),
         Pick::Games(console) => format!("{} ({console})", tr!("Dossier de tes jeux")),
         Pick::Place(_, name) => name.into(),
-        Pick::Backdrop | Pick::PartArt => tr!("Ton image de fond").into(),
+        Pick::Backdrop => tr!("Ton image de fond").into(),
+        Pick::PartArt => tr!("Choisis une image").into(),
+        Pick::Song => tr!("Une musique .mp3 ou .wav").into(),
+        Pick::Font => tr!("Une police .ttf ou .otf").into(),
+        Pick::Program => tr!("Le programme à ouvrir").into(),
+        Pick::HomeOut => tr!("Où enregistrer cet accueil").into(),
+        Pick::HomeIn => tr!("Un accueil enregistré par Decompii").into(),
         Pick::Mii => tr!("Un Mii de ta 3DS, ou son CFL_DB.dat").into(),
         Pick::SavesOut => tr!("Où ranger la copie de tes sauvegardes").into(),
         Pick::SavesIn => tr!("Une copie de sauvegardes faite par Decompii").into(),
@@ -237,6 +259,15 @@ enum Event {
     Albums(Albums, bool),
     Backdrop(Result<egui::ColorImage, String>),
     PartArt(String, Result<egui::ColorImage, String>),
+    /// Une image à soi est lue : son accueil, son numéro, ses vues.
+    Art(u32, u32, perso::Frames),
+    /// L'image choisie pour une case est copiée sous ce numéro.
+    CaseImage(String, Result<u32, String>),
+    /// La jaquette choisie pour ce jeu est copiée ; un accueil reçu est lu, sous ce numéro.
+    Box(String, Result<PathBuf, String>),
+    HomeRead(u32, Result<perso::Kept, String>),
+    /// L'accueil est exporté, ou pas.
+    Home(Result<String, String>),
     /// L'extrait d'un morceau choisi pour l'allumage d'une console.
     BootSong(&'static str, Place, Option<banner::Sound>),
     Decoded(Place, Option<music::Sound>),
@@ -427,6 +458,12 @@ struct App {
     /// L'image de fond du joueur, et l'écran « Personnaliser » ouvert dans les réglages.
     backdrop: Option<TextureHandle>,
     styling: bool,
+    /// La page de Personnaliser.
+    style_page: usize,
+    /// Les états de l'accueil pendant l'édition, pour « Défaire ».
+    undo: Vec<style::Style>,
+    /// Les images à soi de l'accueil, par numéro ; `None` : en cours de lecture.
+    arts: HashMap<u32, Option<perso::Moving>>,
     /// La rubrique ouverte dans Réglages (voir `screens::DRAWERS`).
     drawer: usize,
     measured: Option<Instant>,
@@ -567,7 +604,7 @@ impl App {
             .read_timeout(Duration::from_secs(30))
             .build()
             .map_err(|e| e.to_string())?;
-        fonts(ctx);
+        fonts(ctx, cfg.style.font, &perso::home_dir(&dir, cfg.home));
         let plain = Wall { blur: None, accent: IRIS };
         let mut app = App {
             rt: ManuallyDrop::new(runtime().map_err(|e| e.to_string())?),
@@ -640,6 +677,9 @@ impl App {
             next_wall: None,
             backdrop: None,
             styling: false,
+            style_page: 0,
+            undo: vec![],
+            arts: HashMap::new(),
             drawer: 0,
             measured: None,
             cover_uses: HashMap::new(),
@@ -728,6 +768,8 @@ impl App {
         app.games = Arc::new(library::kept_list(&app.dir));
         app.rescan();
         app.watch_games();
+        app.restyle();
+        sounds::read_mine(app.look_dir().join("interface"));
         app.load_backdrop();
         app.load_part_art();
         app.go_online();
@@ -751,7 +793,8 @@ impl App {
             Ok("deco") => app.surprise(surprises::Surprise::Code),
             Ok(at) if at.starts_with("boite:") => app.opening = app.games.iter().find(|g| g.engine.short == &at[6..]).map(|g| (g.clone(), Instant::now() + Duration::from_secs(5))),
             Ok("pass") => app.tab = Tab::Pass,
-            Ok("perso") => (app.tab, app.styling) = (Tab::Settings, true),
+            Ok(at) if at.starts_with("perso") => (app.tab, app.styling, app.style_page) = (Tab::Settings, true, at[5..].parse().unwrap_or(0)),
+            Ok(at) if at.starts_with("partie:") || at.starts_with("allure:") => app.open_part(at),
             #[cfg(not(target_os = "android"))]
             Ok("menu") => app.quick_menu = true,
             _ => {}
@@ -856,7 +899,11 @@ impl App {
             Pick::Backdrop | Pick::PartArt => Box::pin(dialog.add_filter(tr!("Images"), &PICTURES).pick_file()),
             Pick::Mii => Box::pin(dialog.pick_file()),
             Pick::SavesOut => Box::pin(dialog.set_file_name(dossiers::COPY).add_filter("zip", &["zip"]).save_file()),
-            Pick::SavesIn => Box::pin(dialog.add_filter("zip", &["zip"]).pick_file()),
+            Pick::SavesIn | Pick::HomeIn => Box::pin(dialog.add_filter("zip", &["zip"]).pick_file()),
+            Pick::HomeOut => Box::pin(dialog.set_file_name(dossiers::HOME).add_filter("zip", &["zip"]).save_file()),
+            Pick::Song => Box::pin(dialog.add_filter(tr!("Musique"), &SONGS).pick_file()),
+            Pick::Font => Box::pin(dialog.add_filter(tr!("Police"), &["ttf", "otf"]).pick_file()),
+            Pick::Program => Box::pin(dialog.add_filter(tr!("Programme"), &PROGRAMS).pick_file()),
         };
         self.background(async move { found.await.map(|f| Event::Picked(what, f.into())) });
     }
@@ -1117,7 +1164,7 @@ impl App {
             None => drop(self.cover_uses.insert(game.key.clone(), Instant::now())),
         }
         if !self.covers.contains_key(&game.key) {
-            let urls = covers::urls(game);
+            let urls = self.cfg.boxes.get(&game.key).map_or_else(|| covers::urls(game), |own| vec![own.clone()]);
             self.want_picture(game.key.clone(), urls, Some(game.clone()));
         }
     }
@@ -1567,6 +1614,13 @@ impl App {
                     Pick::Mii => self.import_mii(&path),
                     Pick::SavesOut => self.export_saves(Some(path)),
                     Pick::SavesIn => self.import_saves(path),
+                    Pick::Font => self.take_font(&path),
+                    Pick::Song => self.take_song(&path),
+                    #[cfg(not(target_os = "android"))]
+                    Pick::Program => self.program_chosen(path),
+                    #[cfg(not(target_os = "android"))]
+                    Pick::HomeOut => self.export_home(Some(path)),
+                    Pick::HomeIn => self.import_home(path),
                 },
                 Event::Saves(said) => self.toast(said.unwrap_or_else(|e| tr!("Sauvegardes : {0}", e))),
                 Event::Forget(key) => {
@@ -1620,7 +1674,7 @@ impl App {
                 }
                 #[cfg(target_os = "android")]
                 Event::Language => {
-                    fonts(&self.ctx);
+                    self.refresh_fonts();
                     self.rescan();
                 }
                 Event::Reply(id, words) => self.reply(id, &words),
@@ -1821,6 +1875,11 @@ impl App {
                 }
                 Event::Backdrop(image) => self.backdrop_ready(image),
                 Event::PartArt(part, image) => self.part_art_ready(part, image),
+                Event::Art(home, n, frames) => self.art_ready(home, n, frames),
+                Event::Box(key, file) => self.box_ready(&key, file),
+                Event::HomeRead(id, kept) => self.home_read(id, kept),
+                Event::CaseImage(key, image) => self.case_image_ready(&key, image),
+                Event::Home(said) => self.toast(said.unwrap_or_else(|e| tr!("Accueil non enregistré : {0}", e))),
                 Event::Albums(albums, done) => self.music_found(albums, done),
                 Event::BootSong(short, place, sound) => self.boot_song_cut(short, place, sound),
                 Event::Decoded(place, sound) => self.decoded(place, sound),
@@ -2326,7 +2385,7 @@ impl App {
             self.fade = 0.0;
         }
         let (dt, time) = ui.input(|i| (i.stable_dt.min(0.05), i.time as f32));
-        let time = if self.light() { 12.0 } else { time }; // un fond qui ne bouge pas
+        let time = if self.light() || self.cfg.style.still { 12.0 } else { time }; // un fond qui ne bouge pas
         self.fade = (self.fade + dt * 2.2).min(1.0);
         let pal = self.ux.pal;
         let p = ui.painter();
@@ -2359,6 +2418,7 @@ impl App {
                 }
             }
         }
+        veil = style.dim(veil);
         if veil > 0.0 {
             p.rect_filled(screen, 0.0, pal.bg[1].gamma_multiply(veil));
         }
@@ -2648,12 +2708,12 @@ impl App {
             return; // le reste est écrit en haut : voir marquee
         }
         let [enter, esc, like, tidy] = if self.pad.used { [Key::Enter, Key::Escape, Key::F, Key::R].map(|k| self.pad.label(k)) } else { [tr!("Entrée"), tr!("Échap"), "F", "R"] };
-        let held = self.arranging.as_ref().map(|mode| mode.held.is_some());
+        let held = self.arranging.as_ref().filter(|_| self.home_editing.is_none()).map(|mode| mode.held.is_some() || self.grid_held.is_some());
         let mut hints = match held {
             Some(true) => vec![(enter, tr!("Poser")), (esc, tr!("Annuler"))],
             Some(false) if self.tab == Tab::Home => {
                 let size = if self.pad.used { self.pad.label(Key::T) } else { "T" };
-                vec![(enter, tr!("Prendre")), (like, tr!("Retirer")), (size, tr!("Taille")), (esc, tr!("Terminer"))]
+                vec![(enter, tr!("Prendre")), (like, tr!("Retirer")), (size, if self.cfg.style.classic { tr!("Taille") } else { tr!("Régler") }), (esc, tr!("Terminer"))]
             }
             Some(false) => vec![(enter, tr!("Prendre")), (esc, tr!("Terminer"))],
             None if self.can_arrange() && self.tab == Tab::Home => vec![(enter, tr!("Ouvrir")), (tidy, tr!("Modifier")), (like, tr!("Favori"))],
@@ -2672,7 +2732,8 @@ impl App {
         }
         let busy = self.work_card(ui, place) && place.left() > bar.right();
         let hints: Vec<String> = hints.iter().map(|(k, v)| format!("{k}  {v}")).collect();
-        let lines = if room < 200.0 { hints[..2].to_vec() } else { vec![hints[..if room < 280.0 { 2 } else { 3 }].join("      ")] };
+        let shown = &hints[..hints.len().min(if room < 280.0 { 2 } else { 3 })]; // tuile en main : deux aides seulement
+        let lines = if room < 200.0 { shown.to_vec() } else { vec![shown.join("      ")] };
         // Sous la carte de compilation, il reste une ligne.
         for (line, y) in lines.iter().rev().zip([0.0, 22.0]).take(if room < 90.0 { 0 } else if busy { 1 } else { 2 }) {
             ui::text(ui.painter(), pos2(screen.right() - 24.0, screen.bottom() - if busy { 15.0 } else { 40.0 } - y), Align2::RIGHT_CENTER, line, if busy { 12.0 } else { 14.0 }, true, pal.text, room);
@@ -3060,7 +3121,7 @@ impl eframe::App for App {
         let size = ctx.content_rect().size() * ctx.zoom_factor();
         // L'écran du bas est petit et presque carré : moins de place en largeur, mais des textes plus gros.
         let wide = if cfg!(target_os = "android") { 940.0 } else { 1120.0 };
-        let zoom = (size.x / wide).min(size.y / 720.0).clamp(0.4, 5.0);
+        let zoom = (size.x / wide).min(size.y / 720.0).clamp(0.4, 5.0) * self.cfg.style.scale();
         if (zoom - ctx.zoom_factor()).abs() > 0.005 {
             ctx.set_zoom_factor(zoom);
         }
@@ -3236,13 +3297,24 @@ fn native_fonts(code: &str) -> Option<[(PathBuf, u32); 2]> {
     Some([(dir.join(medium), index), (dir.join(bold), index)])
 }
 
-fn fonts(ctx: &Context) {
+/// `choice` : 0 la nôtre, 1 celle du système, 2 celle du joueur, rangée dans `home`.
+fn fonts(ctx: &Context, choice: u8, home: &Path) {
     let mut defs = FontDefinitions::default();
     let medium: &[u8] = include_bytes!("../assets/fonts/rounded_medium.ttf");
     let bold: &[u8] = include_bytes!("../assets/fonts/rounded_extrabold.ttf");
     for (name, bytes) in [("medium", medium), ("bold", bold)] {
         defs.font_data.insert(name.into(), Arc::new(FontData::from_static(bytes)));
     }
+    let chosen = match choice {
+        1 => native_fonts("ru").map(|[a, b]| [a, b].map(|(file, index)| (std::fs::read(file).unwrap_or_default(), index))),
+        2 => std::fs::read(home.join("police.ttf")).ok().map(|b| [(b.clone(), 0), (b, 0)]),
+        _ => None,
+    };
+    let chosen = chosen.filter(|all| all.iter().all(|(b, _)| perso::font_ok(b))).map(|all| {
+        for (name, (bytes, index)) in ["choisie", "choisie grasse"].into_iter().zip(all) {
+            defs.font_data.insert(name.into(), Arc::new(FontData { index, ..FontData::from_owned(bytes) }));
+        }
+    });
     // Les polices d'egui restent en secours pour les caractères absents.
     let mut fallback = defs.families[&FontFamily::Proportional].clone();
     // Celles d'egui n'ont pas tous les émojis que des amis s'envoient (dont la main de « Coucou ») ; Windows, si.
@@ -3265,7 +3337,8 @@ fn fonts(ctx: &Context) {
             defs.font_data.insert(name.clone(), Arc::new(FontData { index, ..FontData::from_owned(bytes) }));
             Some(name)
         });
-        defs.families.insert(family, [name.to_string()].into_iter().chain(own).chain(fallback.clone()).collect());
+        let first = chosen.map(|()| if name == "bold" { "choisie grasse" } else { "choisie" }.to_string());
+        defs.families.insert(family, first.into_iter().chain([name.to_string()]).chain(own).chain(fallback.clone()).collect());
     }
     ctx.set_fonts(defs);
 }

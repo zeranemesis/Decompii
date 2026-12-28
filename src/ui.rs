@@ -30,6 +30,16 @@ pub struct Pal {
 }
 
 impl Pal {
+    /// Les fonds et les plaques prennent une teinte, sans changer de clarté : tout reste aussi lisible.
+    pub fn tinted(mut self, base: Color32) -> Pal {
+        let tone = |c: Color32| crate::perso::tinted(c, base);
+        (self.bg, self.plate) = (self.bg.map(tone), self.plate.map(tone));
+        let [r, g, b, a] = self.glass.to_srgba_unmultiplied();
+        let glass = tone(Color32::from_rgb(r, g, b));
+        self.glass = Color32::from_rgba_unmultiplied(glass.r(), glass.g(), glass.b(), a);
+        self
+    }
+
     /// Une couleur vive, assombrie en thème clair pour rester lisible en texte ou en trait.
     pub fn ink(&self, color: Color32) -> Color32 {
         if self.dark { color } else { color.lerp_to_gamma(Color32::BLACK, 0.45) }
@@ -92,11 +102,15 @@ pub struct Typing {
 /// État de navigation partagé par tous les écrans. Le focus lui-même est celui d'egui.
 pub struct Ux {
     pub pal: Pal,
+    /// L'allure du curseur : 0 deux couleurs, 1 une seule, 2 épais, 3 fin.
+    pub cursor: u8,
     /// Nom de l'élément sous le curseur, affiché en haut de l'écran.
     pub label: String,
     pub first: Option<Id>,
     pub last: Option<Id>,
     pub refocus: Option<Id>,
+    /// Où le curseur vient d'être envoyé, et pour combien d'images encore : voir `end`.
+    owed: Option<(Id, u8)>,
     pub editing: bool,
     /// Échap vient de quitter un champ : le curseur va au premier bouton, pas dans un autre champ.
     pub escaped: bool,
@@ -127,7 +141,7 @@ pub struct Ux {
 
 impl Ux {
     pub fn new(pal: Pal) -> Ux {
-        Ux { pal, label: String::new(), first: None, last: None, refocus: None, editing: false, escaped: false, pressed: false, spoken: String::new(), aside: false, fenced: false, pad: false, typing: None, written: None, was_editing: false, moved: false, ring: None, joined: None, chase: None, speed: 0.0 }
+        Ux { pal, cursor: 0, label: String::new(), first: None, last: None, refocus: None, owed: None, editing: false, escaped: false, pressed: false, spoken: String::new(), aside: false, fenced: false, pad: false, typing: None, written: None, was_editing: false, moved: false, ring: None, joined: None, chase: None, speed: 0.0 }
     }
 
     pub fn begin(&mut self, ctx: &Context) {
@@ -147,7 +161,10 @@ impl Ux {
     pub fn end(&mut self, ctx: &Context) {
         self.escaped = false;
         let focused = ctx.memory(|m| m.focused());
-        let target = self.refocus.take().or(if focused.is_none() { self.first } else { None });
+        // Une fenêtre qui se ferme garde ce qui est dessous une image de trop : egui y refuse le curseur, on le redemande.
+        let owed = self.owed.take();
+        self.owed = self.refocus.map(|id| (id, 2)).or(owed.filter(|o| o.1 > 1).map(|(id, n)| (id, n - 1)));
+        let target = self.refocus.take().or(if focused.is_none() { owed.map(|o| o.0).or(self.first) } else { None });
         if let Some(id) = target {
             ctx.memory_mut(|m| {
                 m.request_focus(id);
@@ -221,14 +238,18 @@ impl Ux {
         self.ring = Some(now);
 
         let soft = 1.0 / ui.pixels_per_point();
-        let edges = [0.0, soft, 4.0 - soft, 4.0].map(|grow| outline(now.expand(grow), radius + 4.0 + grow));
+        let thick = [4.0, 4.0, 7.0, 2.0][self.cursor.min(3) as usize];
+        let edges = [0.0, soft, thick - soft, thick].map(|grow| outline(now.expand(grow), radius + 4.0 + grow));
         // Halo en contour seulement : un fond plein teinterait la jaquette.
         let glow = RectShape::new(now, radius + 4.0, Color32::TRANSPARENT, Stroke::new(9.0, self.pal.accent.gamma_multiply(0.45)), StrokeKind::Outside);
-        ui.painter().add(glow.with_blur_width(12.0));
+        if self.cursor != 3 {
+            ui.painter().add(glow.with_blur_width(12.0));
+        }
         let mut mesh = Mesh::default();
         for i in 0..edges[0].len() {
             let angle = (edges[3][i] - now.center()).angle();
-            let color = self.pal.accent.lerp_to_gamma(self.pal.second, 0.5 + 0.5 * (angle + time * 1.4).sin());
+            let mix = if self.cursor == 0 { 0.5 + 0.5 * (angle + time * 1.4).sin() } else { 0.0 };
+            let color = self.pal.accent.lerp_to_gamma(self.pal.second, mix);
             for (line, ink) in edges.iter().zip([Color32::TRANSPARENT, color, color, Color32::TRANSPARENT]) {
                 mesh.colored_vertex(line[i], ink);
             }

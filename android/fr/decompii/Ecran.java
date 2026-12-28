@@ -842,7 +842,7 @@ public class Ecran extends NativeActivity {
     public String exporter(String chemin) {
         aExporter = chemin;
         runOnUiThread(() -> startActivityForResult(new Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE)
-            .setType("application/zip").putExtra(Intent.EXTRA_TITLE, "sauvegardes-decompii.zip"), 2));
+            .setType("application/zip").putExtra(Intent.EXTRA_TITLE, chemin.endsWith("accueil-decompii.zip") ? "accueil-decompii.zip" : "sauvegardes-decompii.zip"), 2));
         return "";
     }
 

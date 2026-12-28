@@ -141,6 +141,11 @@ pub struct Config {
     pub kept_whole: BTreeSet<String>,
     /// Le bouton de manette choisi pour chaque action (voir `pad::ACTIONS`).
     pub pad: BTreeMap<String, String>,
+    /// Les accueils du joueur et celui du moment (voir `perso.rs`) ; vide : un seul.
+    pub homes: Vec<crate::perso::HomeRef>,
+    pub home: u32,
+    /// La jaquette choisie à la place de l'habituelle, par jeu : une adresse, ou un fichier.
+    pub boxes: BTreeMap<String, String>,
 }
 
 impl Default for Config {
@@ -180,6 +185,9 @@ impl Default for Config {
             auto_archive: None,
             kept_whole: BTreeSet::new(),
             pad: BTreeMap::new(),
+            homes: vec![],
+            home: 0,
+            boxes: BTreeMap::new(),
         }
     }
 }

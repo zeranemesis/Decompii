@@ -489,7 +489,6 @@ Mittel
 Groß
 Konsolen
 Zuletzt
-Stimmung
 Animierte Hülle
 Töne
 Alles zurücksetzen
@@ -939,8 +938,112 @@ Super Nintendo und NES: Deine Module kommen in die Bibliothek, mit Schachteln, M
 Decompii gibt es jetzt auch für Linux, mit denselben Ansichten und Einstellungen
 Alles geht mit dem Controller: Bildschirmtastatur und Auswahl deiner Dateien und Ordner
 PC: Beim Beenden kannst du den Computer auch in den Ruhezustand versetzen, neu starten oder ausschalten
-Deutlich weniger Prozessorlast und Speicher, und Animationen im Takt deines Bildschirms
-Schon gesehene GameBanana-Mods erscheinen sofort
-Einstellungen → Speicher zeigt auch den Arbeitsspeicher
+Viel weniger Prozessorlast und Speicher; das Verschieben eines Symbols auf der Startseite beendet Decompii nicht mehr
 Handheld: frei wählbare Tasten mit Test, leichter Modus und Einstellung fürs Archivieren
 Signatur fehlt oder ist ungültig, Installation abgelehnt
+Rückgängig
+Ursprüngliche Anordnung
+Alles ist wieder an seinem Platz.
+Wähle ein Bild
+Eine Schrift (.ttf oder .otf)
+Das Programm, das geöffnet wird
+Wo dieser Startbildschirm gespeichert wird
+Ein mit Decompii gespeicherter Startbildschirm
+Schrift
+Programm
+Startbildschirm nicht gespeichert: {0}
+diese Datei ist kein Startbildschirm von Decompii
+dieser Startbildschirm ist zu groß
+Dieses Bild ist nicht lesbar: Es muss PNG, JPEG, WebP oder GIF sein
+Dieses GIF ist zu groß: höchstens 16 MB
+Letztes Spiel
+Bild
+Programm nicht gefunden: {0}
+Startbildschirm nicht lesbar: {0}
+Mein Start
+Start {0}
+Startbildschirm gespeichert unter {0}
+Startbildschirm hinzugefügt: {0}
+Diese Schrift ist nicht lesbar: Es muss eine .ttf- oder .otf-Datei sein
+Originalfarbe
+Zum Start hinzufügen
+Jedes Feld lässt sich danach verschieben, vergrößern und einstellen.
+Bild oder GIF
+Deine eigene Deko, gern animiert
+Ein paar Worte für eine Ecke des Starts
+Spiel groß dargestellt weiter
+Ein Ordner, der sich selbst füllt
+Widget
+Mehrere Spiele in einem Feld
+Öffnet eine andere Software von hier
+Jede Wahl gilt sofort. Esc bringt dich zurück zum Start.
+Breite
+Automatisch
+Symbol
+Schachtel
+Mein Bild …
+Cover als Hintergrund
+Dein Text
+Programm …
+Auswählen …
+Ganz
+Ausgefüllt
+Farbe
+Spiele und Farbe des Ordners
+Fertig
+Original
+Dieses Cover
+Dieses Spiel hat noch kein Cover
+Neu
+Diesen kopieren
+Neu beginnen
+Teilen
+Diesen speichern …
+Einen öffnen …
+Dieser
+Name des Startbildschirms
+Benutzen
+Wirklich?
+Ein Startbildschirm behält seine Felder, Bilder, Farben, Schrift und Töne. Eine geteilte Datei enthält weder deine Spiele noch deine Programme.
+Oberfläche
+Meine Starts
+Enthalten
+Original
+Paare
+Zweitfarbe
+Tönung
+Die Tönung färbt Hintergründe und Flächen. Zu dunkle oder zu helle Farben werden angepasst, damit alles lesbar bleibt.
+Schärfe
+Scharf
+Weich
+Unscharf
+Schleier
+Leicht
+Normal
+Stark
+Animation
+Unbewegt
+Namen
+Form
+Abgerundet
+Eckig
+Sehr rund
+Cursor
+Zweifarbig
+Einfarbig
+Dick
+Dünn
+Meine …
+Spielstart
+Stil
+Lautstärke
+Jingles
+Lege hier deine Töne als .wav oder .mp3 ab: curseur, appui, retour, onglet und message. Zum Beispiel appui.wav. Wähle danach „Meine“.
+Einstellen
+Ein Startbildschirm ganz nach dir: Felder in jeder Größe, Bilder und GIFs, Titel, Widgets und Ordner, die sich selbst füllen
+Freie Farben, Schrift, Töne und ein eigenes Cover je Spiel; behalte mehrere Startbildschirme und teile sie als Datei
+Eine Musik (.mp3 oder .wav)
+Drehung
+Spiegeln
+Klare Flächen
+Meine Datei …

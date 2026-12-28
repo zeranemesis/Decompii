@@ -50,6 +50,30 @@ pub fn urls(game: &Game) -> Vec<String> {
     all
 }
 
+/// Toutes les jaquettes où ce jeu pourrait en avoir une autre : chaque pays, chaque sorte d'image.
+pub fn choices(game: &Game) -> Vec<String> {
+    let mut all: Vec<String> = vec![];
+    if game.engine.is_steam() {
+        if let Some(base) = game.key.strip_prefix("steam:").filter(|id| id.chars().all(|c| c.is_ascii_digit())) {
+            all.extend(["library_600x900_2x.jpg", "header.jpg", "library_hero.jpg", "capsule_616x353.jpg"].map(|f| format!("https://cdn.cloudflare.steamstatic.com/steam/apps/{base}/{f}")));
+        }
+    } else if game.engine.is_program() {
+        let title = game.cover.replacen("/~", "/", 1);
+        all.extend(["Boxarts", "Titles", "Snaps"].iter().filter_map(|kind| libretro(game, kind, &title)));
+        // Le même jeu, tel qu'il est sorti ailleurs.
+        let name = title.split(" (").next().unwrap_or_default();
+        all.extend(["USA", "Europe", "Japan", "USA, Europe", "World"].iter().filter_map(|land| libretro(game, "Boxarts", &format!("{name} ({land})"))));
+    } else if let Some(id) = game.cover.get(..3).filter(|_| game.cover.len() >= 4 && game.cover.chars().all(|c| c.is_ascii_alphanumeric())) {
+        let end = &game.cover[4..];
+        let kinds: &[(&str, &str)] = if game.engine.id == "ctrnative" { &[("3ds/coverHQ", "jpg")] } else { &[("wii/cover", "png"), ("wii/coverfullHQ", "png")] };
+        let lands = [('P', "FR"), ('P', "EN"), ('P', "DE"), ('P', "ES"), ('P', "IT"), ('P', "NL"), ('E', "US"), ('J', "JA"), ('K', "KO")];
+        all.extend(kinds.iter().flat_map(|(kind, ext)| lands.map(|(r, l)| format!("https://art.gametdb.com/{kind}/{l}/{id}{r}{end}.{ext}"))));
+    }
+    let mut seen = std::collections::HashSet::new();
+    all.retain(|u| seen.insert(u.clone()));
+    all
+}
+
 /// Le logo du jeu, tel qu'il est imprimé sur les côtés de sa boîte en carton. Le même dans presque tous les pays.
 pub fn logo_urls(game: &Game) -> Vec<String> {
     let title = game.cover.split(" (").next().unwrap_or_default();

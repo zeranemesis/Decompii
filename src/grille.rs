@@ -4,6 +4,7 @@ use crate::{
     App, Tab,
     engines::ENGINES,
     library::Game,
+    perso::{self, What},
     screens::Cell,
     style,
     ui::{self, Kind, text},
@@ -13,21 +14,54 @@ use std::collections::{HashMap, HashSet};
 
 const GAP: f32 = 14.0;
 
-/// L'arrondi d'une icône, à sa taille.
-fn radius(side: f32) -> f32 {
-    (side * 0.16).clamp(6.0, 26.0)
-}
-/// La page qui choisit les jeux et les tuiles de la grille (voir `part_editor`).
+/// La page qui choisit les jeux et les tuiles de la grille, et celle qui ajoute une case (voir `part_editor`).
 pub const PICK: &str = "partie:grille";
+pub const ADD: &str = "partie:ajouter";
 
-/// Une case : une tuile, un jeu, un dossier, ou rien.
-fn swap_into(grid: &mut Vec<String>, from: usize, to: usize) {
-    let len = grid.len().max(from + 1).max(to + 1);
-    grid.resize(len, String::new());
-    grid.swap(from, to);
-    while grid.last().is_some_and(String::is_empty) {
-        grid.pop();
+/// Pose `key` dans la case `to` (comptée colonne après colonne) d'une grille de `rows` rangées, et rend le nouveau rangement.
+/// Rien d'autre ne bouge que ce qu'elle recouvre : cela prend sa place d'avant, sinon la première libre.
+fn put(list: &[String], size: impl Fn(&str) -> [u8; 2], rows: usize, key: &str, to: usize) -> Vec<String> {
+    let sizes: Vec<[u8; 2]> = list.iter().map(|k| size(k)).collect();
+    let (spots, _) = perso::lay(&sizes, rows);
+    let [w, h] = size(key).map(|n| n.max(1) as usize);
+    let h = h.min(rows);
+    let to = to - to % rows + (to % rows).min(rows - h);
+    let cells = |at: usize, w: usize, h: usize| (0..w).flat_map(move |c| (0..h).map(move |r| at + c * rows + r));
+    let mut taken: HashMap<usize, usize> = HashMap::new(); // case -> rang dans `placed`
+    let mut placed: Vec<(usize, &str)> = vec![(to, key)];
+    cells(to, w, h).for_each(|c| _ = taken.insert(c, 0));
+    let mut pushed = vec![];
+    let mut old = None;
+    for (k, &[col, row, w, h]) in list.iter().zip(&spots) {
+        let at = col * rows + row;
+        if k == key {
+            old = Some(at);
+        } else if !k.is_empty() {
+            if cells(at, w, h).any(|c| taken.contains_key(&c)) {
+                pushed.push((k, w, h));
+            } else {
+                cells(at, w, h).for_each(|c| _ = taken.insert(c, placed.len()));
+                placed.push((at, k));
+            }
+        }
     }
+    for (k, w, h) in pushed {
+        let fits = |at: &usize| at % rows + h <= rows && cells(*at, w, h).all(|c| !taken.contains_key(&c));
+        let at = old.filter(fits).or_else(|| (0..).find(fits)).unwrap_or(0);
+        cells(at, w, h).for_each(|c| _ = taken.insert(c, placed.len()));
+        placed.push((at, k));
+    }
+    // Rangées dans l'ordre des cases, avec une chaîne vide par case libre, `lay` les remet exactement là.
+    let last = taken.keys().max().copied().unwrap_or(0);
+    let mut out = vec![];
+    for c in 0..=last {
+        match taken.get(&c) {
+            Some(&n) if placed[n].0 == c => out.push(placed[n].1.to_string()),
+            None => out.push(String::new()),
+            _ => {}
+        }
+    }
+    out
 }
 
 impl App {
@@ -55,6 +89,7 @@ impl App {
         for (n, s) in style.sections.iter().enumerate() {
             known.push((s.id.clone(), Cell::Folder(n)));
         }
+        known.extend(style.pieces.iter().map(|p| (p.key(), Cell::Piece)));
         let foldered: HashSet<&str> = style.sections.iter().flat_map(|s| s.games.iter().map(String::as_str)).collect();
         for (i, g) in games.iter().enumerate().filter(|(_, g)| !foldered.contains(g.key.as_str())) {
             known.push((format!("jeu:{}", g.key), Cell::Game(i)));
@@ -77,7 +112,7 @@ impl App {
     pub fn close_folder(&mut self) -> bool {
         let Some(id) = self.folder_open.take() else { return false };
         self.grid_held = None;
-        self.ux.refocus = Some(Id::unique(("dossier", &id)));
+        self.ux.refocus = Some(if id.starts_with("case:") { Id::unique(("case à soi", id.as_str())) } else { Id::unique(("dossier", &id)) });
         true
     }
 
@@ -89,7 +124,10 @@ impl App {
     }
 
     /// Retirer : un dossier se défait (ses jeux reviennent), un jeu sort de son dossier ou de l'accueil.
-    fn grid_remove(&mut self, key: &str) {
+    pub fn grid_remove(&mut self, key: &str) {
+        if key.starts_with("case:") {
+            return self.remove_piece(key);
+        }
         if self.cfg.style.sections.iter().any(|s| s.id == key) {
             return self.remove_part(key);
         }
@@ -106,9 +144,45 @@ impl App {
         self.save();
     }
 
+    /// L'arrondi d'une case, selon la forme choisie.
+    pub fn round(&self, side: f32) -> f32 {
+        match self.cfg.style.shape {
+            1 => 3.0,
+            2 => side * 0.36,
+            _ => (side * 0.16).clamp(6.0, 26.0),
+        }
+    }
+
+    fn grid_rows(&self) -> usize {
+        self.cfg.style.rows.clamp(1, 6) as usize
+    }
+
+    /// Une nouvelle case arrive là où est le curseur : dans la case libre choisie, sinon devant ce qui s'y trouve.
+    pub fn grid_insert(&mut self, key: &str) {
+        let (rows, list) = (self.grid_rows(), self.cfg.style.grid.clone());
+        let sizes: Vec<[u8; 2]> = list.iter().map(|k| self.case_size(k)).collect();
+        let owner = perso::lay(&sizes, rows).1;
+        let at = self.grid_focus.unwrap_or(0);
+        match owner.get(at).copied().flatten() {
+            Some(i) if !list[i].is_empty() => self.cfg.style.grid.insert(i, key.into()),
+            _ => self.cfg.style.grid = put(&list, |k| self.case_size(k), rows, key, at),
+        }
+    }
+
+    /// Le curseur revient sur cette case, et la vue avec lui.
+    pub fn grid_return(&mut self, key: &str) {
+        let list = &self.cfg.style.grid;
+        let sizes: Vec<[u8; 2]> = list.iter().map(|k| self.case_size(k)).collect();
+        if let Some(i) = list.iter().position(|k| k == key) {
+            let rows = self.grid_rows();
+            let [col, row, ..] = perso::lay(&sizes, rows).0[i];
+            (self.grid_focus, self.grid_snap, self.grid_follow) = (Some(col * rows + row), true, Some(key.into()));
+        }
+    }
+
     /// Pose l'icône tenue dans la case `to` : sur un dossier, un jeu y entre ; ailleurs, les deux cases s'échangent.
-    fn place(&mut self, held: &str, to: usize, list: &[String]) {
-        let target = list.get(to).cloned().unwrap_or_default();
+    fn place(&mut self, held: &str, to: usize, target: &str, list: &[String]) {
+        let moved = put(list, |k| self.case_size(k), self.grid_rows(), held, to);
         let style = &mut self.cfg.style;
         match &self.folder_open {
             Some(folder) => {
@@ -124,10 +198,8 @@ impl App {
             None => {
                 if let (Some(game), Some(n)) = (held.strip_prefix("jeu:"), style.sections.iter().position(|s| s.id == target)) {
                     style.sections[n].games.push(game.to_string());
-                } else if let Some(from) = list.iter().position(|k| k == held) {
-                    let mut grid = list.to_vec();
-                    swap_into(&mut grid, from, to);
-                    style.grid = grid;
+                } else {
+                    style.grid = moved;
                 }
             }
         }
@@ -167,10 +239,18 @@ impl App {
             self.zoom(zoom_in);
         }
         let editing = self.arranging.is_some();
-        let folder = self.folder_open.clone().filter(|id| self.cfg.style.sections.iter().any(|s| s.id == *id));
-        let list: Vec<String> = match &folder {
-            Some(id) => self.cfg.style.sections.iter().find(|s| s.id == *id).map(|s| s.games.iter().map(|g| format!("jeu:{g}")).collect()).unwrap_or_default(),
-            None => slots,
+        if editing {
+            self.remember();
+            if ui.input_mut(|i| i.consume_key(eframe::egui::Modifiers::COMMAND, eframe::egui::Key::Z)) {
+                return self.undo_last();
+            }
+        } else {
+            self.undo.clear();
+        }
+        let inside = self.folder_open.clone().and_then(|id| Some((self.folder_games(&id, games)?, id)));
+        let (list, folder): (Vec<String>, _) = match inside {
+            Some((all, id)) => (all.iter().map(|g| format!("jeu:{g}")).collect(), Some(id)),
+            None => (slots, None),
         };
         let pal = self.ux.pal;
         let bar = Rect::from_min_size(area.min + vec2(16.0, 10.0), vec2(area.width() - 32.0, 44.0));
@@ -192,7 +272,7 @@ impl App {
                     break; // une seule rangée, et la place du bandeau : le reste attend un widget plus petit
                 }
                 let r = Rect::from_min_max(pos2(right - w, top), pos2(right, top + band));
-                self.arrive(ui, r, (r.left() - area.left()) / unit, |app, ui| app.widget_tile(ui, r, games, id));
+                self.arrive(ui, r, (r.left() - area.left()) / unit, |app, ui| app.widget_tile(ui, r, games, id, ""));
                 if editing {
                     self.badges(ui, r, &format!("widget:{id}"), true);
                 }
@@ -201,7 +281,12 @@ impl App {
         }
         self.ux.first = first;
         let banner = Rect::from_min_max(pos2(area.left() + 16.0, top), pos2(right, top + band));
-        let shown = self.grid_focus.and_then(|i| list.get(i)).cloned().unwrap_or_default();
+        let rows = self.grid_rows();
+        // Dans un dossier, chaque jeu a une case ; sur l'accueil, celle que le joueur lui a donnée.
+        let sizes: Vec<[u8; 2]> = list.iter().map(|k| if folder.is_some() { [1, 1] } else { self.case_size(k) }).collect();
+        let (spots, owner) = perso::lay(&sizes, rows);
+        let at_cell = |c: usize| owner.get(c).copied().flatten().map(|i| list[i].clone()).unwrap_or_default();
+        let shown = self.grid_focus.map(at_cell).unwrap_or_default();
         // Sur une console à deux écrans, l'écran du haut montre déjà la bannière du jeu choisi, comme une 3DS.
         let banner_here = self.cfg.style.grid_banner && self.upper.is_none();
         if banner_here || right < area.right() - 16.0 {
@@ -217,11 +302,10 @@ impl App {
             let idx = ui.painter().add(eframe::egui::Shape::Noop);
             self.paint_band(ui, idx, id, view.shrink(6.0));
         }
-        let rows = self.cfg.style.rows.clamp(1, 6) as usize;
         let side = ((view.height() - GAP * (rows - 1) as f32) / rows as f32).min(view.width()).max(40.0);
         let step = side + GAP;
         let shown_cols = ((view.width() + GAP) / step).floor().max(1.0) as usize;
-        let used = list.len().div_ceil(rows);
+        let used = owner.len().div_ceil(rows);
         // En mode édition, deux colonnes libres de plus pour poser une icône plus loin.
         let cols = (used + if editing && folder.is_none() { 2 } else { 0 }).max(shown_cols);
         let most = (cols as f32 * step - GAP - view.width()).max(0.0);
@@ -247,24 +331,32 @@ impl App {
 
         let mut focused: Option<(usize, String)> = None;
         let mut clicked: Option<(usize, String)> = None;
+        let (mut gone, mut tune): (Option<String>, Option<(usize, String)>) = (None, None);
         let grid_x = self.grid_x;
         ui.scope_builder(UiBuilder::new().max_rect(view.expand(8.0)), |ui| {
             ui.set_clip_rect(view.expand(8.0).intersect(ui.clip_rect()));
             for i in 0..cols * rows {
                 let (col, row) = (i / rows, i % rows);
-                let r = Rect::from_min_size(pos2(view.left() + col as f32 * step - grid_x, view.top() + row as f32 * step), vec2(side, side));
+                let index = owner.get(i).copied().flatten();
+                // Une grande case se dessine une fois, depuis son coin.
+                if index.is_some_and(|n| spots[n][..2] != [col, row]) {
+                    continue;
+                }
+                let [w, h] = index.map_or([1, 1], |n| [spots[n][2], spots[n][3]]);
+                let size = vec2(w as f32, h as f32) * step - vec2(GAP, GAP);
+                let r = Rect::from_min_size(pos2(view.left() + col as f32 * step - grid_x, view.top() + row as f32 * step), size);
                 if r.right() < view.left() - step || r.left() > view.right() + step {
                     continue; // loin de la vue : ni dessin ni curseur
                 }
-                let key = list.get(i).cloned().unwrap_or_default();
+                let key = index.map(|n| list[n].clone()).unwrap_or_default();
                 let p = ui.painter().clone();
                 if key.is_empty() {
                     if editing {
                         // Les cases libres ne se voient qu'en mode édition, là où l'on peut y poser une icône.
-                        p.rect_stroke(r.shrink(3.0), radius(side), Stroke::new(1.5, pal.text.gamma_multiply(0.12)), StrokeKind::Inside);
+                        p.rect_stroke(r.shrink(3.0), self.round(side), Stroke::new(1.5, pal.text.gamma_multiply(0.12)), StrokeKind::Inside);
                         let resp = self.ux.hit(ui, r, Id::unique(("case", i)), tr!("Case libre"));
                         if resp.has_focus() {
-                            self.ux.ring(ui, r, radius(side));
+                            self.ux.ring(ui, r, self.round(side));
                             focused = Some((i, key.clone()));
                         }
                         if resp.clicked() {
@@ -279,6 +371,7 @@ impl App {
                 self.arrive(ui, r, rank, |app, ui| match cells.get(&key) {
                     Some(Cell::Game(g)) if folder.is_none() => app.icon_tile(ui, r, &games[*g]),
                     Some(Cell::Folder(n)) => app.folder_tile(ui, r, *n, games),
+                    Some(Cell::Piece) => app.piece_tile(ui, r, &key, games),
                     Some(cell) if folder.is_none() => {
                         let cell = match cell {
                             Cell::Console(e, c) => Cell::Console(e, *c),
@@ -297,7 +390,7 @@ impl App {
                     }
                 });
                 if held {
-                    p.rect_stroke(r.expand(5.0), radius(side) + 4.0, Stroke::new(3.0, pal.second), StrokeKind::Outside);
+                    p.rect_stroke(r.expand(5.0), self.round(side) + 4.0, Stroke::new(3.0, pal.second), StrokeKind::Outside);
                 }
                 if self.grid_follow.as_deref() == Some(key.as_str())
                     && let Some((id, ..)) = self.touched
@@ -315,7 +408,13 @@ impl App {
                     }
                 }
                 if editing {
-                    self.badges(ui, r, &key, false);
+                    if self.badge(ui, r.left_top() + vec2(8.0, 8.0), ("retirer", &key), None) {
+                        gone = Some(key.clone());
+                    }
+                    // Trois points : la page de cette case (taille, image, couleur).
+                    if folder.is_none() && !key.starts_with("maj:") && self.badge(ui, r.right_top() + vec2(-8.0, 8.0), ("régler", &key), Some(())) {
+                        tune = Some((i, key.clone()));
+                    }
                 }
             }
         });
@@ -339,9 +438,9 @@ impl App {
             if self.grid_drag.is_none()
                 && down
                 && dragging
-                && let Some(key) = pressed_at.and_then(slot_at).and_then(|i| list.get(i)).filter(|k| !k.is_empty())
+                && let Some(key) = pressed_at.and_then(slot_at).map(at_cell).filter(|k| !k.is_empty())
             {
-                self.grid_drag = Some(key.clone());
+                self.grid_drag = Some(key);
                 self.grid_held = None;
             }
             if let (Some(key), Some(pos)) = (self.grid_drag.clone(), pos) {
@@ -354,27 +453,29 @@ impl App {
                 }
                 let p = ui.ctx().layer_painter(eframe::egui::LayerId::new(eframe::egui::Order::Tooltip, Id::unique("icône glissée")));
                 let r = Rect::from_center_size(pos, vec2(side, side) * 1.08);
-                self.ux.shadow(&p, r, radius(side), 26);
+                self.ux.shadow(&p, r, self.round(side), 26);
                 if let Some(slot) = slot_at(pos) {
-                    let col = (slot / rows) as f32;
-                    let at = Rect::from_min_size(pos2(view.left() + col * step - scrolled, view.top() + (slot % rows) as f32 * step), vec2(side, side));
-                    ui.painter().rect_stroke(at.expand(4.0), radius(side) + 4.0, Stroke::new(3.0, pal.second), StrokeKind::Outside);
+                    let [w, h] = if folder.is_some() { [1, 1] } else { self.case_size(&key) }.map(usize::from);
+                    let h = h.min(rows);
+                    let corner = pos2((slot / rows) as f32, (slot % rows).min(rows - h) as f32);
+                    let at = Rect::from_min_size(pos2(view.left() + corner.x * step - scrolled, view.top() + corner.y * step), vec2(w as f32, h as f32) * step - vec2(GAP, GAP));
+                    ui.painter().rect_stroke(at.expand(4.0), self.round(side) + 4.0, Stroke::new(3.0, pal.second), StrokeKind::Outside);
                 }
                 match key.strip_prefix("jeu:").and_then(|k| games.iter().find(|g| g.key == k)) {
                     Some(game) => {
-                        p.rect_filled(r, radius(side), Color32::from_white_alpha(235));
-                        self.emblem(ui, &p, r.shrink((side * 0.06).max(3.0)), radius(side) * 0.7, game);
+                        p.rect_filled(r, self.round(side), Color32::from_white_alpha(235));
+                        self.emblem(ui, &p, r.shrink((side * 0.06).max(3.0)), self.round(side) * 0.7, game, self.cfg.style.grid_icons);
                     }
                     None => {
-                        let name = if key.starts_with("rubrique:") { self.part_name(&key) } else { self.tile_name(&key) };
-                        p.rect_filled(r, radius(side), pal.accent.gamma_multiply(0.85));
+                        let name = self.case_name(&key);
+                        p.rect_filled(r, self.round(side), pal.accent.gamma_multiply(0.85));
                         text(&p, r.center(), Align2::CENTER_CENTER, &name, 14.0, true, Color32::WHITE, side - 12.0);
                     }
                 }
                 ui.ctx().request_repaint();
                 if released || !down {
                     if let Some(slot) = slot_at(pos) {
-                        self.place(&key, slot, &list);
+                        self.place(&key, slot, &at_cell(slot), &list);
                         self.grid_follow = Some(key);
                         self.grid_focus = Some(slot);
                     }
@@ -407,21 +508,35 @@ impl App {
         }
 
         if editing {
-            if let (Some((i, key)), true) = (&focused, ui.input(|i| i.key_pressed(eframe::egui::Key::F)))
-                && !key.is_empty()
-            {
-                let key = key.clone();
-                self.grid_remove(&key);
-                self.ux.refocus = Some(Id::unique(("case", *i)));
+            let (remove, open) = ui.input(|i| (i.key_pressed(eframe::egui::Key::F), i.key_pressed(eframe::egui::Key::T)));
+            if let Some((i, key)) = focused.as_ref().filter(|(_, k)| !k.is_empty()) {
+                if remove {
+                    gone = Some(key.clone());
+                    self.ux.refocus = Some(Id::unique(("case", *i)));
+                } else if open && folder.is_none() && !key.starts_with("maj:") {
+                    tune = Some((*i, key.clone()));
+                }
+            }
+            if let Some(key) = gone {
+                return self.grid_remove(&key);
+            }
+            if let Some((i, key)) = tune {
+                (self.grid_focus, self.grid_held) = (Some(i), None);
+                return self.open_part(&format!("allure:{key}"));
             }
             if let Some((i, key)) = clicked {
                 match self.grid_held.clone() {
                     Some(held) => {
-                        self.place(&held, i, &list);
+                        self.place(&held, i, &at_cell(i), &list);
                         self.grid_follow = Some(held);
                         self.grid_focus = Some(i);
                     }
                     None if !key.is_empty() => self.grid_held = Some(key),
+                    // Une case libre choisie : ce qu'on y pose.
+                    None if folder.is_none() => {
+                        self.grid_focus = Some(i);
+                        self.open_part(ADD);
+                    }
                     None => {}
                 }
             }
@@ -430,16 +545,41 @@ impl App {
                 self.opened_from = Some(Id::unique(("jeu", &game.key)));
                 self.open_sheet(game);
             } else if key.starts_with("rubrique:") {
-                self.folder_open = Some(key);
-                self.ux.refocus = None;
-                (self.grid_x, self.grid_goal) = (0.0, 0.0);
+                self.enter_case(key);
+            } else if let Some(piece) = self.piece(&key).cloned() {
+                match piece.what {
+                    What::Recent | What::Loved => self.enter_case(key),
+                    What::Last => {
+                        if let Some(game) = perso::last_played(&self.cfg.stats, games) {
+                            self.opened_from = Some(Id::unique(("case à soi", key.as_str())));
+                            self.open_sheet(game);
+                        }
+                    }
+                    #[cfg(not(target_os = "android"))]
+                    What::Program => self.open_program(&piece.path),
+                    _ => {} // un widget s'ouvre de lui-même, un décor ne fait rien
+                }
             }
         }
     }
 
+    fn enter_case(&mut self, key: String) {
+        self.folder_open = Some(key);
+        self.ux.refocus = None;
+        (self.grid_x, self.grid_goal) = (0.0, 0.0);
+    }
+
+    pub fn case_name(&self, key: &str) -> String {
+        match (key.strip_prefix("jeu:"), self.piece(key)) {
+            (Some(k), _) => self.games.iter().find(|g| g.key == k).map(|g| g.title.clone()).unwrap_or_default(),
+            (_, Some(piece)) => self.piece_name(piece),
+            _ if key.starts_with("rubrique:") => self.part_name(key),
+            _ => self.tile_name(key),
+        }
+    }
+
     /// L'image d'un jeu en carré : l'icône de la ROM pour un jeu 3DS, sinon sa jaquette sans la tranche.
-    fn emblem(&mut self, ui: &Ui, p: &eframe::egui::Painter, r: Rect, radius: f32, game: &Game) {
-        let icons = self.cfg.style.grid_icons;
+    fn emblem(&mut self, ui: &Ui, p: &eframe::egui::Painter, r: Rect, radius: f32, game: &Game, icons: bool) {
         if icons && !self.icons.contains_key(&game.key) {
             // Quelques lectures par image : un disque lent ne fige pas l'accueil.
             let frame = ui.ctx().cumulative_frame_nr();
@@ -496,30 +636,69 @@ impl App {
 
     /// Un jeu dans sa case : son icône dans un cadre clair, comme sur une console portable.
     fn icon_tile(&mut self, ui: &Ui, rect: Rect, game: &Game) {
+        let style = &self.cfg.style;
+        let art = style.arts.get(&format!("jeu:{}", game.key)).cloned().unwrap_or_default();
+        let (frame, icons, named) = (style.frame, style.grid_icons, style.named || art.named);
         let id = Id::unique(("jeu", &game.key));
         let (r, _, focus) = self.tile(ui, rect, id, &self.called(game));
         if !ui.is_rect_visible(r) {
             return;
         }
         let p = ui.painter().clone();
-        let round = radius(r.width());
-        // Grandes (une ou deux rangées), les cases montrent la boîte entière : l'icône de 48 pixels y serait floue.
-        if self.cfg.style.rows <= 2 {
+        let small = r.width().min(r.height());
+        let round = self.round(small);
+        let own = if art.mode == 4 { self.own_image(ui, art.image) } else { None };
+        // Grandes, les cases montrent la boîte entière : l'icône de 48 pixels y serait floue. Larges, une carte.
+        let done = if let Some(tex) = own {
+            ui::picture(&p, r, round, tex.id(), style::fill(tex.resolution_vec2(), r.size()), Color32::WHITE);
+            Some(round)
+        } else if art.mode == 0 && r.width() > r.height() * 1.4 {
+            self.wide_card(ui, r, game, false);
+            Some(round)
+        } else if art.mode == 2 || art.mode == 0 && (small > 230.0 || r.height() > r.width() * 1.4) {
             self.artwork(&p, r, 12.0, game);
+            Some(12.0)
+        } else if art.mode == 3 {
+            self.emblem(ui, &p, r, round, game, false);
+            Some(round)
+        } else {
+            None
+        };
+        if let Some(round) = done {
+            if let Some([a, b, c]) = art.tint {
+                p.rect_stroke(r, round, Stroke::new(4.0, Color32::from_rgb(a, b, c)), StrokeKind::Inside);
+            }
+            if named {
+                self.name_pill(ui, r, &game.title);
+            }
             if focus {
-                self.ux.ring(ui, r, 12.0);
+                self.ux.ring(ui, r, round);
             }
             return;
         }
-        p.rect_filled(r, round, Color32::from_white_alpha(235));
-        let inner = r.shrink((r.width() * 0.06).max(3.0));
-        self.emblem(ui, &p, inner, round * 0.7, game);
+        let edge = match (art.tint, frame) {
+            (Some([a, b, c]), _) => Some(Color32::from_rgb(a, b, c)),
+            (_, 0) => Some(Color32::from_white_alpha(235)),
+            (_, 1) => Some(Color32::from_rgb(38, 36, 48)),
+            _ => None,
+        };
+        let inner = match edge {
+            Some(c) => {
+                p.rect_filled(r, round, c);
+                Rect::from_center_size(r.center(), vec2(small, small)).shrink((small * 0.06).max(3.0))
+            }
+            None => Rect::from_center_size(r.center(), vec2(small, small)),
+        };
+        self.emblem(ui, &p, inner, if edge.is_some() { round * 0.7 } else { round }, game, icons || art.mode == 1);
         // Un reflet en haut, léger, pour le cadre.
         p.rect_filled(Rect::from_min_max(r.min, pos2(r.right(), r.top() + r.height() * 0.45)), eframe::egui::CornerRadius { nw: round as u8, ne: round as u8, sw: 0, se: 0 }, Color32::from_white_alpha(18));
         if self.cfg.favourites.contains(&game.key) && r.width() > 70.0 {
             let c = r.right_bottom() - vec2(15.0, 15.0);
             p.circle_filled(c, 10.0, Color32::from_black_alpha(150));
             ui::heart(&p, c, 5.0, ui::CORAL);
+        }
+        if named {
+            self.name_pill(ui, r, &game.title);
         }
         if focus {
             self.ux.ring(ui, r, round);
@@ -531,36 +710,39 @@ impl App {
         let Some(section) = self.cfg.style.sections.get(n).cloned() else { return };
         let name = if section.name.trim().is_empty() { tr!("Nouveau dossier").to_string() } else { section.name.clone() };
         let (r, _, focus) = self.tile(ui, rect, Id::unique(("dossier", &section.id)), &name);
-        self.paint_folder(ui, r, &section, games);
+        let tint = self.folder_tint(&section.id);
+        self.paint_folder(ui, r, tint, &section.games, games);
+        if self.cfg.style.named {
+            self.name_pill(ui, r, &name);
+        }
         if focus {
-            self.ux.ring(ui, r, radius(r.width()));
+            self.ux.ring(ui, r, self.round(r.width().min(r.height())));
         }
     }
 
-    /// Le dessin d'un dossier : sa couleur et ses quatre premiers jeux, sur la grille comme dans le bandeau.
-    fn paint_folder(&mut self, ui: &Ui, r: Rect, section: &style::Section, games: &[Game]) {
-        let pal = self.ux.pal;
-        let tint = self.cfg.style.looks.get(&section.id).and_then(|l| style::tint(l.tint)).unwrap_or(pal.accent);
+    fn folder_tint(&self, id: &str) -> Color32 {
+        self.cfg.style.looks.get(id).and_then(|l| style::tint(l.tint)).unwrap_or(self.ux.pal.accent)
+    }
+
+    /// Le dessin d'un dossier : sa couleur et ses premiers jeux, quatre par case, sur la grille comme dans le bandeau.
+    pub fn paint_folder(&mut self, ui: &Ui, r: Rect, tint: Color32, keys: &[String], games: &[Game]) {
         let p = ui.painter().clone();
-        let round = radius(r.width());
+        let unit = r.width().min(r.height());
+        let round = self.round(unit);
         ui::gradient(&p, r, round, [tint.lerp_to_gamma(Color32::WHITE, 0.25), tint.lerp_to_gamma(Color32::BLACK, 0.15)]);
-        let inner = r.shrink(r.width() * 0.13);
-        let cell = (inner.width() - r.width() * 0.06) / 2.0;
-        let gap = r.width() * 0.06;
-        let mut shown = 0;
-        for key in &section.games {
-            let Some(game) = games.iter().find(|g| g.key == *key) else { continue };
-            let at = Rect::from_min_size(inner.min + vec2((shown % 2) as f32 * (cell + gap), (shown / 2) as f32 * (cell + gap)), vec2(cell, cell));
-            p.rect_filled(at, round * 0.45, Color32::from_white_alpha(230));
-            self.emblem(ui, &p, at.shrink(2.0), round * 0.35, game);
-            shown += 1;
-            if shown == 4 {
-                break;
+        let inner = r.shrink(unit * 0.13);
+        let gap = unit * 0.06;
+        let (columns, lines) = ((r.width() / unit * 2.0).round() as usize, (r.height() / unit * 2.0).round() as usize);
+        let cell = ((inner.width() + gap) / columns as f32).min((inner.height() + gap) / lines as f32) - gap;
+        let block = vec2(columns as f32, lines as f32) * (cell + gap) - vec2(gap, gap);
+        let corner = inner.center() - block / 2.0;
+        let shown: Vec<&Game> = keys.iter().filter_map(|k| games.iter().find(|g| g.key == *k)).take(columns * lines).collect();
+        for k in 0..columns * lines {
+            let at = Rect::from_min_size(corner + vec2((k % columns) as f32, (k / columns) as f32) * (cell + gap), vec2(cell, cell));
+            p.rect_filled(at, round * 0.45, Color32::from_white_alpha(if k < shown.len() { 230 } else { 40 }));
+            if let Some(game) = shown.get(k) {
+                self.emblem(ui, &p, at.shrink(2.0), round * 0.35, game, self.cfg.style.grid_icons);
             }
-        }
-        for k in shown..4 {
-            let at = Rect::from_min_size(inner.min + vec2((k % 2) as f32 * (cell + gap), (k / 2) as f32 * (cell + gap)), vec2(cell, cell));
-            p.rect_filled(at, round * 0.45, Color32::from_white_alpha(40));
         }
     }
 
@@ -716,8 +898,8 @@ impl App {
         }
         let (title, line) = match (game, cells.get(key)) {
             (Some(g), _) => {
-                p.rect_filled(pic, radius(side), Color32::from_white_alpha(235));
-                self.emblem(ui, &p, pic.shrink(5.0), radius(side) * 0.7, g);
+                p.rect_filled(pic, self.round(side), Color32::from_white_alpha(235));
+                self.emblem(ui, &p, pic.shrink(5.0), self.round(side) * 0.7, g, self.cfg.style.grid_icons);
                 let stat = self.cfg.stats.get(&g.key).filter(|s| s.secs > 0);
                 let mut line = g.engine.console.to_string();
                 if let Some([_, maker, _]) = self.gc_texts.get(&g.key).filter(|t| !t[1].is_empty()) {
@@ -731,12 +913,13 @@ impl App {
             (None, Some(Cell::Folder(n))) => {
                 let n = *n;
                 if let Some(section) = self.cfg.style.sections.get(n).cloned() {
-                    self.paint_folder(ui, pic, &section, games);
+                    let tint = self.folder_tint(&section.id);
+                    self.paint_folder(ui, pic, tint, &section.games, games);
                 }
                 let count = self.cfg.style.sections.get(n).map_or(0, |s| s.games.len());
                 (self.part_name(key), tr!("{0} jeu(x)", count).to_string())
             }
-            (None, Some(_)) => (self.tile_name(key), String::new()),
+            (None, Some(_)) => (self.case_name(key), String::new()),
             _ => (tr!("Accueil").to_string(), tr!("Choisis un jeu ; Modifier pour tout ranger.").to_string()),
         };
         // Et la petite phrase que l'éditeur a mise sur le disque.
@@ -776,7 +959,7 @@ impl App {
             if left(self, "plus", "+", 50.0) {
                 self.zoom(true);
             }
-            let room = bar.right() - x - 780.0;
+            let room = bar.right() - x - 640.0;
             if editing && room > 120.0 {
                 let hint = tr!("Choisis une icône, puis sa nouvelle case ; sur un dossier, un jeu y entre.");
                 text(ui.painter(), pos2(x + 6.0, bar.center().y), Align2::LEFT_CENTER, hint, 13.0, false, pal.muted, room);
@@ -795,21 +978,20 @@ impl App {
                     self.toggle_arranging();
                 }
                 if folder.is_none() {
-                    if button(self, "dossier", tr!("Nouveau dossier"), Kind::Plain, 180.0) {
-                        self.new_folder();
+                    if button(self, "ajouter", tr!("Ajouter"), Kind::Plain, 140.0) {
+                        self.open_part(ADD);
                     }
                     if button(self, "jeux", tr!("Jeux et tuiles"), Kind::Plain, 170.0) {
                         self.open_part(PICK);
                     }
-                    // Facultatifs : aucun par défaut, on en coche autant qu'on veut, ou aucun.
-                    if button(self, "widgets", tr!("Widgets"), Kind::Plain, 130.0) {
-                        self.open_part(crate::arrange::PARTS[3]);
+                    if self.undo.len() > 1 && button(self, "défaire", tr!("Défaire"), Kind::Plain, 130.0) {
+                        self.undo_last();
                     }
                 }
             }
             (false, Some(id)) => {
                 if button(self, "modifier dossier", tr!("Modifier"), Kind::Plain, 140.0) {
-                    self.open_part(id);
+                    self.open_part(&if id.starts_with("case:") { format!("allure:{id}") } else { id.to_string() });
                 }
             }
             (false, None) => {
@@ -822,7 +1004,7 @@ impl App {
     }
 
     /// Un dossier vide dans la première case libre ; sa page s'ouvre pour le nommer.
-    fn new_folder(&mut self) {
+    pub fn new_folder(&mut self) {
         let style = &mut self.cfg.style;
         let n = style.sections.iter().filter_map(|s| s.id.strip_prefix("rubrique:")?.parse::<u32>().ok()).max().unwrap_or(0) + 1;
         let id = format!("rubrique:{n}");
@@ -838,12 +1020,32 @@ impl App {
 
 #[cfg(test)]
 mod tests {
+    use super::*;
+
+    fn list(all: &[&str]) -> Vec<String> {
+        all.iter().map(|s| s.to_string()).collect()
+    }
+
     #[test]
     fn an_icon_goes_anywhere_even_past_the_end() {
-        let mut grid: Vec<String> = ["a", "", "b"].map(String::from).to_vec();
-        super::swap_into(&mut grid, 0, 5);
-        assert_eq!(grid, ["", "", "b", "", "", "a"].map(String::from).to_vec());
-        super::swap_into(&mut grid, 5, 0);
-        assert_eq!(grid, ["a", "", "b"].map(String::from).to_vec());
+        let one = |_: &str| [1, 1];
+        let grid = put(&list(&["a", "", "b"]), one, 3, "a", 5);
+        assert_eq!(grid, list(&["", "", "b", "", "", "a"]));
+        assert_eq!(put(&grid, one, 3, "a", 0), list(&["a", "", "b"]));
+        assert_eq!(put(&list(&["a", "b", "c"]), one, 3, "a", 2), list(&["c", "b", "a"])); // elles s'échangent
+    }
+
+    #[test]
+    fn a_big_case_only_moves_what_it_covers() {
+        let size = |k: &str| if k == "G" { [2, 2] } else { [1, 1] };
+        // Trois rangées : a b c, puis d e f.
+        let grid = put(&list(&["a", "b", "c", "d", "e", "f"]), size, 3, "G", 0);
+        assert_eq!(grid, list(&["G", "c", "f", "a", "b", "d", "e"]));
+        // Trop bas, elle remonte ; et le rangement rendu est stable.
+        let low = put(&grid, size, 3, "G", 2);
+        assert_eq!(low, put(&low, size, 3, "G", 1));
+        let mut all: Vec<_> = low.iter().filter(|k| !k.is_empty()).cloned().collect();
+        all.sort();
+        assert_eq!(all, list(&["G", "a", "b", "c", "d", "e", "f"]));
     }
 }

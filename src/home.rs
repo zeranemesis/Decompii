@@ -35,7 +35,10 @@ impl App {
 
     pub fn close_home_edit(&mut self) -> bool {
         let Some(part) = self.home_editing.take() else { return false };
-        self.ux.refocus = Some(Id::unique(("ajouter", &part)));
+        match part.strip_prefix("allure:") {
+            Some(key) => self.grid_return(key),
+            None => self.ux.refocus = Some(Id::unique(("ajouter", &part))),
+        }
         self.save();
         true
     }
@@ -105,7 +108,7 @@ impl App {
                 let style = &mut self.cfg.style;
                 style.sections.retain(|s| s.id != part);
                 style.looks.remove(part);
-                let _ = std::fs::remove_file(style::art_file(&self.dir, part));
+                let _ = std::fs::remove_file(style::art_file(&self.look_dir(), part));
                 self.part_art.remove(part);
                 self.toast(tr!("Rubrique « {0} » supprimée", name));
             }
@@ -139,17 +142,26 @@ impl App {
         ui.painter().set(idx, Shape::Vec(shapes));
     }
 
+    /// En mode édition, une pastille ronde sur le coin d'une tuile : la croix, ou trois points. Vrai si elle est touchée.
+    pub fn badge(&self, ui: &Ui, at: eframe::egui::Pos2, id: (&str, &str), dots: Option<()>) -> bool {
+        let p = ui.painter();
+        let resp = ui.interact(Rect::from_center_size(at, vec2(30.0, 30.0)), Id::unique(id), Sense::CLICK);
+        let hover = if dots.is_some() { self.ux.pal.accent } else { ui::CORAL };
+        p.circle_filled(at, 13.0, if resp.hovered() { hover } else { Color32::from_rgb(70, 66, 84) });
+        if dots.is_some() {
+            (-1..=1).for_each(|i| _ = p.circle_filled(at + vec2(i as f32 * 5.5, 0.0), 2.0, Color32::WHITE));
+        } else {
+            for (a, b) in [(vec2(-4.5, -4.5), vec2(4.5, 4.5)), (vec2(-4.5, 4.5), vec2(4.5, -4.5))] {
+                p.line_segment([at + a, at + b], Stroke::new(2.4, Color32::WHITE));
+            }
+        }
+        resp.clicked()
+    }
+
     /// En mode édition, sur une tuile : la croix qui la retire et, pour un jeu ou un widget, sa taille.
     pub fn badges(&mut self, ui: &Ui, rect: Rect, key: &str, sizable: bool) {
         let (p, pal) = (ui.painter().clone(), self.ux.pal);
-        let close = Rect::from_center_size(rect.left_top() + vec2(8.0, 8.0), vec2(30.0, 30.0));
-        let resp = ui.interact(close, Id::unique(("retirer", key)), Sense::CLICK);
-        p.circle_filled(close.center(), 13.0, if resp.hovered() { ui::CORAL } else { Color32::from_rgb(70, 66, 84) });
-        let cross = Stroke::new(2.4, Color32::WHITE);
-        for (a, b) in [(vec2(-4.5, -4.5), vec2(4.5, 4.5)), (vec2(-4.5, 4.5), vec2(4.5, -4.5))] {
-            p.line_segment([close.center() + a, close.center() + b], cross);
-        }
-        if resp.clicked() {
+        if self.badge(ui, rect.left_top() + vec2(8.0, 8.0), ("retirer", key), None) {
             return self.unpin(key);
         }
         let Some(k) = size_key(key).filter(|_| sizable) else { return };
@@ -250,7 +262,7 @@ impl App {
     /// Les images de fond des rubriques, lues au démarrage.
     pub fn load_part_art(&self) {
         for (part, _) in self.cfg.style.looks.iter().filter(|(_, l)| l.picture) {
-            let (part, file) = (part.clone(), style::art_file(&self.dir, part));
+            let (part, file) = (part.clone(), style::art_file(&self.look_dir(), part));
             self.background(async move {
                 let image = tokio::task::spawn_blocking(move || style::read_art(&file).ok_or_else(|| tr!("Image de fond de rubrique introuvable").to_string())).await.ok()?;
                 Some(Event::PartArt(part, image))
@@ -260,7 +272,13 @@ impl App {
 
     pub fn take_part_art(&mut self, path: std::path::PathBuf) {
         let Some(part) = self.art_for.take() else { return };
-        let dest = style::art_file(&self.dir, &part);
+        if let Some(game) = part.strip_prefix("boite:") {
+            return self.take_box(game.to_string(), path);
+        }
+        if part.starts_with("jeu:") || part.starts_with("case:") {
+            return self.take_case_image(part, path);
+        }
+        let dest = style::art_file(&self.look_dir(), &part);
         self.background(async move { tokio::task::spawn_blocking(move || Event::PartArt(part, style::import_art(&path, &dest))).await.ok() });
     }
 
@@ -279,6 +297,12 @@ impl App {
     /// La page d'une rubrique : son nom, son fond, son titre, puis ce qu'elle montre.
     pub fn part_editor(&mut self, ui: &mut Ui, space: Rect) {
         let Some(part) = self.home_editing.clone() else { return };
+        if part == crate::grille::ADD {
+            return self.add_page(ui, space);
+        }
+        if let Some(key) = part.strip_prefix("allure:") {
+            return self.case_page(ui, space, key);
+        }
         let (pal, before) = (self.ux.pal, (self.cfg.style.clone(), self.cfg.favourites.clone()));
         let p = ui.painter().clone();
         let [tiles, recents, favourites, widgets] = PARTS;
@@ -320,6 +344,12 @@ impl App {
                     }
                 }
             }
+            let (_, slot) = row(ui, tr!("Disposition"));
+            if self.ux.button(ui, slot(0).union(slot(1)), Id::unique("disposition d'origine"), tr!("Disposition d'origine"), Kind::Plain) {
+                let style = &mut self.cfg.style;
+                (style.grid, style.spans, style.hidden) = (vec![], Default::default(), vec![]);
+                self.toast(tr!("Tout est de nouveau à sa place."));
+            }
             y = self.games_picker(ui, space, y, &part, Member::Home);
             ui.allocate_space(vec2(1.0, y + 20.0 - space.top()));
             if before != (self.cfg.style.clone(), self.cfg.favourites.clone()) {
@@ -357,7 +387,7 @@ impl App {
             if has_art {
                 self.cfg.style.looks.entry(part.clone()).or_default().picture = false;
                 self.part_art.remove(&part);
-                let _ = std::fs::remove_file(style::art_file(&self.dir, &part));
+                let _ = std::fs::remove_file(style::art_file(&self.look_dir(), &part));
             } else {
                 self.art_for = Some(part.clone());
                 self.pick(Pick::PartArt);
