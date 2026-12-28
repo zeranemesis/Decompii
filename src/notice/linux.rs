@@ -7,11 +7,14 @@ use std::{
     path::Path,
     sync::{Arc, Mutex},
 };
-use zbus::{blocking::{Connection, Proxy}, zvariant::Value};
+use tokio::runtime::Runtime;
+use zbus::{Connection, Proxy, export::ordered_stream::OrderedStreamExt, Variant};
 
 const NAME: &str = "org.freedesktop.Notifications";
 
 pub struct Notices {
+    /// zbus lit le bus sur ce fil à lui.
+    rt: Runtime,
     bus: Proxy<'static>,
     /// Les boutons et la réponse écrite, si ce bureau les a.
     can: Vec<String>,
@@ -25,12 +28,18 @@ fn escape(text: &str) -> String {
 
 impl Notices {
     pub fn new(act: Act) -> zbus::Result<Notices> {
-        let bus = Proxy::new_owned(Connection::session()?, NAME, "/org/freedesktop/Notifications", NAME)?;
-        let can = bus.call("GetCapabilities", &())?;
+        let rt = tokio::runtime::Builder::new_multi_thread().worker_threads(1).enable_all().build()?;
+        let (bus, can, mut signals) = rt.block_on(async {
+            let bus = Proxy::new_owned(Connection::session().await?, NAME, "/org/freedesktop/Notifications", NAME).await?;
+            let can = bus.call("GetCapabilities", &()).await?;
+            let signals = bus.receive_all_signals().await?;
+            zbus::Result::Ok((bus, can, signals))
+        })?;
         let shown: Arc<Mutex<HashMap<u32, Caller>>> = Arc::default();
-        let (signals, known) = (bus.receive_all_signals()?, shown.clone());
+        let (on, known) = (rt.handle().clone(), shown.clone());
+        // Un fil à part : `show` tient la liste en attendant sa réponse, que le fil de zbus doit pouvoir lire.
         std::thread::spawn(move || {
-            for signal in signals {
+            while let Some(signal) = on.block_on(signals.next()) {
                 let kind = signal.header().member().map(|m| m.to_string()).unwrap_or_default();
                 let mut known = known.lock().unwrap();
                 if let Ok((id, _)) = signal.body().deserialize::<(u32, u32)>() {
@@ -49,11 +58,11 @@ impl Notices {
                 }
             }
         });
-        Ok(Notices { bus, can, shown })
+        Ok(Notices { rt, bus, can, shown })
     }
 
     pub fn show(&self, text: &str, caller: Caller, face: Option<&Path>) -> zbus::Result<()> {
-        let can = |what: &str| self.can.iter().any(|c| c == what);
+        let can = |what: &str| self.can.iter().any(|c| c.as_str() == what);
         let why = caller.1;
         let (title, words) = text.split_once(" : ").filter(|_| why == Why::Message).unwrap_or(("Decompii", text));
         let mut actions = vec!["default".to_string(), tr!("Ouvrir Decompii").into()];
@@ -62,14 +71,14 @@ impl Notices {
         }
         actions.extend(choices(why).into_iter().flat_map(|(does, label)| [does, label.into()]));
         // Muette : Decompii joue déjà son propre son.
-        let mut hints: HashMap<&str, Value> = [("suppress-sound", true.into()), ("desktop-entry", "decompii".into())].into();
+        let mut hints: HashMap<&str, Variant> = [("suppress-sound", true.into()), ("desktop-entry", "decompii".into())].into();
         if let Some(face) = face {
             hints.insert("image-path", face.to_string_lossy().into_owned().into());
         }
         let words = if can("body-markup") { escape(words) } else { words.into() };
         // Tenu pendant l'envoi : un clic immédiat attend de savoir de qui il parle.
         let mut shown = self.shown.lock().unwrap();
-        let id: u32 = self.bus.call("Notify", &("Decompii", 0u32, "decompii", title, words, actions, hints, -1i32))?;
+        let id: u32 = self.rt.block_on(self.bus.call("Notify", &("Decompii", 0u32, "decompii", title, words, actions, hints, -1i32)))?;
         shown.insert(id, caller);
         Ok(())
     }
@@ -78,7 +87,7 @@ impl Notices {
     pub fn clear(&self) {
         let ids: Vec<u32> = self.shown.lock().unwrap().drain().map(|(id, _)| id).collect();
         for id in ids {
-            let _ = self.bus.call::<_, _, ()>("CloseNotification", &(id,));
+            let _ = self.rt.block_on(self.bus.call::<_, _, ()>("CloseNotification", &(id,)));
         }
     }
 }

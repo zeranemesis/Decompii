@@ -42,9 +42,61 @@ pub fn tidy(mut list: Vec<Trophy>) -> Vec<Trophy> {
 #[serde(default)]
 pub struct Retro {
     pub user: String,
+    #[serde(with = "hidden")]
     token: String,
     pub trophies: Arc<Vec<Trophy>>,
     known: Known,
+}
+
+/// Sous Windows, le jeton est chiffré pour cette session : le fichier copié ailleurs ne sert à rien. Ailleurs, le fichier n'est
+/// lisible que par son propriétaire (voir `write_atomic`).
+mod hidden {
+    use serde::{Deserialize, Deserializer, Serializer};
+
+    #[cfg(windows)]
+    const MARK: &str = "dpapi:";
+
+    pub fn serialize<S: Serializer>(token: &str, to: S) -> Result<S::Ok, S::Error> {
+        #[cfg(windows)]
+        if !token.is_empty() {
+            // Jamais en clair : au pire, Decompii redemande de se connecter.
+            let sealed = turn(token.as_bytes(), true).map(|b| b.iter().map(|b| format!("{b:02x}")).collect::<String>());
+            return to.serialize_str(&sealed.map_or(String::new(), |s| format!("{MARK}{s}")));
+        }
+        to.serialize_str(token)
+    }
+
+    pub fn deserialize<'a, D: Deserializer<'a>>(from: D) -> Result<String, D::Error> {
+        let text = String::deserialize(from)?;
+        #[cfg(windows)]
+        if let Some(hex) = text.strip_prefix(MARK) {
+            let bytes: Option<Vec<u8>> = hex.as_bytes().chunks(2).map(|p| u8::from_str_radix(std::str::from_utf8(p).ok()?, 16).ok()).collect();
+            return Ok(bytes.and_then(|b| turn(&b, false)).and_then(|b| String::from_utf8(b).ok()).unwrap_or_default());
+        }
+        Ok(text) // d'avant la 0.6.5 : en clair, chiffré au prochain enregistrement
+    }
+
+    #[cfg(windows)]
+    fn turn(bytes: &[u8], seal: bool) -> Option<Vec<u8>> {
+        use std::ptr::{null, null_mut};
+        use windows_sys::Win32::{Foundation::LocalFree, Security::Cryptography::*};
+        let from = CRYPT_INTEGER_BLOB { cbData: bytes.len().try_into().ok()?, pbData: bytes.as_ptr().cast_mut() };
+        let mut to = CRYPT_INTEGER_BLOB { cbData: 0, pbData: null_mut() };
+        // SAFETY: `from` n'est que lu ; Windows alloue `to`, copié puis rendu.
+        unsafe {
+            let done = if seal {
+                CryptProtectData(&from, null(), null(), null(), null(), CRYPTPROTECT_UI_FORBIDDEN, &mut to)
+            } else {
+                CryptUnprotectData(&from, null_mut(), null(), null(), null(), CRYPTPROTECT_UI_FORBIDDEN, &mut to)
+            };
+            if done == 0 {
+                return None;
+            }
+            let out = std::slice::from_raw_parts(to.pbData, to.cbData as usize).to_vec();
+            LocalFree(to.pbData.cast());
+            Some(out)
+        }
+    }
 }
 
 /// Par jeu : combien de succès, et lesquels si on les a déjà demandés.
@@ -434,6 +486,17 @@ mod tests {
         let account = Retro { user: format!("x{:x}", chrono::Utc::now().timestamp_micros()), ..Retro::default() };
         let answer = tokio::runtime::Runtime::new().unwrap().block_on(fetch(&reqwest::Client::new(), account, Some("é & =+".into()), &CONSOLES));
         assert!(matches!(answer, Err(Refusal::Account)));
+    }
+
+    #[test]
+    fn the_token_is_kept_but_not_readable() {
+        let old: Retro = serde_json::from_str(r#"{"user":"Lea","token":"secret123"}"#).unwrap();
+        assert_eq!(old.token, "secret123", "celui d'avant sert encore");
+        let kept = serde_json::to_string(&old).unwrap();
+        assert!(cfg!(not(windows)) || !kept.contains("secret123"));
+        assert_eq!(serde_json::from_str::<Retro>(&kept).unwrap().token, "secret123");
+        #[cfg(windows)]
+        assert!(serde_json::from_str::<Retro>(r#"{"token":"dpapi:00zz"}"#).unwrap().token.is_empty());
     }
 
     #[test]

@@ -943,3 +943,4 @@ Molto meno processore e memoria, e animazioni che seguono la frequenza del tuo s
 Le mod di GameBanana già viste compaiono subito
 Impostazioni → Archiviazione mostra anche la memoria RAM
 Console portatile: pulsanti a scelta con la loro prova, modalità leggera e impostazione dell'archiviazione
+firma assente o non valida, installazione rifiutata

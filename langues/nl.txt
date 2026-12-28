@@ -943,3 +943,4 @@ Veel minder processor- en geheugengebruik, en animaties die de frequentie van je
 GameBanana-mods die je al zag, verschijnen meteen
 Instellingen → Opslag toont ook het werkgeheugen
 Handheld: zelf gekozen knoppen met een test, lichte modus en een instelling voor archiveren
+handtekening ontbreekt of klopt niet, installatie geweigerd

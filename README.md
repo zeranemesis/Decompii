@@ -18,7 +18,7 @@ si tu veux, et désinstallation depuis **Paramètres → Applications** de Windo
 Windows**, caché près de l'horloge ; elle se change ensuite dans **Réglages → Lancer au démarrage de Windows**. Tu peux aussi
 continuer sans installer : `Decompii-windows-x64.zip` contient le même programme, à poser où tu veux.
 
-Ensuite il se met à jour tout seul : la nouvelle version, vérifiée par son empreinte, s'ouvre au démarrage suivant ou tout de
+Ensuite il se met à jour tout seul : la nouvelle version, vérifiée par son empreinte et signée par son auteur, s'ouvre au démarrage suivant ou tout de
 suite avec le bouton en haut de l'écran, et ses nouveautés s'affichent une fois. Sans installation, garde-le dans un dossier à toi,
 pas dans `Program Files`, où il n'a pas le droit d'écrire.
 

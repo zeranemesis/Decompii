@@ -658,7 +658,7 @@ impl Progress {
 #[derive(Deserialize, Clone)]
 pub struct Asset {
     name: String,
-    browser_download_url: String,
+    pub browser_download_url: String,
     pub size: u64,
     /// « sha256:… »
     digest: Option<String>,
@@ -676,6 +676,8 @@ pub struct Release {
     pub tag: String,
     /// Paquet et son SHA-256.
     pub package: (Asset, String),
+    /// Sa signature, que seul Decompii publie (voir `updating`).
+    pub seal: Option<Asset>,
 }
 
 impl Release {
@@ -698,7 +700,8 @@ fn choose(releases: Vec<GithubRelease>) -> Result<Release, String> {
     let found = releases.iter().filter(|r| !r.prerelease).find(usable).or_else(|| releases.iter().find(usable));
     let (release, asset) = found.and_then(|r| Some((r, mine(r)?))).ok_or(if cfg!(target_os = "android") { tr!("Aucune version publiée pour Android") } else if cfg!(windows) { tr!("Aucune version publiée pour Windows") } else { tr!("Aucune version publiée pour Linux") })?;
     let sha = asset.digest.as_deref().and_then(|d| d.strip_prefix("sha256:")).ok_or(tr!("Paquet sans empreinte, impossible à vérifier"))?.to_lowercase();
-    Ok(Release { tag: release.tag_name.clone(), package: (asset, sha) })
+    let seal = release.assets.iter().find(|a| a.name.strip_suffix(".sig") == Some(&asset.name)).cloned();
+    Ok(Release { tag: release.tag_name.clone(), package: (asset, sha), seal })
 }
 
 pub async fn latest(http: &reqwest::Client, repo: &str) -> Result<Release, String> {
@@ -846,8 +849,11 @@ mod tests {
 
     #[test]
     fn picks_the_release() {
-        let zip = ["x-android-arm64.apk", "x-windows-x64.zip", "x-linux-x64.zip"];
+        let zip = ["x-android-arm64.apk", "x-windows-x64.zip", "x-linux-x64.zip", "x-linux-x64.zip.sig", "x-windows-x64.zip.sig"];
         let found = choose(vec![release("v2-beta", true, &zip), release("v1", false, &zip)]).unwrap();
+        assert_eq!(found.seal.unwrap().name, format!("{}.sig", found.package.0.name));
+        let found = choose(vec![release("v1", false, &zip[..3])]).unwrap();
+        assert!(found.seal.is_none());
         assert_eq!((found.tag.as_str(), found.package.1.as_str()), ("v1", "ab"));
         assert!(choose(vec![release("v1", false, &zip[..1])]).is_err());
         // Un seul zip : c'est lui, même sans le nom de Windows ; entre deux, on ne devine pas.

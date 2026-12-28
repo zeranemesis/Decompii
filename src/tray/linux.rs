@@ -33,11 +33,11 @@ impl ksni::Tray for Icon {
         data.chunks_exact_mut(4).for_each(|p| p.rotate_right(1)); // la transparence d'abord
         vec![ksni::Icon { width: 32, height: 32, data }]
     }
-    fn activate(&mut self, _: i32, _: i32) {
+    fn activate(&mut self, _: i32, _: i32, _: Option<String>) {
         (self.act)(Event::Open);
     }
     fn menu(&self) -> Vec<ksni::MenuItem<Self>> {
-        let item = |label: &str, what: fn() -> Event| ksni::menu::StandardItem { label: label.into(), activate: Box::new(move |i: &mut Icon| (i.act)(what())), ..Default::default() }.into();
+        let item = |label: &str, what: fn() -> Event| ksni::menu::StandardItem { label: label.into(), activate: Box::new(move |i: &mut Icon, _| (i.act)(what())), ..Default::default() }.into();
         vec![item(tr!("Ouvrir Decompii"), || Event::Open), ksni::MenuItem::Separator, item(tr!("Quitter Decompii"), || Event::Quit)]
     }
 }
@@ -55,7 +55,7 @@ impl Tray {
 
     /// L'icône est là : la fenêtre peut se fermer sans quitter.
     pub fn stays(&self) -> bool {
-        self.icon.as_ref().is_some_and(|i| !i.is_closed())
+        self.icon.as_ref().is_some_and(|i| !i.is_stopped())
     }
 
     pub fn tell(&self, text: &str) {

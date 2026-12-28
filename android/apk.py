@@ -1,7 +1,8 @@
 r"""Met Decompii dans l'APK de ctrnative : `python android/apk.py moteur.apk AndroidManifest.xml sortie.apk`.
 
 Le manifeste est celui du moteur, en texte. L'APK rendu garde son identité (paquet) : signé par la même clé, il s'installe
-par-dessus et retrouve jeux et sauvegardes. Clé : celle de debug, sinon ANDROID_KEYSTORE et ANDROID_KEYSTORE_PASS.
+par-dessus et retrouve jeux et sauvegardes. Clé : celle de debug, sinon le dossier DECOMPII_CLES (nouvelle clé, ancienne,
+et la lignée qui prouve à Android que l'une remplace l'autre).
 Il faut le SDK (ANDROID_HOME), son NDK, un JDK et `rustup target add aarch64-linux-android`."""
 import os, re, subprocess, sys, tempfile, zipfile
 from pathlib import Path
@@ -92,9 +93,14 @@ def main(engine, engine_manifest, out):
             new.write(library, LIB, compress_type=zipfile.ZIP_DEFLATED)
             new.write(tmp / "archiver", TOOL, compress_type=zipfile.ZIP_DEFLATED)
         run(TOOLS / f"zipalign{EXE}", "-f", "-p", "4", tmp / "plein.apk", tmp / "aligne.apk")
-        store = os.environ.get("ANDROID_KEYSTORE") or Path.home() / ".android/debug.keystore"
-        run(TOOLS / f"apksigner{BAT}", "sign", "--ks", store, "--ks-pass", "env:DECOMPII_CLE", "--out", out, tmp / "aligne.apk",
-            env=dict(os.environ, DECOMPII_CLE=os.environ.get("ANDROID_KEYSTORE_PASS", "android")))
+        keys, secret = os.environ.get("DECOMPII_CLES"), "android"
+        signers = ["--ks", Path.home() / ".android/debug.keystore", "--ks-pass", "pass:android"]
+        if keys:
+            keys, secret = Path(keys), (Path(keys) / "android.motdepasse").read_text().strip()
+            # 28 : dès le plus vieil Android accepté, sans quoi l'ancienne clé, que tout le monde peut ouvrir, y vaudrait encore.
+            signers = ["--ks", keys / "ancienne-cle-android.keystore", "--ks-pass", "pass:android", "--next-signer", "--ks", keys / "android.jks",
+                       "--ks-pass", "env:DECOMPII_CLE", "--lineage", keys / "android.lignee", "--rotation-min-sdk-version", "28"]
+        run(TOOLS / f"apksigner{BAT}", "sign", *signers, "--out", out, tmp / "aligne.apk", env=dict(os.environ, DECOMPII_CLE=secret))
     print(out, Path(out).stat().st_size >> 20, "Mo")
 
 

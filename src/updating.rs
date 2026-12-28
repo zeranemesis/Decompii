@@ -12,6 +12,10 @@ pub const AFTER: &str = "--apres";
 /// Suivi de la version qui a planté : l'ancienne, revenue, le dit.
 pub const BACK: &str = "--revenu";
 
+/// La clé publique des mises à jour. L'autre moitié ne quitte pas le PC de l'auteur : entrer dans son compte GitHub ne suffit pas
+/// à faire installer un faux Decompii.
+const KEY: &[u8; 32] = include_bytes!("../assets/maj.pub");
+
 /// Le nom du programme dans son paquet.
 const PROGRAM: &str = if cfg!(windows) { "decompii.exe" } else { "decompii" };
 
@@ -39,11 +43,29 @@ fn newer(tag: &str, than: &str) -> bool {
     parts(tag).zip(parts(than)).is_some_and(|(a, b)| a > b)
 }
 
+/// La signature porte aussi sur le numéro : un vieux paquet, bien signé, ne passe pas pour une nouvelle version.
+fn vouched(key: &[u8; 32], tag: &str, sha: &str, seal: &[u8]) -> bool {
+    let (Ok(key), Ok(seal)) = (iroh::PublicKey::from_bytes(key), iroh::Signature::try_from(seal)) else { return false };
+    key.verify(format!("decompii-maj\n{tag}\n{sha}").as_bytes(), &seal).is_ok()
+}
+
+async fn signed(http: &reqwest::Client, rel: &Release) -> Result<(), String> {
+    let refusal = || tr!("signature absente ou fausse, installation refusée").to_string();
+    let seal = rel.seal.as_ref().filter(|s| s.size == 64).ok_or_else(refusal)?;
+    let text = |e: reqwest::Error| tr!("Téléchargement interrompu : {0}", e.without_url());
+    let resp = http.get(&seal.browser_download_url).send().await.and_then(|r| r.error_for_status()).map_err(text)?;
+    if resp.content_length().is_some_and(|n| n != 64) {
+        return Err(refusal());
+    }
+    let seal = resp.bytes().await.map_err(text)?;
+    vouched(KEY, &rel.tag, &rel.package.1, &seal).then_some(()).ok_or_else(refusal)
+}
+
 /// `install_it` : faux, elle est seulement annoncée.
 pub async fn update(http: &reqwest::Client, dir: &Path, install_it: bool) -> State {
     match latest(http, REPO).await {
         Ok(rel) if newer(&rel.tag, VERSION) && !refused(&rel.tag) && !install_it => State::Available(rel.tag.trim_start_matches('v').into()),
-        Ok(rel) if newer(&rel.tag, VERSION) && !refused(&rel.tag) => match install(http, &rel, dir).await {
+        Ok(rel) if newer(&rel.tag, VERSION) && !refused(&rel.tag) => match async { signed(http, &rel).await?; install(http, &rel, dir).await }.await {
             Ok(()) => State::Ready(rel.tag.trim_start_matches('v').into()),
             Err(e) => State::Failed(tr!("{0} n'a pas pu s'installer : {1}", rel.tag, e)),
         },
@@ -171,6 +193,20 @@ mod tests {
     fn only_goes_forward() {
         assert!(newer("v0.1.1", "0.1.0") && newer("v0.10.0", "0.9.9") && newer("v1.0.0", "0.9.9"));
         assert!(!newer("v0.1.0", "0.1.0") && !newer("v0.0.9", "0.1.0") && !newer("essai", "0.1.0"));
+    }
+
+    #[test]
+    fn only_the_author_can_sign() {
+        let (mine, other) = (iroh::SecretKey::from_bytes(&[1; 32]), iroh::SecretKey::from_bytes(&[2; 32]));
+        let (key, message) = (*mine.public().as_bytes(), b"decompii-maj\nv1.0.0\nab");
+        let good = mine.sign(message).to_bytes();
+        assert!(vouched(&key, "v1.0.0", "ab", &good));
+        assert!(!vouched(&key, "v1.0.1", "ab", &good) && !vouched(&key, "v1.0.0", "cd", &good));
+        assert!(!vouched(&key, "v1.0.0", "ab", &other.sign(message).to_bytes()) && !vouched(&key, "v1.0.0", "ab", &good[..63]) && !vouched(&key, "v1.0.0", "ab", b""));
+        // Signé par l'outil de publication, avec la vraie clé : un numéro et une empreinte qui ne valent rien.
+        let real = "85a3543886591f29bb30a15ce998f454f8e0dafd4cb9d7358f14d8a9d261e941abf96472fb21f846c010d1e9a8d0cdc1adc2eb3c2a9887512a10c1a7802e4b03";
+        let real: Vec<u8> = (0..64).map(|i| u8::from_str_radix(&real[2 * i..2 * i + 2], 16).unwrap()).collect();
+        assert!(vouched(KEY, "v0.0.0", "essai", &real) && !vouched(KEY, "v0.0.1", "essai", &real));
     }
 
     #[test]

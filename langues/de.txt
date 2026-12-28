@@ -943,3 +943,4 @@ Deutlich weniger Prozessorlast und Speicher, und Animationen im Takt deines Bild
 Schon gesehene GameBanana-Mods erscheinen sofort
 Einstellungen → Speicher zeigt auch den Arbeitsspeicher
 Handheld: frei wählbare Tasten mit Test, leichter Modus und Einstellung fürs Archivieren
+Signatur fehlt oder ist ungültig, Installation abgelehnt

@@ -943,3 +943,4 @@ Much less processor and memory use, and animations that follow your screen's ref
 GameBanana mods you have already seen show up right away
 Settings → Storage also shows memory (RAM)
 Handheld: choose your buttons and test them, light mode, and an archiving setting
+missing or invalid signature, installation refused

@@ -223,7 +223,12 @@ pub fn data_dir() -> PathBuf {
 /// Écrit à côté puis renomme : une coupure ne laisse jamais un fichier à moitié écrit.
 pub fn write_atomic(path: &Path, bytes: &[u8]) -> io::Result<()> {
     let tmp = path.with_extension("tmp");
-    let mut file = File::create(&tmp)?;
+    let mut options = File::options();
+    options.write(true).create(true).truncate(true);
+    // Clé, messages, jeton : à ce compte seul.
+    #[cfg(unix)]
+    std::os::unix::fs::OpenOptionsExt::mode(&mut options, 0o600);
+    let mut file = options.open(&tmp)?;
     file.write_all(bytes)?;
     // Sans quoi une coupure de courant peut garder le nouveau nom, mais pas le contenu.
     file.sync_all()?;

@@ -943,3 +943,4 @@ Mucho menos procesador y memoria, y animaciones que siguen la frecuencia de tu p
 Los mods de GameBanana ya vistos aparecen al instante
 Ajustes → Almacenamiento muestra también la memoria RAM
 Consola portátil: botones a elegir con su prueba, modo ligero y ajuste del archivado
+firma ausente o falsa, instalación rechazada
