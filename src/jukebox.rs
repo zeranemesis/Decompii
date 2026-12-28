@@ -171,7 +171,7 @@ impl App {
 
     /// Le fichier du joueur est lu au fil de l'eau : décodé d'un coup, un long morceau prendrait cent mégaoctets.
     fn play_own(&mut self, place: Place) {
-        let source = std::fs::File::open(self.look_dir().join(crate::perso::SONG)).ok().and_then(|f| rodio::Decoder::try_from(f).ok());
+        let source = std::fs::File::open(self.source(crate::perso::SONG).join(crate::perso::SONG)).ok().and_then(|f| rodio::Decoder::try_from(f).ok());
         self.jukebox.now = Some(place.clone());
         if let Err(e) = source.ok_or(tr!("Cette musique est illisible").to_string()).and_then(|s| self.start(s)) {
             self.jukebox.now = None;

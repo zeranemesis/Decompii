@@ -11,6 +11,7 @@ use crate::{
     style::Style,
     ui::{self, AMBER, CORAL, GREEN, Kind, TEAL, gradient, paragraph, text},
     updating,
+    style::Plan,
 };
 use eframe::egui::{Align2, Color32, FontId, Id, Key, OpenUrl, Painter, Rect, ScrollArea, Ui, UiBuilder, Vec2, pos2, vec2};
 use std::path::PathBuf;
@@ -64,7 +65,7 @@ impl Cell {
     }
 }
 
-fn rgb([r, g, b]: [u8; 3]) -> Color32 {
+pub fn rgb([r, g, b]: [u8; 3]) -> Color32 {
     Color32::from_rgb(r, g, b)
 }
 
@@ -159,7 +160,8 @@ impl App {
         let games = self.games.clone();
         match self.tab {
             Tab::Home if self.home_editing.is_some() => scroll(ui, area, "rubrique", |ui, space| self.part_editor(ui, space)),
-            Tab::Home if (!self.cfg.style.classic || self.cfg.big_picture) && !games.is_empty() => self.home_grid(ui, area, &games),
+            Tab::Home if self.plan() == Plan::Cross && !games.is_empty() => self.cross(ui, area, &games),
+            Tab::Home if self.plan() != Plan::Sections && !games.is_empty() => self.home_grid(ui, area, &games),
             Tab::Home => self.grid(ui, area, "accueil", &games, self.home_cells(&games)),
             Tab::Games => {
                 let console = self.console;
@@ -662,7 +664,7 @@ impl App {
             r = r.expand(3.0).translate(vec2(0.0, -6.0 - 2.5 * sway));
             self.ux.shadow(ui.painter(), r, RADIUS, 26);
         }
-        self.ux.shadow(ui.painter(), r, RADIUS, 9);
+        self.ux.shadow(ui.painter(), r, self.rounding(r, RADIUS), 9);
         // En mode rangement, un clic prend la tuile au lieu de l'ouvrir.
         (r, resp.clicked() && self.arranging.is_none(), resp.has_focus())
     }
@@ -670,7 +672,7 @@ impl App {
     fn action_tile(&mut self, ui: &Ui, rect: Rect, label: &str, color: Color32, sign: &str) -> bool {
         let (r, clicked, focus) = self.tile(ui, rect, Id::unique(("action", label)), label);
         let p = ui.painter();
-        gradient(p, r, RADIUS.min(r.width() * 0.16), self.ux.pal.plate);
+        gradient(p, r, self.rounding(r, RADIUS.min(r.width() * 0.16)), self.ux.pal.plate);
         // Petite (grille zoomée), la tuile ne garde que son signe : son nom est dans le bandeau et le titre du haut.
         let small = r.width() < 150.0;
         let c = if small { r.center() } else { r.center_top() + vec2(0.0, r.height() * 0.34) };
@@ -687,7 +689,7 @@ impl App {
     }
 
     /// Le logo de la console, le plus grand possible au milieu de cette place.
-    fn logo(&self, p: &Painter, place: Rect, console: &Engine) {
+    pub fn logo(&self, p: &Painter, place: Rect, console: &Engine) {
         if let Some(logo) = self.logos.get(console.id) {
             let size = logo.resolution_vec2();
             let k = (place.size() / size).min_elem();
@@ -698,17 +700,30 @@ impl App {
     fn console_tile(&mut self, ui: &Ui, rect: Rect, console: &'static Engine, count: usize) {
         let plural = if count > 1 { "x" } else { "" };
         let (r, clicked, focus) = self.tile(ui, rect, Id::unique(("console", console.id)), &tr!("{0}  ·  {1} jeu{2}", console.console, count, plural));
-        let (p, color) = (ui.painter(), rgb(console.color));
-        gradient(p, r, RADIUS, [color.lerp_to_gamma(Color32::WHITE, 0.22), color.lerp_to_gamma(Color32::BLACK, 0.16)]);
+        let color = self.skin.as_ref().and_then(|a| a.tint).map_or(rgb(console.color), rgb);
+        let radius = self.rounding(r, RADIUS);
+        if self.skin_image(ui, r, radius) {
+            if focus {
+                self.ux.ring(ui, r, radius);
+            }
+            if clicked {
+                self.switch(Tab::Games);
+                self.console = Some(console);
+            }
+            return;
+        }
+        let p = ui.painter();
+        gradient(p, r, radius, [color.lerp_to_gamma(Color32::WHITE, 0.22), color.lerp_to_gamma(Color32::BLACK, 0.16)]);
         if r.width() < 150.0 {
             self.logo(p, r.shrink(r.width() * 0.18), console);
         } else {
             self.logo(p, Rect::from_min_max(r.min + vec2(26.0, 18.0), r.max - vec2(26.0, 42.0)), console);
-            text(p, r.center_bottom() - vec2(0.0, 15.0), Align2::CENTER_BOTTOM, console.console, 12.0, true, Color32::from_white_alpha(225), r.width() - 20.0);
+            let name = self.skin.as_ref().map(|a| a.name.trim()).filter(|n| !n.is_empty()).unwrap_or(console.console);
+            text(p, r.center_bottom() - vec2(0.0, 15.0), Align2::CENTER_BOTTOM, name, 12.0, true, Color32::from_white_alpha(225), r.width() - 20.0);
         }
         if focus {
             self.next_wall = Some(Wall { blur: None, accent: color });
-            self.ux.ring(ui, r, RADIUS);
+            self.ux.ring(ui, r, radius);
         }
         if clicked {
             self.switch(Tab::Games);

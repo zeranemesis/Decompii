@@ -6,7 +6,7 @@ use crate::{
     library::Game,
     perso::{self, What},
     screens::Cell,
-    style,
+    style::{self, Plan},
     ui::{self, Kind, text},
 };
 use eframe::egui::{Align2, Color32, Id, Rect, Stroke, StrokeKind, Ui, UiBuilder, pos2, vec2};
@@ -117,8 +117,8 @@ impl App {
     }
 
     fn zoom(&mut self, bigger: bool) {
-        let rows = self.cfg.style.rows.clamp(1, 6);
-        self.cfg.style.rows = if bigger { rows.saturating_sub(1).max(1) } else { (rows + 1).min(6) };
+        let (rows, most) = (self.grid_rows() as u8, if self.paged() { 4 } else { 6 });
+        self.cfg.style.rows = if bigger { rows.saturating_sub(1).max(if self.paged() { 2 } else { 1 }) } else { (rows + 1).min(most) };
         self.grid_snap = true;
         self.save();
     }
@@ -146,15 +146,45 @@ impl App {
 
     /// L'arrondi d'une case, selon la forme choisie.
     pub fn round(&self, side: f32) -> f32 {
-        match self.cfg.style.shape {
+        let own = self.skin.as_ref().map_or(0, |a| a.shape);
+        match if own > 0 { own - 1 } else { self.cfg.style.shape } {
             1 => 3.0,
             2 => side * 0.36,
+            3 => side * 0.5,
             _ => (side * 0.16).clamp(6.0, 26.0),
         }
     }
 
     fn grid_rows(&self) -> usize {
-        self.cfg.style.rows.clamp(1, 6) as usize
+        if self.paged() { self.cfg.style.rows.clamp(2, 4) as usize } else { self.cfg.style.rows.clamp(1, 6) as usize }
+    }
+
+    /// Chaînes et pages d'icônes : la grille tourne ses pages au lieu de défiler.
+    fn paged(&self) -> bool {
+        matches!(self.plan(), Plan::Channels | Plan::Pages)
+    }
+
+    /// Le bas de l'accueil en chaînes : l'heure en grand entre les boutons.
+    fn base(&self, ui: &Ui, bar: Rect, clock: bool) {
+        let (p, pal) = (ui.painter(), self.ux.pal);
+        let r = bar.expand2(vec2(8.0, 12.0));
+        ui::gradient(p, r, 26.0, pal.plate);
+        p.line_segment([r.left_top() + vec2(26.0, 1.0), r.right_top() + vec2(-26.0, 1.0)], Stroke::new(2.5, pal.accent.gamma_multiply(0.7)));
+        if clock {
+            let now = chrono::Local::now();
+            text(p, bar.center() - vec2(0.0, 8.0), Align2::CENTER_CENTER, &now.format("%H:%M").to_string(), 36.0, true, pal.text, 200.0);
+            text(p, bar.center() + vec2(0.0, 20.0), Align2::CENTER_CENTER, &now.format("%d/%m/%Y").to_string(), 13.0, true, pal.muted, 200.0);
+        }
+    }
+
+    /// Tourne la page de la grille, vers la prochaine qui a une case ; le curseur y va.
+    fn turn_page(&mut self, turn: i32, now: usize, per: usize, owner: &[Option<usize>], list: &[String]) {
+        let full = |page: &usize| (page * per..(page + 1) * per).find_map(|i| owner.get(i).copied().flatten().filter(|n| !list[*n].is_empty()).map(|n| (i, n)));
+        let last = owner.len().div_ceil(per);
+        let found = if turn > 0 { (now + 1..last).find_map(|p| full(&p)) } else { (0..now).rev().find_map(|p| full(&p)) };
+        if let Some((i, n)) = found {
+            (self.grid_focus, self.grid_follow) = (Some(i), Some(list[n].clone()));
+        }
     }
 
     /// Une nouvelle case arrive là où est le curseur : dans la case libre choisie, sinon devant ce qui s'y trouve.
@@ -253,9 +283,15 @@ impl App {
             None => (slots, None),
         };
         let pal = self.ux.pal;
-        let bar = Rect::from_min_size(area.min + vec2(16.0, 10.0), vec2(area.width() - 32.0, 44.0));
+        let (plan, paged) = (self.plan(), self.paged());
+        let mut bar = Rect::from_min_size(area.min + vec2(16.0, 10.0), vec2(area.width() - 32.0, 44.0));
+        let (mut top, mut low) = (bar.bottom() + 14.0, area.bottom() - 12.0);
+        if plan == Plan::Channels {
+            bar = bar.translate(vec2(0.0, area.height() - 76.0));
+            (top, low) = (area.top() + 18.0, bar.top() - 38.0);
+            self.base(ui, bar, !editing && folder.is_none());
+        }
         self.grid_bar(ui, bar, folder.as_deref());
-        let mut top = bar.bottom() + 14.0;
 
         // En haut, comme l'écran du haut d'une console : ce que le curseur montre ; les widgets choisis à sa droite.
         // Le curseur arrive pourtant sur la première icône.
@@ -288,7 +324,7 @@ impl App {
         let at_cell = |c: usize| owner.get(c).copied().flatten().map(|i| list[i].clone()).unwrap_or_default();
         let shown = self.grid_focus.map(at_cell).unwrap_or_default();
         // Sur une console à deux écrans, l'écran du haut montre déjà la bannière du jeu choisi, comme une 3DS.
-        let banner_here = self.cfg.style.grid_banner && self.upper.is_none();
+        let banner_here = self.cfg.style.grid_banner && self.upper.is_none() && plan != Plan::Channels;
         if banner_here || right < area.right() - 16.0 {
             if banner_here {
                 self.banner(ui, banner, &shown, &cells, games);
@@ -296,24 +332,35 @@ impl App {
             top += band + 16.0;
         }
 
-        let view = Rect::from_min_max(pos2(area.left() + 16.0, top), area.max - vec2(16.0, 12.0));
+        let edge = if paged { 54.0 } else { 16.0 }; // la place des flèches qui tournent les pages
+        let view = Rect::from_min_max(pos2(area.left() + edge, top), pos2(area.right() - edge, low - if plan == Plan::Pages { 16.0 } else { 0.0 }));
         // Un dossier ouvert montre son fond à lui (couleur ou image), choisi dans sa page.
         if let Some(id) = &folder {
             let idx = ui.painter().add(eframe::egui::Shape::Noop);
             self.paint_band(ui, idx, id, view.shrink(6.0));
         }
-        let side = ((view.height() - GAP * (rows - 1) as f32) / rows as f32).min(view.width()).max(40.0);
-        let step = side + GAP;
-        let shown_cols = ((view.width() + GAP) / step).floor().max(1.0) as usize;
+        let tall = ((view.height() - GAP * (rows - 1) as f32) / rows as f32).max(40.0);
+        let shown_cols = match plan {
+            Plan::Channels => rows + 1,
+            Plan::Pages => rows + 2,
+            _ => ((view.width() + GAP) / (tall.min(view.width()) + GAP)).floor().max(1.0) as usize,
+        };
+        let wide = if paged { ((view.width() + GAP) / shown_cols as f32 - GAP).max(40.0) } else { tall.min(view.width()) };
+        let side = wide.min(tall);
+        let step = vec2(wide, if paged { tall } else { side }) + vec2(GAP, GAP);
+        let page = step.x * shown_cols as f32;
         let used = owner.len().div_ceil(rows);
         // En mode édition, deux colonnes libres de plus pour poser une icône plus loin.
         let cols = (used + if editing && folder.is_none() { 2 } else { 0 }).max(shown_cols);
-        let most = (cols as f32 * step - GAP - view.width()).max(0.0);
+        let cols = if paged { cols.div_ceil(shown_cols) * shown_cols } else { cols };
+        let most = (cols as f32 * step.x - GAP - view.width()).max(0.0);
 
         // La molette, et le doigt ou la souris qui glisse, font défiler.
         let (wheel, dragging, delta, dt) = ui.input(|i| (i.smooth_scroll_delta, i.pointer.is_decidedly_dragging() && i.pointer.primary_down(), i.pointer.delta(), i.stable_dt.min(0.05)));
         if ui.rect_contains_pointer(view) {
-            self.grid_goal -= wheel.x + wheel.y;
+            if !paged {
+                self.grid_goal -= wheel.x + wheel.y;
+            }
             if dragging && !editing {
                 self.grid_goal -= delta.x;
                 self.grid_x = self.grid_goal;
@@ -324,17 +371,44 @@ impl App {
         if std::mem::take(&mut self.grid_snap)
             && let Some(i) = self.grid_focus
         {
-            let left = (i / rows) as f32 * step;
-            self.grid_goal = self.grid_goal.max(left + side - view.width()).min(left).clamp(0.0, most);
+            let left = (i / rows) as f32 * step.x;
+            self.grid_goal = if paged { (left / page + 0.01).floor() * page } else { self.grid_goal.max(left + side - view.width()).min(left) }.clamp(0.0, most);
             self.grid_x = self.grid_goal;
+        }
+        if paged {
+            // Une page entière, toujours ; la molette et les flèches des bords en changent.
+            let now = (self.grid_goal / page).round();
+            if !dragging && self.grid_drag.is_none() {
+                self.grid_goal = (now * page).min(most);
+            }
+            let mut turn = ui::wheel(ui, area);
+            for (side, x) in [(-1, area.left() + 28.0), (1, area.right() - 28.0)] {
+                if if side < 0 { now < 0.5 } else { self.grid_goal > most - 1.0 } {
+                    continue;
+                }
+                let c = pos2(x, view.center().y);
+                let resp = ui.interact(Rect::from_center_size(c, vec2(44.0, 90.0)), Id::unique(("page", side)), eframe::egui::Sense::CLICK);
+                let (p, ink) = (ui.painter(), if resp.hovered() { pal.accent } else { pal.muted });
+                let d = 9.0 * side as f32;
+                p.line(vec![c + vec2(-d * 0.6, -14.0), c + vec2(d * 0.6, 0.0), c + vec2(-d * 0.6, 14.0)], Stroke::new(5.0, ink));
+                if resp.clicked() {
+                    self.ux.pressed = true;
+                    turn = side;
+                }
+            }
+            if turn != 0 {
+                self.turn_page(turn, now as usize, shown_cols * rows, &owner, &list);
+            }
         }
 
         let mut focused: Option<(usize, String)> = None;
         let mut clicked: Option<(usize, String)> = None;
         let (mut gone, mut tune): (Option<String>, Option<(usize, String)>) = (None, None);
         let grid_x = self.grid_x;
-        ui.scope_builder(UiBuilder::new().max_rect(view.expand(8.0)), |ui| {
-            ui.set_clip_rect(view.expand(8.0).intersect(ui.clip_rect()));
+        // De quoi voir l'anneau du curseur, sans montrer la page d'à côté.
+        let around = view.expand(if paged { 10.0 } else { 8.0 });
+        ui.scope_builder(UiBuilder::new().max_rect(around), |ui| {
+            ui.set_clip_rect(around.intersect(ui.clip_rect()));
             for i in 0..cols * rows {
                 let (col, row) = (i / rows, i % rows);
                 let index = owner.get(i).copied().flatten();
@@ -344,13 +418,21 @@ impl App {
                 }
                 let [w, h] = index.map_or([1, 1], |n| [spots[n][2], spots[n][3]]);
                 let size = vec2(w as f32, h as f32) * step - vec2(GAP, GAP);
-                let r = Rect::from_min_size(pos2(view.left() + col as f32 * step - grid_x, view.top() + row as f32 * step), size);
-                if r.right() < view.left() - step || r.left() > view.right() + step {
+                let mut r = Rect::from_min_size(pos2(view.left() + col as f32 * step.x - grid_x, view.top() + row as f32 * step.y), size);
+                if plan == Plan::Pages && w == 1 && h == 1 {
+                    r = Rect::from_center_size(r.center(), vec2(side, side));
+                }
+                if r.right() < view.left() - step.x || r.left() > view.right() + step.x {
                     continue; // loin de la vue : ni dessin ni curseur
                 }
                 let key = index.map(|n| list[n].clone()).unwrap_or_default();
                 let p = ui.painter().clone();
                 if key.is_empty() {
+                    if plan == Plan::Channels && !editing {
+                        // Une chaîne vide se voit, comme un écran éteint.
+                        p.rect_filled(r, self.round(side), pal.text.gamma_multiply(0.045));
+                        p.rect_stroke(r, self.round(side), Stroke::new(1.5, pal.text.gamma_multiply(0.09)), StrokeKind::Inside);
+                    }
                     if editing {
                         // Les cases libres ne se voient qu'en mode édition, là où l'on peut y poser une icône.
                         p.rect_stroke(r.shrink(3.0), self.round(side), Stroke::new(1.5, pal.text.gamma_multiply(0.12)), StrokeKind::Inside);
@@ -367,7 +449,13 @@ impl App {
                 }
                 let held = self.grid_held.as_deref() == Some(key.as_str());
                 self.touched = None;
-                let rank = (r.left() - view.left()) / step + row as f32;
+                let rank = (r.left() - view.left()) / step.x + row as f32;
+                let skin = self.cfg.style.arts.get(&key).cloned().unwrap_or_default();
+                let (clear, motion) = (skin.opacity(), skin.motion);
+                self.skin = Some(skin);
+                r = self.sway(ui, r, &key);
+                let usual = ui.opacity();
+                ui.set_opacity(usual * clear);
                 self.arrive(ui, r, rank, |app, ui| match cells.get(&key) {
                     Some(Cell::Game(g)) if folder.is_none() => app.icon_tile(ui, r, &games[*g]),
                     Some(Cell::Folder(n)) => app.folder_tile(ui, r, *n, games),
@@ -389,6 +477,11 @@ impl App {
                         }
                     }
                 });
+                ui.set_opacity(usual);
+                if motion == 3 {
+                    self.shine(ui, r, &key);
+                }
+                self.skin = None;
                 if held {
                     p.rect_stroke(r.expand(5.0), self.round(side) + 4.0, Stroke::new(3.0, pal.second), StrokeKind::Outside);
                 }
@@ -397,7 +490,7 @@ impl App {
                 {
                     self.ux.refocus = Some(id);
                     self.grid_follow = None;
-                    self.grid_snap = true;
+                    self.grid_snap = !paged;
                 }
                 if let Some((_, hit, focus)) = self.touched {
                     if focus {
@@ -419,8 +512,14 @@ impl App {
             }
         });
 
-        if focused.is_some() {
+        // Pendant qu'une page tourne, le curseur est encore sur l'ancienne : la vue ne doit pas y revenir.
+        let turning = paged && self.grid_follow.is_some();
+        let moved = focused.as_ref().is_some_and(|f| self.grid_focus != Some(f.0));
+        if focused.is_some() && !turning {
             self.grid_focus = focused.as_ref().map(|f| f.0);
+        }
+        if turning && let Some(i) = self.grid_focus {
+            self.grid_goal = (((i / rows) / shown_cols) as f32 * page).min(most);
         }
 
         // En mode édition, une icône se fait aussi glisser à la souris ou au doigt jusqu'à sa nouvelle case.
@@ -429,8 +528,8 @@ impl App {
             if !view.contains(pos) {
                 return None;
             }
-            let col = ((pos.x - view.left() + scrolled) / step).floor() as usize;
-            let row = ((pos.y - view.top()) / step).floor() as usize;
+            let col = ((pos.x - view.left() + scrolled) / step.x).floor() as usize;
+            let row = ((pos.y - view.top()) / step.y).floor() as usize;
             (row < rows).then_some(col * rows + row)
         };
         if editing {
@@ -458,7 +557,7 @@ impl App {
                     let [w, h] = if folder.is_some() { [1, 1] } else { self.case_size(&key) }.map(usize::from);
                     let h = h.min(rows);
                     let corner = pos2((slot / rows) as f32, (slot % rows).min(rows - h) as f32);
-                    let at = Rect::from_min_size(pos2(view.left() + corner.x * step - scrolled, view.top() + corner.y * step), vec2(w as f32, h as f32) * step - vec2(GAP, GAP));
+                    let at = Rect::from_min_size(pos2(view.left() + corner.x * step.x - scrolled, view.top() + corner.y * step.y), vec2(w as f32, h as f32) * step - vec2(GAP, GAP));
                     ui.painter().rect_stroke(at.expand(4.0), self.round(side) + 4.0, Stroke::new(3.0, pal.second), StrokeKind::Outside);
                 }
                 match key.strip_prefix("jeu:").and_then(|k| games.iter().find(|g| g.key == k)) {
@@ -487,8 +586,12 @@ impl App {
         }
         // La vue suit le curseur ; elle glisse jusqu'à sa place.
         if let Some((i, _)) = &focused {
-            let left = (i / rows) as f32 * step;
-            self.grid_goal = self.grid_goal.max(left + side - view.width()).min(left);
+            let left = (i / rows) as f32 * step.x;
+            if !paged {
+                self.grid_goal = self.grid_goal.max(left + side - view.width()).min(left);
+            } else if moved && !turning {
+                self.grid_goal = ((i / rows) / shown_cols) as f32 * page;
+            }
         }
         self.grid_goal = self.grid_goal.clamp(0.0, most);
         let gap = self.grid_goal - self.grid_x;
@@ -498,12 +601,18 @@ impl App {
         } else {
             self.grid_x = self.grid_goal;
         }
-        if cols > shown_cols {
+        if paged && cols > shown_cols {
+            let (n, now) = (cols / shown_cols, (self.grid_goal / page).round() as usize);
+            for k in 0..n {
+                let c = pos2(view.center().x + (k as f32 - (n - 1) as f32 / 2.0) * 18.0, view.bottom() + 13.0);
+                ui.painter().circle_filled(c, if k == now { 5.0 } else { 3.5 }, if k == now { pal.accent } else { pal.text.gamma_multiply(0.25) });
+            }
+        } else if cols > shown_cols {
             // Où l'on est dans la grille : une fine barre en bas.
             let track = Rect::from_min_size(pos2(view.left(), view.bottom() + 2.0), vec2(view.width(), 4.0));
             ui.painter().rect_filled(track, 2.0, pal.text.gamma_multiply(0.08));
-            let part = view.width() / (cols as f32 * step);
-            let knob = Rect::from_min_size(pos2(track.left() + track.width() * (self.grid_x / (cols as f32 * step)), track.top()), vec2(track.width() * part, 4.0));
+            let part = view.width() / (cols as f32 * step.x);
+            let knob = Rect::from_min_size(pos2(track.left() + track.width() * (self.grid_x / (cols as f32 * step.x)), track.top()), vec2(track.width() * part, 4.0));
             ui.painter().rect_filled(knob, 2.0, pal.accent.gamma_multiply(0.7));
         }
 
@@ -548,7 +657,9 @@ impl App {
                 self.enter_case(key);
             } else if let Some(piece) = self.piece(&key).cloned() {
                 match piece.what {
-                    What::Recent | What::Loved => self.enter_case(key),
+                    What::Recent | What::Loved | What::Shelf => self.enter_case(key),
+                    What::Shortcut => self.take_shortcut(&piece.text),
+                    What::Lucky => self.lucky_game(games),
                     What::Last => {
                         if let Some(game) = perso::last_played(&self.cfg.stats, games) {
                             self.opened_from = Some(Id::unique(("case à soi", key.as_str())));
@@ -570,6 +681,9 @@ impl App {
     }
 
     pub fn case_name(&self, key: &str) -> String {
+        if let Some(name) = self.cfg.style.arts.get(key).map(|a| a.name.trim()).filter(|n| !n.is_empty()) {
+            return name.to_string();
+        }
         match (key.strip_prefix("jeu:"), self.piece(key)) {
             (Some(k), _) => self.games.iter().find(|g| g.key == k).map(|g| g.title.clone()).unwrap_or_default(),
             (_, Some(piece)) => self.piece_name(piece),
@@ -579,7 +693,7 @@ impl App {
     }
 
     /// L'image d'un jeu en carré : l'icône de la ROM pour un jeu 3DS, sinon sa jaquette sans la tranche.
-    fn emblem(&mut self, ui: &Ui, p: &eframe::egui::Painter, r: Rect, radius: f32, game: &Game, icons: bool) {
+    pub fn emblem(&mut self, ui: &Ui, p: &eframe::egui::Painter, r: Rect, radius: f32, game: &Game, icons: bool) {
         if icons && !self.icons.contains_key(&game.key) {
             // Quelques lectures par image : un disque lent ne fige pas l'accueil.
             let frame = ui.ctx().cumulative_frame_nr();
@@ -640,7 +754,9 @@ impl App {
         let art = style.arts.get(&format!("jeu:{}", game.key)).cloned().unwrap_or_default();
         let (frame, icons, named) = (style.frame, style.grid_icons, style.named || art.named);
         let id = Id::unique(("jeu", &game.key));
-        let (r, _, focus) = self.tile(ui, rect, id, &self.called(game));
+        let title = if art.name.trim().is_empty() { game.title.clone() } else { art.name.clone() };
+        let label = if art.name.trim().is_empty() { self.called(game) } else { art.name.clone() };
+        let (r, _, focus) = self.tile(ui, rect, id, &label);
         if !ui.is_rect_visible(r) {
             return;
         }
@@ -669,7 +785,7 @@ impl App {
                 p.rect_stroke(r, round, Stroke::new(4.0, Color32::from_rgb(a, b, c)), StrokeKind::Inside);
             }
             if named {
-                self.name_pill(ui, r, &game.title);
+                self.name_pill(ui, r, &title);
             }
             if focus {
                 self.ux.ring(ui, r, round);
@@ -698,7 +814,7 @@ impl App {
             ui::heart(&p, c, 5.0, ui::CORAL);
         }
         if named {
-            self.name_pill(ui, r, &game.title);
+            self.name_pill(ui, r, &title);
         }
         if focus {
             self.ux.ring(ui, r, round);
@@ -711,7 +827,10 @@ impl App {
         let name = if section.name.trim().is_empty() { tr!("Nouveau dossier").to_string() } else { section.name.clone() };
         let (r, _, focus) = self.tile(ui, rect, Id::unique(("dossier", &section.id)), &name);
         let tint = self.folder_tint(&section.id);
-        self.paint_folder(ui, r, tint, &section.games, games);
+        let round = self.round(r.width().min(r.height()));
+        if !self.skin_image(ui, r, round) {
+            self.paint_folder(ui, r, tint, &section.games, games);
+        }
         if self.cfg.style.named {
             self.name_pill(ui, r, &name);
         }
@@ -720,7 +839,7 @@ impl App {
         }
     }
 
-    fn folder_tint(&self, id: &str) -> Color32 {
+    pub fn folder_tint(&self, id: &str) -> Color32 {
         self.cfg.style.looks.get(id).and_then(|l| style::tint(l.tint)).unwrap_or(self.ux.pal.accent)
     }
 
@@ -950,7 +1069,7 @@ impl App {
             if left(self, "retour", &format!("‹ {}", tr!("Retour")), 130.0) {
                 self.close_folder();
             }
-            let name = self.part_name(id);
+            let name = self.case_name(id);
             text(ui.painter(), pos2(x + 6.0, bar.center().y), Align2::LEFT_CENTER, &name, 20.0, true, pal.text, bar.width() / 2.0);
         } else {
             if left(self, "moins", "−", 50.0) {

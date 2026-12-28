@@ -1007,7 +1007,6 @@ Really?
 A home keeps its tiles, pictures, colours, font and sounds. A shared file holds neither your games nor your programs.
 Interface
 My homes
-Included
 Original
 Pairs
 Second
@@ -1040,10 +1039,70 @@ Volume
 Jingles
 Put your sounds here as .wav or .mp3: curseur (cursor), appui (press), retour (back), onglet (tab) and message. For example appui.wav. Then choose "Mine".
 Set up
-A home that is truly yours: tiles of any size, pictures and GIFs, titles, widgets and folders that fill themselves
+18 complete themes and new home screens (channels, pages, cross); every tile has its own size, shape, color, picture and motion
 Any colours, font and sounds, and a cover of your own for each game; keep several homes and share them as a file
 A .mp3 or .wav music file
 Rotation
 Mirror
 Clear panels
 My file…
+Programs
+No game here
+Clear sky
+Sunset
+Meadow
+Starry night
+Dots
+Stripes
+Checkers
+Crosses
+Triangles
+Hearts
+Color of the month
+System's own
+Arrow
+Dot
+Star
+Shelf
+Random game
+Your boxes standing, scrolling by
+To discover a forgotten game
+Shortcut
+All
+Rename
+Like the others
+Circle
+Motion
+Breathes
+Floats
+Shine
+Opacity
+Same look for all
+Same look for every tile of this kind
+Living room
+Tablet
+Crossing
+Showcase
+Cosmos
+Candy
+Abyss
+Northern
+Paper
+Under the stars
+Plain
+Apply
+The whole home
+Only the look
+Drawn
+Channels
+Icon pages
+Cross
+Like the home
+Mouse
+A .zip or .ibxpack theme pack
+Pack
+this file is not a theme pack
+this pack has nothing Decompii can read
+Theme added: {0}
+Unreadable pack: {0}
+Open a pack…

@@ -7,7 +7,7 @@ pub const NOTES: &[(&str, &[&str])] = &[
     (
         "0.6.5",
         &[
-            later!("Un accueil vraiment à toi : cases de toutes tailles, images et GIF, titres, widgets et dossiers qui se remplissent seuls"),
+            later!("18 thèmes complets et de nouveaux accueils (chaînes, pages, croix) ; chaque case a sa taille, sa forme, sa couleur, son image et son mouvement"),
             later!("Couleurs, police, sons et jaquette de chaque jeu au choix ; garde plusieurs accueils et partage-les dans un fichier"),
             later!("Super Nintendo et NES : tes cartouches rejoignent la bibliothèque, avec leurs boîtes, leurs mods et leurs sauvegardes"),
             later!("Decompii existe aussi pour Linux, avec les mêmes écrans et les mêmes réglages"),

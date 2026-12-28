@@ -39,6 +39,7 @@ fn wanted(what: Pick) -> Option<&'static [&'static str]> {
         Pick::Games(_) | Pick::Place(..) | Pick::SavesOut | Pick::HomeOut => None,
         Pick::Backdrop | Pick::PartArt => Some(&crate::PICTURES),
         Pick::SavesIn | Pick::HomeIn => Some(&["zip"]),
+        Pick::Pack => Some(&crate::PACKS),
         Pick::Font => Some(&["ttf", "otf"]),
         Pick::Song => Some(&crate::SONGS),
         Pick::Program => Some(&crate::PROGRAMS),

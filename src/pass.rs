@@ -263,7 +263,7 @@ pub fn title(n: u8) -> &'static str {
     TITLES.get((n as usize).wrapping_sub(1)).map_or("", |t| crate::langue::t(t))
 }
 
-fn star(p: &Painter, c: Pos2, r: f32, turn: f32, color: Color32) {
+pub fn star(p: &Painter, c: Pos2, r: f32, turn: f32, color: Color32) {
     let at = |k: usize| {
         let a = turn - FRAC_PI_2 + k as f32 * TAU / 10.0;
         c + vec2(a.cos(), a.sin()) * if k.is_multiple_of(2) { r } else { r * 0.45 }

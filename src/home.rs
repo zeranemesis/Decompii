@@ -275,8 +275,8 @@ impl App {
         if let Some(game) = part.strip_prefix("boite:") {
             return self.take_box(game.to_string(), path);
         }
-        if part.starts_with("jeu:") || part.starts_with("case:") {
-            return self.take_case_image(part, path);
+        if let Some(key) = part.strip_prefix("allure:") {
+            return self.take_case_image(key.to_string(), path);
         }
         let dest = style::art_file(&self.look_dir(), &part);
         self.background(async move { tokio::task::spawn_blocking(move || Event::PartArt(part, style::import_art(&path, &dest))).await.ok() });

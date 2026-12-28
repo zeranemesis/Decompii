@@ -1007,7 +1007,6 @@ Echt?
 Een startscherm bewaart zijn vakken, afbeeldingen, kleuren, lettertype en geluiden. Een gedeeld bestand bevat geen spellen of programma's van jou.
 Interface
 Mijn starts
-Meegeleverd
 Origineel
 Paren
 Tweede
@@ -1040,10 +1039,70 @@ Volume
 Jingles
 Zet hier je geluiden als .wav of .mp3: curseur (cursor), appui (drukken), retour (terug), onglet (tabblad) en message (bericht). Bijvoorbeeld appui.wav. Kies daarna je eigen geluiden.
 Instellen
-Een startscherm dat echt van jou is: vakken in elke maat, afbeeldingen en GIF's, titels, widgets en mappen die zichzelf vullen
+18 complete thema's en nieuwe startschermen (kanalen, pagina's, kruis); elke tegel heeft eigen grootte, vorm, kleur, beeld en beweging
 Kleuren, lettertype, geluiden en de hoes van elk spel naar keuze; bewaar meerdere startschermen en deel ze als bestand
 Muziek (.mp3 of .wav)
 Draaiing
 Spiegelen
 Doorzichtig
 Mijn bestand…
+Programma's
+Hier zijn geen spellen
+Heldere lucht
+Zonsondergang
+Weide
+Sterrennacht
+Stippen
+Strepen
+Dambord
+Kruisjes
+Driehoeken
+Hartjes
+Kleur van de maand
+Van het systeem
+Pijl
+Punt
+Ster
+Plank
+Willekeurig spel
+Je dozen rechtop, langzaam schuivend
+Om een vergeten spel te ontdekken
+Snelkoppeling
+Alle
+Hernoemen
+Zoals de rest
+Cirkel
+Beweging
+Ademt
+Zweeft
+Glans
+Dekking
+Zelfde stijl voor alle
+Zelfde stijl voor alle tegels van deze soort
+Woonkamer
+Tablet
+Kruising
+Etalage
+Kosmos
+Snoepje
+Diepzee
+Noorderlicht
+Papier
+Onder de sterren
+Sober
+Toepassen
+Het hele scherm
+Alleen de stijl
+Getekend
+Kanalen
+Pictogrampagina's
+Als kruis
+Zoals start
+Muis
+Een themapakket als .zip of .ibxpack
+Pakket
+dit bestand is geen themapakket
+dit pakket bevat niets dat Decompii kan lezen
+Thema toegevoegd: {0}
+Pakket onleesbaar: {0}
+Pakket openen…

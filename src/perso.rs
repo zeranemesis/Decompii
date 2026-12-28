@@ -107,6 +107,12 @@ pub enum What {
     /// Des dossiers qui se remplissent d'eux-mêmes.
     Recent,
     Loved,
+    /// Un menu de Decompii ; `text` : son nom français (voir `shortcuts`).
+    Shortcut,
+    /// Les boîtes debout sur une étagère ; `text` : « » tous les jeux, « recents » ou « favoris ».
+    Shelf,
+    /// Un jeu tiré au hasard.
+    Lucky,
 }
 
 #[derive(Serialize, Deserialize, Clone, PartialEq, Debug, Default)]
@@ -142,6 +148,26 @@ pub struct Art {
     pub image: u32,
     pub tint: Option<[u8; 3]>,
     pub named: bool,
+    /// Un nom à soi ; vide : le sien.
+    pub name: String,
+    /// 0 : la forme des autres ; sinon `Style::shape` + 1.
+    pub shape: u8,
+    /// 0 aucun, 1 respire, 2 flotte, 3 un reflet passe.
+    pub motion: u8,
+    /// Transparence : 0 aucune, puis un quart de plus à chaque fois.
+    pub clear: u8,
+}
+
+impl Art {
+    pub fn opacity(&self) -> f32 {
+        1.0 - 0.25 * self.clear.min(3) as f32
+    }
+}
+
+/// Un menu à poser sur l'accueil : son nom français, qui le retrouve dans la configuration, son icône et sa couleur.
+fn shortcuts() -> Vec<(&'static str, ui::Icon, Color32)> {
+    let menus = crate::TABS.iter().filter(|t| t.0 != crate::Tab::Home && crate::tabs().iter().any(|x| x.0 == t.0)).map(|t| (t.3, t.1, t.4));
+    menus.chain([("Big Picture", ui::Icon::Screen, ui::IRIS), (later!("Quitter"), ui::Icon::Power, ui::CORAL)]).collect()
 }
 
 /// Une image à soi, fixe ou animée : chaque vue et sa durée en secondes.
@@ -173,6 +199,11 @@ pub type Frames = Vec<(ColorImage, f32)>;
 fn turned_fit(size: eframe::egui::Vec2, room: eframe::egui::Vec2, angle: f32) -> f32 {
     let (s, c) = (angle.sin().abs(), angle.cos().abs());
     (room.x / (size.x * c + size.y * s)).min(room.y / (size.x * s + size.y * c))
+}
+
+/// Chaque case bouge à son tour, entre 0 et 1.
+fn phase(key: &str) -> f32 {
+    key.bytes().fold(7u32, |a, b| a.wrapping_mul(31).wrapping_add(b as u32)) as f32 % 97.0 / 97.0
 }
 
 /// Le dernier jeu lancé, sinon le premier de la liste.
@@ -270,11 +301,15 @@ fn tame(style: &mut Style) {
     style.pieces.retain(|p| p.what != What::Program);
     style.themes.clear();
     style.pieces.iter_mut().for_each(|p| p.path = PathBuf::new());
+    // Les fichiers d'un pack ne sont pas au joueur : son accueil part sans eux.
+    if style.pack != 0 {
+        (style.pack, style.before, style.back, style.font, style.chime, style.pointer, style.pointer_image) = (0, None, Back::Colors, 0, 0, 0, 0);
+    }
 }
 
 /// Ce que l'accueil montre vraiment : une image retirée ne part pas avec lui.
 fn used(style: &Style, name: &str) -> bool {
-    let images = style.pieces.iter().map(|p| p.image).chain(style.arts.values().filter(|a| a.mode == 4).map(|a| a.image));
+    let images = style.pieces.iter().map(|p| p.image).chain(style.arts.values().filter(|a| a.mode == 4).map(|a| a.image)).chain([style.pointer_image]);
     match name {
         "fond.jpg" => style.back == Back::Picture,
         "police.ttf" => style.font == 2,
@@ -366,7 +401,7 @@ fn frames(bytes: &[u8], still: bool) -> Option<Frames> {
 }
 
 /// Copie l'image choisie dans l'accueil, sous le premier numéro libre.
-fn take_image(path: &Path, home: &Path) -> Result<u32, String> {
+pub fn take_image(path: &Path, home: &Path) -> Result<u32, String> {
     let wrong = || tr!("Cette image ne se lit pas : il faut un PNG, un JPEG, un WebP ou un GIF").to_string();
     let bytes = fs::read(path).map_err(|_| wrong())?;
     let bytes = if image::guess_format(&bytes).is_ok_and(|f| f == ImageFormat::Gif) {
@@ -406,7 +441,7 @@ impl App {
         }
         if let std::collections::hash_map::Entry::Vacant(free) = self.arts.entry(n) {
             free.insert(None);
-            let (home, path, still) = (self.cfg.home, image_file(&self.look_dir(), n), self.light());
+            let (home, path, still) = (self.cfg.home, self.art_path(n), self.light());
             self.background(async move {
                 let work = move || frames(&fs::read(path).ok()?, still);
                 Some(Event::Art(home, n, tokio::task::spawn_blocking(work).await.ok()??))
@@ -434,7 +469,9 @@ impl App {
         match image {
             Ok(n) => {
                 let style = &mut self.cfg.style;
-                if let Some(p) = style.pieces.iter_mut().find(|p| p.key() == key) {
+                if key == "souris" {
+                    (style.pointer, style.pointer_image, style.pointer_tip) = (4, n, [0.0; 2]);
+                } else if let Some(p) = style.pieces.iter_mut().find(|p| p.key() == key) {
                     p.image = n;
                 } else {
                     let art = style.arts.entry(key.to_string()).or_default();
@@ -458,6 +495,9 @@ impl App {
             What::Recent => tr!("Joués récemment").into(),
             What::Loved => tr!("Favoris").into(),
             What::Widget => crate::widgets::WIDGETS.iter().find(|w| w.0 == piece.text).map_or(tr!("Widgets"), |w| crate::langue::t(w.1)).into(),
+            What::Shortcut => crate::langue::t(shortcuts().iter().find(|s| s.0 == piece.text).map_or("Big Picture", |s| s.0)).into(),
+            What::Shelf => tr!("Étagère").into(),
+            What::Lucky => tr!("Jeu au hasard").into(),
             _ if !piece.text.trim().is_empty() => piece.text.clone(),
             What::Picture => tr!("Image").into(),
             What::Title => tr!("Titre").into(),
@@ -470,7 +510,14 @@ impl App {
         if let Some(s) = self.cfg.style.sections.iter().find(|s| s.id == id) {
             return Some(s.games.clone());
         }
-        match self.piece(id)?.what {
+        let piece = self.piece(id)?;
+        let what = match (piece.what, piece.text.as_str()) {
+            (What::Shelf, "recents") => What::Recent,
+            (What::Shelf, "favoris") => What::Loved,
+            (what, _) => what,
+        };
+        match what {
+            What::Shelf => Some(games.iter().map(|g| g.key.clone()).collect()),
             What::Loved => Some(games.iter().filter(|g| self.cfg.favourites.contains(&g.key)).map(|g| g.key.clone()).collect()),
             What::Recent => {
                 let mut played: Vec<(i64, &String)> = games.iter().filter_map(|g| Some((self.cfg.stats.get(&g.key)?.last, &g.key))).filter(|(at, _)| *at > 0).collect();
@@ -578,14 +625,37 @@ impl App {
                     self.ux.ring(ui, r, self.round(r.width().min(r.height())));
                 }
             }
+            What::Shelf => {
+                let (r, _, focus) = self.tile(ui, rect, id, &name);
+                let shown = self.folder_games(key, games).unwrap_or_default();
+                self.shelf(ui, r, tint.unwrap_or(Color32::from_rgb(120, 84, 58)), &shown, games);
+                if focus {
+                    self.ux.ring(ui, r, self.round(r.width().min(r.height())));
+                }
+            }
             _ => {
                 let (r, _, focus) = self.tile(ui, rect, id, &name);
                 let p = ui.painter().clone();
-                let round = self.round(r.width().min(r.height()));
-                let color = tint.unwrap_or(pal.accent);
+                let small = r.width().min(r.height());
+                let round = self.round(small);
+                let menu = shortcuts().into_iter().find(|s| piece.what == What::Shortcut && s.0 == piece.text);
+                let color = tint.unwrap_or(match (&menu, piece.what) {
+                    (Some(m), _) => m.2,
+                    (_, What::Lucky) => ui::AMBER,
+                    _ => pal.accent,
+                });
                 gradient(&p, r, round, [color.lerp_to_gamma(Color32::WHITE, 0.2), color.lerp_to_gamma(Color32::BLACK, 0.2)]);
                 match self.own_image(ui, piece.image) {
                     Some(tex) => ui::picture(&p, r, round, tex.id(), style::fill(tex.resolution_vec2(), r.size()), Color32::WHITE),
+                    None if let Some((_, icon, _)) = menu => ui::icon(&p, r.center() - vec2(0.0, r.height() * 0.05), small * 0.2, icon, INK),
+                    None if piece.what == What::Lucky => {
+                        let c = r.center() - vec2(0.0, r.height() * 0.05);
+                        let die = Rect::from_center_size(c, vec2(small, small) * 0.42);
+                        p.rect_filled(die, small * 0.08, Color32::WHITE);
+                        for (x, y) in [(-1.0, -1.0), (1.0, -1.0), (0.0, 0.0), (-1.0, 1.0), (1.0, 1.0)] {
+                            p.circle_filled(c + vec2(x, y) * small * 0.11, small * 0.036, INK);
+                        }
+                    }
                     None => {
                         let first: String = name.chars().next().map(|c| c.to_uppercase().collect()).unwrap_or_default();
                         text(&p, r.center() - vec2(0.0, r.height() * 0.06), Align2::CENTER_CENTER, &first, r.height() * 0.42, true, INK, r.width());
@@ -596,6 +666,102 @@ impl App {
                     self.ux.ring(ui, r, round);
                 }
             }
+        }
+    }
+
+    /// Des boîtes debout sur une planche ; trop nombreuses pour la case, elles défilent lentement.
+    fn shelf(&mut self, ui: &Ui, r: Rect, wood: Color32, keys: &[String], games: &[Game]) {
+        let round = self.round(r.width().min(r.height()));
+        let board = (r.height() * 0.1).clamp(8.0, 22.0);
+        gradient(ui.painter(), r, round, [wood.lerp_to_gamma(Color32::BLACK, 0.62), wood.lerp_to_gamma(Color32::BLACK, 0.42)]);
+        let p = ui.painter().with_clip_rect(r.shrink(3.0).intersect(ui.clip_rect()));
+        let floor = r.bottom() - board - 6.0;
+        p.rect_filled(Rect::from_min_max(pos2(r.left(), floor), pos2(r.right(), floor + board)), 0.0, wood);
+        p.rect_filled(Rect::from_min_size(pos2(r.left(), floor), vec2(r.width(), 2.0)), 0.0, wood.lerp_to_gamma(Color32::WHITE, 0.35));
+        let tall = floor - r.top() - 12.0;
+        let boxes: Vec<(&Game, f32)> = keys.iter().filter_map(|k| games.iter().find(|g| g.key == *k)).take(60).map(|g| (g, tall * self.ratio(g))).collect();
+        let gap = 10.0;
+        let long: f32 = boxes.iter().map(|b| b.1 + gap).sum();
+        let fits = long <= r.width() - 2.0 * gap;
+        let slide = if fits || self.light() { 0.0 } else { (ui.input(|i| i.time) * 16.0).rem_euclid(long as f64) as f32 };
+        let mut x = r.left() + gap - slide;
+        for (game, wide) in boxes.iter().chain(boxes.iter().take(if fits { 0 } else { boxes.len() })) {
+            let at = Rect::from_min_size(pos2(x, floor - tall), vec2(*wide, tall));
+            x += wide + gap;
+            if at.right() > r.left() && at.left() < r.right() {
+                self.artwork(&p, at, 5.0, game);
+            }
+        }
+        if boxes.is_empty() {
+            text(&p, r.center() - vec2(0.0, board), Align2::CENTER_CENTER, tr!("Aucun jeu ici"), 15.0, true, Color32::from_white_alpha(170), r.width() - 20.0);
+        }
+    }
+
+    /// L'arrondi d'une tuile dont ce n'est pas la forme habituelle dans la grille.
+    pub fn rounding(&self, r: Rect, usual: f32) -> f32 {
+        match &self.skin {
+            Some(a) if a.shape > 0 || self.cfg.style.shape > 0 => self.round(r.width().min(r.height())),
+            _ => usual,
+        }
+    }
+
+    /// L'image du joueur à la place du dessin d'une tuile ; faux s'il n'en a pas mis.
+    pub fn skin_image(&mut self, ui: &Ui, r: Rect, round: f32) -> bool {
+        let Some(image) = self.skin.as_ref().filter(|a| a.mode == 4).map(|a| a.image) else { return false };
+        let Some(tex) = self.own_image(ui, image) else { return false };
+        ui::picture(ui.painter(), r, round, tex.id(), style::fill(tex.resolution_vec2(), r.size()), Color32::WHITE);
+        true
+    }
+
+    /// Le mouvement d'une case, à son propre rythme.
+    pub fn sway(&self, ui: &Ui, r: Rect, key: &str) -> Rect {
+        let motion = self.skin.as_ref().map_or(0, |a| a.motion);
+        if !matches!(motion, 1 | 2) || self.light() {
+            return r;
+        }
+        let turn = (ui.input(|i| i.time).rem_euclid(3600.0) as f32 * 1.8 + phase(key) * std::f32::consts::TAU).sin();
+        if motion == 1 { r.expand(r.width().min(r.height()) * 0.018 * turn) } else { r.translate(vec2(0.0, 3.5 * turn)) }
+    }
+
+    /// Un reflet traverse la case, puis se fait attendre.
+    pub fn shine(&self, ui: &Ui, r: Rect, key: &str) {
+        let t = (ui.input(|i| i.time).rem_euclid(3600.0) as f32 * 0.24 + phase(key)).rem_euclid(1.0) * 3.4;
+        if t > 1.0 || self.light() {
+            return;
+        }
+        let r = r.shrink(self.round(r.width().min(r.height())) * 0.3);
+        let (wide, lean) = (r.height() * 0.32, r.height() * 0.4);
+        let x = r.left() - wide * 2.0 - lean + t * (r.width() + 4.0 * wide + lean);
+        let mut mesh = eframe::egui::Mesh::default();
+        for (n, (dx, alpha)) in [(0.0, 0.0), (wide, 0.3), (wide * 2.0, 0.0)].into_iter().enumerate() {
+            let color = Color32::WHITE.gamma_multiply(alpha);
+            mesh.colored_vertex(pos2(x + dx + lean, r.top()), color);
+            mesh.colored_vertex(pos2(x + dx, r.bottom()), color);
+            if n > 0 {
+                let n = 2 * n as u32;
+                mesh.add_triangle(n - 2, n - 1, n);
+                mesh.add_triangle(n - 1, n, n + 1);
+            }
+        }
+        ui.painter().with_clip_rect(r.intersect(ui.clip_rect())).add(eframe::egui::Shape::mesh(mesh));
+    }
+
+    pub fn take_shortcut(&mut self, name: &str) {
+        match crate::TABS.iter().find(|t| t.3 == name) {
+            Some(tab) => self.switch(tab.0),
+            None if name == "Quitter" => self.leaving = true,
+            None => self.toggle_big(),
+        }
+    }
+
+    /// Ouvre un jeu au hasard, plutôt un qu'on n'a pas encore lancé.
+    pub fn lucky_game(&mut self, games: &[Game]) {
+        let fresh: Vec<&Game> = games.iter().filter(|g| !self.cfg.stats.contains_key(&g.key)).collect();
+        let list = if fresh.is_empty() { games.iter().collect() } else { fresh };
+        let n = chrono::Local::now().timestamp_micros() as usize;
+        if let Some(game) = list.get(n % list.len().max(1)) {
+            self.opened_from = self.ux.last;
+            self.open_sheet(game);
         }
     }
 
@@ -725,7 +891,7 @@ impl App {
         self.load_backdrop();
         self.load_part_art();
         self.refresh_fonts();
-        crate::sounds::read_mine(self.look_dir().join("interface"));
+        crate::sounds::read_mine(self.source("interface").join("interface"));
         self.restyle();
         self.save();
     }
@@ -819,17 +985,17 @@ impl App {
         if let Err(e) = fs::create_dir_all(&home) {
             return self.toast(e.to_string());
         }
-        self.background(async move { tokio::task::spawn_blocking(move || Event::HomeRead(id, read_home(&from, &home))).await.ok() });
+        self.background(async move { tokio::task::spawn_blocking(move || Event::HomeRead(id, read_home(&from, &home).map(Box::new))).await.ok() });
     }
 
-    pub fn home_read(&mut self, id: u32, kept: Result<Kept, String>) {
+    pub fn home_read(&mut self, id: u32, kept: Result<Box<Kept>, String>) {
         self.name_home();
         match kept.and_then(|kept| self.keep_home().map(|()| kept)) {
             Ok(kept) => {
                 let name = if kept.name.trim().is_empty() { tr!("Accueil {0}", self.cfg.homes.len() + 1) } else { kept.name.clone() };
                 self.toast(tr!("Accueil ajouté : {0}", name));
                 self.cfg.homes.push(HomeRef { id, name });
-                self.wear_home(id, kept);
+                self.wear_home(id, *kept);
             }
             Err(e) => {
                 let _ = fs::remove_dir_all(home_dir(&self.dir, id)); // le dossier neuf de cet import, et rien d'autre
@@ -843,7 +1009,7 @@ impl App {
         if fs::File::open(path).ok().and_then(|f| rodio::Decoder::try_from(f).ok()).is_none() {
             return self.toast(tr!("Cette musique est illisible"));
         }
-        let to = self.look_dir().join(SONG);
+        let to = self.source(SONG).join(SONG);
         self.restart_menu_music(); // Windows ne remplace pas un fichier en cours de lecture
         let part = to.with_extension("part");
         if let Err(e) = fs::copy(path, &part).and_then(|_| fs::rename(&part, &to)) {
@@ -858,7 +1024,7 @@ impl App {
     // ---- police ----
 
     pub fn refresh_fonts(&self) {
-        crate::fonts(&self.ctx, self.cfg.style.font, &self.look_dir());
+        crate::fonts(&self.ctx, self.cfg.style.font, &self.source("police.ttf"));
     }
 
     pub fn take_font(&mut self, path: &Path) {
@@ -866,7 +1032,7 @@ impl App {
         if !font_ok(&bytes) {
             return self.toast(tr!("Cette police ne se lit pas : il faut un fichier .ttf ou .otf"));
         }
-        if let Err(e) = write_atomic(&self.look_dir().join("police.ttf"), &bytes) {
+        if let Err(e) = write_atomic(&self.source("police.ttf").join("police.ttf"), &bytes) {
             return self.toast(e.to_string());
         }
         self.set_font(2);
@@ -948,9 +1114,14 @@ impl App {
             (tr!("Dernier jeu").into(), tr!("Reprends ta partie, en grand"), ui::CORAL, What::Last, "", [2, 1]),
             (tr!("Joués récemment").into(), tr!("Un dossier qui se remplit tout seul"), ui::IRIS, What::Recent, "", [1, 1]),
             (tr!("Favoris").into(), tr!("Un dossier qui se remplit tout seul"), ui::CORAL, What::Loved, "", [1, 1]),
+            (tr!("Étagère").into(), tr!("Tes boîtes debout, qui défilent"), ui::AMBER, What::Shelf, "", [4, 1]),
+            (tr!("Jeu au hasard").into(), tr!("Pour découvrir un jeu oublié"), ui::AMBER, What::Lucky, "", [1, 1]),
         ];
         for (id, name) in crate::widgets::WIDGETS {
             all.push((crate::langue::t(name).into(), tr!("Widget"), ui::GREEN, What::Widget, id, [2, 1]));
+        }
+        for (name, _, color) in shortcuts() {
+            all.push((crate::langue::t(name).into(), tr!("Raccourci"), color, What::Shortcut, name, [1, 1]));
         }
         let columns = 3;
         let wide = (space.width() - 12.0 * (columns - 1) as f32) / columns as f32;
@@ -991,7 +1162,7 @@ impl App {
         if let Some((what, words, size)) = chosen {
             let key = self.add_piece(what, &words, size);
             if what == What::Picture {
-                self.art_for = Some(key);
+                self.art_for = Some(format!("allure:{key}"));
                 self.pick(Pick::PartArt);
             }
         }
@@ -1030,7 +1201,7 @@ impl App {
             for (i, name) in [tr!("Automatique"), tr!("Icône"), tr!("Boîte"), tr!("Jaquette"), tr!("Mon image…")].into_iter().enumerate() {
                 if self.ux.button(ui, slot(r, i), Id::unique(("allure", i)), name, kind(art.mode as usize == i)) {
                     if i == 4 {
-                        self.art_for = Some(key.into());
+                        self.art_for = Some(format!("allure:{key}"));
                         self.pick(Pick::PartArt);
                     } else {
                         self.cfg.style.arts.entry(key.into()).or_default().mode = i as u8;
@@ -1062,10 +1233,10 @@ impl App {
                     self.pick(Pick::Program);
                 }
             }
-            if matches!(piece.what, What::Picture | What::Program) {
+            if matches!(piece.what, What::Picture | What::Program | What::Shortcut | What::Lucky) {
                 let r = self.case_row(ui, space, &mut y, tr!("Image"), 60.0);
                 if self.ux.button(ui, slot(r, 0), Id::unique("image case"), tr!("Choisir…"), Kind::Primary) {
-                    self.art_for = Some(key.into());
+                    self.art_for = Some(format!("allure:{key}"));
                     self.pick(Pick::PartArt);
                 }
                 if piece.what == What::Picture {
@@ -1098,7 +1269,15 @@ impl App {
                     new.flip ^= true;
                 }
             }
-            if matches!(piece.what, What::Title | What::Program | What::Recent | What::Loved) {
+            if piece.what == What::Shelf {
+                let r = self.case_row(ui, space, &mut y, tr!("Jeux"), 60.0);
+                for (i, (name, from)) in [(tr!("Tous"), ""), (tr!("Récents"), "recents"), (tr!("Favoris"), "favoris")].into_iter().enumerate() {
+                    if self.ux.button(ui, slot(r, i), Id::unique(("jeux étagère", i)), name, kind(piece.text == from)) {
+                        new.text = from.into();
+                    }
+                }
+            }
+            if !matches!(piece.what, What::Picture | What::Widget | What::Last) {
                 let r = self.case_row(ui, space, &mut y, tr!("Couleur"), 118.0);
                 if let Some(c) = self.picker(ui, r, "couleur case", piece.tint.map(rgb), true) {
                     new.tint = c.map(|c| [c.r(), c.g(), c.b()]);
@@ -1109,6 +1288,53 @@ impl App {
             {
                 *p = new;
             }
+        }
+
+        // Ce que toutes les cases ont en commun : nom, image, forme, mouvement, transparence.
+        let mut art = self.cfg.style.arts.get(key).cloned().unwrap_or_default();
+        let (tile, old) = (["console:", "rubrique:"].iter().any(|k| key.starts_with(k)), art.clone());
+        if game.is_some() || key.starts_with("console:") {
+            let r = self.case_row(ui, space, &mut y, tr!("Renommer"), 60.0);
+            self.ux.field(ui, slot(r, 0).union(slot(r, 2)), Id::unique("nom à soi"), &mut art.name, &name, 40);
+        }
+        if tile {
+            let r = self.case_row(ui, space, &mut y, tr!("Image"), 60.0);
+            if self.ux.button(ui, slot(r, 0), Id::unique("image d'origine"), tr!("D'origine"), kind(art.mode != 4)) {
+                art.mode = 0;
+            }
+            if self.ux.button(ui, slot(r, 1), Id::unique("image de tuile"), tr!("Mon image…"), kind(art.mode == 4)) {
+                self.art_for = Some(format!("allure:{key}"));
+                self.pick(Pick::PartArt);
+            }
+        }
+        if key.starts_with("console:") || piece.as_ref().is_some_and(|p| p.what == What::Widget) {
+            let r = self.case_row(ui, space, &mut y, tr!("Couleur"), 118.0);
+            if let Some(c) = self.picker(ui, r, "couleur tuile", art.tint.map(rgb), true) {
+                art.tint = c.map(|c| [c.r(), c.g(), c.b()]);
+            }
+        }
+        if !piece.as_ref().is_some_and(|p| p.what == What::Picture && !p.fill) {
+            let r = self.case_row(ui, space, &mut y, tr!("Forme"), 60.0);
+            for (i, name) in [tr!("Comme les autres"), tr!("Arrondie"), tr!("Carrée"), tr!("Très ronde"), tr!("Cercle")].into_iter().enumerate() {
+                if self.ux.button(ui, slot(r, i), Id::unique(("forme case", i)), name, kind(art.shape as usize == i)) {
+                    art.shape = i as u8;
+                }
+            }
+        }
+        let r = self.case_row(ui, space, &mut y, tr!("Mouvement"), 60.0);
+        for (i, name) in [tr!("Aucun"), tr!("Respire"), tr!("Flotte"), tr!("Reflet")].into_iter().enumerate() {
+            if self.ux.button(ui, slot(r, i), Id::unique(("mouvement case", i)), name, kind(art.motion as usize == i)) {
+                art.motion = i as u8;
+            }
+        }
+        let r = self.case_row(ui, space, &mut y, tr!("Opacité"), 60.0);
+        for (i, name) in ["100 %", "75 %", "50 %", "25 %"].into_iter().enumerate() {
+            if self.ux.button(ui, slot(r, i), Id::unique(("opacité case", i)), name, kind(art.clear as usize == i)) {
+                art.clear = i as u8;
+            }
+        }
+        if art != old {
+            self.cfg.style.arts.insert(key.into(), art);
         }
 
         let r = self.case_row(ui, space, &mut y, "", 60.0);
@@ -1126,10 +1352,26 @@ impl App {
         if self.ux.button(ui, slot(r, at + 1), Id::unique("case finie"), tr!("Terminé"), Kind::Primary) {
             self.close_home_edit();
         }
+        if at == 0 && self.ux.button(ui, slot(r, 2).union(slot(r, 3)), Id::unique("même allure"), tr!("Même allure pour toutes"), Kind::Plain) {
+            self.spread(key);
+        }
         ui.allocate_space(vec2(1.0, y + 10.0 - space.top()));
         if before != self.cfg.style {
             self.save();
         }
+    }
+
+    /// Donne la forme, le mouvement, la transparence et la couleur de cette case à toutes celles de sa sorte.
+    fn spread(&mut self, key: &str) {
+        let style = &mut self.cfg.style;
+        let art = style.arts.get(key).cloned().unwrap_or_default();
+        let sort = key.split_inclusive(':').next().unwrap_or(key);
+        for k in style.grid.iter().filter(|k| k.starts_with(sort)) {
+            let a = style.arts.entry(k.clone()).or_default();
+            (a.shape, a.motion, a.clear, a.tint) = (art.shape, art.motion, art.clear, art.tint);
+        }
+        self.save();
+        self.toast(tr!("Même allure pour toutes les cases de cette sorte"));
     }
 
     /// Les autres jaquettes du jeu trouvées en ligne, et la sienne. Rend le bas de la page.

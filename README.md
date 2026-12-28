@@ -102,13 +102,19 @@ les a. Une traduction à corriger : `langues/<code>.txt`, une ligne par texte, d
 
 ## Personnaliser
 
-**Réglages → Personnaliser** se parcourt page par page. **Thèmes** : ceux fournis (Nuit, Plage, Sous-bois, Arcade, Matin, ou les tiens avec **Enregistrer**, qui
+**Réglages → Personnaliser** se parcourt page par page. **Thèmes** : dix-huit fournis, en vignettes. Un
+thème change tout l'accueil (couleurs, fond, disposition, forme des cases, curseur, sons), ou seulement son allure si tu
+préfères ; tes jeux et leur rangement ne bougent pas. **Enregistrer** garde les tiens (douze, qui
 gardent aussi ton image et tes musiques de menu ; choisis-en un pour le renommer, le supprimer ou l'offrir à un ami en
 ligne, sans image ni musiques). **Couleurs** : clair, sombre ou comme Windows, huit couples de couleurs
 (et ceux gagnés dans le pass), ou n'importe quelle couleur par le nuancier ou son code `#RRGGBB`, et une teinte pour les
-fonds et les panneaux ; une couleur illisible est ajustée. **Fond** : jaquette floutée, couleurs ou ta propre image, plus
+fonds et les panneaux ; une couleur illisible est ajustée. **Ouvrir un pack…** prend un pack de thème (`.zip` ou `.ibxpack`, le
+format de [Kame](https://github.com/atzski/Kame)) : son fond, ses sons et sa musique en `.wav` ou `.mp3`, sa police et son
+curseur ; ses icônes de console ne sont pas reprises. Decompii ne fournit aucun pack. Quitter ce thème rend ta police, ta
+musique et ton curseur. **Fond** : jaquette du jeu choisi ou d'un jeu au hasard,
+couleurs, seize décors dessinés (ciel, océan, nuit étoilée, galaxie, néon, pois, damier, cœurs…) ou ta propre image, plus
 ou moins nette et voilée, animé ou immobile. **Accueil** : disposition, forme et cadre des icônes, noms, contenu.
-**Interface** : taille de 85 à 116 %, curseur, police (celle de Decompii, du système, ou la tienne en `.ttf` ou `.otf`),
+**Interface** : taille de 85 à 116 %, curseur, curseur de la souris (dessiné, ou ton image), police (celle de Decompii, du système, ou la tienne en `.ttf` ou `.otf`),
 animation du boîtier. **Sons** : clochette, bulle, bois, rétro ou les tiens, leur force, à part de celle des jingles, et ta propre musique de menu.
 **Mes accueils** : garde plusieurs accueils et passe de l'un à l'autre ; **Enregistrer celui-ci** en fait un fichier à
 partager, **Ouvrir un accueil** en ajoute un sans toucher aux tiens. Ce fichier ne contient ni tes jeux ni tes
@@ -124,16 +130,21 @@ haut s'en charge) ; les widgets choisis sont à sa droite. Les disques GameCube 
 leur bannière dans la grille, et en grand dans le bandeau avec l'éditeur et la description du disque ; un disque dans
 un zip est lu une fois, en arrière-plan. Un jeu Steam y montre son image large et son logo.
 **Réglages → Personnaliser → Grille** : icônes ou jaquettes, bandeau, raccourcis (consoles, Big Picture, ajouter un
-dossier) parmi les jeux. Au-dessus, **Disposition** choisit l'accueil en fenêtre (grille, rubriques ou défilement) et **Big Picture**
-celui du plein écran (grille ou défilement).
+dossier) parmi les jeux. Au-dessus, six accueils au choix : la **grille**, les
+**chaînes** (des cases larges par pages, l'heure en grand en bas), les **pages d'icônes**, la **croix** (consoles, favoris et
+dossiers sur une ligne, leurs jeux dans une colonne ; **Modifier** y ouvre la grille), les **rubriques** et le **défilement**.
+**Big Picture** suit l'accueil, ou garde le défilement.
 
 En mode édition (**Modifier**, ou R / Y à la manette), choisis une icône puis sa nouvelle case, ou fais-la glisser à la
 souris ou au doigt : n'importe quelle case, même vide ou plus loin. Posé sur un dossier, un jeu y entre.
 
 - **Ajouter**, ou une case libre : une image ou un GIF, un titre, le dernier jeu, un dossier qui se remplit seul (joués
-  récemment, favoris), un widget, un dossier à toi, ou un programme du PC ;
+  récemment, favoris), une étagère où défilent tes boîtes, un jeu au hasard, un raccourci vers un menu, un widget, un
+  dossier à toi, ou un programme du PC ;
 - **⋯** sur une case (ou T, Start à la manette) : sa taille, de 1 × 1 à 6 × 4, son image, sa couleur ; pour un jeu, icône,
-  boîte, jaquette ou ta propre image, et une autre jaquette parmi celles trouvées en ligne ;
+  boîte, jaquette ou ta propre image, et une autre jaquette parmi celles trouvées en ligne. Chaque case a aussi sa forme,
+  son mouvement (respire, flotte, reflet) et son opacité ; un jeu ou une console se renomme. **Même allure pour toutes** les
+  donne aux cases de la même sorte ;
 - **Défaire** (ou Ctrl + Z) revient en arrière, jusqu'à trente fois, tant que tu n'as pas terminé.
 
 **Jeux et tuiles** choisit ce qui apparaît dans la grille. La croix (ou F / X) retire une icône ; un dossier défait rend

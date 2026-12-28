@@ -4,7 +4,7 @@ use crate::{
     library::write_atomic,
     ui::{self, Kind, Pal},
 };
-use eframe::egui::{Color32, ColorImage, Id, Key, Rect, TextureOptions, Ui, pos2, vec2};
+use eframe::egui::{Align2, Color32, ColorImage, Id, Key, Rect, TextureOptions, Ui, pos2, vec2};
 use image::{DynamicImage, ImageDecoder, ImageReader, codecs::jpeg::JpegEncoder, imageops::FilterType};
 use serde::{Deserialize, Serialize};
 use std::path::{Path, PathBuf};
@@ -84,6 +84,22 @@ pub struct Style {
     /// En fenêtre : tous les jeux sur une rangée qui défile, comme Big Picture. Et Big Picture en grille d'icônes.
     pub rail: bool,
     pub big_grid: bool,
+    /// Les autres dispositions : 1 chaînes, 2 pages d'icônes, 3 croix ; 0 : celle des deux réglages d'avant.
+    pub plan: u8,
+    /// Le fond dessiné, à la place des deux couleurs (voir `decors::SCENES`) ; 0 : aucun.
+    pub scene: u8,
+    /// Le fond est la jaquette d'un jeu au hasard, au lieu du jeu choisi.
+    pub lucky: bool,
+    /// Le curseur de la souris (voir `decors::POINTERS`), et l'image du joueur pour lui.
+    pub pointer: u8,
+    pub pointer_image: u32,
+    /// Le point de cette image qui désigne, en parts de sa taille.
+    pub pointer_tip: [f32; 2],
+    /// Le pack de thème porté (voir `packs.rs`), 0 sans, et ce qu'il a remplacé.
+    pub pack: u32,
+    pub before: Option<crate::packs::Before>,
+    /// Un thème change aussi la disposition de l'accueil.
+    pub whole: bool,
     /// Les cases de la grille, colonne après colonne ; une chaîne vide est une case libre.
     pub grid: Vec<String>,
     /// Rangées d'icônes, de 1 (grandes) à 6 (petites).
@@ -140,9 +156,18 @@ pub struct Theme {
     pub songs: Vec<(String, usize)>,
     pub own: Option<[[u8; 3]; 2]>,
     pub tone: Option<[u8; 3]>,
+    /// Absente d'un thème enregistré avant la 0.6.5 : il ne change que les couleurs.
+    pub form: Option<Form>,
+    /// Le pack qui apporte ses fichiers, et le point de son curseur.
+    pub pack: u32,
+    pub tip: [f32; 2],
 }
 
 impl Theme {
+    fn pal(&self) -> Pal {
+        Style { colors: self.colors, own: self.own, tone: self.tone, ..Default::default() }.pal(self.dark)
+    }
+
     /// Ce qui peut partir chez un ami, ou en venir : sans image ni musiques, et dans les bornes.
     pub fn shared(mut self) -> Theme {
         self.colors = self.colors.min(DUOS.len() - 1);
@@ -150,19 +175,127 @@ impl Theme {
         if self.back == Back::Picture {
             self.back = Back::Colors;
         }
+        if let Some(form) = &mut self.form {
+            form.scene = crate::decors::known(form.scene);
+            form.pointer = if form.pointer > 3 { 0 } else { form.pointer }; // ni sa propre image de curseur
+        }
+        (self.pack, self.tip) = (0, [0.0; 2]); // les fichiers d'un pack non plus
         self.songs.clear();
         self
     }
 }
 
-/// Les thèmes fournis : nom, couleurs (rang dans `DUOS`), fond, vagues, sombre, sons.
-const THEMES: [(&str, usize, Back, bool, bool, u8); 5] = [
-    (later!("Nuit"), 4, Back::Cover, true, true, 0),
-    (later!("Plage"), 1, Back::Colors, true, false, 1),
-    (later!("Sous-bois"), 2, Back::Colors, false, true, 2),
-    (later!("Arcade"), 5, Back::Colors, false, true, 3),
-    (later!("Matin"), 3, Back::Cover, true, false, 0),
+/// La disposition de l'accueil (voir `App::plan`).
+#[derive(Clone, Copy, PartialEq, Debug)]
+pub enum Plan {
+    Grid,
+    Sections,
+    Rail,
+    /// Des chaînes larges, par pages ; des pages d'icônes carrées ; les catégories en croix (voir `croix.rs`).
+    Channels,
+    Pages,
+    Cross,
+}
+
+/// Ce qu'un thème change en plus des couleurs : la disposition, les cases, le fond dessiné, les curseurs.
+#[derive(Serialize, Deserialize, Clone, PartialEq, Debug, Default)]
+#[serde(default)]
+pub struct Form {
+    pub plan: u8,
+    pub classic: bool,
+    pub rail: bool,
+    pub banner: bool,
+    pub icons: bool,
+    pub shape: u8,
+    pub frame: u8,
+    pub named: bool,
+    pub cursor: u8,
+    pub clear: bool,
+    pub still: bool,
+    pub scene: u8,
+    pub veil: u8,
+    pub lucky: bool,
+    pub pointer: u8,
+}
+
+impl Form {
+    fn of(s: &Style) -> Form {
+        Form { plan: s.plan, classic: s.classic, rail: s.rail, banner: s.grid_banner, icons: s.grid_icons, shape: s.shape, frame: s.frame, named: s.named, cursor: s.cursor, clear: s.clear, still: s.still, scene: s.scene, veil: s.veil, lucky: s.lucky, pointer: s.pointer }
+    }
+
+    /// `whole` : la disposition aussi, pas seulement l'allure.
+    fn put(self, s: &mut Style, whole: bool) {
+        if whole {
+            (s.plan, s.classic, s.rail, s.grid_banner) = (self.plan, self.classic, self.rail, self.banner);
+        }
+        (s.grid_icons, s.shape, s.frame, s.named, s.cursor) = (self.icons, self.shape, self.frame, self.named, self.cursor);
+        (s.clear, s.still, s.scene, s.veil, s.lucky) = (self.clear, self.still, crate::decors::known(self.scene), self.veil, self.lucky);
+        s.pointer = if self.pointer == 4 && s.pointer_image == 0 { 0 } else { self.pointer };
+    }
+}
+
+/// Un thème fourni : le vert, le rouge et le bleu de ses boutons et de son appoint, la teinte de ses fonds, et sa forme.
+struct Supplied {
+    name: &'static str,
+    own: Option<[[u8; 3]; 2]>,
+    colors: usize,
+    tone: Option<[u8; 3]>,
+    /// Le fond : une jaquette floutée, sinon le décor de `scene`.
+    cover: bool,
+    waves: bool,
+    dark: bool,
+    chime: u8,
+    /// Disposition : 0 grille, 1 chaînes, 2 pages, 3 croix, 4 rubriques, 5 défilement.
+    plan: u8,
+    scene: u8,
+    shape: u8,
+    frame: u8,
+    named: bool,
+    cursor: u8,
+    clear: bool,
+}
+
+const PLAIN: Supplied = Supplied { name: "", own: None, colors: 0, tone: None, cover: false, waves: false, dark: true, chime: 0, plan: 0, scene: 0, shape: 0, frame: 0, named: false, cursor: 0, clear: false };
+
+const THEMES: [Supplied; 18] = [
+    Supplied { name: later!("Nuit"), colors: 4, cover: true, waves: true, ..PLAIN },
+    Supplied { name: later!("Salon"), own: Some([[92, 180, 226], [150, 206, 236]]), tone: Some([214, 224, 232]), dark: false, chime: 1, plan: 1, shape: 0, ..PLAIN },
+    Supplied { name: later!("Tablette"), own: Some([[84, 188, 226], [255, 170, 90]]), tone: Some([196, 220, 236]), dark: false, chime: 1, plan: 2, scene: 8, shape: 2, named: true, ..PLAIN },
+    Supplied { name: later!("Croisée"), own: Some([[150, 178, 226], [196, 206, 232]]), chime: 2, plan: 3, scene: 16, clear: true, cursor: 3, ..PLAIN },
+    Supplied { name: later!("Vitrine"), colors: 7, cover: true, plan: 5, ..PLAIN },
+    Supplied { name: later!("Plage"), colors: 1, waves: true, dark: false, chime: 1, scene: 1, shape: 2, ..PLAIN },
+    Supplied { name: later!("Sous-bois"), colors: 2, tone: Some([70, 104, 70]), chime: 2, plan: 4, scene: 4, ..PLAIN },
+    Supplied { name: later!("Arcade"), own: Some([[250, 96, 190], [80, 220, 240]]), tone: Some([70, 30, 110]), chime: 3, scene: 15, shape: 1, frame: 1, cursor: 2, ..PLAIN },
+    Supplied { name: later!("Matin"), colors: 3, cover: true, waves: true, dark: false, ..PLAIN },
+    Supplied { name: later!("Cosmos"), own: Some([[196, 140, 250], [110, 190, 250]]), tone: Some([54, 36, 96]), chime: 2, plan: 1, scene: 6, clear: true, ..PLAIN },
+    Supplied { name: later!("Bonbon"), own: Some([[246, 138, 178], [150, 214, 236]]), tone: Some([248, 206, 224]), dark: false, chime: 1, plan: 2, scene: 13, shape: 3, named: true, ..PLAIN },
+    Supplied { name: later!("Damier"), own: Some([[238, 92, 92], [246, 200, 84]]), chime: 3, scene: 10, shape: 1, frame: 1, ..PLAIN },
+    Supplied { name: later!("Abysses"), own: Some([[84, 196, 232], [110, 232, 206]]), tone: Some([20, 62, 106]), plan: 3, scene: 3, clear: true, ..PLAIN },
+    Supplied { name: later!("Couchant"), own: Some([[250, 156, 104], [248, 130, 170]]), tone: Some([110, 54, 96]), plan: 2, scene: 2, shape: 2, clear: true, ..PLAIN },
+    Supplied { name: later!("Boréale"), own: Some([[96, 224, 170], [150, 160, 250]]), tone: Some([18, 60, 74]), chime: 2, scene: 7, frame: 2, clear: true, ..PLAIN },
+    Supplied { name: later!("Papier"), own: Some([[196, 120, 80], [140, 152, 110]]), tone: Some([236, 222, 196]), dark: false, chime: 1, plan: 4, scene: 9, shape: 1, ..PLAIN },
+    Supplied { name: later!("Belle étoile"), own: Some([[244, 206, 112], [150, 170, 244]]), tone: Some([34, 42, 92]), plan: 1, scene: 5, shape: 2, ..PLAIN },
+    Supplied { name: later!("Sobre"), colors: 7, tone: Some([60, 60, 60]), scene: 0, frame: 2, cursor: 3, ..PLAIN },
 ];
+
+impl Supplied {
+    fn theme(&self) -> Theme {
+        let form = Form { plan: if self.plan > 3 { 0 } else { self.plan }, classic: self.plan == 4, rail: self.plan == 5, banner: true, icons: true, shape: self.shape, frame: self.frame, named: self.named, cursor: self.cursor, clear: self.clear, scene: self.scene, veil: 1, ..Default::default() };
+        let back = if self.cover { Back::Cover } else { Back::Colors };
+        Theme { name: self.name.into(), colors: self.colors, back, waves: self.waves, dark: self.dark, chime: self.chime, own: self.own, tone: self.tone, form: Some(form), ..Default::default() }
+    }
+}
+
+/// Le thème fourni dont part un pack, selon l'accueil qu'il demande.
+pub fn for_pack(kind: &str) -> Theme {
+    let i = match kind {
+        "wii" => 1,
+        "wiiu" => 2,
+        "ps3" => 3,
+        _ => 0,
+    };
+    THEMES[i].theme()
+}
 
 /// Où l'image de fond d'un thème du joueur est gardée.
 fn theme_file(dir: &Path, n: usize) -> PathBuf {
@@ -223,7 +356,7 @@ pub fn read_art(dest: &Path) -> Option<ColorImage> {
 
 impl Default for Style {
     fn default() -> Style {
-        Style { follow: false, colors: 0, back: Back::Cover, waves: true, effect: 0, covers: 6, consoles: true, big_picture: true, recent: true, favourites: true, order: vec![], case: true, sounds: true, boot: true, music: true, widgets: vec![], sections: vec![], sizes: Default::default(), looks: Default::default(), hidden: vec![], classic: false, rail: false, big_grid: false, grid: vec![], rows: 3, grid_icons: true, grid_banner: true, grid_tiles: false, chime: 0, themes: vec![], own: None, tone: None, soft: 0, veil: 1, size: 100, shape: 0, frame: 0, named: false, cursor: 0, still: false, clear: false, font: 0, loud: [100; 2], arts: Default::default(), spans: Default::default(), pieces: vec![] }
+        Style { follow: false, colors: 0, back: Back::Cover, waves: true, effect: 0, covers: 6, consoles: true, big_picture: true, recent: true, favourites: true, order: vec![], case: true, sounds: true, boot: true, music: true, widgets: vec![], sections: vec![], sizes: Default::default(), looks: Default::default(), hidden: vec![], classic: false, rail: false, big_grid: false, plan: 0, scene: 0, lucky: false, pointer: 0, pointer_image: 0, pointer_tip: [0.0; 2], pack: 0, before: None, whole: true, grid: vec![], rows: 3, grid_icons: true, grid_banner: true, grid_tiles: false, chime: 0, themes: vec![], own: None, tone: None, soft: 0, veil: 1, size: 100, shape: 0, frame: 0, named: false, cursor: 0, still: false, clear: false, font: 0, loud: [100; 2], arts: Default::default(), spans: Default::default(), pieces: vec![] }
     }
 }
 
@@ -285,6 +418,19 @@ fn import(path: &Path, dir: &Path) -> Result<DynamicImage, String> {
     Ok(rgb)
 }
 
+/// Le fond d'un pack ; `motif` : une petite image à répéter sur tout l'écran.
+pub fn import_back(raw: &Path, dir: &Path, motif: bool) -> Result<(), String> {
+    if motif && let Some(one) = open(raw).filter(|i| i.width().max(i.height()) <= 640) {
+        let one = one.resize(128, 128, FilterType::Triangle).to_rgba8();
+        let mut all = image::RgbaImage::from_pixel(1920, 1080, image::Rgba([255; 4]));
+        for (x, y) in (0..1080).step_by(one.height() as usize).flat_map(|y| (0..1920).step_by(one.width() as usize).map(move |x| (x, y))) {
+            image::imageops::overlay(&mut all, &one, x, y);
+        }
+        DynamicImage::ImageRgba8(all).to_rgb8().save_with_format(raw, image::ImageFormat::Png).map_err(|e| e.to_string())?;
+    }
+    import(raw, dir).map(|_| ())
+}
+
 /// L'image de fond, adoucie comme choisi : elle ne détourne plus le regard des jaquettes.
 fn softened(img: DynamicImage, soft: u8) -> DynamicImage {
     match soft {
@@ -323,14 +469,18 @@ impl App {
     }
 
     pub fn load_backdrop(&self) {
-        let (path, soft) = (file(&self.look_dir()), self.cfg.style.soft);
+        let (path, soft) = (file(&self.source("fond.jpg")), self.cfg.style.soft);
         if self.cfg.style.back == Back::Picture {
-            let work = move || Event::Backdrop(open(&path).map(|i| pixels(&softened(i, soft))).ok_or(tr!("Ton image de fond est introuvable").into()));
+            let work = move || Event::Backdrop(false, open(&path).map(|i| pixels(&softened(i, soft))).ok_or(tr!("Ton image de fond est introuvable").into()));
             self.background(async move { tokio::task::spawn_blocking(work).await.ok() });
         }
     }
 
-    pub fn backdrop_ready(&mut self, image: Result<ColorImage, String>) {
+    /// `chosen` : le joueur vient de la prendre. Sinon, le thème a pu changer pendant la lecture.
+    pub fn backdrop_ready(&mut self, chosen: bool, image: Result<ColorImage, String>) {
+        if !chosen && self.cfg.style.back != Back::Picture {
+            return;
+        }
         match image {
             Ok(image) => {
                 self.backdrop = Some(self.ctx.load_texture("fond", image, TextureOptions::LINEAR));
@@ -342,26 +492,155 @@ impl App {
     }
 
     pub fn take_backdrop(&mut self, path: PathBuf) {
-        let (dir, soft) = (self.look_dir(), self.cfg.style.soft);
-        self.background(async move { tokio::task::spawn_blocking(move || Event::Backdrop(import(&path, &dir).map(|i| pixels(&softened(i, soft))))).await.ok() });
+        let (dir, soft) = (self.source("fond.jpg"), self.cfg.style.soft);
+        self.background(async move { tokio::task::spawn_blocking(move || Event::Backdrop(true, import(&path, &dir).map(|i| pixels(&softened(i, soft))))).await.ok() });
     }
 
     fn apply_theme(&mut self, t: Theme, picture: Option<PathBuf>) {
-        let home = self.look_dir();
+        let (home, was) = (self.look_dir(), self.cfg.style.pack);
+        self.leave_pack();
+        let before = self.before_pack();
         let style = &mut self.cfg.style;
         (style.colors, style.waves, style.chime, style.follow) = (t.colors.min(DUOS.len() - 1), t.waves, t.chime.min(4), false);
         (style.effect, style.own, style.tone) = (t.effect, t.own, t.tone);
+        style.scene = 0;
+        if let Some(form) = t.form.clone() {
+            let whole = style.whole;
+            form.put(style, whole);
+        }
         self.cfg.dark = t.dark;
         style.back = match (t.back, picture) {
             (Back::Picture, Some(from)) if std::fs::copy(&from, file(&home)).is_ok() => Back::Picture,
             (Back::Picture, _) => Back::Colors,
             (back, _) => back,
         };
-        if !t.songs.is_empty() {
+        if t.pack != 0 {
+            self.enter_pack(&t, before);
+        } else if !t.songs.is_empty() {
             self.cfg.menu_songs = t.songs;
+        }
+        if was != self.cfg.style.pack {
+            self.reload_pack();
+            self.drop_pack(was);
         }
         self.load_backdrop();
         self.sound(crate::sounds::Cue::Press);
+    }
+
+    /// Pour les essais : voir `DECOMPII_MONTRER`.
+    pub fn wear_supplied(&mut self, i: usize) {
+        self.apply_theme(THEMES[i % THEMES.len()].theme(), None);
+        self.restyle();
+    }
+
+    fn theme_now(&self) -> Theme {
+        let s = &self.cfg.style;
+        Theme { name: String::new(), colors: s.colors, back: s.back, waves: s.waves, effect: s.effect, dark: self.cfg.dark, chime: s.chime, songs: self.cfg.menu_songs.clone(), own: s.own, tone: s.tone, form: Some(Form::of(s)), pack: s.pack, tip: if s.pack == 0 { [0.0; 2] } else { s.pointer_tip } }
+    }
+
+    /// Ce thème est-il celui du moment ?
+    fn worn_theme(&self, t: &Theme) -> bool {
+        let (mut now, mut form) = (self.theme_now(), t.form.clone());
+        if let (Some(f), Some(n), false) = (&mut form, &now.form, self.cfg.style.whole) {
+            (f.plan, f.classic, f.rail, f.banner) = (n.plan, n.classic, n.rail, n.banner);
+        }
+        now.form = now.form.filter(|_| form.is_some());
+        !self.cfg.style.follow && now == Theme { name: String::new(), songs: now.songs.clone(), form, ..t.clone() }
+    }
+
+    /// Un thème en vignette : son fond, son accueil en tout petit, son nom.
+    fn theme_card(&mut self, ui: &Ui, r: Rect, id: Id, name: &str, t: &Theme, on: bool) -> bool {
+        let resp = self.ux.hit(ui, r, id, name);
+        let (p, pal, look) = (ui.painter().clone(), self.ux.pal, t.pal());
+        if !ui.is_rect_visible(r) {
+            return resp.clicked();
+        }
+        let plate = if on { pal.accent } else { pal.plate[0] };
+        p.rect_filled(r, 18.0, plate);
+        let view = Rect::from_min_max(r.min + vec2(7.0, 7.0), r.max - vec2(7.0, 34.0));
+        let form = t.form.clone().unwrap_or_else(|| Form::of(&self.cfg.style));
+        let scene = if t.back == Back::Colors { crate::decors::known(form.scene) } else { 0 };
+        crate::decors::thumb(&p, view, 12.0, &look, scene, plate);
+        self.mini(&p.with_clip_rect(view.intersect(p.clip_rect())), view, &look, &form);
+        ui::text(&p, pos2(r.center().x, r.bottom() - 17.0), Align2::CENTER_CENTER, name, 14.5, true, if on { ui::INK } else { pal.text }, r.width() - 16.0);
+        if resp.has_focus() {
+            self.ux.ring(ui, r, 18.0);
+        }
+        resp.clicked()
+    }
+
+    /// Un accueil en tout petit : les cases à la forme et à la place que leur donne `form`.
+    fn mini(&self, p: &eframe::egui::Painter, view: Rect, look: &Pal, form: &Form) {
+        let tints = [look.accent, look.second, look.accent.lerp_to_gamma(look.second, 0.5), look.accent.lerp_to_gamma(Color32::WHITE, 0.35), look.second.lerp_to_gamma(Color32::BLACK, 0.25)];
+        let tile = |c: eframe::egui::Pos2, size: eframe::egui::Vec2, n: usize| {
+            let r = Rect::from_center_size(c, size);
+            let small = size.min_elem();
+            let round = match form.shape {
+                1 => 1.0,
+                2 => small * 0.36,
+                3 => small * 0.5,
+                _ => small * 0.18,
+            };
+            if form.frame < 2 && form.plan != 1 {
+                p.rect_filled(r, round, if form.frame == 0 { Color32::from_white_alpha(235) } else { Color32::from_rgb(38, 36, 48) });
+                p.rect_filled(r.shrink(small * 0.09), round * 0.8, tints[n % 5]);
+            } else {
+                p.rect_filled(r, round, tints[n % 5]);
+            }
+        };
+        let (w, h) = (view.width(), view.height());
+        let at = |x: f32, y: f32| view.min + vec2(x * w, y * h);
+        match (form.plan, form.classic, form.rail) {
+            (1, ..) => {
+                for n in 0..12 {
+                    tile(at(0.17 + 0.22 * (n % 4) as f32, 0.17 + 0.235 * (n / 4) as f32), vec2(w * 0.19, h * 0.2), n * 2);
+                }
+                p.rect_filled(Rect::from_min_max(at(0.04, 0.82), at(0.96, 0.96)), 5.0, look.plate[0]);
+                p.rect_filled(Rect::from_center_size(at(0.5, 0.89), vec2(w * 0.16, h * 0.06)), 2.0, look.text);
+            }
+            (2, ..) => {
+                for n in 0..15 {
+                    tile(at(0.18 + 0.16 * (n % 5) as f32, 0.2 + 0.26 * (n / 5) as f32), vec2(h, h) * 0.21, n * 2);
+                }
+                for n in 0..3 {
+                    p.circle_filled(at(0.45 + 0.05 * n as f32, 0.94), 2.0, if n == 0 { look.accent } else { look.muted });
+                }
+            }
+            (3, ..) => {
+                for (n, tint) in tints.iter().enumerate() {
+                    p.circle_filled(at(0.1 + 0.15 * n as f32, 0.32), h * if n == 1 { 0.1 } else { 0.065 }, tint.gamma_multiply(if n == 1 { 1.0 } else { 0.6 }));
+                }
+                for (n, y, size) in [(0, 0.1, 0.12), (1, 0.6, 0.22), (2, 0.8, 0.12), (3, 0.95, 0.12)] {
+                    tile(at(0.25, y), vec2(h, h) * size, n);
+                    p.rect_filled(Rect::from_min_size(at(0.35, y) - vec2(0.0, 2.0), vec2(w * if n == 1 { 0.34 } else { 0.2 }, if n == 1 { 5.0 } else { 3.0 })), 1.5, look.text.gamma_multiply(if n == 1 { 0.9 } else { 0.4 }));
+                }
+                tile(at(0.86, 0.7), vec2(h * 0.3, h * 0.42), 1);
+            }
+            (_, _, true) => {
+                for (n, x) in [0.2, 0.44, 0.62, 0.8, 0.98].into_iter().enumerate() {
+                    let size = if n == 0 { 1.0 } else { 0.72 };
+                    p.rect_filled(Rect::from_min_max(at(x - 0.08 * size, 0.72 - 0.58 * size), at(x + 0.08 * size, 0.72)), 3.0, tints[n]);
+                }
+                p.rect_filled(Rect::from_min_size(at(0.12, 0.8), vec2(w * 0.4, 5.0)), 2.0, look.text);
+            }
+            (_, true, _) => {
+                p.rect_filled(Rect::from_min_max(at(0.06, 0.08), at(0.46, 0.42)), 5.0, look.plate[0]);
+                for (n, tint) in tints.iter().take(3).enumerate() {
+                    p.rect_filled(Rect::from_min_size(at(0.5 + 0.155 * n as f32, 0.08), vec2(w * 0.135, h * 0.34)), 5.0, *tint);
+                }
+                for n in 0..7 {
+                    p.rect_filled(Rect::from_min_size(at(0.06 + 0.127 * n as f32, 0.56), vec2(w * 0.1, h * 0.36)), 2.0, tints[(n + 1) % 5]);
+                }
+            }
+            _ => {
+                p.rect_filled(Rect::from_min_max(at(0.06, 0.07), at(0.94, 0.27)), 5.0, look.plate[0]);
+                let (side, step) = (h * 0.2, h * 0.225);
+                let columns = (w * 0.9 / step) as usize;
+                for n in 0..columns * 3 {
+                    tile(at(0.06, 0.32) + vec2((n / 3) as f32, (n % 3) as f32) * step + vec2(side, side) / 2.0, vec2(side, side), n * 2);
+                }
+            }
+        }
     }
 
     /// Le réglage du moment devient un thème du joueur ; au-delà de douze, le plus ancien laisse sa place.
@@ -373,10 +652,10 @@ impl App {
         let at = self.cfg.style.themes.len();
         let style = &self.cfg.style;
         let mut back = style.back;
-        if back == Back::Picture && (std::fs::create_dir_all(self.dir.join("fonds")).is_err() || std::fs::copy(file(&self.look_dir()), theme_file(&self.dir, at)).is_err()) {
+        if back == Back::Picture && (std::fs::create_dir_all(self.dir.join("fonds")).is_err() || std::fs::copy(file(&self.source("fond.jpg")), theme_file(&self.dir, at)).is_err()) {
             back = Back::Colors;
         }
-        let theme = Theme { name: tr!("Mon thème {0}", n), colors: style.colors, back, waves: style.waves, effect: style.effect, dark: self.cfg.dark, chime: style.chime, songs: self.cfg.menu_songs.clone(), own: style.own, tone: style.tone };
+        let theme = Theme { name: tr!("Mon thème {0}", n), back, ..self.theme_now() };
         self.toast(tr!("Thème enregistré : {0}", theme.name));
         self.cfg.style.themes.push(theme);
     }
@@ -386,7 +665,8 @@ impl App {
         if i >= self.cfg.style.themes.len() {
             return;
         }
-        self.cfg.style.themes.remove(i);
+        let gone = self.cfg.style.themes.remove(i);
+        self.drop_pack(gone.pack);
         let _ = std::fs::remove_file(theme_file(&self.dir, i));
         for k in i..MOST {
             let _ = std::fs::rename(theme_file(&self.dir, k + 1), theme_file(&self.dir, k));
@@ -398,12 +678,22 @@ impl App {
     pub fn receive_themes(&mut self) {
         let got = self.social.take_themes();
         for theme in got {
-            if self.cfg.style.themes.len() >= MOST {
-                self.remove_theme(0);
-            }
-            self.cfg.style.themes.push(theme);
+            self.keep_theme(theme);
             self.save();
         }
+    }
+
+    pub fn keep_theme(&mut self, theme: Theme) {
+        if self.cfg.style.themes.len() >= MOST {
+            self.remove_theme(0);
+        }
+        self.cfg.style.themes.push(theme);
+    }
+
+    pub fn wear_mine(&mut self, i: usize) {
+        let picture = theme_file(&self.dir, i);
+        self.apply_theme(self.cfg.style.themes[i].clone(), Some(picture));
+        self.theme_open = Some(i);
     }
 
     pub fn close_style(&mut self) -> bool {
@@ -452,38 +742,65 @@ impl App {
         }
     }
 
-    /// Une ligne de choix dont un seul est pris ; rend celui qu'on vient de toucher.
+    /// Une ligne de choix dont un seul est pris, ou plusieurs lignes au-delà de cinq ; rend celui qu'on vient de toucher.
     fn choose(&mut self, ui: &Ui, space: Rect, y: &mut f32, title: &str, names: &[&str], now: usize) -> Option<usize> {
-        let r = self.case_row(ui, space, y, title, 60.0);
-        (0..names.len()).rfind(|&i| self.ux.button(ui, slot(r, i), Id::unique((title, i)), names[i], kind(now == i)))
+        let mut chosen = None;
+        for (line, chunk) in names.chunks(5).enumerate() {
+            let r = self.case_row(ui, space, y, if line == 0 { title } else { "" }, 60.0);
+            for (k, name) in chunk.iter().enumerate() {
+                let i = line * 5 + k;
+                if self.ux.button(ui, slot(r, k), Id::unique((title, i)), name, kind(now == i)) {
+                    chosen = Some(i);
+                }
+            }
+        }
+        chosen
+    }
+
+    /// Des vignettes, quatre par ligne ; `draw` rend vrai si la sienne est touchée.
+    fn gallery(&mut self, space: Rect, y: &mut f32, count: usize, columns: usize, tall: f32, mut draw: impl FnMut(&mut App, Rect, usize) -> bool) -> Option<usize> {
+        let wide = (space.width() - 12.0 * (columns - 1) as f32) / columns as f32;
+        let top = *y;
+        *y += count.div_ceil(columns) as f32 * (tall + 12.0);
+        let mut chosen = None;
+        for i in 0..count {
+            let r = Rect::from_min_size(pos2(space.left() + (i % columns) as f32 * (wide + 12.0), top + (i / columns) as f32 * (tall + 12.0)), vec2(wide, tall));
+            if draw(self, r, i) {
+                chosen = Some(i);
+            }
+        }
+        chosen
     }
 
     fn themes_page(&mut self, ui: &mut Ui, space: Rect, mut y: f32) -> f32 {
-        let r = self.case_row(ui, space, &mut y, tr!("Fournis"), 60.0);
-        for (i, (name, colors, back, waves, dark, chime)) in THEMES.into_iter().enumerate() {
-            let on = {
-                let s = &self.cfg.style;
-                s.colors == colors && s.own.is_none() && s.tone.is_none() && s.back == back && s.waves == waves && s.effect == 0 && s.chime == chime && !s.follow && self.cfg.dark == dark
-            };
-            if self.ux.button(ui, slot(r, i), Id::unique(("thèmes", i)), crate::langue::t(name), kind(on)) {
-                self.apply_theme(Theme { name: name.into(), colors, back, waves, effect: 0, dark, chime, ..Default::default() }, None);
-            }
+        if let Some(i) = self.choose(ui, space, &mut y, tr!("Appliquer"), &[tr!("Tout l'accueil"), tr!("Seulement l'allure")], usize::from(!self.cfg.style.whole)) {
+            self.cfg.style.whole = i == 0;
         }
+        let supplied = THEMES.each_ref().map(Supplied::theme);
+        let chosen = self.gallery(space, &mut y, supplied.len(), 4, 150.0, |app, r, i| {
+            let t = &supplied[i];
+            let on = app.worn_theme(t);
+            app.theme_card(ui, r, Id::unique(("thèmes", i)), crate::langue::t(THEMES[i].name), t, on)
+        });
+        if let Some(i) = chosen {
+            self.apply_theme(supplied[i].clone(), None);
+        }
+        y += 6.0;
         let r = self.case_row(ui, space, &mut y, tr!("Les miens"), 60.0);
         if self.ux.button(ui, slot(r, 0), Id::unique("enregistrer thème"), tr!("Enregistrer"), Kind::Primary) {
             self.save_theme();
             self.theme_open = Some(self.cfg.style.themes.len() - 1);
         }
-        for (line, chunk) in self.cfg.style.themes.clone().chunks(5).enumerate() {
-            let r = self.case_row(ui, space, &mut y, "", 60.0);
-            for (k, theme) in chunk.iter().enumerate() {
-                let i = line * 5 + k;
-                if self.ux.button(ui, slot(r, k), Id::unique(("mes thèmes", i)), &theme.name, kind(self.theme_open == Some(i))) {
-                    let picture = theme_file(&self.dir, i);
-                    self.apply_theme(theme.clone(), Some(picture));
-                    self.theme_open = Some(i);
-                }
-            }
+        if self.ux.button(ui, slot(r, 1), Id::unique("ouvrir pack"), tr!("Ouvrir un pack…"), Kind::Plain) {
+            self.pick(Pick::Pack);
+        }
+        let mine = self.cfg.style.themes.clone();
+        let chosen = self.gallery(space, &mut y, mine.len(), 4, 150.0, |app, r, i| {
+            let on = app.theme_open == Some(i);
+            app.theme_card(ui, r, Id::unique(("mes thèmes", i)), &mine[i].name, &mine[i], on)
+        });
+        if let Some(i) = chosen {
+            self.wear_mine(i);
         }
         // Le thème à soi choisi : son nom, l'offrir à un ami en ligne, le retirer.
         if let Some(i) = self.theme_open.filter(|&i| i < self.cfg.style.themes.len()) {
@@ -507,9 +824,12 @@ impl App {
         if self.ux.button(ui, slot(r, 0), Id::unique("style d'origine"), if sure { tr!("Vraiment ?") } else { tr!("Tout remettre") }, Kind::Plain) {
             self.confirm = if sure { None } else { Some("style".into()) };
             if sure {
+                let was = self.cfg.style.pack;
+                self.leave_pack();
                 let themes = std::mem::take(&mut self.cfg.style.themes);
                 (self.cfg.dark, self.cfg.style) = (true, Style { themes, ..Style::default() });
-                self.refresh_fonts();
+                self.reload_pack();
+                self.drop_pack(was);
             }
         }
         y
@@ -572,11 +892,43 @@ impl App {
     }
 
     fn back_page(&mut self, ui: &mut Ui, space: Rect, mut y: f32) -> f32 {
-        let backs = [Back::Cover, Back::Colors, Back::Picture];
-        let now = backs.iter().position(|b| *b == self.cfg.style.back).unwrap_or(0);
-        if let Some(i) = self.choose(ui, space, &mut y, tr!("Fond"), &[tr!("Jaquette"), tr!("Couleurs"), tr!("Mon image")], now) {
-            // L'image ne remplace le fond qu'une fois choisie et lue.
-            if backs[i] == Back::Picture { self.pick(Pick::Backdrop) } else { self.cfg.style.back = backs[i] }
+        // Jaquette du jeu choisi ou au hasard, deux couleurs, décor dessiné, image à soi.
+        let s = &self.cfg.style;
+        let now = match s.back {
+            Back::Cover => usize::from(s.lucky),
+            Back::Colors => 2 + usize::from(s.scene > 0),
+            Back::Picture => 4,
+        };
+        if let Some(i) = self.choose(ui, space, &mut y, tr!("Fond"), &[tr!("Jaquette"), tr!("Au hasard"), tr!("Couleurs"), tr!("Dessiné"), tr!("Mon image")], now) {
+            let s = &mut self.cfg.style;
+            match i {
+                0 | 1 => (s.back, s.lucky) = (Back::Cover, i == 1),
+                2 => (s.back, s.scene) = (Back::Colors, 0),
+                3 => (s.back, s.scene) = (Back::Colors, s.scene.max(1)),
+                // L'image ne remplace le fond qu'une fois choisie et lue.
+                _ => self.pick(Pick::Backdrop),
+            }
+        }
+        if self.cfg.style.back == Back::Colors && self.cfg.style.scene > 0 {
+            let pal = self.ux.pal;
+            let chosen = self.gallery(space, &mut y, crate::decors::SCENES.len(), 6, 110.0, |app, r, i| {
+                let name = crate::langue::t(crate::decors::SCENES[i]);
+                let (on, resp) = (app.cfg.style.scene as usize == i + 1, app.ux.hit(ui, r, Id::unique(("décor", i)), name));
+                if ui.is_rect_visible(r) {
+                    let (p, plate) = (ui.painter(), if on { pal.accent } else { pal.plate[0] });
+                    p.rect_filled(r, 16.0, plate);
+                    crate::decors::thumb(p, Rect::from_min_max(r.min + vec2(6.0, 6.0), r.max - vec2(6.0, 28.0)), 12.0, &pal, i as u8 + 1, plate);
+                    ui::text(p, pos2(r.center().x, r.bottom() - 14.0), Align2::CENTER_CENTER, name, 13.0, true, if on { ui::INK } else { pal.text }, r.width() - 12.0);
+                    if resp.has_focus() {
+                        app.ux.ring(ui, r, 16.0);
+                    }
+                }
+                resp.clicked()
+            });
+            if let Some(i) = chosen {
+                self.cfg.style.scene = i as u8 + 1;
+            }
+            y += 4.0;
         }
         if self.cfg.style.back == Back::Picture
             && let Some(i) = self.choose(ui, space, &mut y, tr!("Netteté"), &[tr!("Nette"), tr!("Douce"), tr!("Floue")], self.cfg.style.soft as usize)
@@ -602,22 +954,41 @@ impl App {
     }
 
     fn layout_page(&mut self, ui: &mut Ui, space: Rect, mut y: f32) -> f32 {
-        let homes = [(false, false), (true, false), (false, true)];
-        let now = homes.iter().position(|h| *h == (self.cfg.style.classic, self.cfg.style.rail)).unwrap_or(0);
-        if let Some(i) = self.choose(ui, space, &mut y, tr!("Disposition"), &[tr!("Grille d'icônes"), tr!("Rubriques"), tr!("Défilement")], now) {
-            (self.cfg.style.classic, self.cfg.style.rail) = homes[i];
+        let homes = [(0, false, false), (1, false, false), (2, false, false), (3, false, false), (0, true, false), (0, false, true)];
+        let s = &self.cfg.style;
+        let now = homes.iter().position(|h| if s.plan > 0 { h.0 == s.plan } else { *h == (0, s.classic, s.rail) }).unwrap_or(0);
+        let names = [tr!("Grille d'icônes"), tr!("Chaînes"), tr!("Pages d'icônes"), tr!("En croix"), tr!("Rubriques"), tr!("Défilement")];
+        let pal = self.ux.pal;
+        let chosen = self.gallery(space, &mut y, names.len(), 3, 160.0, |app, r, i| {
+            let form = Form { plan: homes[i].0, classic: homes[i].1, rail: homes[i].2, ..Form::of(&app.cfg.style) };
+            let resp = app.ux.hit(ui, r, Id::unique(("disposition", i)), names[i]);
+            let (p, plate) = (ui.painter(), if i == now { pal.accent } else { pal.plate[0] });
+            p.rect_filled(r, 18.0, plate);
+            let view = Rect::from_min_max(r.min + vec2(7.0, 7.0), r.max - vec2(7.0, 34.0));
+            let scene = if app.cfg.style.back == Back::Colors { app.cfg.style.scene } else { 0 };
+            crate::decors::thumb(p, view, 12.0, &pal, scene, plate);
+            app.mini(&p.with_clip_rect(view.intersect(p.clip_rect())), view, &pal, &form);
+            ui::text(p, pos2(r.center().x, r.bottom() - 17.0), Align2::CENTER_CENTER, names[i], 14.5, true, if i == now { ui::INK } else { pal.text }, r.width() - 16.0);
+            if resp.has_focus() {
+                app.ux.ring(ui, r, 18.0);
+            }
+            resp.clicked()
+        });
+        if let Some(i) = chosen {
+            (self.cfg.style.plan, self.cfg.style.classic, self.cfg.style.rail) = homes[i];
         }
-        if let Some(i) = self.choose(ui, space, &mut y, "Big Picture", &[tr!("Grille d'icônes"), tr!("Défilement")], usize::from(!self.cfg.style.big_grid)) {
+        y += 4.0;
+        if let Some(i) = self.choose(ui, space, &mut y, "Big Picture", &[tr!("Comme l'accueil"), tr!("Défilement")], usize::from(!self.cfg.style.big_grid)) {
             self.cfg.style.big_grid = i == 0;
         }
-        if now == 0 || self.cfg.style.big_grid {
+        if now < 4 || self.cfg.style.big_grid {
             let r = self.case_row(ui, space, &mut y, tr!("Grille"), 60.0);
             let style = &mut self.cfg.style;
             let parts = [(tr!("Icônes des jeux"), &mut style.grid_icons), (tr!("Bandeau"), &mut style.grid_banner), (tr!("Raccourcis"), &mut style.grid_tiles), (tr!("Noms"), &mut style.named)];
             for (i, (name, on)) in parts.into_iter().enumerate() {
                 *on ^= self.ux.button(ui, slot(r, i), Id::unique(("grille", i)), name, kind(*on));
             }
-            if let Some(i) = self.choose(ui, space, &mut y, tr!("Forme"), &[tr!("Arrondie"), tr!("Carrée"), tr!("Très ronde")], self.cfg.style.shape as usize) {
+            if let Some(i) = self.choose(ui, space, &mut y, tr!("Forme"), &[tr!("Arrondie"), tr!("Carrée"), tr!("Très ronde"), tr!("Cercle")], self.cfg.style.shape as usize) {
                 self.cfg.style.shape = i as u8;
             }
             if let Some(i) = self.choose(ui, space, &mut y, tr!("Cadre"), &[tr!("Clair"), tr!("Sombre"), tr!("Aucun")], self.cfg.style.frame as usize) {
@@ -663,6 +1034,16 @@ impl App {
         if let Some(i) = self.choose(ui, space, &mut y, tr!("Curseur"), &[tr!("Deux couleurs"), tr!("Une couleur"), tr!("Épais"), tr!("Fin")], self.cfg.style.cursor as usize) {
             self.cfg.style.cursor = i as u8;
         }
+        if cfg!(not(target_os = "android"))
+            && let Some(i) = self.choose(ui, space, &mut y, tr!("Souris"), &crate::decors::POINTERS.map(crate::langue::t), self.cfg.style.pointer as usize)
+        {
+            if i == 4 {
+                self.art_for = Some("allure:souris".into());
+                self.pick(Pick::PartArt);
+            } else {
+                self.cfg.style.pointer = i as u8;
+            }
+        }
         if let Some(i) = self.choose(ui, space, &mut y, tr!("Police"), &["Decompii", tr!("Système"), tr!("La mienne…")], self.cfg.style.font as usize) {
             if i == 2 { self.pick(Pick::Font) } else { self.set_font(i as u8) }
         }
@@ -684,7 +1065,7 @@ impl App {
         let names = crate::sounds::CHIMES.map(crate::langue::t);
         if let Some(i) = self.choose(ui, space, &mut y, tr!("Style"), &names, self.cfg.style.chime as usize) {
             self.cfg.style.chime = i as u8;
-            crate::sounds::read_mine(self.look_dir().join("interface"));
+            crate::sounds::read_mine(self.source("interface").join("interface"));
             self.sound(crate::sounds::Cue::Press);
         }
         for (k, title) in [tr!("Force"), tr!("Jingles")].into_iter().enumerate() {
@@ -753,6 +1134,30 @@ mod tests {
                 }
             }
         }
+    }
+
+    #[test]
+    fn supplied_themes_are_free_readable_and_all_different() {
+        let themes = THEMES.each_ref().map(Supplied::theme);
+        for (i, t) in themes.iter().enumerate() {
+            // Une paire du pass ne s'offre pas avec un thème.
+            assert!(t.colors < FREE && t.clone().shared() == *t, "{}", t.name);
+            assert!(!themes[..i].iter().any(|x| Theme { name: t.name.clone(), ..x.clone() } == *t), "{}", t.name);
+            let pal = t.pal();
+            assert!(contrast(pal.accent, ui::INK) > 4.4 && contrast(pal.text, pal.plate[0]) > 4.5, "{}", t.name);
+        }
+        for plan in 0..=5 {
+            assert!(THEMES.iter().any(|t| t.plan == plan));
+        }
+    }
+
+    #[test]
+    fn an_old_theme_still_loads_and_changes_only_colors() {
+        let t: Theme = serde_json::from_str(r#"{"name": "Vieux", "colors": 2, "back": "Colors", "dark": true}"#).unwrap();
+        assert!(t.form.is_none());
+        let mut style = Style { shape: 2, ..Default::default() };
+        Form { plan: 3, scene: 99, pointer: 4, ..Form::of(&style) }.put(&mut style, false);
+        assert_eq!((style.plan, style.scene, style.pointer, style.shape), (0, 0, 0, 2));
     }
 
     #[test]

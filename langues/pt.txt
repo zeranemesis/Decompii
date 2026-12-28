@@ -1007,7 +1007,6 @@ Mesmo?
 Uma tela inicial guarda blocos, imagens, cores, fonte e sons. Um arquivo compartilhado não contém seus jogos nem seus programas.
 Interface
 Meus inícios
-Inclusos
 Original
 Pares
 Segunda
@@ -1040,10 +1039,70 @@ Volume
 Vinhetas
 Coloque aqui seus sons em .wav ou .mp3: curseur (cursor), appui (apertar), retour (voltar), onglet (aba) e message (mensagem). Por exemplo, appui.wav. Depois escolha os seus.
 Ajustar
-Uma tela inicial só sua: blocos de qualquer tamanho, imagens e GIFs, títulos, widgets e pastas que se enchem sozinhas
+18 temas completos e novos inícios (canais, páginas, cruz); cada casa tem tamanho, forma, cor, imagem e movimento próprios
 Cores, fonte, sons e capa de cada jogo à sua escolha; guarde várias telas iniciais e compartilhe-as em um arquivo
 Uma música .mp3 ou .wav
 Rotação
 Espelhar
 Painéis claros
 Meu arquivo…
+Programas
+Nenhum jogo aqui
+Céu claro
+Pôr do sol
+Prado
+Noite estrelada
+Bolinhas
+Listras
+Xadrez
+Cruzes
+Triângulos
+Corações
+Cor do mês
+Do sistema
+Seta
+Ponto
+Estrela
+Prateleira
+Jogo ao acaso
+Tuas caixas em pé, a desfilar
+Para descobrir um jogo esquecido
+Atalho
+Todos
+Renomear
+Como as outras
+Círculo
+Movimento
+Respira
+Flutua
+Reflexo
+Opacidade
+Mesmo aspeto para todas
+Mesmo aspeto para todas as casas deste tipo
+Sala
+Tablet
+Cruzamento
+Vitrina
+Cosmos
+Doce
+Abismo
+Boreal
+Papel
+Sob as estrelas
+Sóbrio
+Aplicar
+Todo o início
+Só o aspeto
+Desenhado
+Canais
+Páginas de ícones
+Em cruz
+Como o início
+Rato
+Um pacote de tema .zip ou .ibxpack
+Pacote
+este arquivo não é um pacote de tema
+este pacote não tem nada que o Decompii saiba ler
+Tema adicionado: {0}
+Pacote ilegível: {0}
+Abrir pacote…

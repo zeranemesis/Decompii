@@ -1007,7 +1007,6 @@ Wirklich?
 Ein Startbildschirm behält seine Felder, Bilder, Farben, Schrift und Töne. Eine geteilte Datei enthält weder deine Spiele noch deine Programme.
 Oberfläche
 Meine Starts
-Enthalten
 Original
 Paare
 Zweitfarbe
@@ -1040,10 +1039,70 @@ Lautstärke
 Jingles
 Lege hier deine Töne als .wav oder .mp3 ab: curseur, appui, retour, onglet und message. Zum Beispiel appui.wav. Wähle danach „Meine“.
 Einstellen
-Ein Startbildschirm ganz nach dir: Felder in jeder Größe, Bilder und GIFs, Titel, Widgets und Ordner, die sich selbst füllen
+18 komplette Designs und neue Startseiten (Kanäle, Seiten, Kreuz); jede Kachel hat ihre Größe, Form, Farbe, ihr Bild und ihre Bewegung
 Freie Farben, Schrift, Töne und ein eigenes Cover je Spiel; behalte mehrere Startbildschirme und teile sie als Datei
 Eine Musik (.mp3 oder .wav)
 Drehung
 Spiegeln
 Klare Flächen
 Meine Datei …
+Programme
+Hier ist kein Spiel
+Klarer Himmel
+Abendrot
+Wiese
+Sternennacht
+Punkte
+Streifen
+Schachbrett
+Kreuze
+Dreiecke
+Herzen
+Farbe des Monats
+Vom System
+Pfeil
+Punkt
+Stern
+Regal
+Zufallsspiel
+Deine Hüllen aufrecht, in Bewegung
+Um ein vergessenes Spiel zu entdecken
+Verknüpfung
+Alle
+Umbenennen
+Wie die anderen
+Kreis
+Bewegung
+Atmet
+Schwebt
+Glanz
+Deckkraft
+Gleicher Look für alle
+Gleicher Look für alle Kacheln dieser Art
+Wohnzimmer
+Tablet
+Kreuzung
+Schaufenster
+Kosmos
+Bonbon
+Tiefsee
+Nordlicht
+Papier
+Unterm Sternenzelt
+Schlicht
+Anwenden
+Alles
+Nur den Look
+Gezeichnet
+Kanäle
+Symbolseiten
+Als Kreuz
+Wie die Startseite
+Mauszeiger
+Ein Design-Paket als .zip oder .ibxpack
+Paket
+diese Datei ist kein Design-Paket
+in diesem Paket ist nichts, was Decompii lesen kann
+Design hinzugefügt: {0}
+Paket nicht lesbar: {0}
+Paket öffnen…

@@ -92,9 +92,10 @@ impl App {
         let narrow = r.width() < 260.0;
         let aside = if narrow { 0.0 } else { 110.0 };
         let (p, pal) = (ui.painter().with_clip_rect(ui.clip_rect().intersect(r)), self.ux.pal);
-        let color = hue(id);
+        let color = self.skin.as_ref().and_then(|a| a.tint).map_or(hue(id), crate::screens::rgb);
+        let radius = self.rounding(r, 22.0);
         let ink = pal.ink(color);
-        gradient(&p, r, 22.0, [pal.plate[0].lerp_to_gamma(color, 0.22), pal.plate[1].lerp_to_gamma(color, 0.06)]);
+        gradient(&p, r, radius, [pal.plate[0].lerp_to_gamma(color, 0.22), pal.plate[1].lerp_to_gamma(color, 0.06)]);
         let chip = r.left_top() + vec2(30.0, 30.0);
         p.circle_filled(chip, 15.0, color.gamma_multiply(0.22));
         badge(&p, chip, id, ink);
@@ -224,7 +225,7 @@ impl App {
             _ => {}
         }
         if focus {
-            self.ux.ring(ui, r, 22.0);
+            self.ux.ring(ui, r, radius);
         }
         if clicked {
             match id {

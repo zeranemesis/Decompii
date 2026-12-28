@@ -1007,7 +1007,6 @@ Davvero?
 Una home conserva caselle, immagini, colori, font e suoni. Un file condiviso non contiene né i tuoi giochi né i tuoi programmi.
 Interfaccia
 Le mie home
-Inclusi
 Origine
 Coppie
 Secondario
@@ -1040,10 +1039,70 @@ Volume
 Jingle
 Metti qui i tuoi suoni in .wav o .mp3: curseur (cursore), appui (pressione), retour (indietro), onglet (scheda) e message (messaggio). Per esempio appui.wav. Poi scegli i tuoi.
 Regola
-Una home davvero tua: caselle di ogni misura, immagini e GIF, titoli, widget e cartelle che si riempiono da sole
+18 temi completi e nuove home (canali, pagine, croce); ogni casella ha dimensione, forma, colore, immagine e movimento propri
 Colori, font, suoni e copertina di ogni gioco a scelta; conserva più home e condividile in un file
 Una musica .mp3 o .wav
 Rotazione
 Specchio
 Pannelli trasparenti
 Il mio file…
+Programmi
+Nessun gioco qui
+Cielo sereno
+Tramonto
+Prato
+Notte stellata
+Pois
+Righe
+Scacchi
+Croci
+Triangoli
+Cuori
+Colore del mese
+Di sistema
+Freccia
+Punto
+Stella
+Scaffale
+Gioco a caso
+Le tue scatole in piedi, che scorrono
+Per scoprire un gioco dimenticato
+Scorciatoia
+Tutti
+Rinomina
+Come le altre
+Cerchio
+Movimento
+Respira
+Fluttua
+Riflesso
+Opacità
+Stesso aspetto per tutte
+Stesso aspetto per tutte le caselle di questo tipo
+Salotto
+Tablet
+Incrocio
+Vetrina
+Cosmo
+Caramella
+Abissi
+Boreale
+Carta
+Sotto le stelle
+Sobrio
+Applica
+Tutta la home
+Solo l'aspetto
+Disegnato
+Canali
+Pagine di icone
+A croce
+Come la home
+Mouse
+Un pacchetto tema .zip o .ibxpack
+Pacchetto
+questo file non è un pacchetto tema
+questo pacchetto non ha nulla che Decompii sappia leggere
+Tema aggiunto: {0}
+Pacchetto illeggibile: {0}
+Apri pacchetto…

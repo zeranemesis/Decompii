@@ -1007,7 +1007,6 @@ Usar
 Un inicio guarda sus casillas, imágenes, colores, fuente y sonidos. Un archivo compartido no contiene ni tus juegos ni tus programas.
 Interfaz
 Mis inicios
-Incluidos
 Original
 Parejas
 Segundo
@@ -1040,10 +1039,70 @@ Volumen
 Sintonías
 Pon aquí tus sonidos en .wav o .mp3: curseur (cursor), appui (pulsar), retour (volver), onglet (pestaña) y message (mensaje). Por ejemplo, appui.wav. Luego elige los tuyos.
 Ajustar
-Un inicio de verdad tuyo: casillas de cualquier tamaño, imágenes y GIF, títulos, widgets y carpetas que se llenan solas
+18 temas completos y nuevos inicios (canales, páginas, cruz); cada casilla tiene su tamaño, forma, color, imagen y movimiento
 Colores, fuente y sonidos a tu gusto, y carátula propia para cada juego; guarda varios inicios y compártelos en un archivo
 Una música .mp3 o .wav
 Rotación
 Espejo
 Paneles claros
 Mi archivo…
+Programas
+No hay juegos aquí
+Cielo claro
+Atardecer
+Pradera
+Noche estrellada
+Lunares
+Rayas
+Damero
+Cruces
+Triángulos
+Corazones
+Color del mes
+Del sistema
+Flecha
+Punto
+Estrella
+Estantería
+Juego al azar
+Tus cajas de pie, que desfilan
+Para descubrir un juego olvidado
+Acceso directo
+Todos
+Renombrar
+Como las demás
+Círculo
+Movimiento
+Respira
+Flota
+Reflejo
+Opacidad
+Mismo aspecto para todas
+Mismo aspecto para todas las casillas de este tipo
+Salón
+Tableta
+Cruce
+Escaparate
+Cosmos
+Caramelo
+Abismo
+Boreal
+Papel
+Bajo las estrellas
+Sobrio
+Aplicar
+Todo el inicio
+Solo el aspecto
+Dibujado
+Canales
+Páginas de iconos
+En cruz
+Como el inicio
+Ratón
+Un paquete de tema .zip o .ibxpack
+Paquete
+este archivo no es un paquete de tema
+este paquete no tiene nada que Decompii sepa leer
+Tema añadido: {0}
+Paquete ilegible: {0}
+Abrir paquete…

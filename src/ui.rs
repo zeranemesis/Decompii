@@ -25,7 +25,7 @@ pub struct Pal {
     /// Boutons et curseur, puis la couleur d'appoint.
     pub accent: Color32,
     pub second: Color32,
-    dark: bool,
+    pub dark: bool,
     shadow: u8,
 }
 
@@ -618,6 +618,23 @@ pub fn carton(p: &Painter, area: Rect, tex: TextureId, size: Vec2, sides: Sides)
 
 pub fn picture(p: &Painter, rect: Rect, radius: f32, tex: TextureId, uv: Rect, tint: Color32) {
     p.add(RectShape::filled(rect, CornerRadius::from(radius), tint).with_texture(tex, uv));
+}
+
+/// Un cran de molette dans `area` : 1 vers le bas, -1 vers le haut. Un pavé tactile en envoie des dizaines : un à la fois.
+pub fn wheel(ui: &Ui, area: Rect) -> i32 {
+    if !ui.rect_contains_pointer(area) {
+        return 0;
+    }
+    let (turn, time) = ui.input(|i| {
+        let turn: f32 = i.events.iter().map(|e| if let eframe::egui::Event::MouseWheel { delta, .. } = e { delta.x + delta.y } else { 0.0 }).sum();
+        (turn, i.time)
+    });
+    let id = Id::unique("dernier cran");
+    if turn == 0.0 || time - ui.data(|d| d.get_temp::<f64>(id)).unwrap_or(-1.0) < 0.12 {
+        return 0;
+    }
+    ui.data_mut(|d| d.insert_temp(id, time));
+    -turn.signum() as i32
 }
 
 /// Rubans ondulants en bas de l'écran.
