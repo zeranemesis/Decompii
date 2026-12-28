@@ -300,6 +300,7 @@ fn files(home: &Path) -> Vec<(String, PathBuf)> {
 fn tame(style: &mut Style) {
     style.pieces.retain(|p| p.what != What::Program);
     style.themes.clear();
+    style.scene = style::given(style.scene);
     style.pieces.iter_mut().for_each(|p| p.path = PathBuf::new());
     // Les fichiers d'un pack ne sont pas au joueur : son accueil part sans eux.
     if style.pack != 0 {

@@ -48,6 +48,8 @@ pub const PER_SUCCESS: u32 = 100;
 const LONGEST: u64 = 4 * 3600;
 const DAILY: u32 = 100;
 const WEEKLY: u32 = 400;
+/// Un point de la boutique pour autant d'XP, celle déjà gagnée comprise.
+const PER_POINT: u32 = 10;
 
 /// Ce que coûte le palier `n` (le premier est 0) : vite au début, puis de plus en plus long.
 fn cost(n: usize) -> u32 {
@@ -220,9 +222,34 @@ pub struct Pass {
     /// La carte du profil : ses couleurs (rang dans `DUOS`) et son fond animé, à part du thème des menus.
     pub color: u8,
     pub effect: u8,
+    /// La boutique : les points dépensés, ce qu'ils ont acheté.
+    spent: u32,
+    bought: BTreeSet<String>,
+    /// Les badges gagnés à la machine, par leur rang dans `gacha::BADGES` ; et celui porté, ce rang plus un.
+    pub badges: BTreeMap<usize, crate::gacha::Badge>,
+    pub badge: u8,
 }
 
 impl Pass {
+    pub fn points(&self) -> u32 {
+        (self.xp / PER_POINT).saturating_sub(self.spent)
+    }
+
+    pub fn bought(&self, what: &str) -> bool {
+        self.bought.contains(what)
+    }
+
+    /// Faux, et rien n'est pris, s'il manque des points ou si c'est déjà acheté.
+    pub fn buy(&mut self, what: &str, price: u32) -> bool {
+        !self.bought(what) && self.pay(price) && self.bought.insert(what.into())
+    }
+
+    pub fn pay(&mut self, price: u32) -> bool {
+        let able = self.points() >= price;
+        self.spent += if able { price } else { 0 };
+        able
+    }
+
     /// Un nouveau jour ou une nouvelle semaine apporte ses défis.
     fn renew(&mut self, day: i32, choices: impl Fn() -> Choices) {
         // Le jour 1 du calendrier était un lundi.
@@ -566,7 +593,7 @@ fn padlock(p: &Painter, c: Pos2, color: Color32) {
 
 impl App {
     /// Le jour d'aujourd'hui, dans le calendrier de l'appareil.
-    fn pass_day() -> i32 {
+    pub fn pass_day() -> i32 {
         chrono::Local::now().date_naive().num_days_from_ce()
     }
 
@@ -661,7 +688,18 @@ impl App {
         let at = (0..REWARDS.len()).find(|n| focused == Some(Id::unique(("palier", n))));
         // Le curseur arrive sur le prochain palier, pas sur le premier.
         let next = tier.min(REWARDS.len() - 1);
-        self.ux.first.get_or_insert(Id::unique(("palier", next)));
+        if self.shop == 0 {
+            self.ux.first.get_or_insert(Id::unique(("palier", next)));
+        }
+        let area = self.pass_tabs(ui, area);
+        if self.shop > 0 {
+            self.ux.glass(ui.painter(), area, 28.0);
+            return crate::screens::scroll(ui, area, ["boutique", "badges", "inventaire"][self.shop - 1], |ui, space| match self.shop {
+                1 => self.shop_screen(ui, space),
+                2 => self.badges_screen(ui, space),
+                _ => self.inventory_screen(ui, space),
+            });
+        }
         let free = area.height() - 24.0;
         let banner = area.with_max_y(area.top() + free * 0.31);
         let track = Rect::from_min_size(pos2(area.left(), banner.bottom() + 12.0), vec2(area.width(), free * 0.40));
@@ -694,6 +732,7 @@ impl App {
         let look = self.mii.as_ref().map(crate::mii::Mii::look);
         self.portrait(&p, face, size, self.social.id().as_bytes(), look.as_deref(), false);
         dress(&p, face, size, ring, hat);
+        self.worn_badge(ui, &p, face, size, self.cfg.pass.badge);
 
         // Le palier atteint, dans un écusson, puis l'XP.
         let panel = Rect::from_min_max(pos2(r.right() - r.width() * 0.32, r.top() + 14.0), r.max - vec2(14.0, 14.0));
@@ -815,12 +854,14 @@ impl App {
         }
     }
 
-    /// Son profil : les chapeaux, cadres, titres, couleurs et fonds du pass, et rien de plus à choisir.
-    pub fn decorate(&mut self, ui: &Ui, at: &mut Pos2, width: f32) {
+    /// Son profil : les chapeaux, cadres, titres, couleurs et fonds du pass, et rien de plus à choisir. `mine` : sans ceux
+    /// qui restent à gagner.
+    pub fn decorate(&mut self, ui: &Ui, at: &mut Pos2, width: f32, mine: bool) {
         let pal = self.ux.pal;
         let titles = (0..=TITLES.len() as u8).map(Title).collect();
         let kinds: [(f32, Vec<Reward>); 5] = [(66.0, (0..=HATS.len() as u8).map(Hat).collect()), (66.0, (0..=FRAMES.len() as u8).map(Frame).collect()), (168.0, titles), (66.0, (0..DUOS.len()).map(Color).collect()), (66.0, (0..=EFFECTS.len() as u8).map(Effect).collect())];
-        for (wide, rewards) in kinds {
+        for (wide, mut rewards) in kinds {
+            rewards.retain(|r| !mine || self.cfg.pass.owns(*r));
             text(ui.painter(), *at + vec2(4.0, 0.0), Align2::LEFT_TOP, sort(rewards[0]), 14.0, true, pal.text, width);
             at.y += 26.0;
             let (tall, columns) = (if wide > 100.0 { 40.0 } else { 58.0 }, ((width + 8.0) / (wide + 8.0)).floor().max(1.0) as usize);
@@ -980,6 +1021,14 @@ mod tests {
             assert!(!REWARDS[..i].contains(r), "{r:?}");
             reward_name(*r);
         }
+    }
+
+    #[test]
+    fn the_shop_never_takes_more_than_earned_nor_twice() {
+        let mut pass = Pass { xp: 1500, ..Pass::default() };
+        assert!(pass.buy("Wii", 100) && pass.points() == 50 && pass.bought("Wii"));
+        assert!(!pass.buy("Wii", 10) && !pass.buy("PlayStation 2", 100) && pass.points() == 50);
+        assert_eq!((pass.xp, level(pass.xp).0 > 0), (1500, true)); // acheter ne fait pas redescendre le pass
     }
 
     #[test]

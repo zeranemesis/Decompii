@@ -1,5 +1,6 @@
-//! La musique jouée note à note par le pilote MusyX (Mario Party 4, Mario Power Tennis) : des partitions en motifs, et
-//! des instruments qui sont de petits programmes. Écrit d'après le comportement décrit par la décompilation AxioDL/musyx.
+//! La musique jouée note à note par le pilote MusyX (Mario Party 4, Mario Power Tennis), et les bruitages de Mario Party 5 :
+//! des partitions en motifs, et des instruments qui sont de petits programmes. Écrit d'après le comportement décrit par la
+//! décompilation AxioDL/musyx.
 //! shortcut: ni écho, ni portamento, ni trémolo, ni enveloppe de hauteur, et seulement les commandes d'instrument utiles à
 //! ces deux jeux ; à compléter si un autre jeu MusyX s'ajoute.
 use crate::{
@@ -57,18 +58,69 @@ fn directory(sdir: &[u8], samp: u64, samples: &mut HashMap<u16, Sample>) {
     }
 }
 
+fn records(pool: &[u8]) -> Option<HashMap<(usize, u16), Vec<u8>>> {
+    let mut records = HashMap::new();
+    for kind in 0..4 {
+        let mut p = be32(pool, kind * 4)? as usize;
+        while let Some(size) = be32(pool, p).map(|s| s as usize).filter(|s| p > 0 && (8..1 << 20).contains(s)) {
+            let Some(body) = pool.get(p + 8..p + size) else { break };
+            records.insert((kind, be16(pool, p + 4)?), body.to_vec());
+            p += size;
+        }
+    }
+    Some(records)
+}
+
+/// Le programme, la touche et la force d'un bruitage, d'après la table des groupes de bruitages.
+fn effect(proj: &[u8], id: u16) -> Option<(u16, u8, u8)> {
+    let mut p = 0;
+    loop {
+        if be16(proj, p + 6)? == 1 {
+            let table = be32(proj, p + 0x1C)? as usize;
+            let rows = proj.get(table + 4..)?.chunks_exact(10).take(be16(proj, table)? as usize);
+            if let Some(r) = rows.into_iter().find(|r| r[..2] == id.to_be_bytes()) {
+                return Some((be16(r, 2)?, r[8], r[6]));
+            }
+        }
+        p = be32(proj, p).map(|n| n as usize).filter(|n| *n > p)?;
+    }
+}
+
+/// Des bruitages de Mario Party 5, dans l'ordre demandé. Un seul qui manque, et le disque n'est pas celui attendu.
+pub fn effects(f: &mut File, files: &Files, wanted: &[usize]) -> Option<Vec<Sound>> {
+    /// Un bruitage qui tourne en rond ne finit pas seul.
+    const MOST: f64 = 4.0;
+    let at = files.iter().find(|(n, ..)| n.to_lowercase().ends_with(".msm"))?.1;
+    let head = read(f, at, 0x60).filter(|h| h.starts_with(b"GSND"))?;
+    let word = |i: usize| be32(&head, i * 4).unwrap_or(0) as u64;
+    let (groups, table) = (read(f, at + word(8), word(9))?, read(f, at + word(12), word(13))?);
+    let one = |n: &usize| {
+        let row = table.get(n * 16..n * 16 + 16)?;
+        let g = groups.chunks_exact(0x20).find(|g| g[..2] == row[..2] && g[8..12] != [0; 4])?;
+        let b = read(f, at + word(14) + be32(g, 4)? as u64, be32(g, 8)? as u64)?;
+        let part = |i: usize| b.get(be32(&b, i * 4)? as usize..);
+        let mut samples = HashMap::new();
+        directory(part(2)?, at + word(16) + be32(g, 12)? as u64, &mut samples);
+        let (program, key, force) = effect(part(1)?, be16(row, 2)?)?;
+        let kit = Kit { pool: records(part(0)?)?, pages: Default::default() };
+        let mut player = Player::new(&kit, &samples, f);
+        player.channels[0].program = Some(program);
+        player.event(0, Event::Note(0, key, force));
+        let mut out = vec![];
+        while player.now < MOST * 1000.0 && player.budget > 0 && !player.voices.is_empty() {
+            let from = out.len();
+            out.resize(from + STEP * 2, 0.0);
+            player.render(&mut out[from..]);
+        }
+        finish(out, (player.now >= MOST * 1000.0).then_some(MOST - 0.5))
+    };
+    wanted.iter().map(one).collect()
+}
+
 impl Kit {
     /// `group` : le groupe voulu ; sans précision, le premier qui a des instruments de musique.
     fn new(pool: &[u8], proj: &[u8], group: Option<u16>) -> Option<Kit> {
-        let mut records = HashMap::new();
-        for kind in 0..4 {
-            let mut p = be32(pool, kind * 4)? as usize;
-            while let Some(size) = be32(pool, p).map(|s| s as usize).filter(|s| p > 0 && (8..1 << 20).contains(s)) {
-                let Some(body) = pool.get(p + 8..p + size) else { break };
-                records.insert((kind, be16(pool, p + 4)?), body.to_vec());
-                p += size;
-            }
-        }
+        let records = records(pool)?;
         let page = |start: u32| {
             let rows = proj.get(start as usize..).unwrap_or_default().chunks_exact(6).take_while(|r| r[4] != 0xFF).take(128);
             rows.map(|r| (r[4], u16::from_be_bytes([r[0], r[1]]))).collect::<HashMap<_, _>>()
@@ -410,7 +462,14 @@ struct Player<'a> {
     budget: u32,
 }
 
-impl Player<'_> {
+impl<'a> Player<'a> {
+    fn new(kit: &'a Kit, samples: &'a HashMap<u16, Sample>, file: &'a mut File) -> Player<'a> {
+        let mut controls = [0; 128];
+        [(7, 127), (10, 64), (11, 127)].iter().for_each(|(n, v)| controls[*n] = *v);
+        let channels = vec![Channel { program: None, controls, bend: 0x2000, wheel: 0 }; 16];
+        Player { kit, samples, file, waves: HashMap::new(), channels, voices: vec![], now: 0.0, budget: BUDGET }
+    }
+
     fn event(&mut self, channel: u8, event: Event) {
         let index = channel as usize & 15;
         let c = &mut self.channels[index];
@@ -657,10 +716,7 @@ impl Set {
     pub fn decode(&self, file: &mut File, song: usize) -> Option<Sound> {
         let (kit, data) = self.songs.get(song)?;
         let score = Score::new(data)?;
-        let mut controls = [0; 128];
-        [(7, 127), (10, 64), (11, 127)].iter().for_each(|(n, v)| controls[*n] = *v);
-        let channels = vec![Channel { program: None, controls, bend: 0x2000, wheel: 0 }; 16];
-        let mut player = Player { kit: self.kits.get(*kit)?, samples: &self.samples, file, waves: HashMap::new(), channels, voices: vec![], now: 0.0, budget: BUDGET };
+        let mut player = Player::new(self.kits.get(*kit)?, &self.samples, file);
         let (mut out, mut events, mut ticks, mut pace) = (vec![], score.events.iter().peekable(), 0.0, 1.0);
         let end = (score.secs + FADE).min(LONGEST);
         while player.now < end * 1000.0 && player.budget > 0 {
@@ -721,6 +777,21 @@ mod tests {
         }
         // Entre deux notes, la touche est relâchée : plus un son.
         assert!(s.samples[2 * 30_500..2 * 31_900].iter().all(|s| s.abs() < 1e-4));
+    }
+
+    /// `DECOMPII_DISQUE="copie de Mario Party 5" DECOMPII_SONS=774,775 cargo test --release real_effects -- --ignored` : chaque
+    /// bruitage sort en .wav à côté des essais.
+    #[test]
+    #[ignore = "lit une copie de Mario Party 5"]
+    fn real_effects_come_out_of_the_disc() {
+        let mut f = File::open(std::env::var_os("DECOMPII_DISQUE").unwrap()).unwrap();
+        let files = crate::music::gamecube_files(&mut f).unwrap();
+        for id in std::env::var("DECOMPII_SONS").unwrap().split(',').map(|n| n.parse::<usize>().unwrap()) {
+            let Some(s) = effects(&mut f, &files, &[id]) else { println!("{id} : rien"); continue };
+            let samples: Vec<u8> = s[0].samples.iter().flat_map(|v| ((v * 32767.0) as i16).to_le_bytes()).collect();
+            std::fs::write(std::env::temp_dir().join(format!("decompii-son-{id}.raw")), &samples).unwrap();
+            println!("{id} : {:.2} s", samples.len() as f64 / 4.0 / RATE as f64);
+        }
     }
 
     #[test]

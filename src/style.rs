@@ -69,6 +69,8 @@ pub struct Style {
     pub boot: bool,
     /// Les musiques choisies tournent dans les menus.
     pub music: bool,
+    /// Un thème d'univers apporte la sienne.
+    pub air: bool,
     /// Les widgets montrés sur l'accueil (voir `widgets::WIDGETS`) ; aucun tant que le joueur n'en choisit pas.
     pub widgets: Vec<String>,
     /// Les rubriques créées par le joueur, avec leurs jeux.
@@ -164,19 +166,19 @@ pub struct Theme {
 }
 
 impl Theme {
-    fn pal(&self) -> Pal {
+    pub fn pal(&self) -> Pal {
         Style { colors: self.colors, own: self.own, tone: self.tone, ..Default::default() }.pal(self.dark)
     }
 
     /// Ce qui peut partir chez un ami, ou en venir : sans image ni musiques, et dans les bornes.
     pub fn shared(mut self) -> Theme {
         self.colors = self.colors.min(DUOS.len() - 1);
-        self.chime = if self.chime > 3 { 0 } else { self.chime }; // ses propres sons ne voyagent pas
+        self.chime = if self.chime == 4 || self.chime as usize >= crate::sounds::CHIMES.len() { 0 } else { self.chime }; // ses propres sons ne voyagent pas
         if self.back == Back::Picture {
             self.back = Back::Colors;
         }
         if let Some(form) = &mut self.form {
-            form.scene = crate::decors::known(form.scene);
+            form.scene = given(form.scene);
             form.pointer = if form.pointer > 3 { 0 } else { form.pointer }; // ni sa propre image de curseur
         }
         (self.pack, self.tip) = (0, [0.0; 2]); // les fichiers d'un pack non plus
@@ -286,6 +288,82 @@ impl Supplied {
     }
 }
 
+/// Les thèmes de la boutique, dans l'ordre des décors de `consoles.rs`.
+const CONSOLES: [Supplied; crate::consoles::COUNT as usize] = [
+    Supplied { name: "Wii", own: Some([[92, 190, 236], [150, 206, 236]]), tone: Some([224, 229, 233]), dark: false, chime: 1, plan: 1, clear: true, ..PLAIN },
+    Supplied { name: "Wii U", own: Some([[84, 200, 222], [255, 170, 90]]), tone: Some([206, 222, 220]), dark: false, chime: 1, plan: 2, shape: 2, clear: true, ..PLAIN },
+    Supplied { name: "Nintendo 3DS", own: Some([[246, 124, 124], [120, 194, 236]]), tone: Some([222, 224, 230]), dark: false, shape: 2, clear: true, chime: 6, ..PLAIN },
+    Supplied { name: "Nintendo Switch", own: Some([[90, 214, 230], [246, 120, 116]]), tone: Some([60, 60, 60]), plan: 5, shape: 1, cursor: 2, clear: true, ..PLAIN },
+    Supplied { name: "GameCube", own: Some([[180, 166, 255], [240, 190, 90]]), tone: Some([58, 46, 130]), shape: 1, frame: 1, clear: true, chime: 5, cursor: 4, ..PLAIN },
+    Supplied { name: "Nintendo 64", own: Some([[246, 192, 70], [110, 184, 250]]), tone: Some([24, 50, 120]), plan: 4, shape: 2, clear: true, chime: 2, cursor: 5, ..PLAIN },
+    Supplied { name: "Super Nintendo", own: Some([[180, 164, 240], [240, 160, 190]]), tone: Some([206, 200, 226]), dark: false, chime: 3, plan: 2, shape: 1, clear: true, ..PLAIN },
+    Supplied { name: "Game Boy", own: Some([[156, 194, 76], [206, 222, 120]]), tone: Some([176, 200, 90]), dark: false, chime: 3, shape: 1, frame: 1, cursor: 2, clear: true, ..PLAIN },
+    Supplied { name: "PlayStation 2", own: Some([[126, 182, 255], [184, 166, 255]]), tone: Some([16, 28, 84]), shape: 1, frame: 2, clear: true, chime: 7, cursor: 6, ..PLAIN },
+    Supplied { name: "PlayStation 3", own: Some([[143, 192, 240], [210, 220, 236]]), tone: Some([30, 44, 72]), plan: 3, cursor: 3, clear: true, chime: 5, ..PLAIN },
+    Supplied { name: "Xbox 360", own: Some([[164, 214, 70], [240, 184, 80]]), tone: Some([208, 216, 202]), dark: false, plan: 5, clear: true, chime: 7, cursor: 6, ..PLAIN },
+    Supplied { name: "Dreamcast", own: Some([[250, 164, 90], [110, 180, 238]]), tone: Some([208, 223, 238]), dark: false, plan: 4, clear: true, chime: 6, cursor: 5, ..PLAIN },
+];
+
+/// Puis ceux des univers de jeux, dans l'ordre de `univers.rs`.
+const UNIVERS: [Supplied; crate::univers::COUNT as usize] = [
+    Supplied { name: "Super Mario", own: Some([[250, 112, 100], [255, 206, 80]]), tone: Some([150, 200, 255]), dark: false, chime: 3, plan: 1, shape: 1, clear: true, ..PLAIN },
+    Supplied { name: "The Legend of Zelda", own: Some([[240, 204, 96], [130, 210, 140]]), tone: Some([28, 70, 52]), chime: 2, plan: 5, frame: 1, clear: true, ..PLAIN },
+    Supplied { name: "Pokémon", own: Some([[246, 120, 120], [120, 176, 246]]), tone: Some([222, 236, 240]), dark: false, chime: 1, plan: 2, shape: 2, clear: true, ..PLAIN },
+    Supplied { name: "Sonic", own: Some([[108, 166, 255], [255, 208, 80]]), tone: Some([150, 206, 250]), dark: false, chime: 3, plan: 5, shape: 2, clear: true, ..PLAIN },
+    Supplied { name: "Metroid", own: Some([[255, 150, 84], [110, 236, 190]]), tone: Some([16, 38, 48]), chime: 2, plan: 3, shape: 1, frame: 2, clear: true, ..PLAIN },
+    Supplied { name: "Kirby", own: Some([[255, 150, 190], [255, 206, 100]]), tone: Some([255, 220, 232]), dark: false, chime: 1, plan: 2, shape: 2, clear: true, ..PLAIN },
+    Supplied { name: "Donkey Kong", own: Some([[250, 206, 80], [240, 140, 80]]), tone: Some([34, 74, 36]), chime: 3, plan: 4, shape: 1, frame: 1, clear: true, ..PLAIN },
+    Supplied { name: "Pac-Man", own: Some([[255, 222, 60], [255, 150, 210]]), tone: Some([14, 16, 60]), chime: 3, plan: 2, shape: 1, clear: true, ..PLAIN },
+    Supplied { name: "Tetris", own: Some([[186, 130, 246], [90, 214, 236]]), tone: Some([34, 26, 84]), chime: 3, shape: 1, frame: 2, clear: true, ..PLAIN },
+    Supplied { name: "Minecraft", own: Some([[122, 196, 84], [206, 154, 104]]), tone: Some([176, 206, 246]), dark: false, chime: 3, plan: 1, shape: 1, cursor: 2, clear: true, ..PLAIN },
+    Supplied { name: "Final Fantasy", own: Some([[140, 196, 255], [214, 180, 255]]), tone: Some([20, 40, 116]), chime: 2, plan: 3, cursor: 3, clear: true, ..PLAIN },
+    Supplied { name: "Castlevania", own: Some([[240, 110, 104], [250, 196, 120]]), tone: Some([66, 18, 40]), chime: 2, plan: 5, shape: 1, frame: 1, clear: true, ..PLAIN },
+];
+
+/// Enfin les mondes inventés pour Decompii, dans l'ordre de `mondes.rs`.
+const MONDES: [Supplied; crate::mondes::COUNT as usize] = [
+    Supplied { name: later!("Phare de brume"), own: Some([[255, 206, 120], [124, 204, 214]]), tone: Some([20, 54, 72]), chime: 5, plan: 5, shape: 1, cursor: 4, clear: true, ..PLAIN },
+    Supplied { name: later!("Train de nuit"), own: Some([[250, 164, 128], [184, 150, 250]]), tone: Some([54, 30, 82]), chime: 7, plan: 2, shape: 2, frame: 2, cursor: 6, clear: true, ..PLAIN },
+    Supplied { name: later!("Serre suspendue"), own: Some([[122, 198, 122], [246, 150, 162]]), tone: Some([222, 238, 224]), dark: false, chime: 6, plan: 1, shape: 2, cursor: 5, clear: true, ..PLAIN },
+    Supplied { name: later!("Atelier de cuivre"), own: Some([[236, 164, 96], [226, 204, 130]]), tone: Some([64, 40, 34]), chime: 2, plan: 4, shape: 1, frame: 1, cursor: 4, clear: true, ..PLAIN },
+];
+
+/// Les thèmes de la boutique : les consoles, les univers, puis les mondes.
+pub fn shop_themes() -> Vec<Theme> {
+    let worn = |(i, s): (usize, &Supplied)| {
+        let mut t = s.theme();
+        t.form.iter_mut().for_each(|f| f.scene = crate::consoles::FIRST + i as u8);
+        t
+    };
+    CONSOLES.iter().chain(&UNIVERS).chain(&MONDES).enumerate().map(worn).collect()
+}
+
+/// Le nom d'un thème de la boutique, dans la langue du joueur.
+pub fn called(name: &str) -> &str {
+    MONDES.iter().find(|s| s.name == name).map_or(name, |s| crate::langue::t(s.name))
+}
+
+/// Ce qu'un thème de la boutique apporte, en quelques mots.
+pub fn contents(t: &Theme) -> Vec<String> {
+    let form = t.form.clone().unwrap_or_default();
+    let mut all = vec![tr!("Décor animé").to_string()];
+    if form.scene >= crate::univers::FIRST {
+        all.push(tr!("Musique").to_string());
+    }
+    all.push(format!("{} : {}", tr!("Sons"), crate::langue::t(crate::sounds::CHIMES[t.chime as usize % crate::sounds::CHIMES.len()])));
+    all.push(format!("{} : {}", tr!("Curseur"), cursors()[form.cursor as usize % cursors().len()]));
+    all
+}
+
+fn cursors() -> [&'static str; 7] {
+    [tr!("Deux couleurs"), tr!("Une couleur"), tr!("Épais"), tr!("Fin"), tr!("Coins"), tr!("Pointillés"), tr!("Double")]
+}
+
+/// Un décor acheté ne part pas chez un ami, ni dans un accueil partagé.
+pub fn given(scene: u8) -> u8 {
+    if scene >= crate::consoles::FIRST { 0 } else { scene }
+}
+
 /// Le thème fourni dont part un pack, selon l'accueil qu'il demande.
 pub fn for_pack(kind: &str) -> Theme {
     let i = match kind {
@@ -356,7 +434,7 @@ pub fn read_art(dest: &Path) -> Option<ColorImage> {
 
 impl Default for Style {
     fn default() -> Style {
-        Style { follow: false, colors: 0, back: Back::Cover, waves: true, effect: 0, covers: 6, consoles: true, big_picture: true, recent: true, favourites: true, order: vec![], case: true, sounds: true, boot: true, music: true, widgets: vec![], sections: vec![], sizes: Default::default(), looks: Default::default(), hidden: vec![], classic: false, rail: false, big_grid: false, plan: 0, scene: 0, lucky: false, pointer: 0, pointer_image: 0, pointer_tip: [0.0; 2], pack: 0, before: None, whole: true, grid: vec![], rows: 3, grid_icons: true, grid_banner: true, grid_tiles: false, chime: 0, themes: vec![], own: None, tone: None, soft: 0, veil: 1, size: 100, shape: 0, frame: 0, named: false, cursor: 0, still: false, clear: false, font: 0, loud: [100; 2], arts: Default::default(), spans: Default::default(), pieces: vec![] }
+        Style { follow: false, colors: 0, back: Back::Cover, waves: true, effect: 0, covers: 6, consoles: true, big_picture: true, recent: true, favourites: true, order: vec![], case: true, sounds: true, boot: true, music: true, air: true, widgets: vec![], sections: vec![], sizes: Default::default(), looks: Default::default(), hidden: vec![], classic: false, rail: false, big_grid: false, plan: 0, scene: 0, lucky: false, pointer: 0, pointer_image: 0, pointer_tip: [0.0; 2], pack: 0, before: None, whole: true, grid: vec![], rows: 3, grid_icons: true, grid_banner: true, grid_tiles: false, chime: 0, themes: vec![], own: None, tone: None, soft: 0, veil: 1, size: 100, shape: 0, frame: 0, named: false, cursor: 0, still: false, clear: false, font: 0, loud: [100; 2], arts: Default::default(), spans: Default::default(), pieces: vec![] }
     }
 }
 
@@ -496,12 +574,12 @@ impl App {
         self.background(async move { tokio::task::spawn_blocking(move || Event::Backdrop(true, import(&path, &dir).map(|i| pixels(&softened(i, soft))))).await.ok() });
     }
 
-    fn apply_theme(&mut self, t: Theme, picture: Option<PathBuf>) {
+    pub fn apply_theme(&mut self, t: Theme, picture: Option<PathBuf>) {
         let (home, was) = (self.look_dir(), self.cfg.style.pack);
         self.leave_pack();
         let before = self.before_pack();
         let style = &mut self.cfg.style;
-        (style.colors, style.waves, style.chime, style.follow) = (t.colors.min(DUOS.len() - 1), t.waves, t.chime.min(4), false);
+        (style.colors, style.waves, style.chime, style.follow) = (t.colors.min(DUOS.len() - 1), t.waves, if (t.chime as usize) < crate::sounds::CHIMES.len() { t.chime } else { 0 }, false);
         (style.effect, style.own, style.tone) = (t.effect, t.own, t.tone);
         style.scene = 0;
         if let Some(form) = t.form.clone() {
@@ -529,7 +607,8 @@ impl App {
 
     /// Pour les essais : voir `DECOMPII_MONTRER`.
     pub fn wear_supplied(&mut self, i: usize) {
-        self.apply_theme(THEMES[i % THEMES.len()].theme(), None);
+        let all: Vec<Theme> = THEMES.iter().map(Supplied::theme).chain(shop_themes()).collect();
+        self.apply_theme(all[i % all.len()].clone(), None);
         self.restyle();
     }
 
@@ -539,7 +618,7 @@ impl App {
     }
 
     /// Ce thème est-il celui du moment ?
-    fn worn_theme(&self, t: &Theme) -> bool {
+    pub fn worn_theme(&self, t: &Theme) -> bool {
         let (mut now, mut form) = (self.theme_now(), t.form.clone());
         if let (Some(f), Some(n), false) = (&mut form, &now.form, self.cfg.style.whole) {
             (f.plan, f.classic, f.rail, f.banner) = (n.plan, n.classic, n.rail, n.banner);
@@ -549,7 +628,7 @@ impl App {
     }
 
     /// Un thème en vignette : son fond, son accueil en tout petit, son nom.
-    fn theme_card(&mut self, ui: &Ui, r: Rect, id: Id, name: &str, t: &Theme, on: bool) -> bool {
+    pub fn theme_card(&mut self, ui: &Ui, r: Rect, id: Id, name: &str, t: &Theme, on: bool) -> bool {
         let resp = self.ux.hit(ui, r, id, name);
         let (p, pal, look) = (ui.painter().clone(), self.ux.pal, t.pal());
         if !ui.is_rect_visible(r) {
@@ -570,7 +649,7 @@ impl App {
     }
 
     /// Un accueil en tout petit : les cases à la forme et à la place que leur donne `form`.
-    fn mini(&self, p: &eframe::egui::Painter, view: Rect, look: &Pal, form: &Form) {
+    pub fn mini(&self, p: &eframe::egui::Painter, view: Rect, look: &Pal, form: &Form) {
         let tints = [look.accent, look.second, look.accent.lerp_to_gamma(look.second, 0.5), look.accent.lerp_to_gamma(Color32::WHITE, 0.35), look.second.lerp_to_gamma(Color32::BLACK, 0.25)];
         let tile = |c: eframe::egui::Pos2, size: eframe::egui::Vec2, n: usize| {
             let r = Rect::from_center_size(c, size);
@@ -758,7 +837,7 @@ impl App {
     }
 
     /// Des vignettes, quatre par ligne ; `draw` rend vrai si la sienne est touchée.
-    fn gallery(&mut self, space: Rect, y: &mut f32, count: usize, columns: usize, tall: f32, mut draw: impl FnMut(&mut App, Rect, usize) -> bool) -> Option<usize> {
+    pub fn gallery(&mut self, space: Rect, y: &mut f32, count: usize, columns: usize, tall: f32, mut draw: impl FnMut(&mut App, Rect, usize) -> bool) -> Option<usize> {
         let wide = (space.width() - 12.0 * (columns - 1) as f32) / columns as f32;
         let top = *y;
         *y += count.div_ceil(columns) as f32 * (tall + 12.0);
@@ -785,6 +864,9 @@ impl App {
         if let Some(i) = chosen {
             self.apply_theme(supplied[i].clone(), None);
         }
+        self.bought_themes(ui, space, &mut y);
+        y += 6.0;
+        self.game_shelf(ui, space, &mut y);
         y += 6.0;
         let r = self.case_row(ui, space, &mut y, tr!("Les miens"), 60.0);
         if self.ux.button(ui, slot(r, 0), Id::unique("enregistrer thème"), tr!("Enregistrer"), Kind::Primary) {
@@ -1031,7 +1113,7 @@ impl App {
         if let Some(i) = self.choose(ui, space, &mut y, tr!("Taille"), &names.each_ref().map(String::as_str), now) {
             self.cfg.style.size = SIZES[i];
         }
-        if let Some(i) = self.choose(ui, space, &mut y, tr!("Curseur"), &[tr!("Deux couleurs"), tr!("Une couleur"), tr!("Épais"), tr!("Fin")], self.cfg.style.cursor as usize) {
+        if let Some(i) = self.choose(ui, space, &mut y, tr!("Curseur"), &cursors(), self.cfg.style.cursor as usize) {
             self.cfg.style.cursor = i as u8;
         }
         if cfg!(not(target_os = "android"))
@@ -1079,10 +1161,14 @@ impl App {
         }
         let r = self.case_row(ui, space, &mut y, tr!("Musique"), 60.0);
         let own = self.cfg.menu_songs.iter().any(|p| p.0 == crate::jukebox::OWN);
-        if self.ux.button(ui, slot(r, 0), Id::unique("musique à soi"), tr!("Mon fichier…"), kind(own)) {
+        if self.ux.button(ui, slot(r, 0), Id::unique("musique du thème"), tr!("Celle du thème"), kind(self.cfg.style.air)) {
+            self.cfg.style.air ^= true;
+            self.save();
+        }
+        if self.ux.button(ui, slot(r, 1), Id::unique("musique à soi"), tr!("Mon fichier…"), kind(own)) {
             self.pick(Pick::Song);
         }
-        if own && self.ux.button(ui, slot(r, 1), Id::unique("musique retirée"), tr!("Retirer"), Kind::Plain) {
+        if own && self.ux.button(ui, slot(r, 2), Id::unique("musique retirée"), tr!("Retirer"), Kind::Plain) {
             self.cfg.menu_songs.retain(|p| p.0 != crate::jukebox::OWN);
             self.restart_menu_music();
             self.save();
@@ -1145,6 +1231,11 @@ mod tests {
             assert!(!themes[..i].iter().any(|x| Theme { name: t.name.clone(), ..x.clone() } == *t), "{}", t.name);
             let pal = t.pal();
             assert!(contrast(pal.accent, ui::INK) > 4.4 && contrast(pal.text, pal.plate[0]) > 4.5, "{}", t.name);
+        }
+        for t in shop_themes() {
+            let pal = t.pal();
+            assert!(contrast(pal.accent, ui::INK) > 4.4 && contrast(pal.text, pal.plate[0]) > 4.5, "{}", t.name);
+            assert_eq!(t.shared().form.unwrap().scene, 0);
         }
         for plan in 0..=5 {
             assert!(THEMES.iter().any(|t| t.plan == plan));

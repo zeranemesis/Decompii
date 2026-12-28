@@ -934,8 +934,6 @@ Decompii starten bij het opstarten van de pc
 Naast het toepassingenmenu.
 Nog niet geïnstalleerd: toepassingenmenu, snelkoppeling, verwijderen
 De GameCube-adapter is aangesloten, maar Linux beperkt de toegang: voeg een udev-regel toe voor 057e:0337.
-Super Nintendo en NES: je cartridges komen in de bibliotheek, met hun dozen, mods en saves
-Decompii is er nu ook voor Linux, met dezelfde schermen en instellingen
 Alles kan met de controller: een toetsenbord op het scherm en het kiezen van je bestanden en mappen
 Pc: bij het afsluiten kun je de computer ook in slaapstand zetten, herstarten of uitzetten
 Veel minder processor en geheugen; een pictogram op het startscherm verplaatsen sluit Decompii niet meer af
@@ -1106,3 +1104,60 @@ dit pakket bevat niets dat Decompii kan lezen
 Thema toegevoegd: {0}
 Pakket onleesbaar: {0}
 Pakket openen…
+Winkel
+{0} punten
+Morgen nieuwe thema's
+Nieuwe thema's over {0} dagen
+Eén punt per speelminuut, tien per dagelijkse uitdaging en prestatie, veertig per weekuitdaging. Niets kost echt geld, en wat je hebt blijft van jou.
+Gekocht
+Druk nogmaals om te kopen
+Je komt {0} punten tekort
+Thema gekocht: {0}
+Draaien  ·  {0} punten
+Deze badge zit in de automaat: draai eraan om hem te winnen.
+De capsule komt eraan…
+Je hebt de badge {0} gewonnen
+Dragen
+Sluiten
+Nog eens  ·  {0} punten
+Badges
+Gewoon
+Zeldzaam
+Episch
+Legendarisch
+Collectie compleet!
+Mijn collectie  ·  {0} / {1}
+Na een week komt er stof op: veeg het weg.
+Hij zit onder het stof: wrijf erover of pak de doek.
+Hij glanst als nieuw!
+Afstoffen
+Afdoen
+Charizard
+Professor Layton
+Super Nintendo en NES komen in de bibliotheek; Decompii is er ook voor Linux, met dezelfde schermen en instellingen
+Gekocht
+Inventaris
+Met Mario Party 5 tussen je games krijgt hij de echte geluiden.
+Geluiden uit jouw Mario Party 5
+Thema's uit de winkel komen hier terecht.
+Badges uit de capsulemachine komen hier terecht.
+Die van het thema: nummers uit jouw games van die wereld, anders een deuntje van Decompii.
+Die van het thema
+Een wereld van Decompii
+Thema van de week
+Harp
+Synthesizer
+Vuurtoren in de mist
+Nachttrein
+Zwevende kas
+Koperwerkplaats
+Bewegend decor
+Hoeken
+Gestippeld
+Dubbel
+Pass: verdien punten door te spelen, voor 28 thema's, waarvan 16 met muziek, en een capsulemachine met 40 metalen pins van bekende personages
+Dit thema gebruiken
+Kopen  ·  {0} punten
+Thema's van jouw games
+Gratis: hoes, kleuren en muziek van elke game
+Het thema van {0} wordt gemaakt…

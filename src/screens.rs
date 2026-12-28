@@ -153,7 +153,10 @@ impl App {
         if self.tab == Tab::Settings && aside > 0.0 {
             self.ux.glass(ui.painter(), area.with_max_x(area.left() + aside - 18.0), 28.0);
         }
-        self.ux.glass(ui.painter(), area.with_min_x(area.left() + aside), 28.0);
+        // L'accueil d'une console se pose à même son décor.
+        if self.tab != Tab::Home || self.cfg.style.scene < crate::consoles::FIRST {
+            self.ux.glass(ui.painter(), area.with_min_x(area.left() + aside), 28.0);
+        }
         if self.mods.is_some() {
             return self.mods_screen(ui, area);
         }
@@ -1237,6 +1240,7 @@ impl App {
             crate::pass::card(p, r, 22.0, me.color, me.effect);
             self.portrait(p, r.left_center() + vec2(44.0, 0.0), 29.0, self.social.id().as_bytes(), me.mii.as_deref(), false);
             crate::pass::dress(p, r.left_center() + vec2(44.0, 0.0), 29.0, me.frame, me.hat);
+            self.worn_badge(ui, p, r.left_center() + vec2(44.0, 0.0), 29.0, me.badge);
             let name = text(p, r.left_center() + vec2(92.0, -11.0), Align2::LEFT_CENTER, &self.cfg.name, 18.0, true, Color32::WHITE, r.width() - 270.0);
             let worn = crate::pass::title(me.title);
             text(p, name.left_center() + vec2(0.0, 24.0), Align2::LEFT_CENTER, if worn.is_empty() { tr!("Mon profil") } else { worn }, 14.0, true, Color32::from_white_alpha(225), r.width() - 270.0);
@@ -1263,6 +1267,7 @@ impl App {
                 self.portrait(p, r.left_center() + vec2(40.0, 0.0), 29.0, id.as_bytes(), friend.mii.as_deref(), !friend.online());
                 let name = text(p, r.left_center() + vec2(92.0, -24.0), Align2::LEFT_CENTER, &friend.name, 17.0, true, pal.text, 230.0);
                 crate::pass::dress(p, r.left_center() + vec2(40.0, 0.0), 29.0, shared.frame, shared.hat);
+                self.worn_badge(ui, p, r.left_center() + vec2(40.0, 0.0), 29.0, shared.badge);
                 text(p, name.right_center() + vec2(12.0, 0.0), Align2::LEFT_CENTER, crate::pass::title(shared.title), 13.0, true, pal.ink(pal.accent), 200.0);
                 let now = shared.playing.as_ref().map(|title| {
                     let known = shared.games.iter().find(|g| g.title == *title);
@@ -1648,6 +1653,13 @@ impl App {
             self.toggle_big();
         }
         match self.cfg.menu_songs.len() {
+            _ if self.universe().is_some() => {
+                let detail = tr!("Celle du thème : les morceaux de tes jeux de cet univers, sinon un air de Decompii.");
+                if self.option(ui, at, (tr!("Musique des menus"), detail), "musique des menus", self.cfg.style.music) {
+                    self.cfg.style.music ^= true;
+                    self.save();
+                }
+            }
             0 => {
                 let detail = tr!("Choisis-les dans Musique : la maison à côté d'un morceau le fait tourner ici");
                 if self.action(ui, at, (tr!("Musique des menus"), detail), "musique des menus", tr!("Choisir"), Kind::Plain) {

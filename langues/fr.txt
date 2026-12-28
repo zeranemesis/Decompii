@@ -934,8 +934,6 @@ Lancer Decompii au démarrage du PC
 En plus du menu des applications.
 Pas encore installé : menu des applications, raccourci, désinstallation
 L'adaptateur GameCube est branché, mais Linux en réserve l'accès : ajoute une règle udev pour 057e:0337.
-Super Nintendo et NES : tes cartouches rejoignent la bibliothèque, avec leurs boîtes, leurs mods et leurs sauvegardes
-Decompii existe aussi pour Linux, avec les mêmes écrans et les mêmes réglages
 Tout se fait à la manette : un clavier à l'écran, et le choix de tes fichiers et de tes dossiers
 PC : en quittant, tu peux aussi mettre l'ordinateur en veille, le redémarrer ou l'éteindre
 Bien moins de processeur et de mémoire ; déplacer une icône de l'accueil ne ferme plus Decompii
@@ -1106,3 +1104,60 @@ ce pack n'a rien que Decompii sache lire
 Thème ajouté : {0}
 Pack illisible : {0}
 Ouvrir un pack…
+Boutique
+{0} points
+De nouveaux thèmes demain
+De nouveaux thèmes dans {0} jours
+Un point par minute de jeu, dix par défi du jour et par succès, quarante par défi de la semaine. Rien ne s'achète avec de l'argent, et ce que tu as reste à toi.
+Acheté
+Appuie encore pour acheter
+Il te manque {0} points
+Thème acheté : {0}
+Tourner  ·  {0} points
+Ce badge est dans la machine : tourne-la pour le gagner.
+La capsule arrive…
+Tu as gagné le badge {0}
+Le porter
+Fermer
+Encore  ·  {0} points
+Badges
+Commun
+Rare
+Épique
+Légendaire
+Collection complète !
+Ma collection  ·  {0} / {1}
+Un badge oublié une semaine prend la poussière : frotte-le.
+Il a pris la poussière : frotte-le, ou passe le chiffon.
+Il brille comme au premier jour !
+Dépoussiérer
+Le retirer
+Dracaufeu
+Professeur Layton
+Super Nintendo et NES rejoignent la bibliothèque ; Decompii existe aussi pour Linux, avec les mêmes écrans et réglages
+Achetés
+Inventaire
+Avec Mario Party 5 dans tes jeux, elle prend ses vrais sons.
+Sons lus dans ton Mario Party 5
+Les thèmes achetés à la boutique arrivent ici.
+Les badges gagnés dans la machine à capsules arrivent ici.
+Celle du thème : les morceaux de tes jeux de cet univers, sinon un air de Decompii.
+Celle du thème
+Monde de Decompii
+Thème de la semaine
+Harpe
+Synthé
+Phare de brume
+Train de nuit
+Serre suspendue
+Atelier de cuivre
+Décor animé
+Coins
+Pointillés
+Double
+Pass : gagne des points en jouant, pour 28 thèmes, dont 16 avec leur musique, et une machine à capsules avec 40 pin's en métal de personnages connus
+Mettre ce thème
+Acheter  ·  {0} points
+Les thèmes de tes jeux
+Gratuits : la jaquette, les couleurs et la musique de chaque jeu
+Je prépare le thème de {0}…

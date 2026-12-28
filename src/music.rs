@@ -85,7 +85,7 @@ pub fn read(f: &mut File, at: u64, len: u64) -> Option<Vec<u8>> {
 }
 
 /// Les fichiers d'un disque GameCube : nom, position, taille.
-fn gamecube_files(f: &mut File) -> Option<Vec<(String, u64, u64)>> {
+pub fn gamecube_files(f: &mut File) -> Option<Vec<(String, u64, u64)>> {
     let head = read(f, 0, 0x440)?;
     if head.get(0x1C..0x20)? != [0xC2, 0x33, 0x9F, 0x3D] {
         return None;
@@ -207,6 +207,13 @@ pub fn tracks(game: &Game) -> Option<Vec<Track>> {
         out.extend(set.list().into_iter().filter(|s| s.1 >= SHORTEST).map(|(i, secs)| Track { name: tr!("Morceau {0}", i + 1), secs, file: path.clone(), parts: vec![], format: Format::Musyx(i) }));
     }
     Some(out)
+}
+
+/// Des bruitages de Mario Party 5, pris dans la copie du joueur.
+pub fn effects(game: &Game, wanted: &[usize]) -> Option<Vec<Sound>> {
+    let mut f = File::open(readable(game)?).ok()?;
+    let files = gamecube_files(&mut f)?;
+    musyx::effects(&mut f, &files, wanted)
 }
 
 /// Il faut lire toute la cartouche pour y trouver ses morceaux : une seule fois, tant qu'elle ne change pas.

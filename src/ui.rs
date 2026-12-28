@@ -104,6 +104,8 @@ pub struct Ux {
     pub pal: Pal,
     /// L'allure du curseur : 0 deux couleurs, 1 une seule, 2 épais, 3 fin.
     pub cursor: u8,
+    /// Ce que la vue doit montrer en entier quand le curseur y entre, au lieu de la case seule.
+    pub whole: Option<Rect>,
     /// Nom de l'élément sous le curseur, affiché en haut de l'écran.
     pub label: String,
     pub first: Option<Id>,
@@ -141,7 +143,7 @@ pub struct Ux {
 
 impl Ux {
     pub fn new(pal: Pal) -> Ux {
-        Ux { pal, cursor: 0, label: String::new(), first: None, last: None, refocus: None, owed: None, editing: false, escaped: false, pressed: false, spoken: String::new(), aside: false, fenced: false, pad: false, typing: None, written: None, was_editing: false, moved: false, ring: None, joined: None, chase: None, speed: 0.0 }
+        Ux { pal, cursor: 0, whole: None, label: String::new(), first: None, last: None, refocus: None, owed: None, editing: false, escaped: false, pressed: false, spoken: String::new(), aside: false, fenced: false, pad: false, typing: None, written: None, was_editing: false, moved: false, ring: None, joined: None, chase: None, speed: 0.0 }
     }
 
     pub fn begin(&mut self, ctx: &Context) {
@@ -212,7 +214,7 @@ impl Ux {
             self.follow();
         }
         let Some(before) = self.chase.filter(|_| !self.moved) else { return self.rest() };
-        let left = gap(around(rect), ui.clip_rect());
+        let left = gap(self.whole.unwrap_or_else(|| around(rect)), ui.clip_rect());
         // Arrivé, ou au bout de la liste.
         if left.abs() < 0.5 || rect.top() == before {
             return self.rest();
@@ -228,6 +230,11 @@ impl Ux {
         (self.chase, self.speed) = (None, 0.0);
     }
 
+    /// Où est le curseur.
+    pub fn place(&self) -> Option<Pos2> {
+        self.ring.map(|r| r.center())
+    }
+
     /// Anneau animé autour de l'élément actif ; il glisse d'un élément à l'autre.
     pub fn ring(&mut self, ui: &Ui, rect: Rect, radius: f32) {
         let (dt, time) = ui.input(|i| (i.stable_dt.min(0.05), i.time as f32));
@@ -239,6 +246,27 @@ impl Ux {
 
         let soft = 1.0 / ui.pixels_per_point();
         let thick = [4.0, 4.0, 7.0, 2.0][self.cursor.min(3) as usize];
+        if self.cursor > 3 {
+            let (p, line) = (ui.painter(), outline(now.expand(2.0), radius + 2.0));
+            let color = self.pal.accent;
+            match self.cursor {
+                4 => {
+                    let (r, long) = (now.expand(5.0 + 2.0 * (time * 3.0).sin()), (now.size().min_elem() * 0.28).min(30.0));
+                    for (c, x, y) in [(r.left_top(), 1.0, 1.0), (r.right_top(), -1.0, 1.0), (r.left_bottom(), 1.0, -1.0), (r.right_bottom(), -1.0, -1.0)] {
+                        p.add(Shape::line(vec![c + vec2(x * long, 0.0), c, c + vec2(0.0, y * long)], Stroke::new(5.0, color)));
+                    }
+                }
+                5 => {
+                    let closed: Vec<Pos2> = line.iter().chain(line.first()).copied().collect();
+                    p.extend(Shape::dashed_line_with_offset(&closed, Stroke::new(4.0, color), &[13.0], &[9.0], (time * 24.0).rem_euclid(22.0)));
+                }
+                _ => {
+                    p.add(Shape::closed_line(line, Stroke::new(2.5, color)));
+                    p.add(Shape::closed_line(outline(now.expand(8.0), radius + 8.0), Stroke::new(2.0, self.pal.second)));
+                }
+            }
+            return;
+        }
         let edges = [0.0, soft, thick - soft, thick].map(|grow| outline(now.expand(grow), radius + 4.0 + grow));
         // Halo en contour seulement : un fond plein teinterait la jaquette.
         let glow = RectShape::new(now, radius + 4.0, Color32::TRANSPARENT, Stroke::new(9.0, self.pal.accent.gamma_multiply(0.45)), StrokeKind::Outside);

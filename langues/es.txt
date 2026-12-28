@@ -934,8 +934,6 @@ Iniciar Decompii al encender el PC
 Además del menú de aplicaciones.
 Aún no instalado: menú de aplicaciones, acceso directo, desinstalación
 El adaptador de GameCube está conectado, pero Linux restringe su acceso: añade una regla udev para 057e:0337.
-Super Nintendo y NES: tus cartuchos se unen a la biblioteca, con sus cajas, sus mods y sus partidas
-Decompii también existe para Linux, con las mismas pantallas y los mismos ajustes
 Todo se hace con el mando: un teclado en pantalla y la elección de tus archivos y carpetas
 PC: al salir, también puedes suspender, reiniciar o apagar el ordenador
 Mucho menos procesador y memoria; mover un icono del inicio ya no cierra Decompii
@@ -1106,3 +1104,60 @@ este paquete no tiene nada que Decompii sepa leer
 Tema añadido: {0}
 Paquete ilegible: {0}
 Abrir paquete…
+Tienda
+{0} puntos
+Nuevos temas mañana
+Nuevos temas en {0} días
+Un punto por minuto de juego, diez por reto diario y por logro, cuarenta por reto semanal. Nada cuesta dinero real, y lo que tienes es tuyo para siempre.
+Comprado
+Pulsa otra vez para comprar
+Te faltan {0} puntos
+Tema comprado: {0}
+Girar  ·  {0} puntos
+Esta insignia está en la máquina: gírala para ganarla.
+Llega la cápsula…
+Has ganado la insignia {0}
+Ponérmela
+Cerrar
+Otra vez  ·  {0} puntos
+Insignias
+Común
+Raro
+Épico
+Legendario
+¡Colección completa!
+Mi colección  ·  {0} / {1}
+Tras una semana cogen polvo: límpialas.
+Tiene polvo: frótala o pasa el paño.
+¡Brilla como el primer día!
+Limpiar
+Quitármela
+Charizard
+Profesor Layton
+Super Nintendo y NES se unen a la biblioteca; Decompii también existe para Linux, con las mismas pantallas y ajustes
+Comprados
+Inventario
+Con Mario Party 5 entre tus juegos, usa sus sonidos de verdad.
+Sonidos leídos de tu Mario Party 5
+Los temas comprados en la tienda llegan aquí.
+Las insignias ganadas en la máquina de cápsulas llegan aquí.
+La del tema: piezas de tus juegos de ese universo o, si no, una melodía de Decompii.
+La del tema
+Un mundo de Decompii
+Tema de la semana
+Arpa
+Sintetizador
+Faro en la bruma
+Tren nocturno
+Invernadero flotante
+Taller de cobre
+Escenario animado
+Esquinas
+Discontinuo
+Doble
+Pase: gana puntos jugando, para 28 temas, 16 con música, y una máquina de cápsulas con 40 pines metálicos de personajes conocidos
+Usar este tema
+Comprar  ·  {0} puntos
+Los temas de tus juegos
+Gratis: la carátula, los colores y la música de cada juego
+Preparo el tema de {0}…

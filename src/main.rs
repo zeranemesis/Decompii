@@ -5,6 +5,7 @@
 // Le premier : ses macros servent à tous les autres.
 #[macro_use]
 mod langue;
+mod airs;
 #[cfg(target_os = "android")]
 mod android;
 mod archive;
@@ -13,8 +14,10 @@ mod atelier;
 #[cfg_attr(not(target_os = "android"), allow(dead_code))] // sur le PC, seulement photographiée pour les jaquettes
 mod banner;
 mod battery;
+mod boutique;
 mod cartridge;
 mod chat;
+mod consoles;
 mod covers;
 mod croix;
 mod decors;
@@ -23,11 +26,14 @@ mod dossiers;
 mod cseq;
 mod engines;
 mod friends;
+mod gacha;
 #[cfg(not(target_os = "android"))]
 mod gcpad;
+mod inventaire;
 mod jaudio;
 mod jukebox;
 mod library;
+mod machine;
 mod mii;
 mod modpage;
 mod mods;
@@ -43,6 +49,10 @@ mod perso;
 mod profile;
 mod padview;
 mod packs;
+mod pins;
+mod jeux;
+mod mondes;
+mod univers;
 mod places;
 mod saisie;
 mod saves;
@@ -266,6 +276,8 @@ enum Event {
     About { id: String, about: mods::About },
     Albums(Albums, bool),
     Backdrop(bool, Result<egui::ColorImage, String>),
+    /// Le thème tiré d'un jeu, et son fond.
+    GameTheme(Box<style::Theme>, PathBuf),
     PartArt(String, Result<egui::ColorImage, String>),
     /// Une image à soi est lue : son accueil, son numéro, ses vues.
     Art(u32, u32, perso::Frames),
@@ -279,6 +291,8 @@ enum Event {
     Home(Result<String, String>),
     /// L'extrait d'un morceau choisi pour l'allumage d'une console.
     BootSong(&'static str, Place, Option<banner::Sound>),
+    /// Les bruitages de la machine à capsules (voir `gacha.rs`).
+    Party(Vec<std::sync::Arc<banner::Sound>>),
     Decoded(Place, Option<music::Sound>),
     Measured(HashMap<String, Usage>, Vec<Disk>),
     Freed { key: String, done: Result<String, String> },
@@ -467,6 +481,15 @@ struct App {
     /// L'image de fond du joueur, et l'écran « Personnaliser » ouvert dans les réglages.
     backdrop: Option<TextureHandle>,
     styling: bool,
+    /// La page du pass : lui, la boutique, ou les badges.
+    shop: usize,
+    party: gacha::Party,
+    /// Un thème qu'on vient de mettre : depuis quand, son nom et ses deux couleurs.
+    unveil: Option<(Instant, String, [Color32; 2])>,
+    /// La capsule en train de sortir de la machine.
+    pull: Option<gacha::Pull>,
+    /// Le badge regardé en grand.
+    shown_badge: Option<gacha::Look>,
     /// La page de Personnaliser.
     style_page: usize,
     /// Les états de l'accueil pendant l'édition, pour « Défaire ».
@@ -692,6 +715,11 @@ impl App {
             next_wall: None,
             backdrop: None,
             styling: false,
+            shop: 0,
+            party: Default::default(),
+            unveil: None,
+            pull: None,
+            shown_badge: None,
             style_page: 0,
             undo: vec![],
             arts: HashMap::new(),
@@ -811,6 +839,9 @@ impl App {
             Ok("deco") => app.surprise(surprises::Surprise::Code),
             Ok(at) if at.starts_with("boite:") => app.opening = app.games.iter().find(|g| g.engine.short == &at[6..]).map(|g| (g.clone(), Instant::now() + Duration::from_secs(5))),
             Ok("pass") => app.tab = Tab::Pass,
+            Ok("boutique") => (app.tab, app.shop) = (Tab::Pass, 1),
+            Ok("badges") => (app.tab, app.shop) = (Tab::Pass, 2),
+            Ok("inventaire") => (app.tab, app.shop) = (Tab::Pass, 3),
             Ok(at) if at.starts_with("perso") => (app.tab, app.styling, app.style_page) = (Tab::Settings, true, at[5..].parse().unwrap_or(0)),
             Ok(at) if at.starts_with("pack:") => app.import_pack(at[5..].into()),
             Ok(at) if at.starts_with("theme:") => app.wear_supplied(at[6..].parse().unwrap_or(0)),
@@ -1143,7 +1174,7 @@ impl App {
     }
 
     fn tell_friends(&self) {
-        let mut status = Status { mii: self.mii.as_ref().map(mii::Mii::look), frame: self.cfg.pass.frame, title: self.cfg.pass.title, hat: self.cfg.pass.hat, color: self.cfg.pass.color, effect: self.cfg.pass.effect, ..Status::default() };
+        let mut status = Status { mii: self.mii.as_ref().map(mii::Mii::look), frame: self.cfg.pass.frame, title: self.cfg.pass.title, hat: self.cfg.pass.hat, badge: self.cfg.pass.badge, color: self.cfg.pass.color, effect: self.cfg.pass.effect, ..Status::default() };
         if self.cfg.share {
             status.playing = self.running.as_ref().filter(|r| r.progress.playing).map(|r| r.title.clone());
             let mut played: Vec<_> = self.games.iter().filter_map(|g| Some((g, self.cfg.stats.get(&g.key).filter(|s| s.last > 0)?))).collect();
@@ -1895,6 +1926,7 @@ impl App {
                     }
                     self.about.insert(id, about);
                 }
+                Event::GameTheme(theme, picture) => self.wear_picture(*theme, Some(picture)),
                 Event::Backdrop(chosen, image) => self.backdrop_ready(chosen, image),
                 Event::PartArt(part, image) => self.part_art_ready(part, image),
                 Event::Art(home, n, frames) => self.art_ready(home, n, frames),
@@ -1905,6 +1937,7 @@ impl App {
                 Event::Home(said) => self.toast(said.unwrap_or_else(|e| tr!("Accueil non enregistré : {0}", e))),
                 Event::Albums(albums, done) => self.music_found(albums, done),
                 Event::BootSong(short, place, sound) => self.boot_song_cut(short, place, sound),
+                Event::Party(clips) => self.party.clips = clips,
                 Event::Decoded(place, sound) => self.decoded(place, sound),
                 Event::ModsMine { key, mine } => self.my_mods(&key, mine),
                 Event::ModDone { key, id, done, mine } => {
@@ -2062,7 +2095,7 @@ impl App {
     fn back(&mut self) {
         if let Some(key) = self.sheet.take() {
             self.ux.refocus = self.opened_from.take().or(Some(Id::unique(("jeu", &key))));
-        } else if self.close_mod() {
+        } else if self.close_pull() || self.close_mod() {
         } else if let Some(page) = self.mods.take() {
             if self.tab == Tab::Games {
                 self.open_sheet(&page.game);
@@ -2235,7 +2268,7 @@ impl App {
         let wanted = self.cfg.auto_archive.is_none() && self.cfg.welcomed && self.running.is_none() && !self.quick_menu;
         #[cfg(target_os = "android")]
         let wanted = !self.cfg.menu_asked || self.cfg.auto_archive.is_none() && self.running.is_none();
-        wanted && !self.ask_later && !self.setup_open() && self.tour.is_none() && self.atelier.is_none() && self.sheet.is_none() && !self.notes_open && !self.leaving
+        wanted && !self.ask_later && !self.setup_open() && self.tour.is_none() && self.atelier.is_none() && self.sheet.is_none() && !self.notes_open && self.pull.is_none() && self.shown_badge.is_none() && !self.leaving
     }
 
     /// `careful` : le curseur attend sur « Non », pour qu'un appui de trop n'accepte rien.
@@ -2441,6 +2474,7 @@ impl App {
         let (dt, time) = ui.input(|i| (i.stable_dt.min(0.05), i.time as f32));
         let time = if self.light() || self.cfg.style.still { 12.0 } else { time }; // un fond qui ne bouge pas
         self.fade = (self.fade + dt * 2.2).min(1.0);
+        self.lean(ui, screen);
         let pal = self.ux.pal;
         let p = ui.painter();
         let style = &self.cfg.style;
@@ -2602,6 +2636,7 @@ impl App {
         let look = self.mii.as_ref().map(mii::Mii::look);
         self.portrait(p, face, 24.0, self.social.id().as_bytes(), look.as_deref(), false);
         pass::dress(p, face, 24.0, self.cfg.pass.frame, self.cfg.pass.hat);
+        self.worn_badge(ui, p, face, 24.0, self.cfg.pass.badge);
         let edit = self.corner(ui, round, "mon mii", tr!("Modifier mon Mii")).0;
         self.ux.glass(p, off, 22.0);
         let (quit, lit) = self.corner(ui, off, "bouton quitter", tr!("Quitter Decompii"));
@@ -2887,6 +2922,7 @@ impl App {
         if self.tour.is_none() {
             self.show_notes(&ctx);
         }
+        self.show_pull(&ctx);
         self.overlays(&ctx);
         self.draw_opening(top);
         self.draw_surprise(&ctx, top);
@@ -2905,7 +2941,7 @@ impl App {
         const SETTLED: Duration = Duration::from_millis(350);
         let (focused, input) = ctx.input(|i| (i.focused, !i.events.is_empty()));
         let news = self.toasts.iter().any(|n| n.at.is_none_or(|at| at.elapsed() < Duration::from_secs(1)));
-        if input || news || self.fade < 1.0 || self.opening.is_some() {
+        if input || news || self.fade < 1.0 || self.opening.is_some() || self.unveil.is_some() {
             self.stirred = Instant::now();
         }
         // Réduite ou cachée, la fenêtre n'a rien à dessiner : `raw_input_hook` la réveille au besoin.
@@ -2942,7 +2978,44 @@ impl App {
         let _ = unseen;
     }
 
+    /// Le curseur se déplace, le décor penche : posé avant de dessiner le fond.
+    fn lean(&self, ui: &Ui, screen: Rect) {
+        let aim = self.ux.place().filter(|_| !self.light() && !self.cfg.style.still).map_or(egui::Vec2::ZERO, |c| ((c - screen.center()) / screen.size() * 2.0).clamp(vec2(-1.0, -1.0), vec2(1.0, 1.0)));
+        let (id, dt) = (Id::unique(mondes::LEAN), ui.input(|i| i.stable_dt.min(0.05)));
+        ui.data_mut(|d| {
+            let now: egui::Vec2 = d.get_temp(id).unwrap_or_default();
+            d.insert_temp(id, now + (aim - now) * (1.0 - (-dt * 4.0).exp()));
+        });
+    }
+
+    /// L'ouverture d'un thème : un rideau à ses couleurs s'écarte, son nom passe.
+    fn draw_unveil(&mut self, screen: Rect) {
+        const LONG: f32 = 1.9;
+        let Some((at, name, [one, two])) = &self.unveil else { return };
+        let t = at.elapsed().as_secs_f32();
+        if t > LONG {
+            self.unveil = None;
+            return;
+        }
+        let ease = |from: f32, to: f32| { let x = ((t - from) / (to - from)).clamp(0.0, 1.0); x * x * (3.0 - 2.0 * x) };
+        let p = self.ctx.layer_painter(egui::LayerId::new(egui::Order::Foreground, Id::unique("ouverture du thème")));
+        let half = screen.height() / 2.0 * (1.0 - ease(0.75, 1.45));
+        let night = Color32::from_rgb(13, 12, 20);
+        p.rect_filled(screen.with_max_y(screen.top() + half), 0.0, night);
+        p.rect_filled(screen.with_min_y(screen.bottom() - half), 0.0, night);
+        let (shown, c) = (ease(0.05, 0.35) * (1.0 - ease(1.5, LONG)), screen.center());
+        let line = screen.width() * 0.5 * ease(0.0, 0.7);
+        for (y, color) in [(screen.top() + half, *one), (screen.bottom() - half, *two)] {
+            p.line_segment([pos2(c.x - line, y), pos2(c.x + line, y)], egui::Stroke::new(3.0, color.gamma_multiply(1.0 - ease(1.2, 1.45))));
+        }
+        for (d, color) in [(vec2(0.0, 3.0), Color32::from_black_alpha(170)), (vec2(0.0, 0.0), Color32::WHITE)] {
+            ui::text(&p, c + vec2(0.0, -34.0) + d, egui::Align2::CENTER_CENTER, name, 46.0, true, color.gamma_multiply(shown), screen.width() * 0.8);
+        }
+        self.ctx.request_repaint();
+    }
+
     fn draw_toasts(&mut self, screen: Rect) {
+        self.draw_unveil(screen);
         // Au retour d'une longue absence, seulement les derniers : les autres se relisent dans les réglages.
         let writing = self.quick.as_ref().map(|(id, _)| *id);
         let busy = |n: &Notice| writing.is_some() && n.from.map(|(id, _)| id) == writing;
@@ -3238,6 +3311,7 @@ impl eframe::App for App {
         if self.tour.is_none() {
             self.show_notes(&ctx);
         }
+        self.show_pull(&ctx);
         self.overlays(&ctx);
         self.draw_opening(screen);
         self.draw_surprise(&ctx, screen);

@@ -9,8 +9,8 @@ pub const NOTES: &[(&str, &[&str])] = &[
         &[
             later!("18 thèmes complets et de nouveaux accueils (chaînes, pages, croix) ; chaque case a sa taille, sa forme, sa couleur, son image et son mouvement"),
             later!("Couleurs, police, sons et jaquette de chaque jeu au choix ; garde plusieurs accueils et partage-les dans un fichier"),
-            later!("Super Nintendo et NES : tes cartouches rejoignent la bibliothèque, avec leurs boîtes, leurs mods et leurs sauvegardes"),
-            later!("Decompii existe aussi pour Linux, avec les mêmes écrans et les mêmes réglages"),
+            later!("Pass : gagne des points en jouant, pour 28 thèmes, dont 16 avec leur musique, et une machine à capsules avec 40 pin's en métal de personnages connus"),
+            later!("Super Nintendo et NES rejoignent la bibliothèque ; Decompii existe aussi pour Linux, avec les mêmes écrans et réglages"),
             later!("Tout se fait à la manette : un clavier à l'écran, et le choix de tes fichiers et de tes dossiers"),
             later!("PC : en quittant, tu peux aussi mettre l'ordinateur en veille, le redémarrer ou l'éteindre"),
             later!("Bien moins de processeur et de mémoire ; déplacer une icône de l'accueil ne ferme plus Decompii"),

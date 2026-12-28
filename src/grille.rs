@@ -1,7 +1,7 @@
 //! L'accueil en grille d'icônes, à la manière d'une console : elle défile de côté, se zoome de une à six rangées, garde
 //! des cases vides où l'on veut, et range des jeux dans des dossiers (les rubriques du joueur, voir `home.rs`).
 use crate::{
-    App, Tab,
+    App, Tab, consoles,
     engines::ENGINES,
     library::Game,
     perso::{self, What},
@@ -168,8 +168,12 @@ impl App {
     fn base(&self, ui: &Ui, bar: Rect, clock: bool) {
         let (p, pal) = (ui.painter(), self.ux.pal);
         let r = bar.expand2(vec2(8.0, 12.0));
-        ui::gradient(p, r, 26.0, pal.plate);
-        p.line_segment([r.left_top() + vec2(26.0, 1.0), r.right_top() + vec2(-26.0, 1.0)], Stroke::new(2.5, pal.accent.gamma_multiply(0.7)));
+        if self.cfg.style.scene == consoles::WII {
+            consoles::wii_base(ui, r.top() - 26.0, 34.0);
+        } else {
+            ui::gradient(p, r, 26.0, pal.plate);
+            p.line_segment([r.left_top() + vec2(26.0, 1.0), r.right_top() + vec2(-26.0, 1.0)], Stroke::new(2.5, pal.accent.gamma_multiply(0.7)));
+        }
         if clock {
             let now = chrono::Local::now();
             text(p, bar.center() - vec2(0.0, 8.0), Align2::CENTER_CENTER, &now.format("%H:%M").to_string(), 36.0, true, pal.text, 200.0);
@@ -432,6 +436,9 @@ impl App {
                         // Une chaîne vide se voit, comme un écran éteint.
                         p.rect_filled(r, self.round(side), pal.text.gamma_multiply(0.045));
                         p.rect_stroke(r, self.round(side), Stroke::new(1.5, pal.text.gamma_multiply(0.09)), StrokeKind::Inside);
+                    }
+                    if plan == Plan::Pages && !editing && self.cfg.style.scene >= consoles::FIRST {
+                        consoles::slot(&p, r, self.round(side), pal.dark);
                     }
                     if editing {
                         // Les cases libres ne se voient qu'en mode édition, là où l'on peut y poser une icône.

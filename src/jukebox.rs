@@ -20,6 +20,17 @@ pub type Albums = HashMap<String, Option<Vec<Track>>>;
 /// La musique de menu apportée par le joueur, à la place d'une clé de jeu ; son fichier est dans l'accueil (voir `perso.rs`).
 pub const OWN: &str = "fichier";
 
+/// L'air d'un thème d'univers (voir `airs.rs`), à la place d'une clé de jeu.
+const AIR: &str = "univers";
+
+/// Ce qui dit qu'un jeu est de la série de chaque univers, dans son titre en minuscules.
+const SERIES: [&[&str]; crate::univers::COUNT as usize] = [
+    &["mario"], &["zelda"], &["pokemon", "pokémon"], &["sonic"], &["metroid"], &["kirby"], &["donkey kong", "diddy kong"], &["pac-man", "pacman", "pac man"], &["tetris"], &["minecraft"], &["final fantasy"], &["castlevania"],
+];
+/// Ses jeux que l'on lit, et la durée d'un vrai morceau, en secondes : plus court, c'est un jingle.
+const FEW: usize = 3;
+const SONG: u32 = 40;
+
 /// Un morceau : la clé de son jeu et son rang dedans.
 pub type Place = (String, usize);
 
@@ -42,6 +53,11 @@ pub struct Jukebox {
     /// Les musiques des seuls jeux qui en donnent aux menus, en attendant `albums`.
     chosen: Albums,
     asked: bool,
+    /// Elles sont lues.
+    found: bool,
+    /// L'univers du thème porté, au dernier morceau lancé, et ses morceaux illisibles.
+    universe: Option<usize>,
+    spoiled: HashSet<Place>,
     level: f32,
     /// Le curseur est sur un jeu : son air passe avant les musiques de menu.
     pub on_game: bool,
@@ -163,10 +179,35 @@ impl App {
 
     /// L'accueil a changé, ou ses musiques : celle des menus recommence avec les siennes.
     pub fn restart_menu_music(&mut self) {
-        self.jukebox.asked = false;
+        (self.jukebox.asked, self.jukebox.found) = (false, false);
         if self.jukebox.menu {
             (self.jukebox.now, self.jukebox.player) = (None, None);
         }
+    }
+
+    /// L'univers du thème porté, si sa musique est voulue.
+    pub fn universe(&self) -> Option<usize> {
+        let style = &self.cfg.style;
+        let which = (style.back == crate::style::Back::Colors && style.air).then(|| style.scene.checked_sub(crate::univers::FIRST))??;
+        let which = which as usize;
+        // Sans sortie audio, l'air reviendrait sans fin.
+        (which < crate::airs::COUNT && !self.jukebox.spoiled.iter().any(|p| p.0 == AIR && p.1 == which)).then_some(which)
+    }
+
+    /// Les jeux de cet univers que le joueur a, et que le juke-box sait lire.
+    fn series(&self, universe: usize) -> Vec<Game> {
+        let of = |g: &&Game| !g.engine.by_name() && [&g.title, &g.english].iter().any(|t| SERIES.get(universe).is_some_and(|s| s.iter().any(|word| t.to_lowercase().contains(word))));
+        self.games.iter().filter(of).take(FEW).cloned().collect()
+    }
+
+    /// Leurs morceaux ; sinon l'air de Decompii.
+    fn universe_songs(&self, universe: usize) -> Vec<Place> {
+        let long = |g: &Game| self.songs(&g.key).iter().enumerate().filter(|(_, s)| s.secs >= SONG).map(|(i, _)| (g.key.clone(), i)).collect::<Vec<_>>();
+        let mut all: Vec<Place> = self.series(universe).iter().flat_map(long).filter(|p| !self.jukebox.spoiled.contains(p)).collect();
+        if all.is_empty() {
+            all.push((AIR.into(), universe));
+        }
+        all
     }
 
     /// Le fichier du joueur est lu au fil de l'eau : décodé d'un coup, un long morceau prendrait cent mégaoctets.
@@ -184,6 +225,11 @@ impl App {
         if place.0 == OWN {
             return self.play_own(place);
         }
+        if place.0 == AIR {
+            self.jukebox.player = None;
+            self.jukebox.now = Some(place.clone());
+            return self.background(async move { tokio::task::spawn_blocking(move || Event::Decoded(place.clone(), crate::airs::air(place.1))).await.ok() });
+        }
         let Some(track) = self.song(&place).cloned() else { return };
         self.jukebox.player = None;
         self.jukebox.now = Some(place.clone());
@@ -198,9 +244,11 @@ impl App {
             return; // on a déjà changé de morceau
         }
         let sound = sound.and_then(|s| Some(SamplesBuffer::new(s.channels.try_into().ok()?, s.rate.try_into().ok()?, s.samples)));
-        let started = sound.ok_or(tr!("Cette musique est illisible").to_string()).and_then(|s| self.start(s));
+        let turning = place.0 == AIR;
+        let started = sound.ok_or(tr!("Cette musique est illisible").to_string()).and_then(|s| if turning { self.start(rodio::Source::repeat_infinite(s)) } else { self.start(s) });
         if let Err(e) = started {
             self.jukebox.now = None;
+            self.jukebox.spoiled.insert(place.clone());
             // Sinon elle reviendrait sans fin.
             self.cfg.menu_songs.retain(|p| *p != place);
             self.toast(e);
@@ -269,7 +317,12 @@ impl App {
     }
 
     fn menu_music(&mut self) {
-        let wanted = self.cfg.style.music && !self.cfg.menu_songs.is_empty();
+        let universe = self.universe();
+        if universe != self.jukebox.universe {
+            self.jukebox.universe = universe;
+            self.restart_menu_music();
+        }
+        let wanted = self.cfg.style.music && (universe.is_some() || !self.cfg.menu_songs.is_empty());
         if !wanted {
             if std::mem::take(&mut self.jukebox.menu) {
                 (self.jukebox.now, self.jukebox.player) = (None, None);
@@ -281,7 +334,9 @@ impl App {
             return;
         }
         if !std::mem::replace(&mut self.jukebox.asked, true) {
-            let games: Vec<Game> = self.games.iter().filter(|g| self.cfg.menu_songs.iter().any(|(key, _)| *key == g.key)).cloned().collect();
+            let mine = || self.games.iter().filter(|g| self.cfg.menu_songs.iter().any(|(key, _)| *key == g.key)).cloned().collect();
+            let games: Vec<Game> = universe.map_or_else(mine, |u| self.series(u));
+            self.jukebox.found = games.is_empty();
             self.background(async move {
                 let work = move || games.iter().map(|g| (g.key.clone(), music::tracks(g))).collect();
                 Some(Event::MenuSongs(tokio::task::spawn_blocking(work).await.unwrap_or_default()))
@@ -290,14 +345,15 @@ impl App {
         if std::mem::take(&mut self.jukebox.held) && let Some(player) = &self.jukebox.player {
             player.play();
         }
-        if self.jukebox.now.is_none() {
+        // Les morceaux de ses jeux arrivent : pas d'air pour deux secondes.
+        if self.jukebox.now.is_none() && (universe.is_none() || self.jukebox.found) {
             self.jukebox.menu = true;
             self.next_song();
         }
     }
 
     pub fn menu_songs_found(&mut self, albums: Albums) {
-        self.jukebox.chosen = albums;
+        (self.jukebox.chosen, self.jukebox.found) = (albums, true);
     }
 
     /// Ajoute cette musique à celles des menus, ou l'en retire.
@@ -315,7 +371,9 @@ impl App {
 
     fn next_song(&mut self) {
         let menu = self.jukebox.menu;
-        let all: Vec<Place> = if menu {
+        let all: Vec<Place> = if let Some(universe) = self.universe().filter(|_| menu) {
+            self.universe_songs(universe)
+        } else if menu {
             self.cfg.menu_songs.iter().filter(|p| p.0 == OWN || self.song(p).is_some()).cloned().collect()
         } else {
             self.games.iter().flat_map(|g| (0..self.songs(&g.key).len()).map(|i| (g.key.clone(), i))).collect()

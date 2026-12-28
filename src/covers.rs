@@ -94,6 +94,19 @@ fn libretro(game: &Game, kind: &str, cover: &str) -> Option<String> {
     (!name.is_empty()).then(|| url.into())
 }
 
+/// Une jaquette de cette banque, par sa console et son nom exact.
+pub fn boxart(console: &str, name: &str) -> Option<String> {
+    let mut url = reqwest::Url::parse(&format!("https://raw.githubusercontent.com/libretro-thumbnails/{console}/master/Named_Boxarts/")).ok()?;
+    url.path_segments_mut().ok()?.pop_if_empty().push(&format!("{name}.png"));
+    Some(url.into())
+}
+
+/// Cette image telle quelle, en entier : ni réduite, ni recadrée.
+pub async fn original(http: reqwest::Client, url: String, cache: PathBuf, online: bool, queue: std::sync::Arc<tokio::sync::Semaphore>) -> Option<DynamicImage> {
+    load(http, vec![url.clone()], cache.clone(), online, Some(queue)).await.ok()??;
+    image::load_from_memory(&fs::read(kept(&cache, &url)).ok()?).ok()
+}
+
 /// Le disque GameCube d'origine, photographié ; GameTDB n'a pas les cartouches 3DS.
 pub fn disc_urls(game: &Game) -> Vec<String> {
     if game.engine.id != "dolnative" { vec![] } else { addresses(game, "wii/disc", "png") }

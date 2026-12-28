@@ -934,8 +934,6 @@ Start Decompii when the PC starts
 In addition to the applications menu.
 Not installed yet: applications menu, shortcut, uninstall
 The GameCube adapter is plugged in, but Linux restricts access to it: add a udev rule for 057e:0337.
-Super Nintendo and NES: your cartridges join the library, with their boxes, mods and saves
-Decompii now runs on Linux too, with the same screens and settings
 Everything works with a controller: an on-screen keyboard, and picking your files and folders
 PC: when quitting, you can also put the computer to sleep, restart it or shut it down
 Much less processor and memory use; moving an icon on the home screen no longer closes Decompii
@@ -1106,3 +1104,60 @@ this pack has nothing Decompii can read
 Theme added: {0}
 Unreadable pack: {0}
 Open a pack…
+Shop
+{0} points
+New themes tomorrow
+New themes in {0} days
+One point per minute played, ten per daily challenge and achievement, forty per weekly challenge. Nothing costs real money, and what you have is yours to keep.
+Owned
+Press again to buy
+You need {0} more points
+Theme bought: {0}
+Turn  ·  {0} points
+This badge is in the machine: turn it to win it.
+The capsule is coming…
+You won the {0} badge
+Wear it
+Close
+Again  ·  {0} points
+Badges
+Common
+Rare
+Epic
+Legendary
+Collection complete!
+My collection  ·  {0} / {1}
+After a week, badges gather dust: wipe them.
+It has gathered dust: rub it, or use the cloth.
+It shines like new!
+Dust off
+Take it off
+Charizard
+Professor Layton
+Super Nintendo and NES join the library; Decompii is also available on Linux, with the same screens and settings
+Bought
+Inventory
+With Mario Party 5 among your games, it uses its real sounds.
+Sounds read from your Mario Party 5
+Themes bought in the shop appear here.
+Badges won from the capsule machine appear here.
+The theme's own: songs from your games in that world, otherwise a tune by Decompii.
+The theme's own
+A Decompii world
+Theme of the week
+Harp
+Synth
+Misty Lighthouse
+Night Train
+Floating Greenhouse
+Copper Workshop
+Animated scene
+Corners
+Dashed
+Double
+Pass: earn points by playing, for 28 themes, 16 of them with music, and a capsule machine with 40 metal pins of well-known characters
+Wear this theme
+Buy  ·  {0} points
+Themes from your games
+Free: each game's cover, colours and music
+Preparing the theme of {0}…

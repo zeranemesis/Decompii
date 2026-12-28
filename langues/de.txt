@@ -934,8 +934,6 @@ Decompii beim Start des PCs öffnen
 Zusätzlich zum Anwendungsmenü.
 Noch nicht installiert: Anwendungsmenü, Verknüpfung, Deinstallation
 Der GameCube-Adapter ist angeschlossen, aber Linux beschränkt den Zugriff: Füge eine udev-Regel für 057e:0337 hinzu.
-Super Nintendo und NES: Deine Module kommen in die Bibliothek, mit Schachteln, Mods und Spielständen
-Decompii gibt es jetzt auch für Linux, mit denselben Ansichten und Einstellungen
 Alles geht mit dem Controller: Bildschirmtastatur und Auswahl deiner Dateien und Ordner
 PC: Beim Beenden kannst du den Computer auch in den Ruhezustand versetzen, neu starten oder ausschalten
 Viel weniger Prozessorlast und Speicher; das Verschieben eines Symbols auf der Startseite beendet Decompii nicht mehr
@@ -1106,3 +1104,60 @@ in diesem Paket ist nichts, was Decompii lesen kann
 Design hinzugefügt: {0}
 Paket nicht lesbar: {0}
 Paket öffnen…
+Shop
+{0} Punkte
+Morgen neue Designs
+Neue Designs in {0} Tagen
+Ein Punkt pro Spielminute, zehn pro Tagesaufgabe und Erfolg, vierzig pro Wochenaufgabe. Nichts kostet echtes Geld, und was du hast, bleibt dir.
+Gekauft
+Zum Kaufen nochmal drücken
+Dir fehlen {0} Punkte
+Design gekauft: {0}
+Drehen  ·  {0} Punkte
+Dieses Abzeichen steckt im Automaten: Dreh ihn, um es zu gewinnen.
+Die Kapsel kommt…
+Du hast das Abzeichen {0} gewonnen
+Tragen
+Schließen
+Nochmal  ·  {0} Punkte
+Abzeichen
+Gewöhnlich
+Selten
+Episch
+Legendär
+Sammlung komplett!
+Meine Sammlung  ·  {0} / {1}
+Nach einer Woche setzt sich Staub an: abwischen!
+Es ist verstaubt: reibe es ab oder wisch mit dem Tuch.
+Es glänzt wie am ersten Tag!
+Abstauben
+Abnehmen
+Glurak
+Professor Layton
+Super Nintendo und NES kommen in die Bibliothek; Decompii gibt es auch für Linux, mit denselben Ansichten und Einstellungen
+Gekauft
+Inventar
+Mit Mario Party 5 unter deinen Spielen bekommt er dessen echte Klänge.
+Klänge aus deinem Mario Party 5
+Im Shop gekaufte Designs landen hier.
+Abzeichen aus dem Kapselautomaten landen hier.
+Die des Designs: Stücke aus deinen Spielen dieser Welt, sonst eine Melodie von Decompii.
+Die des Designs
+Eine Welt von Decompii
+Design der Woche
+Harfe
+Synthesizer
+Leuchtturm im Nebel
+Nachtzug
+Schwebendes Gewächshaus
+Kupferwerkstatt
+Bewegte Szene
+Ecken
+Gestrichelt
+Doppelt
+Pass: Sammle Punkte beim Spielen, für 28 Designs, 16 davon mit Musik, und für einen Kapselautomaten mit 40 Metall-Pins bekannter Figuren
+Dieses Design tragen
+Kaufen  ·  {0} Punkte
+Designs deiner Spiele
+Kostenlos: Hülle, Farben und Musik jedes Spiels
+Das Design von {0} wird vorbereitet…

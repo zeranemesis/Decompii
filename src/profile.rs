@@ -302,7 +302,7 @@ impl App {
                 let note = tr!("Tout se gagne dans le pass de combat, et tes amis voient ta carte.");
                 text(ui.painter(), at + vec2(4.0, -8.0), Align2::LEFT_TOP, note, 13.0, false, pal.muted, space.width());
                 at.y += 20.0;
-                self.decorate(ui, &mut at, space.width());
+                self.decorate(ui, &mut at, space.width(), false);
             }
             if !status.games.is_empty() {
                 heading(ui, &mut at, tr!("Derniers jeux"));
@@ -363,6 +363,7 @@ impl App {
         let look = friend.map_or(status.mii.clone(), |f| f.mii.clone());
         self.portrait(&p, face, 48.0, id.as_bytes(), look.as_deref(), friend.is_some_and(|f| !f.online()));
         dress(&p, face, 48.0, status.frame, status.hat);
+        self.worn_badge(ui, &p, face, 48.0, status.badge);
         let left = face.x + 70.0;
         let room = r.right() - 134.0 - left;
         let name = friend.map_or(&self.cfg.name, |f| &f.name);

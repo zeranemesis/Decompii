@@ -1,7 +1,7 @@
 //! Les fonds dessinés (ciels, nuits, motifs) et le curseur de la souris. Aucun n'est une image : ils vont à toutes les
 //! tailles d'écran et ne pèsent rien en mémoire.
 use crate::{
-    App,
+    App, consoles, mondes, univers,
     pass::star,
     ui::{self, Pal, gradient},
 };
@@ -31,12 +31,12 @@ pub const SCENES: [&str; 16] = [
 /// Une couleur par mois, de janvier à décembre.
 const MONTHS: [[u8; 3]; 12] = [[126, 166, 214], [150, 128, 214], [120, 196, 130], [232, 140, 176], [92, 190, 120], [90, 176, 226], [70, 130, 222], [240, 170, 70], [214, 130, 80], [196, 96, 72], [140, 124, 176], [206, 84, 92]];
 
-const fn rgb(r: u8, g: u8, b: u8) -> Color32 {
+pub const fn rgb(r: u8, g: u8, b: u8) -> Color32 {
     Color32::from_rgb(r, g, b)
 }
 
 /// Un dégradé de haut en bas, à autant de couleurs que voulu.
-fn ramp(p: &Painter, r: Rect, stops: &[(f32, Color32)]) {
+pub fn ramp(p: &Painter, r: Rect, stops: &[(f32, Color32)]) {
     let mut mesh = Mesh::default();
     for (i, (at, color)) in stops.iter().enumerate() {
         let y = r.top() + at * r.height();
@@ -52,7 +52,7 @@ fn ramp(p: &Painter, r: Rect, stops: &[(f32, Color32)]) {
 }
 
 /// Une lueur ronde, du centre vers rien.
-fn glow(p: &Painter, c: Pos2, size: f32, color: Color32) {
+pub fn glow(p: &Painter, c: Pos2, size: f32, color: Color32) {
     let mut mesh = Mesh::default();
     mesh.colored_vertex(c, color);
     for i in 0..=32u32 {
@@ -66,7 +66,7 @@ fn glow(p: &Painter, c: Pos2, size: f32, color: Color32) {
 }
 
 /// Une bande pleine sous une crête, dont `crest` donne la hauteur (0 en haut, 1 en bas) d'un bord à l'autre.
-fn hill(p: &Painter, r: Rect, top: Color32, bottom: Color32, crest: impl Fn(f32) -> f32) {
+pub fn hill(p: &Painter, r: Rect, top: Color32, bottom: Color32, crest: impl Fn(f32) -> f32) {
     let mut mesh = Mesh::default();
     for i in 0..=48u32 {
         let x = i as f32 / 48.0;
@@ -83,7 +83,7 @@ fn hill(p: &Painter, r: Rect, top: Color32, bottom: Color32, crest: impl Fn(f32)
 }
 
 /// Un motif répété en quinconce, qui glisse lentement en biais.
-fn repeat(r: Rect, step: f32, slide: f32, mut draw: impl FnMut(Pos2, bool)) {
+pub fn repeat(r: Rect, step: f32, slide: f32, mut draw: impl FnMut(Pos2, bool)) {
     let slide = slide.rem_euclid(step * 2.0);
     let (columns, lines) = ((r.width() / step) as i32 + 3, (r.height() / step) as i32 + 3);
     for line in -2..lines {
@@ -93,11 +93,11 @@ fn repeat(r: Rect, step: f32, slide: f32, mut draw: impl FnMut(Pos2, bool)) {
     }
 }
 
-fn luck(k: usize, salt: f32) -> f32 {
+pub fn luck(k: usize, salt: f32) -> f32 {
     ((k as f32 * 12.9898 + salt * 78.233).sin() * 43758.547).rem_euclid(1.0)
 }
 
-fn sky(p: &Painter, r: Rect, k: f32, time: f32, count: usize) {
+pub fn sky(p: &Painter, r: Rect, k: f32, time: f32, count: usize) {
     for n in 0..count {
         let blink = 0.55 + 0.45 * (time * (0.4 + luck(n, 3.0)) + n as f32 * 1.7).sin();
         let at = pos2(r.left() + luck(n, 1.0) * r.width(), r.top() + luck(n, 2.0) * r.height());
@@ -112,6 +112,9 @@ pub fn veil(which: u8, dark: bool) -> f32 {
         2 if dark => 0.3,
         2 => 0.35,
         5..=7 | 15 if !dark => 0.72,
+        mondes::FIRST.. => mondes::veil(which, dark),
+        univers::FIRST.. => univers::veil(which, dark),
+        consoles::FIRST.. => consoles::veil(which, dark),
         _ => 0.0,
     }
 }
@@ -123,6 +126,9 @@ pub fn scene(p: &Painter, r: Rect, time: f32, pal: &Pal, which: u8) {
     let (one, two) = (pal.accent.gamma_multiply(0.2), pal.second.gamma_multiply(0.16));
     let p = &p.with_clip_rect(r.intersect(p.clip_rect()));
     match which {
+        mondes::FIRST.. => mondes::scene(p, r, time, which),
+        univers::FIRST.. => univers::scene(p, r, time, which),
+        consoles::FIRST.. => consoles::scene(p, r, time, which),
         1 => {
             ramp(p, r, &[(0.0, rgb(108, 178, 238)), (0.6, rgb(176, 218, 246)), (1.0, rgb(232, 244, 250))]);
             glow(p, r.min + vec2(0.82, 0.16) * r.size(), 420.0 * k, Color32::WHITE.gamma_multiply(0.5));
@@ -334,9 +340,17 @@ pub fn thumb(p: &Painter, r: Rect, time: f32, pal: &Pal, which: u8, around: Colo
     p.rect_stroke(r, 12.0, Stroke::new(6.0, around), eframe::egui::StrokeKind::Outside);
 }
 
+/// Où est le sujet d'un décor, de 0 à gauche à 1 à droite : ce qu'une affiche doit cadrer.
+pub fn focus(which: u8) -> f32 {
+    match which.checked_sub(mondes::FIRST) {
+        Some(n) => [1.0, 0.55, 0.0, 0.5][n as usize % 4],
+        _ => 0.8,
+    }
+}
+
 /// Le fond dessiné existe-t-il ? Un thème reçu d'une version plus récente en nomme peut-être un autre.
 pub fn known(which: u8) -> u8 {
-    if which as usize > SCENES.len() { 0 } else { which }
+    if which >= mondes::FIRST + mondes::COUNT { 0 } else { which }
 }
 
 #[cfg(test)]

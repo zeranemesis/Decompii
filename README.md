@@ -58,7 +58,7 @@ Un jeu copié dans un de tes dossiers, ou retiré, change la liste en quelques s
 | Mes jeux | Tuiles à la forme de la jaquette, tri et recherche |
 | Mods | Ceux de GameBanana pour tes jeux : images, description complète, taille avant de télécharger, installation, activation, suppression ; place prise et libre, nettoyage, autre disque |
 | Juke-box | Les musiques enregistrées dans tes jeux, à la suite ou au hasard, avec leur volume |
-| Pass | Pass de combat gratuit : XP en jouant et avec les succès, défis du jour et de la semaine, 36 récompenses (couleurs, cadres, titres, fonds animés, chapeaux de Mii) sans date limite |
+| Pass | Pass de combat gratuit : XP en jouant et avec les succès, défis du jour et de la semaine, 36 récompenses (couleurs, cadres, titres, fonds animés, chapeaux de Mii) sans date limite ; des points pour une boutique de thèmes et 40 pin's à collectionner |
 | Amis | Ajout par code, messages et coucou, réponse depuis la notification, Mii sur la jaquette du jeu en cours ; profil de chacun : carte décorée avec le pass (cadre, titre, couleurs, fond animé), derniers jeux et derniers succès |
 | Réglages | En sept rubriques : affichage et son, jeux et manette, moteurs (installation et mises à jour depuis GitHub), stockage (place restante, place prise par jeu, libération de ce qui se refabrique), sauvegardes, en ligne, système |
 
@@ -102,7 +102,7 @@ les a. Une traduction à corriger : `langues/<code>.txt`, une ligne par texte, d
 
 ## Personnaliser
 
-**Réglages → Personnaliser** se parcourt page par page. **Thèmes** : dix-huit fournis, en vignettes. Un
+**Réglages → Personnaliser** se parcourt page par page. **Thèmes** : dix-huit fournis, en vignettes, et ceux achetés à la boutique du Pass. Un
 thème change tout l'accueil (couleurs, fond, disposition, forme des cases, curseur, sons), ou seulement son allure si tu
 préfères ; tes jeux et leur rangement ne bougent pas. **Enregistrer** garde les tiens (douze, qui
 gardent aussi ton image et tes musiques de menu ; choisis-en un pour le renommer, le supprimer ou l'offrir à un ami en
@@ -183,6 +183,24 @@ Gratuit, sans date limite, et rien de ce que Decompii offrait déjà n'est derri
 défis du jour sont tirés au sort dans ta bibliothèque, sans reprendre ceux de la veille. Les 36 récompenses sont des
 chapeaux de Mii, des couleurs, des cadres de portrait, des titres et des fonds animés ; tes amis voient ton chapeau, ton cadre
 et ton titre. Le chapeau reste dans Decompii : tes jeux reçoivent ton Mii tel quel.
+
+Jouer donne aussi des **points** : un pour 10 XP, y compris l'XP déjà gagnée. Ils ne s'achètent jamais. Deux usages :
+
+- **Boutique** : 28 thèmes dessinés pour Decompii : 4 mondes inventés (phare, train de nuit, serre, atelier), 12 de consoles et 12
+  d'univers de jeux connus. Une vitrine montre en grand le thème visé et ce qu'il contient ; deux de chaque sorte, changés
+  chaque lundi, 100 points chacun. Un monde a son air ; un thème d'univers apporte aussi sa musique de menu : les morceaux de tes propres jeux de la
+  série, lus par le juke-box, ou sinon un air écrit pour Decompii. Personnaliser → Sons → Musique → **Celle du thème** la coupe.
+- **Les thèmes de tes jeux**, gratuits : chaque jeu de la bibliothèque donne le sien, avec son image, ses couleurs et ses
+  musiques, composé sur ton PC. Aussi dans Personnaliser → Thèmes.
+- **Badges** : pour 30 points, une machine à capsules donne un des 40 pin's de personnages connus, jamais deux fois le
+  même : commun (50 %), rare (30 %), épique (15 %) ou légendaire (5 %). La collection est la même pour tout le monde. Le
+  pin's porté se voit sur ton portrait, aussi chez tes amis ; après une semaine il prend la poussière, à frotter. Avec
+  Mario Party 5 (GameCube) dans tes jeux, la machine prend ses vrais bruitages, lus dans ta copie ; sans lui, Decompii joue les siens.
+- **Inventaire** : tout ce que tu as, thèmes, pin's, chapeaux, cadres, titres, couleurs et fonds, à mettre d'un appui.
+
+Decompii ne contient pas l'image des personnages, seulement la forme de chaque pin's : la jaquette d'un pin's gagné vient de
+la banque publique [libretro-thumbnails](https://github.com/libretro-thumbnails), et **Images en ligne** coupe aussi ces
+demandes. Personnages et jeux appartiennent à leurs ayants droit.
 
 ## Ton Mii
 

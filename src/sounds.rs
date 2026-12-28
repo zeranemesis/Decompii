@@ -13,9 +13,9 @@ const RATE: u32 = 44_100;
 /// La sortie reste ouverte un moment : rouverte à chaque fois, elle avalait le premier son. Moins longtemps sur batterie.
 const IDLE: Duration = Duration::from_secs(if cfg!(target_os = "android") { 10 } else { 300 });
 
-/// Le jeu de sons choisi dans Personnaliser (0 clochette, 1 bulle, 2 bois, 3 rétro), lu à chaque note.
+/// Le jeu de sons choisi dans Personnaliser (voir `CHIMES`), lu à chaque note.
 pub static CHIME: std::sync::atomic::AtomicU8 = std::sync::atomic::AtomicU8::new(0);
-pub const CHIMES: [&str; 5] = [later!("Clochette"), later!("Bulle"), later!("Bois"), later!("Rétro"), later!("Les miens")];
+pub const CHIMES: [&str; 8] = [later!("Clochette"), later!("Bulle"), later!("Bois"), later!("Rétro"), later!("Les miens"), later!("Cristal"), later!("Harpe"), later!("Synthé")];
 /// La force des sons de l'interface, et celle des airs (jingles, allumage des consoles), sur 100.
 pub static LOUD: [std::sync::atomic::AtomicU8; 2] = [const { std::sync::atomic::AtomicU8::new(100) }; 2];
 /// Les sons fournis par le joueur, pour le jeu « Les miens » (voir `perso::CUES`).
@@ -52,8 +52,12 @@ fn mine(cue: &Cue) -> Option<SamplesBuffer> {
     };
     let all = MINE.read().ok().filter(|_| CHIME.load(std::sync::atomic::Ordering::Relaxed) == 4)?;
     let s = &all.iter().find(|s| s.0 == name)?.1;
-    let samples: Vec<f32> = (0..s.channels[0].len()).flat_map(|i| s.channels.iter().map(move |c| c[i] as f32 / 32768.0 * 0.5 * loud(0))).collect();
-    Some(SamplesBuffer::new(NonZero::new(s.channels.len() as u16)?, NonZero::new(s.rate)?, samples))
+    Some(buffer(s, 0.5 * loud(0)))
+}
+
+fn buffer(s: &Sound, gain: f32) -> SamplesBuffer {
+    let samples: Vec<f32> = (0..s.channels.first().map_or(0, Vec::len)).flat_map(|i| s.channels.iter().map(move |c| c[i] as f32 / 32768.0 * gain)).collect();
+    SamplesBuffer::new(NonZero::new(s.channels.len() as u16).unwrap_or(NonZero::<u16>::MIN), NonZero::new(s.rate).unwrap_or(NonZero::<u32>::MIN), samples)
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -72,6 +76,11 @@ pub enum Cue {
     Pop,
     Step,
     Land,
+    /// La machine à capsules, geste par geste (voir `gacha.rs`) : la pièce, le réveil, le brassage, la capsule qui sort, le
+    /// rebond, l'attente, l'ouverture, le carillon, et une rareté de plus.
+    Machine(u8),
+    /// Un bruitage lu dans la copie d'un jeu, par-dessus le reste.
+    Clip(std::sync::Arc<Sound>),
     /// Le boîtier s'ouvre, puis la carte s'enclenche (`card`) ou le disque descend et se met à tourner.
     Case { card: bool },
     /// L'allumage d'une console : un air à nous qui en a la couleur. Le sien, chaque joueur peut le fournir.
@@ -102,6 +111,10 @@ pub fn speaker() -> Sender<Cue> {
                             player.append(SamplesBuffer::new(channels, rate, samples));
                             _tune = Some(player);
                         }
+                        continue;
+                    }
+                    if let (Cue::Clip(s), Some(out)) = (&cue, &out) {
+                        out.mixer().add(buffer(s, 0.4 * loud(0)));
                         continue;
                     }
                     if let (Some(out), Some(own)) = (&out, mine(&cue)) {
@@ -148,6 +161,21 @@ fn note(out: &mut Vec<f32>, from: f32, freq: f32, fade: f32, gain: f32) {
         }),
         // Rétro : une onde carrée de vieille console, courte.
         3 => mix(out, from, fade * 3.0, |t| gain * 0.45 * (t * freq * TAU).sin().signum() * (-t / fade).exp()),
+        // Cristal : un verre qu'on effleure, deux octaves qui battent.
+        5 => mix(out, from, fade * 7.0, |t| {
+            let wave = |k: f32| (t * freq * k * TAU).sin();
+            gain * (0.6 * wave(1.0) + 0.3 * wave(1.006) + 0.35 * wave(2.76) * (-t * 2.0 / fade).exp()) * (-t / (fade * 1.6)).exp()
+        }),
+        // Harpe : une corde pincée, ses harmoniques s'éteignent l'une après l'autre.
+        6 => mix(out, from, fade * 6.0, |t| {
+            let string: f32 = (1..6).map(|k| k as f32).map(|k| (t * freq * 0.5 * k * TAU).sin() / k * (-t * k * 0.7 / fade).exp()).sum();
+            gain * string
+        }),
+        // Synthé : deux scies un peu désaccordées, adoucies.
+        7 => mix(out, from, fade * 4.0, |t| {
+            let saw = |f: f32| (1..5).map(|k| k as f32).map(|k| (t * f * k * TAU).sin() / k).sum::<f32>();
+            gain * 0.45 * (saw(freq * 0.5) + saw(freq * 0.503)) * (-t / fade).exp()
+        }),
         _ => mix(out, from, fade * 5.0, |t| {
             let wave = |k: f32| (t * freq * k * TAU).sin();
             gain * (wave(1.0) * (-t / fade).exp() + 0.3 * wave(3.93) * (-t * 5.0 / fade).exp())
@@ -267,6 +295,11 @@ pub fn excerpt(song: &crate::music::Sound) -> Option<Sound> {
     part(all.iter().enumerate().map(|(i, v)| v * ((all.len() - i) as f32 / fade as f32).min(1.0)), count, song.rate)
 }
 
+/// Un bruitage décodé, tel quel.
+pub fn clip(s: &crate::music::Sound) -> Option<Sound> {
+    part(s.samples.iter().copied(), s.channels as usize, s.rate)
+}
+
 pub fn wav(s: &Sound) -> Vec<u8> {
     let (count, bytes) = (s.channels.len() as u32, (s.channels.len() * s.channels[0].len() * 2) as u32);
     let mut out = b"RIFF".to_vec();
@@ -289,10 +322,51 @@ fn slide(out: &mut Vec<f32>, from: f32, to: f32, bright: f32, gain: f32) {
     });
 }
 
+/// Les bruits de la machine à capsules : des jouets, du plastique et un peu de magie.
+fn machine(out: &mut Vec<f32>, n: u8) {
+    let sine = |x: f32| (x * TAU).sin();
+    let ring = |out: &mut Vec<f32>, t: f32, f: f32, fade: f32, gain: f32| mix(out, t, fade * 5.0, |t| gain * (sine(t * f) + 0.3 * sine(t * f * 2.76) * (-t / fade * 3.0).exp()) * (-t / fade).exp());
+    // Une note qui glisse de `a` à `b`.
+    let slip = |out: &mut Vec<f32>, t: f32, long: f32, (a, b): (f32, f32), gain: f32| {
+        let mut phase = 0.0;
+        mix(out, t, long, |t| {
+            phase += (a * (b / a).powf(t / long)) / RATE as f32;
+            gain * (sine(phase) + 0.25 * sine(phase * 2.0)) * (1.0 - t / long)
+        });
+    };
+    match n {
+        0 => [(0.0, 1568.0, 0.03), (0.07, 2093.0, 0.16)].iter().for_each(|&(t, f, fade)| ring(out, t, f, fade, 0.13)),
+        1 => (0..4).for_each(|i| {
+            slip(out, i as f32 * 0.15, 0.13, (150.0, 330.0), 0.2);
+            clack(out, i as f32 * 0.15, 0.8, 0.05);
+        }),
+        2 => (0..26).for_each(|i| {
+            let k = i as f32;
+            clack(out, k * 0.041 + 0.012 * (k * 2.4).sin(), 0.9 + 0.5 * (k * 1.7).sin().abs(), 0.05 + 0.03 * (k * 3.1).sin().abs());
+        }),
+        3 => (0..6).for_each(|i| slip(out, i as f32 * 0.1, 0.09, (900.0 - i as f32 * 110.0, 430.0 - i as f32 * 45.0), 0.13 - i as f32 * 0.012)),
+        4 => clack(out, 0.0, 1.3, 0.16),
+        5 => {
+            slip(out, 0.0, 1.7, (170.0, 900.0), 0.05);
+            (0..14).for_each(|i| ring(out, 0.2 + 1.4 * (1.0 - (1.0 - i as f32 / 14.0).powf(1.6)), 660.0 * (i as f32 / 12.0).exp2(), 0.05, 0.03 + i as f32 * 0.003));
+        }
+        6 => {
+            slide(out, 0.0, 0.5, 0.5, 0.35);
+            [2637.0, 2093.0, 3136.0, 1760.0, 2349.0, 1568.0].iter().enumerate().for_each(|(i, f)| ring(out, i as f32 * 0.07, *f, 0.12, 0.05));
+        }
+        7 => {
+            [523.0, 659.0, 784.0, 1047.0, 1319.0, 1568.0, 2093.0].iter().enumerate().for_each(|(i, f)| ring(out, i as f32 * 0.075, *f, 0.35, 0.075));
+            [1047.0, 1319.0, 1568.0].iter().for_each(|f| ring(out, 0.62, *f, 0.5, 0.05));
+        }
+        _ => [(0.0, 784.0), (0.06, 1175.0), (0.12, 1568.0)].iter().for_each(|&(t, f)| ring(out, t, f, 0.12, 0.09)),
+    }
+}
+
 fn render(cue: Cue) -> Vec<f32> {
     let mut out = vec![];
     match cue {
-        Cue::Tune(_) => {}
+        Cue::Tune(_) | Cue::Clip(_) => {}
+        Cue::Machine(n) => machine(&mut out, n),
         Cue::Console(short) => console(&mut out, short),
         Cue::Move => note(&mut out, 0.0, 1180.0, 0.032, 0.15),
         Cue::Press => [(0.0, 784.0), (0.055, 1175.0)].iter().for_each(|&(t, f)| note(&mut out, t, f, 0.05, 0.13)),
@@ -363,7 +437,7 @@ mod tests {
 
     #[test]
     fn every_sound_is_heard_without_clipping() {
-        for cue in [Cue::Move, Cue::Press, Cue::Back, Cue::Tab, Cue::Message, Cue::Arrive, Cue::Trophy, Cue::Voice(0), Cue::Voice(6), Cue::Pop, Cue::Step, Cue::Land, Cue::Case { card: true }, Cue::Case { card: false }] {
+        for cue in (0..9).map(Cue::Machine).chain([Cue::Move, Cue::Press, Cue::Back, Cue::Tab, Cue::Message, Cue::Arrive, Cue::Trophy, Cue::Voice(0), Cue::Voice(6), Cue::Pop, Cue::Step, Cue::Land, Cue::Case { card: true }, Cue::Case { card: false }]) {
             let sound = render(cue.clone());
             let top = loudest(&sound);
             assert!(sound.iter().all(|v| v.is_finite()) && top > 0.04 && top < 0.9, "{cue:?} : {top}");

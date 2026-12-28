@@ -934,8 +934,6 @@ Iniciar o Decompii ao ligar o PC
 Além do menu de aplicações.
 Ainda não instalado: menu de aplicações, atalho, desinstalação
 O adaptador GameCube está ligado, mas o Linux restringe o acesso: adiciona uma regra udev para 057e:0337.
-Super Nintendo e NES: seus cartuchos entram na biblioteca, com caixas, mods e jogos salvos
-O Decompii também existe para Linux, com as mesmas telas e os mesmos ajustes
 Tudo se faz com o controle: um teclado na tela e a escolha dos seus arquivos e pastas
 PC: ao sair, você também pode suspender, reiniciar ou desligar o computador
 Muito menos processador e memória; mover um ícone do início já não fecha o Decompii
@@ -1106,3 +1104,60 @@ este pacote não tem nada que o Decompii saiba ler
 Tema adicionado: {0}
 Pacote ilegível: {0}
 Abrir pacote…
+Loja
+{0} pontos
+Novos temas amanhã
+Novos temas em {0} dias
+Um ponto por minuto de jogo, dez por desafio diário e por conquista, quarenta por desafio semanal. Nada custa dinheiro de verdade, e o que você tem é seu.
+Comprado
+Aperte de novo para comprar
+Faltam {0} pontos
+Tema comprado: {0}
+Girar  ·  {0} pontos
+Este emblema está na máquina: gire para ganhá-lo.
+A cápsula está vindo…
+Você ganhou o emblema {0}
+Usar
+Fechar
+De novo  ·  {0} pontos
+Emblemas
+Comum
+Raro
+Épico
+Lendário
+Coleção completa!
+Minha coleção  ·  {0} / {1}
+Depois de uma semana juntam pó: esfregue.
+Está empoeirado: esfregue ou passe o pano.
+Brilha como no primeiro dia!
+Tirar o pó
+Tirar
+Charizard
+Professor Layton
+Super Nintendo e NES entram na biblioteca; o Decompii também existe para Linux, com as mesmas telas e ajustes
+Comprados
+Inventário
+Com Mario Party 5 nos teus jogos, usa os sons verdadeiros.
+Sons lidos do teu Mario Party 5
+Os temas comprados na loja chegam aqui.
+Os emblemas ganhos na máquina de cápsulas chegam aqui.
+A do tema: as músicas dos teus jogos desse universo ou, se não houver, uma melodia do Decompii.
+A do tema
+Um mundo do Decompii
+Tema da semana
+Harpa
+Sintetizador
+Farol na bruma
+Comboio noturno
+Estufa suspensa
+Oficina de cobre
+Cenário animado
+Cantos
+Tracejado
+Duplo
+Passe: ganha pontos a jogar, para 28 temas, 16 com música, e uma máquina de cápsulas com 40 pins de metal de personagens conhecidas
+Usar este tema
+Comprar  ·  {0} pontos
+Os temas dos teus jogos
+Grátis: a capa, as cores e a música de cada jogo
+A preparar o tema de {0}…

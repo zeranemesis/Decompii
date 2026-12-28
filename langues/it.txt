@@ -934,8 +934,6 @@ Avvia Decompii all'accensione del PC
 Oltre al menu delle applicazioni.
 Non ancora installato: menu delle applicazioni, collegamento, disinstallazione
 L'adattatore GameCube è collegato, ma Linux ne limita l'accesso: aggiungi una regola udev per 057e:0337.
-Super Nintendo e NES: le tue cartucce entrano nella libreria, con scatole, mod e salvataggi
-Decompii esiste anche per Linux, con le stesse schermate e le stesse impostazioni
 Si fa tutto con il controller: una tastiera sullo schermo e la scelta di file e cartelle
 PC: uscendo puoi anche mettere il computer in standby, riavviarlo o spegnerlo
 Molto meno processore e memoria; spostare un'icona della home non chiude più Decompii
@@ -1106,3 +1104,60 @@ questo pacchetto non ha nulla che Decompii sappia leggere
 Tema aggiunto: {0}
 Pacchetto illeggibile: {0}
 Apri pacchetto…
+Negozio
+{0} punti
+Nuovi temi domani
+Nuovi temi tra {0} giorni
+Un punto per minuto di gioco, dieci per sfida del giorno e per obiettivo, quaranta per sfida della settimana. Niente costa denaro vero, e ciò che hai resta tuo.
+Acquistato
+Premi ancora per comprare
+Ti mancano {0} punti
+Tema acquistato: {0}
+Gira  ·  {0} punti
+Questa spilla è nella macchina: girala per vincerla.
+Arriva la capsula…
+Hai vinto la spilla {0}
+Indossala
+Chiudi
+Ancora  ·  {0} punti
+Spille
+Comune
+Raro
+Epico
+Leggendario
+Collezione completa!
+La mia collezione  ·  {0} / {1}
+Dopo una settimana prendono polvere: strofinale.
+Ha preso polvere: strofinala o passa il panno.
+Brilla come il primo giorno!
+Spolvera
+Toglila
+Charizard
+Professor Layton
+Super Nintendo e NES entrano nella libreria; Decompii esiste anche per Linux, con le stesse schermate e impostazioni
+Acquistati
+Inventario
+Con Mario Party 5 tra i tuoi giochi, usa i suoi veri suoni.
+Suoni letti dal tuo Mario Party 5
+I temi acquistati nel negozio arrivano qui.
+I distintivi vinti nella macchina a capsule arrivano qui.
+Quella del tema: i brani dei tuoi giochi di quell'universo, altrimenti un motivo di Decompii.
+Quella del tema
+Un mondo di Decompii
+Tema della settimana
+Arpa
+Sintetizzatore
+Faro nella nebbia
+Treno di notte
+Serra sospesa
+Officina di rame
+Scenario animato
+Angoli
+Tratteggiato
+Doppio
+Pass: guadagna punti giocando, per 28 temi, 16 con musica, e una macchina a capsule con 40 spille in metallo di personaggi famosi
+Usa questo tema
+Acquista  ·  {0} punti
+I temi dei tuoi giochi
+Gratis: copertina, colori e musica di ogni gioco
+Preparo il tema di {0}…
