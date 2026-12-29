@@ -109,10 +109,13 @@ impl App {
         for (i, g) in games.iter().enumerate().filter(|(_, g)| !foldered.contains(g.key.as_str())) {
             known.push((format!("jeu:{}", g.key), Cell::Game(i)));
         }
-        known.retain(|(k, c)| matches!(c, Cell::Update(..)) || !style.hidden.contains(k));
-        let mut seen = HashSet::new();
+        // Refait à chaque image : des ensembles, sinon 1 500 jeux se comparent tous entre eux.
+        let hidden: HashSet<&String> = style.hidden.iter().collect();
+        known.retain(|(k, c)| matches!(c, Cell::Update(..)) || !hidden.contains(k));
+        let there: HashSet<&String> = known.iter().map(|(k, _)| k).collect();
+        let mut seen: HashSet<&String> = HashSet::new();
         // Une case laissée vide par le joueur le reste ; celle d'une icône qui n'existe plus disparaît.
-        let mut slots: Vec<String> = style.grid.iter().filter(|k| k.is_empty() || known.iter().any(|(x, _)| x == *k) && seen.insert((*k).clone())).cloned().collect();
+        let mut slots: Vec<String> = style.grid.iter().filter(|k| k.is_empty() || there.contains(k) && seen.insert(k)).cloned().collect();
         for (k, _) in &known {
             if !seen.contains(k) {
                 slots.push(k.clone());

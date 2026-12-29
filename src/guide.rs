@@ -657,7 +657,10 @@ impl App {
             keep = false;
         }
         text(&p, pos2(screen.right() - 30.0, skip.bottom() + 14.0), Align2::RIGHT_TOP, self.tour_hint(), 14.0, true, Color32::from_white_alpha(200), 420.0);
-        ui.ctx().request_repaint();
+        // Une fois tout dit, Deco attend : la cadence du repos suffit (voir `App::pace`).
+        if walking || !done {
+            ui.ctx().request_repaint();
+        }
         keep
     }
 

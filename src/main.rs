@@ -1292,17 +1292,24 @@ impl App {
 
     /// Les jaquettes qu'on ne voit plus libèrent la mémoire ; le disque les garde.
     fn forget_covers(&mut self) {
-        let most = if self.light() { 60 } else { 160 };
-        let mut old: Vec<(Instant, String)> = self.covers.iter().filter(|(_, c)| c.is_some()).filter_map(|(k, _)| Some((*self.cover_uses.get(k)?, k.clone()))).collect();
-        if old.len() <= most {
+        let most = if self.light() { 40 << 20 } else { 128 << 20 };
+        // Quatre octets par point, et un tiers de plus pour les versions réduites.
+        let weight = |c: &Cover| c.tex.resolution().iter().product::<usize>() * 16 / 3;
+        let mut old: Vec<(Instant, String, usize)> = self.covers.iter().filter_map(|(k, c)| Some((*self.cover_uses.get(k)?, k.clone(), weight(c.as_ref()?)))).collect();
+        let mut extra = old.iter().map(|o| o.2).sum::<usize>();
+        if extra <= most {
             return;
         }
+        extra -= most / 4 * 3;
         old.sort();
-        let extra = old.len() - most * 3 / 4;
         let walls: Vec<_> = self.wall.iter().chain(&self.next_wall).filter_map(|w| w.blur).collect();
-        for (at, key) in old.into_iter().take(extra) {
+        for (at, key, bytes) in old {
+            if extra == 0 {
+                break;
+            }
+            extra = extra.saturating_sub(bytes);
             let on_wall = self.covers[&key].as_ref().is_some_and(|c| walls.contains(&c.blur.id()));
-            if at.elapsed() > Duration::from_secs(10) && !on_wall {
+            if at.elapsed() > Duration::from_secs(3) && !on_wall {
                 self.covers.remove(&key);
                 self.covers.remove(&format!("logo:{key}"));
                 self.cover_uses.remove(&key);
