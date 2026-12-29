@@ -1112,7 +1112,6 @@ Un punto per minuto di gioco, dieci per sfida del giorno e per obiettivo, quaran
 Acquistato
 Premi ancora per comprare
 Ti mancano {0} punti
-Tema acquistato: {0}
 Gira  ·  {0} punti
 Questa spilla è nella macchina: girala per vincerla.
 Arriva la capsula…
@@ -1155,9 +1154,48 @@ Scenario animato
 Angoli
 Tratteggiato
 Doppio
-Pass: guadagna punti giocando, per 28 temi, 16 con musica, e una macchina a capsule con 40 spille in metallo di personaggi famosi
 Usa questo tema
 Acquista  ·  {0} punti
 I temi dei tuoi giochi
 Gratis: copertina, colori e musica di ogni gioco
 Preparo il tema di {0}…
+Vetro
+Dipinto 64
+Pixel 8-bit
+Arcade 16-bit
+Codec tattico
+Finestra RPG
+Tempio sacro
+Orologio 16-bit
+Visore
+Gotico
+Pastello
+Legno scolpito
+Nebbia
+Cabinato neon
+Pietra scolpita
+Vetro lucido
+Matrice a punti
+Rame rivettato
+Stile UI
+Giochi cult
+Interfaccia completa, sfondo animato e musica dedicata
+Temi semplici
+Del tema
+Incluso
+Finestra blu
+Taccuino rosso
+16 temi gratuiti di giochi cult: cambiano cornici, icone, cursore e musica; e un Pass, con punti giocando per altri 16 temi e 40 spille
+Prova questo tema
+Stai provando: {0}
+{0} / {1}: vedi gli altri menu
+Torna al negozio
+È tuo!
+Tolto dalla home
+Un badge si posa su una home a caselle: scegli Griglia, Canali o Pagine.
+I tuoi badge
+Vincili alla macchina delle capsule, in Pass → Badge.
+Sono già tutti sulla home.
+Togli dalla home
+Metti sulla home
+Cofanetto

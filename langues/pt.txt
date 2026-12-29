@@ -1112,7 +1112,6 @@ Um ponto por minuto de jogo, dez por desafio diário e por conquista, quarenta p
 Comprado
 Aperte de novo para comprar
 Faltam {0} pontos
-Tema comprado: {0}
 Girar  ·  {0} pontos
 Este emblema está na máquina: gire para ganhá-lo.
 A cápsula está vindo…
@@ -1155,9 +1154,48 @@ Cenário animado
 Cantos
 Tracejado
 Duplo
-Passe: ganha pontos a jogar, para 28 temas, 16 com música, e uma máquina de cápsulas com 40 pins de metal de personagens conhecidas
 Usar este tema
 Comprar  ·  {0} pontos
 Os temas dos teus jogos
 Grátis: a capa, as cores e a música de cada jogo
 A preparar o tema de {0}…
+Vidro
+Quadro 64
+Pixel 8 bits
+Arcade 16 bits
+Codec tático
+Janela RPG
+Templo sagrado
+Relógio 16 bits
+Visor
+Gótico
+Pastel
+Madeira talhada
+Névoa
+Fliperama neon
+Pedra talhada
+Vidro brilhante
+Matriz de pontos
+Cobre rebitado
+Visual
+Jogos clássicos
+Interface completa, fundo animado e música dedicada
+Temas simples
+Do tema
+Incluído
+Janela azul
+Caderno vermelho
+16 temas grátis de jogos de culto: mudam molduras, ícones, cursor e música; e um Passe, com pontos ao jogar para outros 16 temas e 40 pins
+Experimentar este tema
+Estás a experimentar: {0}
+{0} / {1}: ver os outros menus
+Voltar à loja
+É teu!
+Retirado do início
+Um emblema põe-se num início com casas: escolhe Grelha, Canais ou Páginas.
+Os teus emblemas
+Ganha-os na máquina de cápsulas, em Passe → Emblemas.
+Já estão todos no início.
+Retirar do início
+Pôr no início
+Estojo

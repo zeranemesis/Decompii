@@ -1112,7 +1112,6 @@ Eén punt per speelminuut, tien per dagelijkse uitdaging en prestatie, veertig p
 Gekocht
 Druk nogmaals om te kopen
 Je komt {0} punten tekort
-Thema gekocht: {0}
 Draaien  ·  {0} punten
 Deze badge zit in de automaat: draai eraan om hem te winnen.
 De capsule komt eraan…
@@ -1155,9 +1154,48 @@ Bewegend decor
 Hoeken
 Gestippeld
 Dubbel
-Pass: verdien punten door te spelen, voor 28 thema's, waarvan 16 met muziek, en een capsulemachine met 40 metalen pins van bekende personages
 Dit thema gebruiken
 Kopen  ·  {0} punten
 Thema's van jouw games
 Gratis: hoes, kleuren en muziek van elke game
 Het thema van {0} wordt gemaakt…
+Glas
+64-schilderij
+8-bit pixel
+16-bit arcade
+Tactische codec
+RPG-venster
+Heilige tempel
+16-bit klok
+Vizier
+Gotisch
+Pastel
+Gesneden hout
+Mist
+Neonkast
+Gehouwen steen
+Glanzend glas
+Puntmatrix
+Geklonken koper
+Stijl
+Klassieke games
+Volledige interface, geanimeerde achtergrond en eigen muziek
+Eenvoudige thema's
+Van het thema
+Inbegrepen
+Blauw venster
+Rood notitieboek
+16 gratis thema's van cultgames: kaders, pictogrammen, cursor en muziek veranderen; en een Pass, met punten door te spelen voor 16 andere thema's en 40 pins
+Dit thema proberen
+Je probeert: {0}
+{0} / {1}: andere menu's bekijken
+Terug naar de winkel
+Het is van jou!
+Van het startscherm gehaald
+Een badge past op een startscherm met vakjes: kies Raster, Kanalen of Pagina's.
+Je badges
+Win ze bij de capsulemachine, in Pass → Badges.
+Ze staan allemaal op het startscherm.
+Van start halen
+Op start zetten
+Doosje

@@ -4,10 +4,12 @@
 //! banque qui sert déjà ; les autres restent des silhouettes.
 
 use crate::{
-    App, Event, covers,
+    App, Event, Plan, Tab, covers,
     decors::{glow, luck},
     machine::{Act, capsule, coin, machine, places},
-    pass, pins,
+    pass,
+    perso::{Piece, What},
+    pins,
     sounds::Cue,
     ui::{self, Kind, text},
 };
@@ -20,6 +22,9 @@ use std::{
 };
 
 const PRICE: u32 = 30;
+/// Un badge posé sur l'accueil touche sa case après ces secondes, et tout est fini après `SETTLED`.
+pub const LANDS: f32 = 0.3;
+const SETTLED: f32 = 1.3;
 
 /// Les raretés, de la plus courante à la plus rare : leur nom, leurs chances sur cent, et combien de badges.
 const RARITIES: [(&str, u64, usize); 4] = [(later!("Commun"), 50, 20), (later!("Rare"), 30, 11), (later!("Épique"), 15, 6), (later!("Légendaire"), 5, 3)];
@@ -182,6 +187,18 @@ fn step(t: f32, from: f32, to: f32) -> f32 {
     x * x * (3.0 - 2.0 * x)
 }
 
+/// Un badge qui se pose, `t` secondes après : sa taille, sa hauteur (en parts de sa case), et sa face (1 de face).
+fn landing(t: f32) -> (f32, f32, f32) {
+    let after = t - LANDS;
+    if after < 0.0 {
+        let left = 1.0 - (t / LANDS).max(0.0).powi(2);
+        return (1.0 + 0.9 * left, 0.55 * left, (left * TAU).cos());
+    }
+    // Il s'écrase un peu, rebondit une fois, puis tremble de moins en moins.
+    let hop = (after / 0.13).min(1.0);
+    (1.0 - 0.2 * (-after * 9.0).exp() * (after * 24.0).cos(), 0.22 * hop * (1.0 - hop), 1.0)
+}
+
 /// Dépasse un peu son but avant d'y revenir.
 fn spring(x: f32) -> f32 {
     let x = x.clamp(0.0, 1.0) - 1.0;
@@ -203,7 +220,7 @@ fn pick(won: &BTreeMap<usize, Badge>, rolls: [u64; 2]) -> Option<usize> {
 }
 
 /// Le personnage, et le jeu de sa jaquette.
-fn badge_name(n: usize) -> (&'static str, &'static str) {
+pub fn badge_name(n: usize) -> (&'static str, &'static str) {
     BADGES.get(n).map_or(("", ""), |b| (crate::langue::t(b.0), b.2.split(" (").next().unwrap_or_default()))
 }
 
@@ -387,11 +404,184 @@ impl App {
         if resp.has_focus() {
             self.ux.ring(ui, r, 16.0);
         }
-        if !resp.clicked() {
+        if resp.clicked() {
+            self.look_at(n);
+        }
+    }
+
+    /// Un badge de près ; pas encore gagné, un mot dit où il est.
+    pub fn look_at(&mut self, n: usize) {
+        let Some(badge) = self.cfg.pass.badges.get(&n).copied() else { return self.toast(tr!("Ce badge est dans la machine : tourne-la pour le gagner.")) };
+        self.shown_badge = Some(Look { n, dust: vec![badge.dust(Self::pass_day()); GRAIN * GRAIN], swipe: None, swipes: 0, rubbed: (Pos2::ZERO, None), shone: None });
+    }
+
+    /// Le badge qu'est cette case de l'accueil.
+    pub fn badge_of(&self, key: &str) -> Option<usize> {
+        self.piece(key).filter(|p| p.what == What::Badge)?.text.parse().ok()
+    }
+
+    /// La case de l'accueil où ce badge est posé.
+    fn stuck_badge(&self, n: usize) -> Option<String> {
+        self.cfg.style.pieces.iter().map(|p| p.key()).find(|k| self.badge_of(k) == Some(n))
+    }
+
+    pub fn badge_drawn(&mut self, ui: &Ui, p: &Painter, r: Rect, n: usize) {
+        let (badge, light) = (self.cfg.pass.badges.get(&n).copied(), self.light_turn(ui));
+        if n < ALL {
+            self.pin(p, (r.center(), r.width().min(r.height()) / 2.0 / pins::WIDE), 1.0, n, badge, light);
+        }
+    }
+
+    /// Un badge posé sur l'accueil. Petit, dans un écrin de la couleur de sa rareté, dont il dépasse ; grand, à même le
+    /// fond avec son ombre. `Piece::small` : 0 selon sa taille, 1 sans écrin, 2 avec.
+    pub fn badge_tile(&mut self, ui: &Ui, rect: Rect, key: &str, piece: &Piece) {
+        let (id, case, small) = (Id::unique(("case à soi", key)), piece.small, self.case_size(key) == [1, 1]);
+        let n = piece.text.parse().unwrap_or(0).min(ALL - 1);
+        let age = self.landed.as_ref().filter(|(k, _)| k == key).map(|(_, at)| at.elapsed().as_secs_f32());
+        if age.is_some_and(|a| a > SETTLED) {
+            self.landed = None;
+        }
+        let age = age.unwrap_or(SETTLED);
+        let (p, color) = (ui.painter().clone(), metal(rarity(n), if self.light() { 0.0 } else { ui.input(|i| i.time) as f32 * 0.05 }));
+        let boxed = case == 2 || case == 0 && small;
+        let r = if boxed {
+            let (r, ..) = self.tile(ui, rect, id, badge_name(n).0);
+            let side = r.width().min(r.height());
+            // Le même cadre que les icônes des jeux.
+            let round = self.round(side);
+            let frame = [Color32::from_white_alpha(235), Color32::from_rgb(38, 36, 48)].get(self.cfg.style.frame as usize).copied();
+            let edge = if frame.is_some() { (side * 0.06).max(3.0) } else { 0.0 };
+            if let Some(c) = frame {
+                p.rect_filled(r, round, c);
+            }
+            let velvet = r.shrink(edge);
+            ui::gradient(&p, velvet, (round - edge).max(2.0), [color.lerp_to_gamma(Color32::BLACK, 0.35), color.lerp_to_gamma(Color32::BLACK, 0.78)]);
+            glow(&p.with_clip_rect(velvet.intersect(ui.clip_rect())), velvet.center(), side * 0.55, color.gamma_multiply(0.55));
+            self.ux.skin.tile_frame(&p, r, round, &self.ux.pal);
+            r
+        } else {
+            let resp = self.ux.hit(ui, rect, id, badge_name(n).0);
+            self.touched = Some((id, resp.clicked(), resp.has_focus()));
+            let side = rect.width().min(rect.height());
+            glow(&p, rect.center(), side * 0.62, color.gamma_multiply(0.22));
+            // L'ombre qu'il fait sur le fond, sous lui.
+            for k in 0..4 {
+                let wide = 0.34 - 0.05 * k as f32;
+                p.add(Shape::ellipse_filled(rect.center() + vec2(0.0, side * 0.43), vec2(wide, wide * 0.2) * side, Color32::from_black_alpha(34)));
+            }
+            if resp.has_focus() { rect.expand(3.0) } else { rect }
+        };
+        let side = r.width().min(r.height());
+        // En mode édition, les deux boutons du haut gardent leur place.
+        let (size, up) = if !boxed { (0.49, 0.0) } else if self.arranging.is_some() { (0.47, -0.02) } else { (0.54, 0.02) };
+        // Ce qui dépasse de la première rangée reste entier.
+        let p = p.with_clip_rect(ui.clip_rect().with_min_y(ui.clip_rect().top() - side * 0.12));
+        let (badge, light) = (self.cfg.pass.badges.get(&n).copied(), self.light_turn(ui));
+        let c = r.center() - vec2(0.0, up * side);
+        if age < SETTLED {
+            ui.ctx().request_repaint();
+            // Par-dessus les cases voisines, le temps de se poser.
+            let over = ui.ctx().layer_painter(eframe::egui::LayerId::new(eframe::egui::Order::Tooltip, Id::unique("badge posé")));
+            let ((scale, lift, turned), after) = (landing(age), (age - LANDS) / (SETTLED - LANDS));
+            if after > 0.0 {
+                let fade = (1.0 - after).powi(2);
+                glow(&over, c, side * (0.6 + 0.5 * after), color.gamma_multiply(0.7 * fade * fade));
+                over.circle_stroke(c, side * (0.45 + 0.65 * after.sqrt()), Stroke::new(1.0 + side * 0.05 * fade, color.lerp_to_gamma(Color32::WHITE, 0.4).gamma_multiply(fade)));
+            }
+            self.pin(&over, (c - vec2(0.0, lift * side), side * size * scale), turned, n, badge, light);
+            if after > 0.0 {
+                // Plus il est rare, plus il en jaillit d'étoiles.
+                let stars = 7 + 4 * rarity(n) as usize;
+                for i in 0..stars {
+                    let a = (i as f32 + luck(i, 3.0) * 0.6) / stars as f32 * TAU;
+                    let far = side * (0.42 + (0.45 + 0.35 * luck(i, 4.0)) * after.sqrt());
+                    let at = c + vec2(a.cos(), a.sin()) * far + vec2(0.0, side * 0.25 * after * after);
+                    pass::star(&over, at, side * (0.05 + 0.05 * luck(i, 5.0)) * (1.0 - after), a + after * 4.0, color.lerp_to_gamma(Color32::WHITE, 0.55));
+                }
+            }
+        } else {
+            self.pin(&p, (c, side * size), 1.0, n, badge, light);
+        }
+        if self.touched.is_some_and(|(.., focus)| focus) {
+            self.ux.ring(ui, r, self.round(side));
+        }
+    }
+
+    /// Le badge de cette case vient d'être posé : il tombe à sa place, avec son bruit.
+    pub fn land_badge(&mut self, key: &str) {
+        let Some(n) = self.badge_of(key) else { return };
+        if !self.cfg.style.still {
+            self.landed = Some((key.into(), Instant::now()));
+        }
+        self.sound(Cue::Pin(rarity(n.min(ALL - 1))));
+    }
+
+    /// Ce que le bandeau en dit : sa rareté et son jeu.
+    pub fn badge_line(&self, n: usize) -> String {
+        let n = n.min(ALL - 1);
+        format!("{}  ·  {}", finish_name(rarity(n)), badge_name(n).1)
+    }
+
+    /// Pose ce badge sur l'accueil, en main : reste à choisir sa place. Ou l'en retire.
+    fn stick_badge(&mut self, n: usize) {
+        if let Some(key) = self.stuck_badge(n) {
+            self.remove_piece(&key);
+            return self.toast(tr!("Retiré de l'accueil"));
+        }
+        self.close_pull();
+        if !matches!(self.plan(), Plan::Grid | Plan::Channels | Plan::Pages) {
+            // Les autres accueils n'ont pas de cases.
+            self.switch(Tab::Settings);
+            (self.styling, self.style_page) = (true, 3);
+            return self.toast(tr!("Un badge se pose sur un accueil à cases : choisis Grille, Chaînes ou Pages."));
+        }
+        self.switch(Tab::Home);
+        let key = self.new_piece(What::Badge, &n.to_string());
+        // La première case libre, sans pousser ce qui est déjà rangé.
+        let grid = &mut self.cfg.style.grid;
+        match grid.iter().position(String::is_empty) {
+            Some(i) => grid[i] = key.clone(),
+            None => grid.push(key.clone()),
+        }
+        self.arranging = Some(Default::default());
+        (self.grid_held, self.grid_follow) = (Some(key.clone()), Some(key));
+        self.save();
+    }
+
+    /// Dans « Ajouter » : les badges gagnés qui ne sont pas encore sur l'accueil.
+    pub fn badge_choices(&mut self, ui: &Ui, space: Rect, y: &mut f32) {
+        let (p, pal) = (ui.painter().clone(), self.ux.pal);
+        let free: Vec<usize> = self.cfg.pass.badges.keys().copied().filter(|n| self.stuck_badge(*n).is_none()).collect();
+        text(&p, pos2(space.left() + 4.0, *y + 20.0), Align2::LEFT_CENTER, tr!("Tes badges"), 20.0, true, pal.text, 300.0);
+        *y += 42.0;
+        if free.is_empty() {
+            let hint = if self.cfg.pass.badges.is_empty() { tr!("Gagne-les à la machine à capsules, dans Pass → Badges.") } else { tr!("Ils sont tous sur l'accueil.") };
+            text(&p, pos2(space.left() + 4.0, *y + 10.0), Align2::LEFT_CENTER, hint, 14.0, false, pal.muted, space.width());
+            *y += 34.0;
             return;
         }
-        let Some(badge) = badge else { return self.toast(tr!("Ce badge est dans la machine : tourne-la pour le gagner.")) };
-        self.shown_badge = Some(Look { n, dust: vec![badge.dust(Self::pass_day()); GRAIN * GRAIN], swipe: None, swipes: 0, rubbed: (Pos2::ZERO, None), shone: None });
+        let (side, gap) = (92.0, 10.0);
+        let columns = ((space.width() + gap) / (side + gap)).floor().max(1.0) as usize;
+        for (i, n) in free.iter().enumerate() {
+            let r = Rect::from_min_size(pos2(space.left() + (i % columns) as f32 * (side + gap), *y + (i / columns) as f32 * (side + gap)), vec2(side, side));
+            let resp = self.ux.hit(ui, r, Id::unique(("poser badge", n)), badge_name(*n).0);
+            if ui.is_rect_visible(r) {
+                ui::gradient(&p, r, 18.0, pal.plate);
+                self.badge_drawn(ui, &p, r.shrink(6.0), *n);
+            }
+            if resp.has_focus() {
+                self.ux.ring(ui, r, 18.0);
+            }
+            if resp.clicked() {
+                let key = self.new_piece(What::Badge, &n.to_string());
+                self.grid_insert(&key);
+                self.home_editing = None;
+                self.land_badge(&key);
+                self.grid_follow = Some(key);
+                self.save();
+            }
+        }
+        *y += free.len().div_ceil(columns) as f32 * (side + gap);
     }
 
     fn wear_badge(&mut self, worn: u8) {
@@ -434,7 +624,10 @@ impl App {
     pub fn close_pull(&mut self) -> bool {
         if self.pull.is_none() && let Some(look) = self.shown_badge.take() {
             self.covers.remove(&format!("grand:{}", look.n));
-            self.ux.refocus = Some(Id::unique(("badge", look.n)));
+            self.ux.refocus = Some(match self.stuck_badge(look.n).filter(|_| self.tab == Tab::Home) {
+                Some(key) => Id::unique(("case à soi", &*key)),
+                None => Id::unique(("badge", look.n)),
+            });
             return true;
         }
         let Some(pull) = &mut self.pull else { return false };
@@ -492,6 +685,8 @@ impl App {
                 let jolt = act.stir * vec2((t * 61.0).sin(), (t * 47.0).cos() * 0.6) * 2.5;
                 machine(&back, r.translate(jolt), t, act, PRICE, colors);
                 let (hatch, slot) = places(r);
+                // Ce que coûte ce tour quitte le compteur, au-dessus de la fente où la pièce entre.
+                crate::essai::spent(&p, slot + vec2(190.0, -210.0), t, self.cfg.pass.points() + PRICE, PRICE);
                 if t < 0.36 {
                     let x = step(t, 0.0, 0.34);
                     let from = slot + vec2(150.0, -190.0);
@@ -591,8 +786,8 @@ impl App {
         ctx.request_repaint();
         (self.ux.first, self.ux.last) = (None, None);
         let whole = self.upper.unwrap_or(ctx.content_rect());
-        let size = vec2(640.0, (whole.height() - 40.0).min(560.0));
-        let mut close = false;
+        let size = vec2((whole.width() - 40.0).min(780.0), (whole.height() - 40.0).min(560.0));
+        let (mut close, mut stick) = (false, false);
         let beside = ui::popup(ctx, "badge en grand", size, 200, self.upper, |ui, rect| {
             let (pal, p) = (self.ux.pal, ui.painter().with_clip_rect(whole));
             let time = ui.input(|i| i.time) as f32;
@@ -677,20 +872,26 @@ impl App {
             let hint = if dusty_now { tr!("Il a pris la poussière : frotte-le, ou passe le chiffon.") } else if look.shone.is_some() { tr!("Il brille comme au premier jour !") } else { "" };
             text(&p, pos2(c.x, low - 112.0), Align2::CENTER_CENTER, hint, 14.5, false, Color32::from_white_alpha(220), rect.width() - 30.0);
             self.ux.spoken = format!("{name}. {hint}");
-            let count = if dusty_now { 3.0 } else { 2.0 };
-            let slot = |i: f32| Rect::from_min_size(pos2(rect.center().x - count * 100.0 + i * 200.0 + 6.0, low - 70.0), vec2(188.0, 46.0));
+            let count = if dusty_now { 4.0 } else { 3.0 };
+            let each = (rect.width() / 4.0).min(210.0);
+            let slot = |i: f32| Rect::from_min_size(pos2(rect.center().x + (i - count / 2.0) * each + 5.0, low - 70.0), vec2(each - 10.0, 46.0));
             if dusty_now && self.ux.button(ui, slot(0.0), Id::unique("passer le chiffon"), tr!("Dépoussiérer"), Kind::Primary) && look.swipe.is_none() {
                 (look.swipe, look.swipes) = (Some(Instant::now()), look.swipes + 1);
                 self.sound(Cue::Step);
             }
             let worn = self.cfg.pass.badge as usize == look.n + 1;
-            if self.ux.button(ui, slot(count - 2.0), Id::unique("porter badge"), if worn { tr!("Le retirer") } else { tr!("Le porter") }, if dusty_now { Kind::Plain } else { Kind::Primary }) {
+            if self.ux.button(ui, slot(count - 3.0), Id::unique("porter badge"), if worn { tr!("Le retirer") } else { tr!("Le porter") }, if dusty_now { Kind::Plain } else { Kind::Primary }) {
                 self.wear_badge(if worn { 0 } else { look.n as u8 + 1 });
             }
+            let there = self.stuck_badge(look.n).is_some();
+            stick = self.ux.button(ui, slot(count - 2.0), Id::unique("coller badge"), if there { tr!("Retirer de l'accueil") } else { tr!("Poser sur l'accueil") }, Kind::Plain);
             close |= self.ux.button(ui, slot(count - 1.0), Id::unique("fermer badge"), tr!("Fermer"), Kind::Plain);
         });
+        let n = look.n;
         self.shown_badge = Some(look);
-        if beside || close {
+        if stick {
+            self.stick_badge(n);
+        } else if beside || close {
             self.close_pull();
         } else if !self.ux.aside && self.ux.last.is_none() && self.ux.refocus.is_none() {
             self.ux.refocus = self.ux.first;
@@ -718,6 +919,15 @@ mod tests {
             assert!(all.windows(2).all(|w| w[0].0 < w[1].0), "{r}");
             assert_eq!((all.len(), all[all.len() - 2].0), (8 + r as usize, open_at(r)));
         }
+    }
+
+    #[test]
+    fn a_placed_badge_falls_bounces_and_rests() {
+        assert!(landing(0.0).0 > 1.8 && landing(0.0).1 > 0.5);
+        assert!(landing(LANDS + 0.01).0 < 0.9, "le choc l'écrase");
+        assert!(landing(LANDS + 0.065).1 > 0.05, "il rebondit");
+        let (scale, lift, face) = landing(SETTLED);
+        assert!((scale - 1.0).abs() < 0.01 && lift == 0.0 && face == 1.0);
     }
 
     #[test]

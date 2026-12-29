@@ -40,37 +40,27 @@ struct Air {
 /// Dans l'ordre de `univers.rs`, puis de `mondes.rs`.
 pub const COUNT: usize = (crate::univers::COUNT + crate::mondes::COUNT) as usize;
 const AIRS: [Air; COUNT] = [
-    // Super Mario : sautillant.
+    // 0 : Super Mario 64 : château ensoleillé et sautillant.
     Air {
         pace: (100.0, 16),
         form: &[0, 0, 1, 0],
         lead: (Pulse(0.25), 0.16, "g4 - c5 e5 - c5 g5.4  f5 - d5 f5 - a5 g5.4  e5 - c5 e5 a5.4 g5 e5  d5 - g5 f5 d5 b4 g4.4 / a5.3 g5.1 f5 a5 - f5 a5.4  g5.3 f5.1 e5 g5 - e5 c5.4  f5.3 e5.1 d5 f5 - a5 g5 f5  e5 d5 c5 b4 g4.4 -.4"),
         chords: "C Dm C G / F C Dm G",
         bass: (Triangle, 0.3, "r - f - o - f -"),
-        comp: (Pulse(0.5), 0.045, 4, "- x - x - x - x"),
+        comp: (Marimba, 0.09, 4, "- x - x - x - x"),
         drums: (0.09, "k h s h k k s h"),
     },
-    // Zelda : une flûte et une harpe, à trois temps.
+    // 1 : The Legend of Zelda (NES, 1986) : marche héroïque 8-bit.
     Air {
-        pace: (140.0, 12),
-        form: &[0, 1, 0, 1],
-        lead: (Flute, 0.22, "a4.6 d5.4 e5  f5.6 e5.4 d5  c5.6 g4.6  a4.12 / d5.6 f5.4 g5  a5.8 g5 f5  g5.6 e5.4 c5  d5.12"),
-        chords: "Dm Bb C Dm / Bb F C Dm",
-        bass: (Strings, 0.12, "r.12"),
-        comp: (Pluck, 0.13, 4, "r t f o f t"),
-        drums: (0.0, "-.12"),
-    },
-    // Pokémon : une route, un matin.
-    Air {
-        pace: (110.0, 16),
+        pace: (104.0, 16),
         form: &[0, 0, 1, 0],
-        lead: (Pulse(0.25), 0.15, "d5 g5 a5 b5.4 a5 g5 a5  e5.4 g5 e5 d5.6 -  c5 e5 g5 c6.4 b5 a5 g5  a5.4 f#5 d5 a5.6 - / b5.4 a5 g5 e5.4 g5.4  a5.4 g5 f#5 d5.8  g5 e5 c5 e5 g5.4 b5.4  a5 a5 - a5 a5.8"),
-        chords: "G Em C D / Em D C D",
+        lead: (Pulse(0.5), 0.14, "c5.2 a4.2 e5.4 d5.2 c5.2 b4.4  b4.2 g4.2 d5.4 c5.2 b4.2 g4.4  a4.2 f4.2 c5.4 f5.4 e5.2 c5.2  b4.4 g#4.4 e5.6 -.2 / g5.4 e5.2 c5.2 d5.2 e5.2 g4.4  a4.2 c5.2 f5.4 e5.2 d5.2 c5.4  d5.4 f5.2 a5.2 g5.4 f5.2 d5.2  e5.4 d5.2 b4.2 g#4.4 b4.4"),
+        chords: "Am G F E / C F Dm E",
         bass: (Triangle, 0.3, "r - f - r - f -"),
-        comp: (Pulse(0.125), 0.05, 4, "- x - x"),
-        drums: (0.08, "k - s - k k s -"),
+        comp: (Pulse(0.25), 0.05, 4, "- x - x"),
+        drums: (0.09, "k - s h k k s -"),
     },
-    // Sonic : vite, et ça groove.
+    // 2 : Sonic the Hedgehog : vite, et ça groove.
     Air {
         pace: (96.0, 16),
         form: &[0, 0, 1, 0, 1],
@@ -80,7 +70,57 @@ const AIRS: [Air; COUNT] = [
         comp: (Organ, 0.06, 4, "-.4 x -.4 x.4 -"),
         drums: (0.12, "k h s h k k s h"),
     },
-    // Metroid : seul, sous une planète.
+    // 3 : Metal Gear Solid (Solid Snake) : infiltration tendue sous la neige.
+    Air {
+        pace: (128.0, 16),
+        form: &[0, 1, 0, 1],
+        lead: (Strings, 0.16, "e4.6 g4.2 f#4.4 d4.4  e4.12 -.4  b4.6 a4.2 g4.4 f#4.4  e4.8 b3.8 / c5.6 b4.2 a4.4 g4.4  f#4.8 d4.8  g4.6 f#4.2 e4.4 d#4.4  e4.12 -.4"),
+        chords: "Em Em C B / Am D Em B",
+        bass: (Pluck, 0.28, "r - r.1 r.1 - f - o -"),
+        comp: (Bell, 0.065, 5, "r -.6 f -.6"),
+        drums: (0.11, "k - h - s - h h"),
+    },
+    // 4 : Alundra : mélodie onirique d'Inoa à trois temps.
+    Air {
+        pace: (138.0, 12),
+        form: &[0, 1, 0, 1],
+        lead: (Flute, 0.21, "a4.4 c5.2 e5.4 d5.2  c5.4 b4.2 a4.6  f4.4 a4.2 c5.4 b4.2  e4.12 / e5.4 f5.2 g5.4 e5.2  d5.4 c5.2 b4.6  c5.4 b4.2 a4.4 g#4.2  a4.12"),
+        chords: "Am Am F E / C G Am Am",
+        bass: (Strings, 0.14, "r.12"),
+        comp: (Pluck, 0.13, 4, "r t f o f t"),
+        drums: (0.0, "-.12"),
+    },
+    // 5 : Zelda: Ocarina of Time : une flûte et une harpe, à trois temps.
+    Air {
+        pace: (140.0, 12),
+        form: &[0, 1, 0, 1],
+        lead: (Flute, 0.22, "a4.6 d5.4 e5  f5.6 e5.4 d5  c5.6 g4.6  a4.12 / d5.6 f5.4 g5  a5.8 g5 f5  g5.6 e5.4 c5  d5.12"),
+        chords: "Dm Bb C Dm / Bb F C Dm",
+        bass: (Strings, 0.12, "r.12"),
+        comp: (Pluck, 0.13, 4, "r t f o f t"),
+        drums: (0.0, "-.12"),
+    },
+    // 6 : Final Fantasy VII : piano cristallin, cloches et cordes.
+    Air {
+        pace: (124.0, 16),
+        form: &[0, 1, 0, 1],
+        lead: (Piano, 0.22, "e5.8 d5.4 c5.4  g4.8 a4.4 b4.4  c5.8 g4.4 c5.4  d5.12 -.4 / g5.8 f5.4 e5.4  d5.8 c5.4 b4.4  a4.8 b4.4 c5.4  b4.12 -.4"),
+        chords: "Am Em F G / C G F E",
+        bass: (Strings, 0.14, "r.16"),
+        comp: (Bell, 0.1, 4, "r t f o f t f o"),
+        drums: (0.0, "-.16"),
+    },
+    // 7 : Chrono Trigger : élan héroïque à travers le temps.
+    Air {
+        pace: (114.0, 16),
+        form: &[0, 1, 0, 1],
+        lead: (Flute, 0.2, "e5.4 b4.2 e5.2 f#5.4 g5.4  f#5.4 d5.2 b4.2 d5.8  c5.4 g4.2 c5.2 d5.4 e5.4  d5.4 b4.4 a4.8 / g5.4 f#5.2 e5.2 d5.4 b4.4  e5.4 d5.2 c5.2 b4.8  a4.4 b4.2 c5.2 d5.4 e5.4  f#5.8 e5.8"),
+        chords: "Em D C D / G C Am Em",
+        bass: (Strings, 0.15, "r.8 f.8"),
+        comp: (Pluck, 0.12, 4, "r f t o f t r f"),
+        drums: (0.07, "k - h - s - h -"),
+    },
+    // 8 : Super Metroid : seul, sous une planète.
     Air {
         pace: (150.0, 16),
         form: &[0, 1, 0],
@@ -90,7 +130,27 @@ const AIRS: [Air; COUNT] = [
         comp: (Bell, 0.07, 5, "r -.6 f -.6"),
         drums: (0.14, "k k -.12"),
     },
-    // Kirby : tout rond.
+    // 9 : Castlevania: SotN : un orgue, la nuit.
+    Air {
+        pace: (102.0, 16),
+        form: &[0, 0, 1, 0],
+        lead: (Organ, 0.12, "c5 eb5 d5 c5 g5.4 f5 eb5  d5 f5 eb5 d5 ab5.4 g5 f5  eb5 g5 f5 eb5 c6 bb5 ab5 g5  f5 eb5 d5 c5 b4.8 / ab5.4 bb5 ab5 f5.4 g5 f5  eb5.4 f5 eb5 c5.4 d5 c5  c5 d5 eb5 f5 g5 ab5 b5 d6  c6.8 g5.4 c5.4"),
+        chords: "Cm Do Cm G / Fm Cm G Cm",
+        bass: (Pluck, 0.3, "r r o r"),
+        comp: (Pluck, 0.09, 4, "r.1 t.1 f.1 o.1 f.1 t.1 r.1 f.1"),
+        drums: (0.1, "k h s h"),
+    },
+    // 10 : Pokémon : une route, un matin.
+    Air {
+        pace: (110.0, 16),
+        form: &[0, 0, 1, 0],
+        lead: (Pulse(0.25), 0.15, "d5 g5 a5 b5.4 a5 g5 a5  e5.4 g5 e5 d5.6 -  c5 e5 g5 c6.4 b5 a5 g5  a5.4 f#5 d5 a5.6 - / b5.4 a5 g5 e5.4 g5.4  a5.4 g5 f#5 d5.8  g5 e5 c5 e5 g5.4 b5.4  a5 a5 - a5 a5.8"),
+        chords: "G Em C D / Em D C D",
+        bass: (Triangle, 0.3, "r - f - r - f -"),
+        comp: (Pulse(0.125), 0.05, 4, "- x - x"),
+        drums: (0.08, "k - s - k k s -"),
+    },
+    // 11 : Kirby : tout rond.
     Air {
         pace: (92.0, 16),
         form: &[0, 0, 1, 0],
@@ -100,7 +160,7 @@ const AIRS: [Air; COUNT] = [
         comp: (Marimba, 0.1, 4, "- x - x - x x -"),
         drums: (0.08, "k h s h k h s s"),
     },
-    // Donkey Kong : la jungle.
+    // 12 : Donkey Kong Country : la jungle.
     Air {
         pace: (122.0, 16),
         form: &[0, 0, 1, 0],
@@ -110,7 +170,17 @@ const AIRS: [Air; COUNT] = [
         comp: (Marimba, 0.15, 4, "r f t f"),
         drums: (0.13, "k h.1 h.1 s h k k s h"),
     },
-    // Pac-Man : une borne.
+    // 13 : Silent Hill : guitare isolée dans la brume.
+    Air {
+        pace: (162.0, 16),
+        form: &[0, 1, 0],
+        lead: (Pluck, 0.22, "d4.4 a4.4 f4.8  e4.4 a4.4 g4.8  f4.4 c5.4 a4.8  g4.8 e4.8 / a4.6 g4.2 f4.8  e4.6 d4.2 c4.8  d4.4 f4.4 e4.4 c4.4  d4.12 -.4"),
+        chords: "Dm Am Bb A / Dm C Bb Dm",
+        bass: (Strings, 0.11, "r.16"),
+        comp: (Bell, 0.06, 5, "-.4 r.4 -.4 f.4"),
+        drums: (0.0, "-.16"),
+    },
+    // 14 : Pac-Man : une borne.
     Air {
         pace: (96.0, 16),
         form: &[0, 0, 1, 0],
@@ -120,17 +190,7 @@ const AIRS: [Air; COUNT] = [
         comp: (Triangle, 0.08, 5, "- t - f"),
         drums: (0.07, "k h k h k h k s"),
     },
-    // Tetris : une danse de l'Est.
-    Air {
-        pace: (106.0, 16),
-        form: &[0, 0, 1, 0],
-        lead: (Pulse(0.25), 0.14, "d5.4 a4 d5 f5.4 e5 d5  c5.4 g4 c5 e5.4 d5 c5  bb4 d5 f5 d5 g5.4 f5 e5  a5.4 e5 c#5 a4.8 / a5.6 f5 d5.8  g5.6 e5 c5.8  f5 g5 f5 d5 bb4.4 d5.4  c#5.4 e5.4 a5.8"),
-        chords: "Dm C Bb A / Dm C Bb A",
-        bass: (Triangle, 0.32, "r - f -"),
-        comp: (Pluck, 0.11, 4, "- x"),
-        drums: (0.08, "k - s - k - s s"),
-    },
-    // Minecraft : un piano, et rien ne presse.
+    // 15 : Minecraft : un piano, et rien ne presse.
     Air {
         pace: (170.0, 16),
         form: &[0, 1, 2],
@@ -139,26 +199,6 @@ const AIRS: [Air; COUNT] = [
         bass: (Strings, 0.09, "r.16"),
         comp: (Piano, 0.1, 3, "r.4 f.4 o.4 f.4"),
         drums: (0.0, "-.16"),
-    },
-    // Final Fantasy : des cordes et du cristal.
-    Air {
-        pace: (118.0, 16),
-        form: &[0, 1, 0, 1],
-        lead: (Strings, 0.15, "e5.12 d5.4  c5.8 g4.8  a4.12 b4.4  c5.8 d5.8 / g5.12 f5.4  e5.8 c5.8  d5.12 e5.4  e5.16"),
-        chords: "Am C F G / C Am Dm E",
-        bass: (Strings, 0.13, "r.16"),
-        comp: (Bell, 0.1, 4, "r f t o f t f o"),
-        drums: (0.0, "-.16"),
-    },
-    // Castlevania : un orgue, la nuit.
-    Air {
-        pace: (102.0, 16),
-        form: &[0, 0, 1, 0],
-        lead: (Organ, 0.12, "c5 eb5 d5 c5 g5.4 f5 eb5  d5 f5 eb5 d5 ab5.4 g5 f5  eb5 g5 f5 eb5 c6 bb5 ab5 g5  f5 eb5 d5 c5 b4.8 / ab5.4 bb5 ab5 f5.4 g5 f5  eb5.4 f5 eb5 c5.4 d5 c5  c5 d5 eb5 f5 g5 ab5 b5 d6  c6.8 g5.4 c5.4"),
-        chords: "Cm Do Cm G / Fm Cm G Cm",
-        bass: (Pluck, 0.3, "r r o r"),
-        comp: (Pluck, 0.09, 4, "r.1 t.1 f.1 o.1 f.1 t.1 r.1 f.1"),
-        drums: (0.1, "k h s h"),
     },
     // Phare de brume : une boîte à musique au-dessus d'une houle lente.
     Air {

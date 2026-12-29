@@ -25,6 +25,7 @@ mod decors;
 mod dossiers;
 mod cseq;
 mod engines;
+mod essai;
 mod friends;
 mod gacha;
 #[cfg(not(target_os = "android"))]
@@ -72,6 +73,7 @@ mod updating;
 mod widgets;
 mod grille;
 mod guide;
+mod habillage;
 mod home;
 mod notes;
 #[cfg(windows)]
@@ -486,6 +488,11 @@ struct App {
     party: gacha::Party,
     /// Un thème qu'on vient de mettre : depuis quand, son nom et ses deux couleurs.
     unveil: Option<(Instant, String, [Color32; 2])>,
+    /// Un thème de la boutique porté pour voir, et celui qui vient d'être payé (voir `essai.rs`).
+    trial: Option<essai::Trial>,
+    spending: Option<essai::Spending>,
+    /// Le badge qui vient d'être posé sur l'accueil, et quand (voir `gacha.rs`).
+    landed: Option<(String, Instant)>,
     /// La capsule en train de sortir de la machine.
     pull: Option<gacha::Pull>,
     /// Le badge regardé en grand.
@@ -642,6 +649,8 @@ impl App {
             .read_timeout(Duration::from_secs(30))
             .build()
             .map_err(|e| e.to_string())?;
+        // À côté de ses données, ou de decompii.exe pour qui l'emporte sur une clé.
+        univers::look_in([Some(dir.clone()), std::env::current_exe().ok().and_then(|e| Some(e.parent()?.to_path_buf()))].into_iter().flatten());
         fonts(ctx, cfg.style.font, &packs::place(&dir, cfg.home, &cfg.style, "police.ttf"));
         let plain = Wall { blur: None, accent: IRIS };
         let mut app = App {
@@ -718,6 +727,9 @@ impl App {
             shop: 0,
             party: Default::default(),
             unveil: None,
+            trial: None,
+            spending: None,
+            landed: None,
             pull: None,
             shown_badge: None,
             style_page: 0,
@@ -989,7 +1001,11 @@ impl App {
     }
 
     fn save(&mut self) {
-        if let Err(e) = self.cfg.save(&self.dir) {
+        // Un thème à l'essai n'est jamais enregistré.
+        self.swap_trial();
+        let saved = self.cfg.save(&self.dir);
+        self.swap_trial();
+        if let Err(e) = saved {
             self.toast(tr!("Réglages non enregistrés : {0}", e));
         }
     }
@@ -2397,6 +2413,9 @@ impl App {
         if pressed(Key::T) && !self.ux.was_editing() && self.toasts.iter().any(|n| n.from.is_some()) {
             self.ux.refocus = Some(Id::unique(if self.quick.is_some() { "réponse" } else { "répondre" }));
         }
+        if self.spending.is_some() {
+            return;
+        }
         let (esc, prev, next, full, tidy) = (pressed(Key::Escape), pressed(Key::PageUp), pressed(Key::PageDown), pressed(Key::F11), pressed(Key::R));
         if full && self.atelier.is_none() {
             self.toggle_big();
@@ -2439,6 +2458,8 @@ impl App {
             } else if prev != next {
                 self.turn_atelier(next);
             }
+        } else if esc && self.trial.is_some() {
+            self.leave_trial();
         } else if esc && self.close_home_edit() {
         } else if esc && self.arranging.is_some() {
             self.leave_arranging();
@@ -2517,6 +2538,7 @@ impl App {
         if style.waves {
             pass::effect(p, screen, time, tint, style.effect);
         }
+        self.ux.skin.atmosphere(p, screen, time, &pal, self.light() || style.still);
     }
 
     /// Un bouton de la barre du haut : clic, et sous le curseur ou non. Au clavier et à la manette, seul « haut » y mène ;
@@ -2640,13 +2662,13 @@ impl App {
         let edit = self.corner(ui, round, "mon mii", tr!("Modifier mon Mii")).0;
         self.ux.glass(p, off, 22.0);
         let (quit, lit) = self.corner(ui, off, "bouton quitter", tr!("Quitter Decompii"));
-        ui::icon(p, off.center(), 9.5, Icon::Power, if lit { pal.ink(pal.accent) } else { pal.text });
+        self.ux.skin.icon(p, off.center(), 9.5, Icon::Power, if lit { pal.ink(pal.accent) } else { pal.text });
         self.leaving |= quit;
         if self.big_button() {
             let grow = off.translate(vec2(-50.0, 0.0));
             self.ux.glass(p, grow, 22.0);
             let (clicked, lit) = self.corner(ui, grow, "bouton big picture", tr!("Passer en Big Picture"));
-            ui::icon(p, grow.center(), 9.5, Icon::Screen, if lit { pal.ink(pal.accent) } else { pal.text });
+            self.ux.skin.icon(p, grow.center(), 9.5, Icon::Screen, if lit { pal.ink(pal.accent) } else { pal.text });
             if clicked {
                 self.toggle_big();
             }
@@ -2707,11 +2729,12 @@ impl App {
         let (tabs, wide) = (tabs(), if self.dual { 104.0 } else { 80.0 });
         let bar = Rect::from_center_size(pos2(screen.center().x, screen.bottom() - 49.0), vec2(tabs.len() as f32 * wide + 32.0, if self.dual { 84.0 } else { 76.0 }));
         self.ux.glass(ui.painter(), bar, 28.0);
+        self.ux.skin.dock_ornaments(ui.painter(), bar, &pal, if self.light() || self.cfg.style.still { 12.0 } else { ui.input(|i| i.time as f32) });
         let names = if self.pad.used { [self.pad.label(Key::PageUp), self.pad.label(Key::PageDown)] } else { ["PgUp", "PgDn"] };
         for (x, name) in [(bar.left() + 8.0, names[0]), (bar.right() - 8.0, names[1])] {
             let chip = Rect::from_center_size(pos2(x, bar.top()), vec2(if self.pad.used { 30.0 } else { 44.0 }, 20.0));
-            ui.painter().rect_filled(chip, 7.0, pal.text);
-            ui::text(ui.painter(), chip.center(), Align2::CENTER_CENTER, name, 11.0, true, pal.bg[0], 42.0);
+            let chip_ink = self.ux.skin.chip(ui.painter(), chip, &pal);
+            ui::text(ui.painter(), chip.center(), Align2::CENTER_CENTER, name, 11.0, true, chip_ink, 42.0);
         }
         // Du bord de l'écran, egui ne voit pas la barre : elle est trop de côté. « Bas » y mène quand même ; « Haut » mène au
         // tri et à la recherche, puis aux boutons du haut.
@@ -2759,11 +2782,11 @@ impl App {
             let Some(cell) = self.dock_cell(screen, tab) else { continue };
             let resp = self.ux.hit(ui, cell, dock_id(tab), name);
             let active = tab == self.tab;
-            let ink = pal.ink(color);
             if self.dual {
                 // Petit écran : pas de nom, il est en haut, mais une grande icône sur sa couleur.
-                ui.painter().rect_filled(cell, 20.0, if active { color } else { color.gamma_multiply(0.2) });
-                ui::icon(ui.painter(), cell.center(), 22.0, icon, if active { ui::INK } else { ink });
+                let dual_col = if self.ux.skin == crate::habillage::Skin::Standard { color } else { pal.accent };
+                ui.painter().rect_filled(cell, 20.0, if active { dual_col } else { dual_col.gamma_multiply(0.2) });
+                self.ux.skin.icon(ui.painter(), cell.center(), 22.0, icon, if active { ui::INK } else { pal.ink(dual_col) });
                 if resp.has_focus() {
                     self.ux.ring(ui, cell, 20.0);
                 }
@@ -2772,11 +2795,12 @@ impl App {
                 }
                 continue;
             }
-            if active {
-                ui.painter().rect_filled(cell, 16.0, color.gamma_multiply(0.22));
-            }
-            let ink = if active { ink } else { pal.text };
-            ui::icon(ui.painter(), cell.center() - vec2(0.0, 9.0), 16.0, icon, ink);
+            let ink = if active {
+                self.ux.skin.dock_active(ui.painter(), cell, &pal, color)
+            } else {
+                pal.text
+            };
+            self.ux.skin.icon(ui.painter(), cell.center() - vec2(0.0, 9.0), 16.0, icon, ink);
             ui::text(ui.painter(), pos2(cell.center().x, cell.bottom() - 6.0), Align2::CENTER_BOTTOM, short, 13.0, true, ink, cell.width());
             if resp.has_focus() {
                 self.ux.ring(ui, cell, 16.0);
@@ -2790,7 +2814,7 @@ impl App {
                 let r = Rect::from_center_size(pos2((bar.right() + screen.right()) / 2.0, bar.center().y), vec2(64.0, 64.0));
                 self.ux.glass(ui.painter(), r, 20.0);
                 let resp = self.ux.hit(ui, r, big, tr!("Passer en Big Picture"));
-                ui::icon(ui.painter(), r.center(), 14.0, Icon::Screen, if resp.has_focus() { pal.ink(pal.accent) } else { pal.text });
+                self.ux.skin.icon(ui.painter(), r.center(), 14.0, Icon::Screen, if resp.has_focus() { pal.ink(pal.accent) } else { pal.text });
                 if resp.has_focus() {
                     self.ux.ring(ui, r, 20.0);
                 }
@@ -2828,8 +2852,11 @@ impl App {
         let shown = &hints[..hints.len().min(if room < 280.0 { 2 } else { 3 })]; // tuile en main : deux aides seulement
         let lines = if room < 200.0 { shown.to_vec() } else { vec![shown.join("      ")] };
         // Sous la carte de compilation, il reste une ligne.
-        for (line, y) in lines.iter().rev().zip([0.0, 22.0]).take(if room < 90.0 { 0 } else if busy { 1 } else { 2 }) {
-            self.on_plate(ui, 0.0, |p| ui::text(p, pos2(screen.right() - 24.0, screen.bottom() - if busy { 15.0 } else { 40.0 } - y), Align2::RIGHT_CENTER, line, if busy { 12.0 } else { 14.0 }, true, pal.text, room));
+        let written: Vec<(&String, f32)> = lines.iter().rev().zip([0.0, 22.0]).take(if room < 90.0 { 0 } else if busy { 1 } else { 2 }).collect();
+        if !written.is_empty() {
+            let (low, size) = if busy { (15.0, 12.0) } else { (40.0, 14.0) };
+            let line = |p: &egui::Painter, (line, y): &(&String, f32)| ui::text(p, pos2(screen.right() - 24.0, screen.bottom() - low - y), Align2::RIGHT_CENTER, line, size, true, pal.text, room);
+            self.on_plate(ui, 0.0, |p| written.iter().fold(Rect::NOTHING, |all, one| all.union(line(p, one))));
         }
         if let Some(r) = self.running.as_ref().filter(|r| r.progress.playing) {
             let text = format!("{} : {}", tr!("En cours"), r.title);
@@ -2837,16 +2864,30 @@ impl App {
         } else {
             self.music_corner(ui, screen);
         }
+        // Le logo du thème, à gauche de la barre : rien ne passe devant, et il ne passe devant rien.
+        if self.cfg.style.back == style::Back::Colors {
+            let line = self.running.as_ref().is_some_and(|r| r.progress.playing) || self.now_playing().is_some() && self.tab != Tab::Music;
+            let free = Rect::from_min_max(pos2(screen.left() + 24.0, screen.bottom() - 98.0), pos2(bar.left() - 34.0, screen.bottom() - if line { 60.0 } else { 16.0 }));
+            univers::sign(ui.painter(), free, self.cfg.style.scene);
+        }
     }
 
-    /// Une ligne écrite à même le fond : sur une image, une plaque la garde lisible. `before` : la place d'une icône devant elle.
-    pub fn on_plate(&self, ui: &Ui, before: f32, write: impl FnOnce(&egui::Painter) -> Rect) {
-        let under = ui.painter().add(egui::Shape::Noop);
-        let mut r = write(ui.painter()).expand2(vec2(10.0, 2.0));
-        r.min.x -= before;
-        if self.cfg.style.back == style::Back::Picture {
-            ui.painter().set(under, egui::epaint::RectShape::filled(r, r.height() / 2.0, self.ux.pal.glass));
+    /// Une ligne écrite à même le fond : sur une image ou sous un habillage, une plaque la garde lisible. `before` : la place
+    /// d'une icône devant elle.
+    pub fn on_plate(&self, ui: &Ui, before: f32, write: impl Fn(&egui::Painter) -> Rect) {
+        let skinned = self.ux.skin != habillage::Skin::Standard;
+        if skinned || self.cfg.style.back == style::Back::Picture {
+            let mut unseen = ui.painter().clone();
+            unseen.set_invisible();
+            let mut r = write(&unseen).expand2(if skinned { vec2(14.0, 7.0) } else { vec2(10.0, 2.0) });
+            r.min.x -= before;
+            if skinned {
+                self.ux.glass(ui.painter(), r, 14.0);
+            } else {
+                ui.painter().rect_filled(r, r.height() / 2.0, self.ux.pal.glass);
+            }
         }
+        write(ui.painter());
     }
 
     /// À la fréquence de l'écran tant que quelque chose bouge, puis 30 images par seconde quand personne ne touche à rien
@@ -2891,7 +2932,8 @@ impl App {
             self.base = self.tab;
         }
         let menu = self.atelier.is_some() || !main(self.tab);
-        self.ux.fenced = menu || self.sheet.is_some() || self.leaving || self.tour.is_some() || self.asking();
+        self.ux.fenced = menu || self.sheet.is_some() || self.leaving || self.tour.is_some() || self.trial.is_some() || self.asking();
+        let (whole, screen) = (screen, self.trial_room(screen));
         let (real, had) = (std::mem::replace(&mut self.tab, self.base), self.sheet.is_some());
         self.screen(ui, Rect::from_min_max(screen.min + vec2(24.0, 18.0), screen.max - vec2(24.0, 100.0)));
         // Un jeu touché en bas ferme le menu du haut : sa fiche prend la place. Une fiche venue de ce menu y revient.
@@ -2900,6 +2942,7 @@ impl App {
         }
         self.dock(ui, screen);
         self.ux.fenced = false;
+        self.trial_band(ui, whole);
         if self.tour.is_some() {
             self.tour_overlay(ui, screen);
         }
@@ -2951,7 +2994,7 @@ impl App {
         const SETTLED: Duration = Duration::from_millis(350);
         let (focused, input) = ctx.input(|i| (i.focused, !i.events.is_empty()));
         let news = self.toasts.iter().any(|n| n.at.is_none_or(|at| at.elapsed() < Duration::from_secs(1)));
-        if input || news || self.fade < 1.0 || self.opening.is_some() || self.unveil.is_some() {
+        if input || news || self.fade < 1.0 || self.opening.is_some() || self.unveil.is_some() || self.spending.is_some() {
             self.stirred = Instant::now();
         }
         // Réduite ou cachée, la fenêtre n'a rien à dessiner : `raw_input_hook` la réveille au besoin.
@@ -3025,6 +3068,7 @@ impl App {
     }
 
     fn draw_toasts(&mut self, screen: Rect) {
+        self.draw_spending(&self.ctx.clone(), screen);
         self.draw_unveil(screen);
         // Au retour d'une longue absence, seulement les derniers : les autres se relisent dans les réglages.
         let writing = self.quick.as_ref().map(|(id, _)| *id);
@@ -3303,7 +3347,8 @@ impl eframe::App for App {
             return;
         }
         // Pendant la visite, l'interface se montre sans réagir : seul Deco a la main.
-        self.ux.fenced = self.tour.is_some();
+        self.ux.fenced = self.tour.is_some() || self.trial.is_some();
+        let (whole, screen) = (screen, self.trial_room(screen));
         // Le curseur arrive sur l'écran, pas sur la barre du haut dessinée avant lui.
         self.top_bar(ui, screen);
         self.ux.first = None;
@@ -3312,6 +3357,7 @@ impl eframe::App for App {
         self.dock(ui, screen);
         self.title_pill(ui, screen);
         self.ux.fenced = false;
+        self.trial_band(ui, whole);
         self.tour_overlay(ui, screen);
         self.show_sheet(&ctx);
         self.ask_to_leave(&ctx);

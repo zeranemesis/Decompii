@@ -90,6 +90,23 @@ fn read(from: &Path, to: &Path) -> Result<Theme, String> {
         (theme.back, some) = (Back::Picture, true);
         dress(&mut theme, &img);
     }
+    // Couleurs et habillage optionnels du pack : ils passent avant ceux tirés du fond.
+    let hex = |v: &Value| v.as_str().and_then(perso::from_hex).map(|c| [c.r(), c.g(), c.b()]);
+    let colors = &pack["colors"];
+    if let (Some(a), Some(b)) = (hex(&colors["accent"]), hex(&colors["second"]).or_else(|| hex(&colors["accent"]))) {
+        theme.own = Some([a, b]);
+    }
+    if let Some(tone) = hex(&colors["tone"]) {
+        theme.tone = Some(tone);
+    }
+    if let Some(dark) = colors["dark"].as_bool().or_else(|| pack["dark"].as_bool()) {
+        theme.dark = dark;
+    }
+    let skin_name = pack["skin"].as_str().filter(|s| !s.is_empty()).unwrap_or(kind);
+    let skin_id = crate::habillage::Skin::parse_id(skin_name);
+    if skin_id != 0 {
+        theme.form.get_or_insert_default().skin = skin_id;
+    }
     let sounds = [("curseur", &["move"][..]), ("appui", &["tap", "select", "confirm"]), ("retour", &["back", "close"]), ("onglet", &["tab", "pageTurn"]), ("message", &["message", "notify"])];
     for (ours, theirs) in sounds {
         let Some(file) = named(&pack["sounds"], theirs, &SOUNDS) else { continue };

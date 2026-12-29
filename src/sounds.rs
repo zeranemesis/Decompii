@@ -79,6 +79,8 @@ pub enum Cue {
     /// La machine à capsules, geste par geste (voir `gacha.rs`) : la pièce, le réveil, le brassage, la capsule qui sort, le
     /// rebond, l'attente, l'ouverture, le carillon, et une rareté de plus.
     Machine(u8),
+    /// Un badge se pose sur l'accueil : il fend l'air, cogne, rebondit, et tinte d'autant plus qu'il est rare (0 à 3).
+    Pin(u8),
     /// Un bruitage lu dans la copie d'un jeu, par-dessus le reste.
     Clip(std::sync::Arc<Sound>),
     /// Le boîtier s'ouvre, puis la carte s'enclenche (`card`) ou le disque descend et se met à tourner.
@@ -401,6 +403,19 @@ fn render(cue: Cue) -> Vec<f32> {
             note(&mut out, 0.04 + i * 0.085, *f, 0.05 + i * 0.012, 0.085 - i * 0.004);
         }),
         // Une montée qui se pose sur un accord : une petite fanfare.
+        Cue::Pin(rare) => {
+            slide(&mut out, 0.0, crate::gacha::LANDS, 0.6, 0.12);
+            // Le choc du métal, puis son petit rebond.
+            for (from, gain) in [(crate::gacha::LANDS, 1.0), (crate::gacha::LANDS + 0.13, 0.35)] {
+                clack(&mut out, from, 0.6, 0.3 * gain);
+                mix(&mut out, from, 0.6, |t| {
+                    let ring = |f: f32, fade: f32| (t * f * TAU).sin() * (-t / fade).exp();
+                    gain * (0.07 * ring(1865.0, 0.13) + 0.05 * ring(3010.0, 0.08) + 0.035 * ring(4720.0, 0.05))
+                });
+            }
+            let song = [1047.0, 1319.0, 1568.0, 2093.0, 2637.0, 3136.0];
+            song.iter().take(2 + rare.min(3) as usize + (rare > 2) as usize).enumerate().for_each(|(i, f)| note(&mut out, crate::gacha::LANDS + 0.1 + i as f32 * 0.07, *f, 0.12 + i as f32 * 0.03, 0.08));
+        }
         Cue::Trophy => [(0.0, 659.0, 0.09), (0.09, 784.0, 0.09), (0.18, 1047.0, 0.1), (0.32, 1319.0, 0.24), (0.32, 1047.0, 0.24), (0.32, 1568.0, 0.24)].iter().for_each(|&(t, f, fade)| note(&mut out, t, f, fade, 0.12)),
         Cue::Case { card } => {
             // Le fermoir cède, le volet tourne et se pose à plat.
@@ -437,7 +452,7 @@ mod tests {
 
     #[test]
     fn every_sound_is_heard_without_clipping() {
-        for cue in (0..9).map(Cue::Machine).chain([Cue::Move, Cue::Press, Cue::Back, Cue::Tab, Cue::Message, Cue::Arrive, Cue::Trophy, Cue::Voice(0), Cue::Voice(6), Cue::Pop, Cue::Step, Cue::Land, Cue::Case { card: true }, Cue::Case { card: false }]) {
+        for cue in (0..9).map(Cue::Machine).chain((0..4).map(Cue::Pin)).chain([Cue::Move, Cue::Press, Cue::Back, Cue::Tab, Cue::Message, Cue::Arrive, Cue::Trophy, Cue::Voice(0), Cue::Voice(6), Cue::Pop, Cue::Step, Cue::Land, Cue::Case { card: true }, Cue::Case { card: false }]) {
             let sound = render(cue.clone());
             let top = loudest(&sound);
             assert!(sound.iter().all(|v| v.is_finite()) && top > 0.04 && top < 0.9, "{cue:?} : {top}");

@@ -1112,7 +1112,6 @@ Un point par minute de jeu, dix par défi du jour et par succès, quarante par d
 Acheté
 Appuie encore pour acheter
 Il te manque {0} points
-Thème acheté : {0}
 Tourner  ·  {0} points
 Ce badge est dans la machine : tourne-la pour le gagner.
 La capsule arrive…
@@ -1155,9 +1154,48 @@ Décor animé
 Coins
 Pointillés
 Double
-Pass : gagne des points en jouant, pour 28 thèmes, dont 16 avec leur musique, et une machine à capsules avec 40 pin's en métal de personnages connus
 Mettre ce thème
 Acheter  ·  {0} points
 Les thèmes de tes jeux
 Gratuits : la jaquette, les couleurs et la musique de chaque jeu
 Je prépare le thème de {0}…
+Verre
+Tableau 64
+Pixel 8-bit
+Arcade 16-bit
+Codec tactique
+Fenêtre RPG
+Temple sacré
+Horloge 16-bit
+Visière
+Gothique
+Pastel
+Bois sculpté
+Brume
+Borne néon
+Pierre taillée
+Verre brillant
+Écran matriciel
+Cuivre riveté
+Habillage
+Jeux cultes
+Habillage complet, décor animé et musique dédiée
+Thèmes simples
+Du thème
+Offert
+Fenêtre bleue
+Carnet rouge
+16 thèmes de jeux cultes, gratuits : cadres, icônes, curseur et musique changent ; et un Pass, des points en jouant pour 16 autres thèmes et 40 pin's
+Essayer ce thème
+Tu essaies : {0}
+{0} / {1} : voir les autres menus
+Revenir à la boutique
+Il est à toi !
+Retiré de l'accueil
+Un badge se pose sur un accueil à cases : choisis Grille, Chaînes ou Pages.
+Tes badges
+Gagne-les à la machine à capsules, dans Pass → Badges.
+Ils sont tous sur l'accueil.
+Retirer de l'accueil
+Poser sur l'accueil
+Écrin

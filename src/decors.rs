@@ -288,7 +288,7 @@ pub fn scene(p: &Painter, r: Rect, time: f32, pal: &Pal, which: u8) {
 }
 
 /// Les curseurs de souris, dans l'ordre de `Style::pointer`.
-pub const POINTERS: [&str; 5] = [later!("Du système"), later!("Flèche"), later!("Point"), later!("Étoile"), later!("Mon image…")];
+pub const POINTERS: [&str; 6] = [later!("Du système"), later!("Flèche"), later!("Point"), later!("Étoile"), later!("Mon image…"), later!("Du thème")];
 
 impl App {
     /// Le curseur de la souris choisi, dessiné à la place de celui du système.
@@ -318,6 +318,7 @@ impl App {
                 star(&p, at, 15.0, 0.0, edge.color);
                 star(&p, at, 11.0, 0.0, pal.accent);
             }
+            5 => self.ux.skin.pointer(&p, at, &pal, self.cfg.dark),
             _ => {
                 if let Some(tex) = own {
                     let size = tex.resolution_vec2();
@@ -342,9 +343,12 @@ pub fn thumb(p: &Painter, r: Rect, time: f32, pal: &Pal, which: u8, around: Colo
 
 /// Où est le sujet d'un décor, de 0 à gauche à 1 à droite : ce qu'une affiche doit cadrer.
 pub fn focus(which: u8) -> f32 {
-    match which.checked_sub(mondes::FIRST) {
-        Some(n) => [1.0, 0.55, 0.0, 0.5][n as usize % 4],
-        _ => 0.8,
+    if which >= mondes::FIRST {
+        [1.0, 0.55, 0.0, 0.5][(which - mondes::FIRST) as usize % 4]
+    } else if which >= univers::FIRST {
+        univers::focus(which)
+    } else {
+        0.8
     }
 }
 

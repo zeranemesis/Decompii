@@ -85,7 +85,7 @@ fn shift(group: &mut Vec<String>, from: &str, to: &str) {
 
 impl App {
     pub fn can_arrange(&self) -> bool {
-        matches!(self.tab, Tab::Home | Tab::Games) && !self.on_rail() && self.sheet.is_none() && self.mods.is_none() && self.home_editing.is_none()
+        matches!(self.tab, Tab::Home | Tab::Games) && !self.on_rail() && self.sheet.is_none() && self.mods.is_none() && self.home_editing.is_none() && self.trial.is_none()
     }
 
     pub fn toggle_arranging(&mut self) {

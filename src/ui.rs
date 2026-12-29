@@ -102,6 +102,8 @@ pub struct Typing {
 /// État de navigation partagé par tous les écrans. Le focus lui-même est celui d'egui.
 pub struct Ux {
     pub pal: Pal,
+    /// L'habillage d'interface du thème actif (voir `habillage.rs`).
+    pub skin: crate::habillage::Skin,
     /// L'allure du curseur : 0 deux couleurs, 1 une seule, 2 épais, 3 fin.
     pub cursor: u8,
     /// Ce que la vue doit montrer en entier quand le curseur y entre, au lieu de la case seule.
@@ -143,7 +145,7 @@ pub struct Ux {
 
 impl Ux {
     pub fn new(pal: Pal) -> Ux {
-        Ux { pal, cursor: 0, whole: None, label: String::new(), first: None, last: None, refocus: None, owed: None, editing: false, escaped: false, pressed: false, spoken: String::new(), aside: false, fenced: false, pad: false, typing: None, written: None, was_editing: false, moved: false, ring: None, joined: None, chase: None, speed: 0.0 }
+        Ux { pal, skin: crate::habillage::Skin::Standard, cursor: 0, whole: None, label: String::new(), first: None, last: None, refocus: None, owed: None, editing: false, escaped: false, pressed: false, spoken: String::new(), aside: false, fenced: false, pad: false, typing: None, written: None, was_editing: false, moved: false, ring: None, joined: None, chase: None, speed: 0.0 }
     }
 
     pub fn begin(&mut self, ctx: &Context) {
@@ -296,13 +298,7 @@ impl Ux {
         let press = if resp.is_pointer_button_down_on() { 1.5 } else { 0.0 };
         let r = rect.shrink(press);
         let radius = r.height() / 2.0;
-        let (fill, ink) = match kind {
-            Kind::Primary => ([self.pal.accent.lerp_to_gamma(Color32::WHITE, 0.14), self.pal.accent], INK),
-            Kind::Plain => (self.pal.plate, self.pal.text),
-        };
-        self.shadow(ui.painter(), r, radius, 8);
-        gradient(ui.painter(), r, radius, fill);
-        ui.painter().rect_stroke(r, radius, Stroke::new(1.0, self.pal.edge), StrokeKind::Inside);
+        let ink = self.skin.button(ui.painter(), r, radius, kind, &self.pal, |p, r, rad, lift| self.shadow(p, r, rad, lift));
         text(ui.painter(), r.center(), Align2::CENTER_CENTER, sign, 15.0, true, ink, r.width() - 22.0);
         if resp.has_focus() {
             self.ring(ui, r, radius);
@@ -425,9 +421,7 @@ impl Ux {
     }
 
     pub fn glass(&self, p: &Painter, rect: Rect, radius: f32) {
-        self.shadow(p, rect, radius, 12);
-        p.rect_filled(rect, radius, self.pal.glass);
-        p.rect_stroke(rect, radius, Stroke::new(1.5, self.pal.edge), StrokeKind::Inside);
+        self.skin.panel(p, rect, radius, &self.pal, |p, r, rad, lift| self.shadow(p, r, rad, lift));
     }
 }
 

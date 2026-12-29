@@ -25,7 +25,22 @@ const AIR: &str = "univers";
 
 /// Ce qui dit qu'un jeu est de la série de chaque univers, dans son titre en minuscules.
 const SERIES: [&[&str]; crate::univers::COUNT as usize] = [
-    &["mario"], &["zelda"], &["pokemon", "pokémon"], &["sonic"], &["metroid"], &["kirby"], &["donkey kong", "diddy kong"], &["pac-man", "pacman", "pac man"], &["tetris"], &["minecraft"], &["final fantasy"], &["castlevania"],
+    &["mario"],
+    &["zelda"],
+    &["sonic"],
+    &["metal gear", "snake"],
+    &["alundra"],
+    &["ocarina", "zelda"],
+    &["final fantasy"],
+    &["chrono"],
+    &["metroid"],
+    &["castlevania"],
+    &["pokemon", "pokémon"],
+    &["kirby"],
+    &["donkey kong", "diddy kong"],
+    &["silent hill"],
+    &["pac-man", "pacman", "pac man"],
+    &["minecraft"],
 ];
 /// Ses jeux que l'on lit, et la durée d'un vrai morceau, en secondes : plus court, c'est un jingle.
 const FEW: usize = 3;

@@ -1112,7 +1112,6 @@ One point per minute played, ten per daily challenge and achievement, forty per 
 Owned
 Press again to buy
 You need {0} more points
-Theme bought: {0}
 Turn  ·  {0} points
 This badge is in the machine: turn it to win it.
 The capsule is coming…
@@ -1155,9 +1154,48 @@ Animated scene
 Corners
 Dashed
 Double
-Pass: earn points by playing, for 28 themes, 16 of them with music, and a capsule machine with 40 metal pins of well-known characters
 Wear this theme
 Buy  ·  {0} points
 Themes from your games
 Free: each game's cover, colours and music
 Preparing the theme of {0}…
+Glass
+64 Painting
+8-Bit Pixel
+16-Bit Arcade
+Tactical Codec
+RPG Window
+Sacred Temple
+16-Bit Clock
+Visor
+Gothic
+Pastel
+Carved Wood
+Fog
+Neon Cabinet
+Carved Stone
+Glossy Glass
+Dot Matrix
+Riveted Copper
+UI Skin
+Classic Games
+Full UI skin, animated backdrop and dedicated music
+Simple Themes
+From theme
+Included
+Blue window
+Red notebook
+16 free cult game themes: frames, icons, cursor and music all change; and a Pass, with points earned by playing for 16 more themes and 40 pins
+Try this theme
+Trying: {0}
+{0} / {1}: see the other menus
+Back to the shop
+It's yours!
+Removed from the home screen
+A badge needs a home screen with squares: choose Grid, Channels or Pages.
+Your badges
+Win them at the capsule machine, in Pass → Badges.
+They are all on the home screen.
+Remove from home
+Place on home
+Display case

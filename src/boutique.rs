@@ -9,7 +9,7 @@ use eframe::egui::{Align2, Color32, Id, Mesh, Rect, Shape, Stroke, StrokeKind, U
 const SHOWN: usize = 2;
 
 /// Ce que coûte un thème.
-const PRICE: u32 = 100;
+pub const PRICE: u32 = 100;
 const GOLD: Color32 = Color32::from_rgb(244, 200, 84);
 
 /// Un rang au hasard, mais le même toute la semaine sur tous les appareils.
@@ -25,6 +25,11 @@ fn rack(week: i32, names: &[&str]) -> Vec<usize> {
     let mut all: Vec<usize> = (0..names.len()).collect();
     all.sort_by_key(|i| mix(week.div_euclid(turns), names[*i]));
     all.into_iter().skip(week.rem_euclid(turns) as usize * SHOWN).take(SHOWN).collect()
+}
+
+/// Les thèmes de jeux cultes sont à tout le monde.
+pub fn free(t: &Theme) -> bool {
+    t.form.as_ref().is_some_and(|f| (crate::univers::FIRST..crate::mondes::FIRST).contains(&f.scene))
 }
 
 impl App {
@@ -79,6 +84,7 @@ impl App {
             let r = Rect::from_min_size(pos2(stage.left() + 20.0 + n as f32 * (wide + gap), stage.bottom() - 18.0 - tall - up), vec2(wide, tall));
             let note = match () {
                 _ if self.worn_theme(t) => (tr!("Porté").to_string(), ui::GREEN),
+                _ if free(t) => (tr!("Offert").to_string(), ui::GREEN),
                 _ if self.cfg.pass.bought(&t.name) => (tr!("Acheté").to_string(), ui::GREEN),
                 _ => (PRICE.to_string(), GOLD),
             };
@@ -166,19 +172,21 @@ impl App {
             text(&p, chip.center(), Align2::CENTER_CENTER, &what, 13.0, true, Color32::WHITE, long - 14.0);
             at.x += long + 8.0;
         }
-        let points = self.cfg.pass.points();
-        let asked = self.confirm.as_deref() == Some(&*format!("achat:{}", t.name));
-        let (note, back) = match () {
-            _ if self.worn_theme(t) => (tr!("Porté").to_string(), ui::GREEN),
-            _ if self.cfg.pass.bought(&t.name) => (tr!("Mettre ce thème").to_string(), ui::GREEN),
-            _ if asked => (tr!("Appuie encore pour acheter").to_string(), look.accent),
-            _ if points < PRICE => (tr!("Il te manque {0} points", PRICE - points), Color32::from_gray(170)),
-            _ => (tr!("Acheter  ·  {0} points", PRICE), GOLD),
+        let ours = self.cfg.pass.bought(&t.name);
+        let note = match () {
+            _ if self.worn_theme(t) => tr!("Porté"),
+            _ if ours => tr!("Mettre ce thème"),
+            _ => tr!("Essayer ce thème"),
         };
-        let tag = Rect::from_min_size(pos2(x, at.y + 42.0), vec2((ui::breadth(&note) * 9.4 + 48.0).min(wide), 38.0));
+        let tag = Rect::from_min_size(pos2(x, at.y + 36.0), vec2((ui::breadth(note) * 9.4 + 48.0).min(wide), 34.0));
         self.ux.shadow(&p, tag, 19.0, 10);
-        p.rect_filled(tag, 19.0, back);
-        text(&p, tag.center(), Align2::CENTER_CENTER, &note, 15.5, true, ui::INK, tag.width() - 18.0);
+        p.rect_filled(tag, 19.0, if ours { ui::GREEN } else { look.accent });
+        text(&p, tag.center(), Align2::CENTER_CENTER, note, 15.5, true, ui::INK, tag.width() - 18.0);
+        if !ours {
+            let price = if free(t) { tr!("Offert").to_string() } else { tr!("{0} points", PRICE) };
+            pass::star(&p, tag.right_center() + vec2(24.0, 0.0), 9.0, 0.0, GOLD);
+            text(&p, tag.right_center() + vec2(40.0, 0.0), Align2::LEFT_CENTER, &price, 15.0, true, Color32::WHITE, 160.0);
+        }
 
         let long = ui::breadth(when) * 7.6 + 30.0;
         let clock = Rect::from_min_size(pos2(r.right() - 20.0 - long, r.top() + 20.0), vec2(long, 28.0));
@@ -188,23 +196,13 @@ impl App {
         ui.painter().rect_stroke(r, 18.0, Stroke::new(8.0, Color32::from_rgb(22, 21, 30)), StrokeKind::Outside);
     }
 
-    /// Le premier appui demande, le second achète ; un thème déjà à soi se met.
+    /// Un thème déjà à soi se met aussitôt ; les autres s'essaient d'abord, et s'achètent de là.
     fn shop_press(&mut self, t: &Theme) {
-        let key = format!("achat:{}", t.name);
-        if !self.cfg.pass.bought(&t.name) {
-            let points = self.cfg.pass.points();
-            if points < PRICE {
-                return self.toast(tr!("Il te manque {0} points", PRICE - points));
-            }
-            if self.confirm.as_ref() != Some(&key) {
-                self.confirm = Some(key);
-                return;
-            }
-            self.cfg.pass.buy(&t.name, PRICE);
-            self.toast(tr!("Thème acheté : {0}", style::called(&t.name)));
+        if self.cfg.pass.bought(&t.name) {
+            self.wear_theme(t.clone());
+        } else {
+            self.try_theme(t);
         }
-        self.confirm = None;
-        self.wear_theme(t.clone());
     }
 
     pub fn wear_theme(&mut self, t: Theme) {
@@ -212,6 +210,7 @@ impl App {
     }
 
     pub fn wear_picture(&mut self, t: Theme, picture: Option<std::path::PathBuf>) {
+        self.drop_trial();
         let look = t.pal();
         self.unveil = Some((std::time::Instant::now(), style::called(&t.name).into(), [look.accent, look.second]));
         self.apply_theme(t, picture);

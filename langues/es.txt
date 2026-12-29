@@ -1112,7 +1112,6 @@ Un punto por minuto de juego, diez por reto diario y por logro, cuarenta por ret
 Comprado
 Pulsa otra vez para comprar
 Te faltan {0} puntos
-Tema comprado: {0}
 Girar  ·  {0} puntos
 Esta insignia está en la máquina: gírala para ganarla.
 Llega la cápsula…
@@ -1155,9 +1154,48 @@ Escenario animado
 Esquinas
 Discontinuo
 Doble
-Pase: gana puntos jugando, para 28 temas, 16 con música, y una máquina de cápsulas con 40 pines metálicos de personajes conocidos
 Usar este tema
 Comprar  ·  {0} puntos
 Los temas de tus juegos
 Gratis: la carátula, los colores y la música de cada juego
 Preparo el tema de {0}…
+Cristal
+Cuadro 64
+Píxel 8 bits
+Arcade 16 bits
+Códec táctico
+Ventana RPG
+Templo sagrado
+Reloj 16 bits
+Visor
+Gótico
+Pastel
+Madera tallada
+Niebla
+Recreativa neón
+Piedra tallada
+Cristal brillante
+Matriz de puntos
+Cobre remachado
+Estilo
+Juegos clásicos
+Interfaz completa, fondo animado y música dedicada
+Temas sencillos
+Del tema
+Incluido
+Ventana azul
+Cuaderno rojo
+16 temas gratis de juegos de culto: cambian marcos, iconos, cursor y música; y un Pase, con puntos al jugar para otros 16 temas y 40 pins
+Probar este tema
+Estás probando: {0}
+{0} / {1}: ver los otros menús
+Volver a la tienda
+¡Es tuyo!
+Quitado del inicio
+Una insignia necesita un inicio con casillas: elige Cuadrícula, Canales o Páginas.
+Tus insignias
+Gánalas en la máquina de cápsulas, en Pase → Insignias.
+Ya están todas en el inicio.
+Quitar del inicio
+Poner en el inicio
+Estuche

@@ -108,7 +108,10 @@ préfères ; tes jeux et leur rangement ne bougent pas. **Enregistrer** garde le
 gardent aussi ton image et tes musiques de menu ; choisis-en un pour le renommer, le supprimer ou l'offrir à un ami en
 ligne, sans image ni musiques). **Couleurs** : clair, sombre ou comme Windows, huit couples de couleurs
 (et ceux gagnés dans le pass), ou n'importe quelle couleur par le nuancier ou son code `#RRGGBB`, et une teinte pour les
-fonds et les panneaux ; une couleur illisible est ajustée. **Ouvrir un pack…** prend un pack de thème (`.zip` ou `.ibxpack`, le
+fonds et les panneaux ; une couleur illisible est ajustée. **Jeux cultes**, en haut de cette page : seize thèmes qui
+refont aussi les panneaux, les boutons, la barre du bas, les icônes et le curseur. Leur décor est dessiné ; pour voir tes propres
+images, crée un dossier `univers` à côté des données de Decompii (ou de `decompii.exe`), avec `00 Nom.jpg` pour le décor du premier
+thème et `00 Nom.png` pour son logo, puis `01`, jusqu'à `15`. Decompii n'en fournit aucune. **Ouvrir un pack…** prend un pack de thème (`.zip` ou `.ibxpack`, le
 format de [Kame](https://github.com/atzski/Kame)) : son fond, ses sons et sa musique en `.wav` ou `.mp3`, sa police et son
 curseur ; ses icônes de console ne sont pas reprises. Les couleurs des menus sont tirées de ce fond, et une petite image de console
 garde ses pixels nets. Decompii ne fournit aucun pack. Quitter ce thème rend ta police, ta
@@ -187,16 +190,20 @@ et ton titre. Le chapeau reste dans Decompii : tes jeux reçoivent ton Mii tel q
 
 Jouer donne aussi des **points** : un pour 10 XP, y compris l'XP déjà gagnée. Ils ne s'achètent jamais. Deux usages :
 
-- **Boutique** : 28 thèmes dessinés pour Decompii : 4 mondes inventés (phare, train de nuit, serre, atelier), 12 de consoles et 12
-  d'univers de jeux connus. Une vitrine montre en grand le thème visé et ce qu'il contient ; deux de chaque sorte, changés
-  chaque lundi, 100 points chacun. Un monde a son air ; un thème d'univers apporte aussi sa musique de menu : les morceaux de tes propres jeux de la
-  série, lus par le juke-box, ou sinon un air écrit pour Decompii. Personnaliser → Sons → Musique → **Celle du thème** la coupe.
+- **Boutique** : 16 thèmes dessinés pour Decompii, 4 mondes inventés (phare, train de nuit, serre, atelier) et 12 de consoles, à
+  100 points chacun, et 16 de jeux cultes, offerts. Une vitrine montre en grand le thème visé et ce qu'il contient ; deux de chaque
+  sorte, changés chaque lundi. Un appui l'**essaie** : tout Decompii le porte, menus et musique compris, et rien n'est dépensé ni
+  enregistré tant que tu n'achètes pas ; Retour remet ton thème. Un monde a son air ; un thème de jeu culte apporte aussi sa musique de menu : les morceaux de tes propres
+  jeux de la série, lus par le juke-box, ou sinon un air écrit pour Decompii. Personnaliser → Sons → Musique → **Celle du thème** la coupe.
 - **Les thèmes de tes jeux**, gratuits : chaque jeu de la bibliothèque donne le sien, avec son image, ses couleurs et ses
   musiques, composé sur ton PC. Aussi dans Personnaliser → Thèmes.
 - **Badges** : pour 30 points, une machine à capsules donne un des 40 pin's de personnages connus, jamais deux fois le
   même : commun (50 %), rare (30 %), épique (15 %) ou légendaire (5 %). La collection est la même pour tout le monde. Le
   pin's porté se voit sur ton portrait, aussi chez tes amis ; après une semaine il prend la poussière, à frotter. Avec
   Mario Party 5 (GameCube) dans tes jeux, la machine prend ses vrais bruitages, lus dans ta copie ; sans lui, Decompii joue les siens.
+- **Badges sur l'accueil** : comme les badges de la 3DS, un pin's gagné se pose sur l'accueil (Grille, Chaînes ou Pages) depuis sa
+  fiche ou **Modifier → Ajouter**. Il se déplace et s'agrandit jusqu'à six cases ; petit,
+  il est dans un écrin de la couleur de sa rareté, grand, à même le fond (**⋯ → Cadre** pour choisir). L'ouvrir montre sa fiche, où il se frotte.
 - **Inventaire** : tout ce que tu as, thèmes, pin's, chapeaux, cadres, titres, couleurs et fonds, à mettre d'un appui.
 
 Decompii ne contient pas l'image des personnages, seulement la forme de chaque pin's : la jaquette d'un pin's gagné vient de

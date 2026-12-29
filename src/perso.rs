@@ -113,6 +113,8 @@ pub enum What {
     Shelf,
     /// Un jeu tiré au hasard.
     Lucky,
+    /// Un badge de la collection ; `text` : son rang (voir `gacha.rs`).
+    Badge,
 }
 
 #[derive(Serialize, Deserialize, Clone, PartialEq, Debug, Default)]
@@ -499,6 +501,7 @@ impl App {
             What::Shortcut => crate::langue::t(shortcuts().iter().find(|s| s.0 == piece.text).map_or("Big Picture", |s| s.0)).into(),
             What::Shelf => tr!("Étagère").into(),
             What::Lucky => tr!("Jeu au hasard").into(),
+            What::Badge => crate::gacha::badge_name(piece.text.parse().unwrap_or(0)).0.into(),
             _ if !piece.text.trim().is_empty() => piece.text.clone(),
             What::Picture => tr!("Image").into(),
             What::Title => tr!("Titre").into(),
@@ -533,13 +536,20 @@ impl App {
         self.cfg.style.spans.get(key).map_or([1, 1], |[w, h]| [(*w).clamp(1, 6), (*h).clamp(1, 6)])
     }
 
-    /// Pose une nouvelle case dans la première place libre et ouvre sa page.
-    fn add_piece(&mut self, what: What, words: &str, size: [u8; 2]) -> String {
+    /// Une nouvelle case, qui n'a pas encore sa place.
+    pub fn new_piece(&mut self, what: What, words: &str) -> String {
         let style = &mut self.cfg.style;
         let id = style.pieces.iter().map(|p| p.id).max().unwrap_or(0) + 1;
         let piece = Piece { id, what, text: words.into(), ..Default::default() };
         let key = piece.key();
         style.pieces.push(piece);
+        key
+    }
+
+    /// Pose une nouvelle case dans la première place libre et ouvre sa page.
+    fn add_piece(&mut self, what: What, words: &str, size: [u8; 2]) -> String {
+        let key = self.new_piece(what, words);
+        let style = &mut self.cfg.style;
         if size != [1, 1] {
             style.spans.insert(key.clone(), size);
         }
@@ -550,6 +560,10 @@ impl App {
     }
 
     pub fn remove_piece(&mut self, key: &str) {
+        // Un badge laisse sa case libre : rien d'autre ne bouge.
+        if self.badge_of(key).is_some() {
+            self.cfg.style.grid.iter_mut().filter(|k| *k == key).for_each(String::clear);
+        }
         self.cfg.style.pieces.retain(|p| p.key() != key);
         self.cfg.style.spans.remove(key);
         self.save();
@@ -603,6 +617,7 @@ impl App {
             return;
         }
         match piece.what {
+            What::Badge => self.badge_tile(ui, rect, key, &piece),
             What::Widget => {
                 if let Some(w) = crate::widgets::WIDGETS.iter().find(|w| w.0 == piece.text) {
                     self.widget_tile(ui, rect, games, w.0, key);
@@ -1151,6 +1166,7 @@ impl App {
         #[cfg(not(target_os = "android"))]
         let program = card(self, ui, "programme", tr!("Programme"), tr!("Ouvre un autre logiciel d'ici"), pal.second);
         y += k.div_ceil(columns) as f32 * 84.0;
+        self.badge_choices(ui, space, &mut y);
         ui.allocate_space(vec2(1.0, y + 10.0 - space.top()));
         if folder {
             self.new_folder();
@@ -1270,6 +1286,14 @@ impl App {
                     new.flip ^= true;
                 }
             }
+            if piece.what == What::Badge {
+                let r = self.case_row(ui, space, &mut y, tr!("Cadre"), 60.0);
+                for (i, name) in [tr!("Automatique"), tr!("Aucun"), tr!("Écrin")].into_iter().enumerate() {
+                    if self.ux.button(ui, slot(r, i), Id::unique(("écrin", i)), name, kind(piece.small as usize == i)) {
+                        new.small = i as u8;
+                    }
+                }
+            }
             if piece.what == What::Shelf {
                 let r = self.case_row(ui, space, &mut y, tr!("Jeux"), 60.0);
                 for (i, (name, from)) in [(tr!("Tous"), ""), (tr!("Récents"), "recents"), (tr!("Favoris"), "favoris")].into_iter().enumerate() {
@@ -1278,7 +1302,7 @@ impl App {
                     }
                 }
             }
-            if !matches!(piece.what, What::Picture | What::Widget | What::Last) {
+            if !matches!(piece.what, What::Picture | What::Widget | What::Last | What::Badge) {
                 let r = self.case_row(ui, space, &mut y, tr!("Couleur"), 118.0);
                 if let Some(c) = self.picker(ui, r, "couleur case", piece.tint.map(rgb), true) {
                     new.tint = c.map(|c| [c.r(), c.g(), c.b()]);
@@ -1314,7 +1338,7 @@ impl App {
                 art.tint = c.map(|c| [c.r(), c.g(), c.b()]);
             }
         }
-        if !piece.as_ref().is_some_and(|p| p.what == What::Picture && !p.fill) {
+        if !piece.as_ref().is_some_and(|p| p.what == What::Picture && !p.fill || p.what == What::Badge) {
             let r = self.case_row(ui, space, &mut y, tr!("Forme"), 60.0);
             for (i, name) in [tr!("Comme les autres"), tr!("Arrondie"), tr!("Carrée"), tr!("Très ronde"), tr!("Cercle")].into_iter().enumerate() {
                 if self.ux.button(ui, slot(r, i), Id::unique(("forme case", i)), name, kind(art.shape as usize == i)) {
@@ -1591,6 +1615,14 @@ mod tests {
         fs::write(&file, "rien").unwrap();
         assert!(read_home(&file, &to).is_err());
         fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn a_badge_on_the_home_screen_survives_a_restart() {
+        let badge = Piece { id: 4, what: What::Badge, text: "12".into(), ..Default::default() };
+        let read: Piece = serde_json::from_str(&serde_json::to_string(&badge).unwrap()).unwrap();
+        assert_eq!((read.key(), read.what, read.text.parse()), ("case:4".to_string(), What::Badge, Ok(12usize)));
+        assert_eq!(crate::gacha::badge_name(12).0, "Mega Man");
     }
 
     #[test]

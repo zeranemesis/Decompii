@@ -1112,7 +1112,6 @@ Ein Punkt pro Spielminute, zehn pro Tagesaufgabe und Erfolg, vierzig pro Wochena
 Gekauft
 Zum Kaufen nochmal drücken
 Dir fehlen {0} Punkte
-Design gekauft: {0}
 Drehen  ·  {0} Punkte
 Dieses Abzeichen steckt im Automaten: Dreh ihn, um es zu gewinnen.
 Die Kapsel kommt…
@@ -1155,9 +1154,48 @@ Bewegte Szene
 Ecken
 Gestrichelt
 Doppelt
-Pass: Sammle Punkte beim Spielen, für 28 Designs, 16 davon mit Musik, und für einen Kapselautomaten mit 40 Metall-Pins bekannter Figuren
 Dieses Design tragen
 Kaufen  ·  {0} Punkte
 Designs deiner Spiele
 Kostenlos: Hülle, Farben und Musik jedes Spiels
 Das Design von {0} wird vorbereitet…
+Glas
+64-Gemälde
+8-Bit-Pixel
+16-Bit-Arcade
+Taktik-Codec
+RPG-Fenster
+Heiliger Tempel
+16-Bit-Uhr
+Visier
+Gotisch
+Pastell
+Schnitzholz
+Nebel
+Neon-Automat
+Behauener Stein
+Glanzglas
+Punktmatrix
+Genietetes Kupfer
+Oberfläche
+Kultspiele
+Komplettes Design, animierter Hintergrund und eigene Musik
+Schlichte Themen
+Vom Thema
+Geschenkt
+Blaues Fenster
+Rotes Notizbuch
+16 kostenlose Designs zu Kultspielen: Rahmen, Symbole, Zeiger und Musik wechseln; dazu ein Pass mit Punkten fürs Spielen für 16 weitere Designs und 40 Pins
+Dieses Design ausprobieren
+Du probierst: {0}
+{0} / {1}: andere Menüs ansehen
+Zurück zum Shop
+Es gehört dir!
+Vom Startbildschirm entfernt
+Ein Badge braucht einen Startbildschirm mit Feldern: Wähle Raster, Kanäle oder Seiten.
+Deine Badges
+Gewinne sie am Kapselautomaten unter Pass → Badges.
+Sie sind alle auf dem Startbildschirm.
+Vom Start entfernen
+Auf den Start setzen
+Schmuckfach

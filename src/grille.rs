@@ -1,5 +1,6 @@
 //! L'accueil en grille d'icônes, à la manière d'une console : elle défile de côté, se zoome de une à six rangées, garde
 //! des cases vides où l'on veut, et range des jeux dans des dossiers (les rubriques du joueur, voir `home.rs`).
+use crate::habillage::Skin;
 use crate::{
     App, Tab, consoles,
     engines::ENGINES,
@@ -170,6 +171,8 @@ impl App {
         let r = bar.expand2(vec2(8.0, 12.0));
         if self.cfg.style.scene == consoles::WII {
             consoles::wii_base(ui, r.top() - 26.0, 34.0);
+        } else if self.ux.skin != Skin::Standard {
+            self.ux.glass(p, r, 26.0);
         } else {
             ui::gradient(p, r, 26.0, pal.plate);
             p.line_segment([r.left_top() + vec2(26.0, 1.0), r.right_top() + vec2(-26.0, 1.0)], Stroke::new(2.5, pal.accent.gamma_multiply(0.7)));
@@ -238,6 +241,7 @@ impl App {
             }
         }
         self.grid_held = None;
+        self.land_badge(held);
         self.save();
     }
 
@@ -572,6 +576,7 @@ impl App {
                         p.rect_filled(r, self.round(side), Color32::from_white_alpha(235));
                         self.emblem(ui, &p, r.shrink((side * 0.06).max(3.0)), self.round(side) * 0.7, game, self.cfg.style.grid_icons);
                     }
+                    None if self.badge_of(&key).is_some() => self.badge_drawn(ui, &p, r, self.badge_of(&key).unwrap_or(0)),
                     None => {
                         let name = self.case_name(&key);
                         p.rect_filled(r, self.round(side), pal.accent.gamma_multiply(0.85));
@@ -673,6 +678,7 @@ impl App {
                             self.open_sheet(game);
                         }
                     }
+                    What::Badge => self.look_at(piece.text.parse().unwrap_or(0)),
                     #[cfg(not(target_os = "android"))]
                     What::Program => self.open_program(&piece.path),
                     _ => {} // un widget s'ouvre de lui-même, un décor ne fait rien
@@ -775,7 +781,7 @@ impl App {
         let done = if let Some(tex) = own {
             ui::picture(&p, r, round, tex.id(), style::fill(tex.resolution_vec2(), r.size()), Color32::WHITE);
             Some(round)
-        } else if art.mode == 0 && r.width() > r.height() * 1.4 {
+        } else if art.mode == 0 && r.width() > r.height() * 1.4 && r.width() > 190.0 {
             self.wide_card(ui, r, game, false);
             Some(round)
         } else if art.mode == 2 || art.mode == 0 && (small > 230.0 || r.height() > r.width() * 1.4) {
@@ -815,6 +821,7 @@ impl App {
         self.emblem(ui, &p, inner, if edge.is_some() { round * 0.7 } else { round }, game, icons || art.mode == 1);
         // Un reflet en haut, léger, pour le cadre.
         p.rect_filled(Rect::from_min_max(r.min, pos2(r.right(), r.top() + r.height() * 0.45)), eframe::egui::CornerRadius { nw: round as u8, ne: round as u8, sw: 0, se: 0 }, Color32::from_white_alpha(18));
+        self.ux.skin.tile_frame(&p, r, round, &self.ux.pal);
         if self.cfg.favourites.contains(&game.key) && r.width() > 70.0 {
             let c = r.right_bottom() - vec2(15.0, 15.0);
             p.circle_filled(c, 10.0, Color32::from_black_alpha(150));
@@ -966,7 +973,7 @@ impl App {
             Some(Some(c)) => Some(c.blur.id()),
             _ => None,
         });
-        let round = 22.0;
+        let (round, skinned) = (22.0, self.ux.skin != Skin::Standard);
         // Un jeu Steam : sa grande image large en fond, son logo à droite, comme sa page dans Steam.
         let wide = game.and_then(|g| {
             self.want_wide(g);
@@ -979,18 +986,22 @@ impl App {
                 ui::picture(&p, r, round, hero.id(), style::fill(hero.resolution_vec2(), r.size()), Color32::WHITE);
                 p.rect_filled(r, round, Color32::from_black_alpha(if self.cfg.dark { 120 } else { 80 }));
             }
+            _ if skinned => self.ux.glass(&p, r, round),
             Some(blur) => {
                 ui::picture(&p, r, round, blur, style::fill(vec2(16.0, 9.0), r.size()), Color32::WHITE);
                 p.rect_filled(r, round, Color32::from_black_alpha(if self.cfg.dark { 120 } else { 70 }));
             }
             None => ui::gradient(&p, r, round, self.ux.pal.plate),
         }
-        let ink = if blur.is_some() || hero.is_some() { Color32::WHITE } else { pal.text };
+        let ink = if blur.is_some() && !skinned || hero.is_some() { Color32::WHITE } else { pal.text };
         let soft = ink.gamma_multiply(0.75);
         let side = r.height() - 28.0;
         let pic = Rect::from_min_size(r.min + vec2(14.0, 14.0), vec2(side, side));
         let x = pic.right() + 20.0;
         let mut width = r.right() - x - 20.0;
+        if let Some(n) = self.badge_of(key) {
+            self.badge_drawn(ui, &p, pic.expand(8.0), n);
+        }
         // À droite, la bannière animée du jeu 3DS, comme sur l'écran du haut de la console.
         #[cfg(not(target_os = "android"))]
         if let Some(g) = game {
@@ -1045,7 +1056,7 @@ impl App {
                 let count = self.cfg.style.sections.get(n).map_or(0, |s| s.games.len());
                 (self.part_name(key), tr!("{0} jeu(x)", count).to_string())
             }
-            (None, Some(_)) => (self.case_name(key), String::new()),
+            (None, Some(_)) => (self.case_name(key), self.badge_of(key).map(|n| self.badge_line(n)).unwrap_or_default()),
             _ => (tr!("Accueil").to_string(), tr!("Choisis un jeu ; Modifier pour tout ranger.").to_string()),
         };
         // Et la petite phrase que l'éditeur a mise sur le disque.

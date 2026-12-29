@@ -161,6 +161,9 @@ impl App {
             return self.mods_screen(ui, area);
         }
         let games = self.games.clone();
+        // Le personnage du décor garde la droite de l'écran.
+        let guest = self.tab == Tab::Home && self.home_editing.is_none() && area.width() > 900.0 && self.plan() != Plan::Sections && self.cfg.style.back == crate::style::Back::Colors && crate::univers::shown(self.cfg.style.scene);
+        let area = if guest { area.with_max_x(area.left() + area.width() * 0.64) } else { area };
         match self.tab {
             Tab::Home if self.home_editing.is_some() => scroll(ui, area, "rubrique", |ui, space| self.part_editor(ui, space)),
             Tab::Home if self.plan() == Plan::Cross && !games.is_empty() => self.cross(ui, area, &games),
@@ -560,19 +563,25 @@ impl App {
             }
             Cell::Console(console, count) => self.console_tile(ui, rect, console, count),
             Cell::Welcome => {
+                let framed = self.ux.skin != crate::habillage::Skin::Standard;
+                if framed {
+                    self.ux.glass(ui.painter(), rect, 22.0);
+                }
                 let (p, pal) = (ui.painter(), self.ux.pal);
-                let title = text(p, rect.min + vec2(4.0, 0.0), Align2::LEFT_TOP, tr!("Bienvenue dans Decompii"), 25.0, true, pal.text, rect.width() - 24.0);
+                let (pad_x, pad_y) = if framed { (16.0, 12.0) } else { (4.0, 0.0) };
+                let max_w = (rect.width() - pad_x * 2.0 - 4.0).max(120.0);
+                let title = text(p, rect.min + vec2(pad_x, pad_y), Align2::LEFT_TOP, tr!("Bienvenue dans Decompii"), if framed { 23.0 } else { 25.0 }, true, pal.text, max_w);
                 let body = if cfg!(target_os = "android") {
                     tr!("Tes jeux 3DS recompilés pour cette console, sans émulateur.")
                 } else {
                     tr!("Tes jeux Nintendo et Sega recompilés pour ton PC, sans émulateur. Choisis le dossier où ils sont déjà : rien n'est copié ni déplacé.")
                 };
-                let at = Rect::from_min_size(rect.left_bottom() + vec2(4.0, -42.0), vec2(230.0, 40.0));
+                let at = Rect::from_min_size(rect.left_bottom() + vec2(pad_x, -42.0 - if framed { 10.0 } else { 0.0 }), vec2(230.0, 40.0));
                 // Plus petit si la traduction est longue : le texte s'arrête au-dessus du bouton.
                 let start = title.left_bottom() + vec2(0.0, 6.0);
-                let fits = |size: f32| paragraph(p, start, body, size, false, Color32::TRANSPARENT, rect.width() - 24.0, 4).bottom() <= at.top() - 6.0;
+                let fits = |size: f32| paragraph(p, start, body, size, false, Color32::TRANSPARENT, max_w, 4).bottom() <= at.top() - 6.0;
                 let size = [15.0, 14.0, 13.0].into_iter().find(|&s| fits(s)).unwrap_or(12.0);
-                paragraph(p, start, body, size, false, pal.muted, rect.width() - 24.0, 4);
+                paragraph(p, start, body, size, false, pal.muted, max_w, 4);
                 #[cfg(target_os = "android")]
                 if games.is_empty() {
                     if self.ux.button(ui, at, Id::unique("ouvrir jeux"), tr!("Ajouter des jeux"), Kind::Primary) {
@@ -674,19 +683,23 @@ impl App {
 
     fn action_tile(&mut self, ui: &Ui, rect: Rect, label: &str, color: Color32, sign: &str) -> bool {
         let (r, clicked, focus) = self.tile(ui, rect, Id::unique(("action", label)), label);
+        let round = self.rounding(r, RADIUS.min(r.width() * 0.16));
+        if self.ux.skin == crate::habillage::Skin::Standard {
+            gradient(ui.painter(), r, round, self.ux.pal.plate);
+        } else {
+            self.ux.glass(ui.painter(), r, round);
+        }
         let p = ui.painter();
-        gradient(p, r, self.rounding(r, RADIUS.min(r.width() * 0.16)), self.ux.pal.plate);
         // Petite (grille zoomée), la tuile ne garde que son signe : son nom est dans le bandeau et le titre du haut.
         let small = r.width() < 150.0;
         let c = if small { r.center() } else { r.center_top() + vec2(0.0, r.height() * 0.34) };
         let size = if small { (r.width() * 0.22).clamp(12.0, 23.0) } else { 23.0 };
-        p.circle_filled(c, size, color);
-        text(p, c, Align2::CENTER_CENTER, sign, size * 1.17, true, DARK_INK, 40.0);
+        self.ux.skin.action_badge(p, c, size, sign, color, &self.ux.pal);
         if !small {
             paragraph(p, pos2(r.left() + 14.0, r.top() + r.height() * 0.62), label, 14.0, true, self.ux.pal.text, r.width() - 24.0, 2);
         }
         if focus {
-            self.ux.ring(ui, r, RADIUS);
+            self.ux.ring(ui, r, round);
         }
         clicked
     }
