@@ -9,6 +9,7 @@ mod airs;
 #[cfg(target_os = "android")]
 mod android;
 mod archive;
+mod affichage;
 mod arrange;
 mod atelier;
 #[cfg_attr(not(target_os = "android"), allow(dead_code))] // sur le PC, seulement photographiée pour les jaquettes
@@ -479,6 +480,8 @@ struct App {
     apk_asked: bool,
     /// Le mode rangement, et la dernière tuile dessinée : cliquée, sous le curseur.
     arranging: Option<arrange::Arranging>,
+    /// Le panneau « Affichage » est ouvert.
+    displaying: bool,
     touched: Option<(Id, bool, bool)>,
     /// La jaquette dont on a ouvert la fiche : le curseur y revient.
     opened_from: Option<Id>,
@@ -747,6 +750,7 @@ impl App {
             installs: HashMap::new(),
             running: None,
             arranging: None,
+            displaying: false,
             touched: None,
             opened_from: None,
             opening: None,
@@ -903,6 +907,7 @@ impl App {
             Ok("quitter") => app.leaving = true,
             Ok("notes") => app.notes_open = true,
             Ok("accueil") => app.open_part(arrange::PARTS[2]),
+            Ok("affichage") => app.displaying = true,
             Ok("edition") => app.arranging = Some(Default::default()),
             Ok("atelier") => app.open_atelier(false),
             Ok(at) if at.starts_with("dessin:") => app.open_drawing(&at[7..]),
@@ -2125,7 +2130,7 @@ impl App {
         let (on_dock, from) = (tabs().iter().any(|t| self.ux.last == Some(dock_id(t.0))), self.tab);
         (self.tab, self.console, self.sheet, self.mods) = (tab, None, None, None);
         (self.confirm, self.chat, self.styling, self.placing, self.reading, self.mapping) = (None, None, false, false, false, false);
-        self.home_editing = None;
+        (self.home_editing, self.displaying) = (None, false);
         self.profile = None;
         self.feats.page = None;
         self.pad.testing = false;
@@ -2564,6 +2569,10 @@ impl App {
         }
         // Le menu rapide vient par-dessus tout : retour le ferme d'abord, sans toucher à ce qu'il couvre.
         if esc && self.close_quick() {
+        } else if self.displaying {
+            if esc {
+                self.close_display();
+            }
         } else if self.leaving {
             self.leaving = !esc;
         } else if self.door.is_some() {
@@ -2960,7 +2969,7 @@ impl App {
         let held = self.arranging.as_ref().filter(|_| self.home_editing.is_none()).map(|mode| mode.held.is_some() || self.grid_held.is_some());
         let mut hints = match held {
             Some(true) => vec![(enter, tr!("Poser")), (esc, tr!("Annuler"))],
-            Some(false) if self.tab == Tab::Home => {
+            Some(false) if self.tab == Tab::Home && !self.on_rail() => {
                 let size = if self.pad.used { self.pad.label(Key::T) } else { "T" };
                 vec![(enter, tr!("Prendre")), (like, tr!("Retirer")), (size, if self.plan() == Plan::Sections { tr!("Taille") } else { tr!("Régler") }), (esc, tr!("Terminer"))]
             }
@@ -3066,7 +3075,7 @@ impl App {
             self.base = self.tab;
         }
         let menu = self.atelier.is_some() || !main(self.tab);
-        self.ux.fenced = menu || self.sheet.is_some() || self.leaving || self.tour.is_some() || self.trial.is_some() || self.door.is_some() || self.asking();
+        self.ux.fenced = menu || self.sheet.is_some() || self.displaying || self.leaving || self.tour.is_some() || self.trial.is_some() || self.door.is_some() || self.asking();
         self.ux.inert = self.visiting();
         let (whole, screen) = (screen, self.trial_room(screen));
         let (real, had) = (std::mem::replace(&mut self.tab, self.base), self.sheet.is_some());
@@ -3109,6 +3118,7 @@ impl App {
             }
         }
         self.show_sheet(&ctx);
+        self.show_display(&ctx);
         self.ask_to_leave(&ctx);
         self.ask(&ctx);
         #[cfg(not(target_os = "android"))]
@@ -3442,6 +3452,9 @@ impl eframe::App for App {
         #[cfg(not(target_os = "android"))]
         gcpad::want(!self.running.as_ref().is_some_and(|r| ["dolnative", "steam"].contains(&r.engine)));
         self.pad.feed(raw, ctx.pixels_per_point());
+        if self.pad.weighing() {
+            ctx.request_repaint();
+        }
     }
 
     fn ui(&mut self, ui: &mut Ui, frame: &mut eframe::Frame) {
@@ -3453,6 +3466,8 @@ impl eframe::App for App {
         let _ = frame;
         self.receive_themes();
         let ctx = ui.ctx().clone();
+        self.pad.patient = false; // une tuile sous le curseur le redira
+        ctx.data_mut(|d| d.insert_temp(screens::carried(), self.arranging.as_ref().is_some_and(|m| m.held.as_ref().is_some_and(|h| h.dragged))));
         #[cfg(not(target_os = "android"))]
         self.develop();
         self.watch_batteries();
@@ -3538,6 +3553,7 @@ impl eframe::App for App {
         self.trial_band(ui, whole);
         self.tour_overlay(ui, screen);
         self.show_sheet(&ctx);
+        self.show_display(&ctx);
         self.ask_to_leave(&ctx);
         self.ask(&ctx);
         #[cfg(not(target_os = "android"))]

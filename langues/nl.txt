@@ -1328,3 +1328,8 @@ Een andere game
 {0}: iiDB heeft nog geen afbeelding
 {0}. Kies een pictogram voor de tegel of een hoes voor de game.
 Dit pictogram
+Kleiner
+Groter
+Weergave
+Alle instellingen
+Houd een pictogram ingedrukt om het te verplaatsen

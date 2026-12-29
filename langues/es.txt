@@ -1328,3 +1328,8 @@ Otro juego
 {0}: iiDB aún no tiene imágenes
 {0}. Elige un icono para la casilla o una carátula para el juego.
 Este icono
+Más pequeño
+Más grande
+Vista
+Todos los ajustes
+Mantén pulsado un icono para moverlo

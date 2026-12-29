@@ -1328,3 +1328,8 @@ Anderes Spiel
 {0}: iiDB hat noch kein Bild
 {0}. Wähle ein Symbol für die Kachel oder eine Hülle für das Spiel.
 Dieses Symbol
+Kleiner
+Größer
+Ansicht
+Alle Einstellungen
+Symbol lange drücken, um es zu verschieben

@@ -145,6 +145,10 @@ dossier) parmi les jeux. Au-dessus, six accueils au choix : la **grille**, les
 dossiers sur une ligne, leurs jeux dans une colonne ; **Modifier** y ouvre la grille), les **rubriques** et le **défilement**.
 **Big Picture** suit l'accueil, ou garde le défilement.
 
+Le bouton **Affichage**, en haut de l'accueil, change la disposition et la taille en un appui, en Big Picture aussi ; dans **Jeux**,
+**−** et **+** changent la taille des jaquettes. Un **appui long** sur une icône (souris, doigt, bouton A ou Entrée tenu) la prend
+pour la déplacer, sans ouvrir le mode édition ; relâchée sans avoir bougé, elle l'ouvre.
+
 En mode édition (**Modifier**, ou R / Y à la manette), choisis une icône puis sa nouvelle case, ou fais-la glisser à la
 souris ou au doigt : n'importe quelle case, même vide ou plus loin. Posé sur un dossier, un jeu y entre.
 

@@ -1328,3 +1328,8 @@ Outro jogo
 {0}: o iiDB ainda não tem imagens
 {0}. Escolhe um ícone para a casa ou uma capa para o jogo.
 Este ícone
+Mais pequeno
+Maior
+Vista
+Todas as definições
+Mantém um ícone premido para o mover

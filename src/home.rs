@@ -225,6 +225,20 @@ impl App {
         self.ux.first = first;
     }
 
+    /// À droite, en haut de l'accueil : changer sa disposition, ou ranger ce qu'il montre.
+    pub fn home_buttons(&mut self, ui: &Ui, rect: Rect) {
+        let first = self.ux.first;
+        let edit = rect.with_min_x(rect.right() - 140.0);
+        let label = if self.arranging.is_some() { tr!("Terminer") } else { tr!("Modifier") };
+        if self.ux.button(ui, edit, Id::unique(("grille", "modifier")), label, Kind::Plain) {
+            self.toggle_arranging();
+        }
+        self.ux.first = first;
+        if self.arranging.is_none() {
+            self.display_button(ui, edit.translate(vec2(-160.0, 0.0)).with_min_x(edit.left() - 170.0));
+        }
+    }
+
     /// En haut de l'accueil, en mode édition.
     pub fn edit_bar(&mut self, ui: &Ui, rect: Rect) {
         let (p, pal) = (ui.painter().clone(), self.ux.pal);
@@ -250,9 +264,9 @@ impl App {
             self.cfg.style.recent = true;
             self.save();
         }
-        if button(self, "grille", tr!("Grille d'icônes"), Kind::Plain, 190.0) {
-            self.cfg.style.classic = false;
+        if button(self, "affichage", tr!("Affichage"), Kind::Plain, 160.0) {
             self.toggle_arranging();
+            self.displaying = true;
         }
         let width = x - rect.left() - 30.0;
         text(&p, rect.left_center() + vec2(20.0, -10.0), Align2::LEFT_CENTER, tr!("Mode édition"), 19.0, true, pal.text, width);

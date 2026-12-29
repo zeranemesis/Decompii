@@ -51,6 +51,8 @@ pub enum Cell {
     Fill(String),
     /// En haut, en mode édition : Terminer, Nouvelle rubrique.
     EditBar,
+    /// Au même endroit le reste du temps : Affichage, Modifier.
+    Bar,
     /// Un dossier de la grille : le rang de la rubrique du joueur (voir `grille.rs`).
     Folder(usize),
     /// Une case à soi de la grille : dessinée par `App::piece_tile`.
@@ -116,12 +118,18 @@ fn drawers_width(area: Rect) -> f32 {
     (area.width() * 0.26).clamp(210.0, 300.0)
 }
 
+/// Une tuile est emportée par le doigt : la page ne doit pas glisser avec elle.
+pub fn carried() -> Id {
+    Id::unique("tuile emportée")
+}
+
 /// Contenu défilant dans un panneau de verre.
 pub fn scroll(ui: &mut Ui, area: Rect, salt: &str, content: impl FnOnce(&mut Ui, Rect)) {
     let inner = area.shrink(8.0);
     ui.scope_builder(UiBuilder::new().max_rect(inner), |ui| {
         // Sans l'animation d'egui : c'est `Ux::reach` qui fait glisser la vue.
-        ScrollArea::vertical().id_salt(salt).auto_shrink(false).animated(false).show(ui, |ui| {
+        let drag = if ui.data(|d| d.get_temp(carried()).unwrap_or(false)) { eframe::egui::containers::scroll_area::DragScroll::Never } else { Default::default() };
+        ScrollArea::vertical().scroll_source(eframe::egui::containers::scroll_area::ScrollSource { drag, ..Default::default() }).id_salt(salt).auto_shrink(false).animated(false).show(ui, |ui| {
             let space = Rect::from_min_size(ui.cursor().min, inner.size()).shrink(16.0);
             content(ui, space);
         });
@@ -265,10 +273,12 @@ impl App {
         let sizes: Vec<Vec2> = row.iter().enumerate().map(|(i, g)| height(g, i == at)).zip(&row).map(|(h, g)| vec2(h * self.ratio(g), h)).collect();
         let before: f32 = sizes[..at].iter().map(|s| s.x + 26.0).sum();
         let floor = area.bottom() - 116.0;
+        let mut seen = vec![];
         let mut x = area.left() + 96.0 - ui.ctx().animate_value_with_time(Id::unique("rangée"), before, 0.18);
         for (i, (game, size)) in row.iter().zip(sizes).enumerate() {
             let rect = Rect::from_min_size(pos2(x, floor - size.y), size);
             x += size.x + 26.0;
+            self.touched = None;
             self.arrive(ui, rect, i as f32 - at as f32 + 1.0, |app, ui| {
                 let (r, clicked, focus) = app.tile(ui, rect, id(game), &app.called(game));
                 if clicked {
@@ -283,11 +293,22 @@ impl App {
                 }
                 if focus {
                     app.ux.ring(ui, r, 16.0);
-                    if ui.input(|i| i.key_pressed(Key::F)) {
+                    if app.arranging.is_none() && ui.input(|i| i.key_pressed(Key::F)) {
                         app.toggle_favourite(&game.key);
                     }
                 }
             });
+            if let Some((id, clicked, focus)) = self.touched {
+                seen.push(Seen { group: 2, key: format!("jeu:{}", game.key), rect, id, clicked, focus });
+            }
+        }
+        if self.arranging.is_some() {
+            self.arrange(ui, &seen, true);
+        } else {
+            self.catch(ui, &seen);
+        }
+        if self.trial.is_none() && !self.ux.inert {
+            self.home_buttons(ui, Rect::from_min_size(area.min + vec2(0.0, 8.0), vec2(area.width() - 8.0, 42.0)));
         }
 
         let (game, pal, p) = (row[at], self.ux.pal, ui.painter());
@@ -308,7 +329,7 @@ impl App {
         recent.sort_by_key(|&i| std::cmp::Reverse(last(i)));
         recent.truncate(7);
 
-        let editing = self.arranging.is_some() && self.tab == Tab::Home;
+        let editing = self.editing() && self.tab == Tab::Home;
         let style = &self.cfg.style;
         let mut cells = vec![];
         match recent.first() {
@@ -357,6 +378,8 @@ impl App {
         let mut out = vec![];
         if editing {
             out.push(Cell::EditBar);
+        } else if !games.is_empty() && self.trial.is_none() {
+            out.push(Cell::Bar);
         }
         for (part, title, list) in parts {
             if !shown(&part) || list.is_empty() && !editing {
@@ -441,7 +464,8 @@ impl App {
             let mut placed: Vec<(Id, Rect)> = vec![];
             let order: Vec<usize> = cells.iter().filter_map(|c| if let Cell::Game(i) = c { Some(*i) } else { None }).collect();
             let home = self.tab == Tab::Home;
-            let editing = home && self.arranging.is_some();
+            let editing = home && self.editing();
+            let liftable = self.liftable(ui);
             // La taille choisie pour un widget ou un jeu ; ailleurs que sur l'accueil, tout est moyen.
             let sizes = if home { self.cfg.style.sizes.clone() } else { Default::default() };
             let size = |key: &str| sizes.get(key).copied().unwrap_or(1).min(2) as usize;
@@ -457,6 +481,7 @@ impl App {
                     Cell::Title(_) => (space.width(), 24.0),
                     Cell::Part(.., titled) => (space.width(), if *titled { 30.0 } else { 0.0 }),
                     Cell::EditBar => (space.width(), 64.0),
+                    Cell::Bar => (space.width(), 42.0),
                     Cell::Tools(..) => (space.width(), 42.0),
                     Cell::Widget(id) => ((side + GAP) * (1 + size(&format!("widget:{id}"))) as f32 - GAP, SHORT),
                     // À la hauteur des tuiles de sa rubrique, pour rester sur leur rangée.
@@ -482,8 +507,8 @@ impl App {
                 let mut rect = Rect::from_min_size(pos2(x, y), vec2(w, h));
                 x += w + GAP;
                 let goal = rect;
-                let spot = self.arranging.as_ref().and_then(|_| cell.spot(games, self.tab));
-                if let Some((group, key)) = &spot {
+                let spot = (self.arranging.is_some() || liftable && ui.is_rect_visible(rect)).then(|| cell.spot(games, self.tab)).flatten();
+                if let Some((group, key)) = spot.as_ref().filter(|_| self.arranging.is_some()) {
                     // Les tuiles glissent vers leur nouvelle place ; `space` compense le défilement.
                     let id = Id::unique(("place", group, key));
                     let slide = |axis: &str, to: f32| ui.ctx().animate_value_with_time(id.with(axis), to, 0.14);
@@ -525,7 +550,9 @@ impl App {
             }
             if let Some(mode) = &mut self.arranging {
                 mode.follow = false;
-                self.arrange(ui, &seen);
+                self.arrange(ui, &seen, false);
+            } else {
+                self.catch(ui, &seen);
             }
             let step = ui::jump(ui);
             let focused = ui.memory(|m| m.focused());
@@ -557,6 +584,7 @@ impl App {
             Cell::Pinned(i, _, part) => self.game_tile(ui, rect, &games[i], &part),
             Cell::Fill(part) => self.fill_tile(ui, rect, &part),
             Cell::EditBar => self.edit_bar(ui, rect),
+            Cell::Bar => self.home_buttons(ui, rect),
             Cell::Folder(_) => {}
             Cell::Resume(i) => self.resume_tile(ui, rect, &games[i]),
             Cell::Widget(id) => self.widget_tile(ui, rect, games, id, ""),
@@ -569,9 +597,13 @@ impl App {
                 if let (Some(_), Some(first)) = (self.console, first) {
                     self.ux.first.get_or_insert(first);
                 }
-                text(ui.painter(), rect.left_center() + vec2(4.0, 0.0), Align2::LEFT_CENTER, &title, 17.0, true, self.ux.pal.text, 400.0);
                 let field = Rect::from_min_max(pos2(rect.right() - 300.0, rect.top()), rect.max);
                 let sort = Rect::from_min_max(pos2(field.left() - 232.0, rect.top()), pos2(field.left() - 14.0, rect.bottom()));
+                let sizer = pos2(sort.left() - 124.0, rect.top());
+                text(ui.painter(), rect.left_center() + vec2(4.0, 0.0), Align2::LEFT_CENTER, &title, 17.0, true, self.ux.pal.text, (sizer.x - rect.left() - 16.0).min(400.0));
+                if let Some(bigger) = self.sizer(ui, sizer, "taille jaquettes", rect.height()) {
+                    self.size_covers(bigger);
+                }
                 if self.ux.button(ui, sort, Id::unique("tri"), self.cfg.sort.label(), Kind::Plain) {
                     self.cfg.sort = self.cfg.sort.next();
                     self.save();

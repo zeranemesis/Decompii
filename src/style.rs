@@ -55,7 +55,7 @@ pub struct Style {
     /// Le fond animé gagné dans le pass, à la place des vagues ; 0 : les vagues.
     pub effect: u8,
     /// Boîtiers GameCube par rangée, dans une fenêtre ordinaire.
-    covers: usize,
+    pub covers: usize,
     pub consoles: bool,
     pub big_picture: bool,
     pub recent: bool,
@@ -201,6 +201,9 @@ pub enum Plan {
     Pages,
     Cross,
 }
+
+/// Ce que chaque disposition donne à `plan`, `classic` et `rail`, dans l'ordre où elles se montrent.
+pub const HOMES: [(u8, bool, bool); 6] = [(0, false, false), (1, false, false), (2, false, false), (3, false, false), (0, true, false), (0, false, true)];
 
 /// Ce qu'un thème change en plus des couleurs : la disposition, les cases, le fond dessiné, les curseurs.
 #[derive(Serialize, Deserialize, Clone, PartialEq, Debug, Default)]
@@ -1111,14 +1114,12 @@ impl App {
         y
     }
 
-    fn layout_page(&mut self, ui: &mut Ui, space: Rect, mut y: f32) -> f32 {
-        let homes = [(0, false, false), (1, false, false), (2, false, false), (3, false, false), (0, true, false), (0, false, true)];
-        let s = &self.cfg.style;
-        let now = homes.iter().position(|h| if s.plan > 0 { h.0 == s.plan } else { *h == (0, s.classic, s.rail) }).unwrap_or(0);
+    /// Les six dispositions de l'accueil, en petit : celle qui est touchée.
+    pub fn homes(&mut self, ui: &Ui, space: Rect, y: &mut f32, tall: f32, now: usize) -> Option<usize> {
         let names = [tr!("Grille d'icônes"), tr!("Chaînes"), tr!("Pages d'icônes"), tr!("En croix"), tr!("Rubriques"), tr!("Défilement")];
         let pal = self.ux.pal;
-        let chosen = self.gallery(space, &mut y, names.len(), 3, 160.0, |app, r, i| {
-            let form = Form { plan: homes[i].0, classic: homes[i].1, rail: homes[i].2, ..Form::of(&app.cfg.style) };
+        self.gallery(space, y, names.len(), 3, tall, |app, r, i| {
+            let form = Form { plan: HOMES[i].0, classic: HOMES[i].1, rail: HOMES[i].2, ..Form::of(&app.cfg.style) };
             let resp = app.ux.hit(ui, r, Id::unique(("disposition", i)), names[i]);
             let (p, plate) = (ui.painter(), if i == now { pal.accent } else { pal.plate[0] });
             p.rect_filled(r, 18.0, plate);
@@ -1131,9 +1132,15 @@ impl App {
                 app.ux.ring(ui, r, 18.0);
             }
             resp.clicked()
-        });
+        })
+    }
+
+    fn layout_page(&mut self, ui: &mut Ui, space: Rect, mut y: f32) -> f32 {
+        let s = &self.cfg.style;
+        let now = HOMES.iter().position(|h| if s.plan > 0 { h.0 == s.plan } else { *h == (0, s.classic, s.rail) }).unwrap_or(0);
+        let chosen = self.homes(ui, space, &mut y, 160.0, now);
         if let Some(i) = chosen {
-            (self.cfg.style.plan, self.cfg.style.classic, self.cfg.style.rail) = homes[i];
+            (self.cfg.style.plan, self.cfg.style.classic, self.cfg.style.rail) = HOMES[i];
         }
         y += 4.0;
         if let Some(i) = self.choose(ui, space, &mut y, "Big Picture", &[tr!("Comme l'accueil"), tr!("Défilement")], usize::from(!self.cfg.style.big_grid)) {
@@ -1153,7 +1160,7 @@ impl App {
                 self.cfg.style.frame = i as u8;
             }
         }
-        let covers = [8, 6, 5];
+        let covers = crate::affichage::COVERS;
         let now = covers.iter().position(|c| *c == self.cfg.style.covers).unwrap_or(1);
         if let Some(i) = self.choose(ui, space, &mut y, tr!("Jaquettes"), &[tr!("Petites"), tr!("Moyennes"), tr!("Grandes")], now) {
             self.cfg.style.covers = covers[i];

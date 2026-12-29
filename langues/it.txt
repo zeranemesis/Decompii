@@ -1328,3 +1328,8 @@ Un altro gioco
 {0}: iiDB non ha ancora immagini
 {0}. Scegli un'icona per la casella o una copertina per il gioco.
 Questa icona
+Più piccolo
+Più grande
+Vista
+Tutte le opzioni
+Tieni premuta un'icona per spostarla

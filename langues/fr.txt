@@ -1328,3 +1328,8 @@ Un autre jeu
 {0} : iiDB n'a pas encore d'image
 {0}. Choisis une icône pour la case, ou une jaquette pour le jeu.
 Cette icône
+Plus petit
+Plus grand
+Affichage
+Tous les réglages
+Appui long sur une icône : la déplacer

@@ -81,7 +81,7 @@ fn surge(ui: &mut Ui, r: Rect, t: f32, draw: impl FnOnce(&mut Ui)) {
 
 impl App {
     /// Les cases dans l'ordre du joueur : un nouveau venu prend la suite, un disparu laisse sa case vide.
-    fn grid_slots(&self, games: &[Game]) -> (Vec<String>, HashMap<String, Cell>) {
+    pub fn grid_slots(&self, games: &[Game]) -> (Vec<String>, HashMap<String, Cell>) {
         let style = &self.cfg.style;
         let mut known: Vec<(String, Cell)> = vec![];
         let mut tile = |c: Cell| {
@@ -131,7 +131,7 @@ impl App {
         true
     }
 
-    fn zoom(&mut self, bigger: bool) {
+    pub fn zoom(&mut self, bigger: bool) {
         let (rows, most) = (self.grid_rows() as u8, if self.paged() { 4 } else { 6 });
         self.cfg.style.rows = if bigger { rows.saturating_sub(1).max(if self.paged() { 2 } else { 1 }) } else { (rows + 1).min(most) };
         self.grid_snap = true;
@@ -444,6 +444,7 @@ impl App {
         }
 
         let mut focused: Option<(usize, String)> = None;
+        let mut here: Option<String> = None;
         let mut clicked: Option<(usize, String)> = None;
         let (mut gone, mut tune): (Option<String>, Option<(usize, String)>) = (None, None);
         let grid_x = self.grid_x;
@@ -537,7 +538,10 @@ impl App {
                     self.grid_follow = None;
                     self.grid_snap = !paged;
                 }
-                if let Some((_, hit, focus)) = self.touched {
+                if let Some((id, hit, focus)) = self.touched {
+                    if ui.memory(|m| m.has_focus(id)) {
+                        here = Some(key.clone());
+                    }
                     if focus {
                         focused = Some((i, key.clone()));
                     }
@@ -588,6 +592,8 @@ impl App {
                 self.grid_held = None;
             }
             if let (Some(key), Some(pos)) = (self.grid_drag.clone(), pos) {
+                self.drift(Some(pos));
+                clicked = None; // relâcher pose, sans rien ouvrir ni reprendre
                 // Près d'un bord, la grille défile pour aller poser plus loin.
                 let edge = 60.0;
                 if pos.x > view.right() - edge {
@@ -619,16 +625,28 @@ impl App {
                 }
                 ui.ctx().request_repaint();
                 if released || !down {
-                    if let Some(slot) = slot_at(pos) {
+                    if let Some(slot) = slot_at(pos).filter(|_| self.arranging.as_ref().is_some_and(|m| !m.brief || m.moved)) {
                         self.place(&key, slot, &at_cell(slot), &list);
                         self.grid_follow = Some(key);
                         self.grid_focus = Some(slot);
                     }
                     self.grid_drag = None;
+                    self.finish_move();
                 }
             }
         } else {
             self.grid_drag = None;
+            if self.liftable(ui) {
+                let under = self.lift(ui).and_then(|p| Some((p, slot_at(p).map(at_cell).filter(|k| !k.is_empty())?)));
+                self.pad.patient = here.is_some();
+                if let Some((p, key)) = under {
+                    self.pick_up(None, Some(p));
+                    self.grid_drag = Some(key);
+                } else if let Some(key) = here.filter(|_| self.pad.took) {
+                    self.pick_up(None, None);
+                    self.grid_held = Some(key);
+                }
+            }
         }
         // La vue suit le curseur ; elle glisse jusqu'à sa place.
         if let Some((i, _)) = &focused {
@@ -685,6 +703,7 @@ impl App {
                         self.place(&held, i, &at_cell(i), &list);
                         self.grid_follow = Some(held);
                         self.grid_focus = Some(i);
+                        self.finish_move();
                     }
                     None if !key.is_empty() => self.grid_held = Some(key),
                     // Une case libre choisie : ce qu'on y pose.
@@ -1134,16 +1153,16 @@ impl App {
             let name = self.case_name(id);
             text(ui.painter(), pos2(x + 6.0, bar.center().y), Align2::LEFT_CENTER, &name, 20.0, true, pal.text, bar.width() / 2.0);
         } else {
-            if left(self, "moins", "−", 50.0) {
-                self.zoom(false);
+            if let Some(bigger) = self.sizer(ui, bar.min, "grille", bar.height()) {
+                self.zoom(bigger);
             }
-            if left(self, "plus", "+", 50.0) {
-                self.zoom(true);
-            }
+            x += 120.0;
             let room = bar.right() - x - 640.0;
             if editing && room > 120.0 {
                 let hint = tr!("Choisis une icône, puis sa nouvelle case ; sur un dossier, un jeu y entre.");
                 text(ui.painter(), pos2(x + 6.0, bar.center().y), Align2::LEFT_CENTER, hint, 13.0, false, pal.muted, room);
+            } else if !editing && !inert && self.plan() != Plan::Channels && room > 0.0 {
+                text(ui.painter(), pos2(x + 6.0, bar.center().y), Align2::LEFT_CENTER, tr!("Appui long sur une icône : la déplacer"), 13.0, false, pal.muted, room + 300.0);
             }
         }
         let mut right = bar.right();
@@ -1177,9 +1196,7 @@ impl App {
                 }
             }
             (false, None) => {
-                if button(self, "modifier", tr!("Modifier"), Kind::Plain, 140.0) {
-                    self.toggle_arranging();
-                }
+                self.home_buttons(ui, bar);
             }
         }
         (self.ux.first, self.ux.inert) = (first, inert);

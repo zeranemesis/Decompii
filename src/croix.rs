@@ -6,7 +6,7 @@ use crate::{
     library::Game,
     perso::What,
     screens::{Cell, consoles, record, rgb},
-    ui::{self, Icon, Kind, text},
+    ui::{self, Icon, text},
 };
 use eframe::egui::{Align2, Color32, EventFilter, Id, Key, Painter, Pos2, Rect, Sense, Stroke, Ui, pos2, vec2};
 use std::collections::{HashMap, HashSet};
@@ -106,6 +106,7 @@ impl App {
         let shift = ui.ctx().animate_value_with_time(Id::unique(("croix : ligne", &here.id)), at as f32, 0.14);
         let clip = area.shrink(10.0);
         let mut chosen = None;
+        let mut rows: Vec<(Rect, String)> = vec![];
         ui.scope_builder(eframe::egui::UiBuilder::new().max_rect(clip), |ui| {
             ui.set_clip_rect(clip.intersect(ui.clip_rect()));
             let p = ui.painter().clone();
@@ -150,6 +151,7 @@ impl App {
                 let side = 50.0 + 34.0 * big;
                 let art = Rect::from_center_size(pos2(cx, y), vec2(side, side));
                 let row = Rect::from_min_max(pos2(cx - 44.0, y - side / 2.0), pos2(right, y + side / 2.0));
+                rows.push((row, key.clone()));
                 self.arrive(ui, row, i as f32 - at as f32 + 3.0, |app, ui| {
                     let p = ui.painter().clone();
                     let game = key.strip_prefix("jeu:").and_then(|k| games.iter().find(|g| g.key == k));
@@ -229,9 +231,21 @@ impl App {
 
         // Le curseur arrive sur un jeu, pas sur ce bouton.
         self.ux.first = current;
-        let edit = Rect::from_min_size(area.right_top() + vec2(-160.0, 12.0), vec2(140.0, 42.0));
-        if self.trial.is_none() && self.ux.button(ui, edit, Id::unique(("grille", "modifier")), tr!("Modifier"), Kind::Plain) {
-            self.toggle_arranging();
+        if self.trial.is_none() {
+            self.home_buttons(ui, Rect::from_min_size(area.min + vec2(0.0, 12.0), vec2(area.width() - 20.0, 42.0)));
+        }
+        // Un appui long ouvre la grille, l'icône déjà en main : c'est là qu'elle se range.
+        if self.liftable(ui) {
+            let under = self.lift(ui).and_then(|p| rows.iter().find(|r| r.0.contains(p)));
+            let here = current.filter(|id| ui.memory(|m| m.has_focus(*id))).and(here.items.get(at));
+            if let Some(key) = under.map(|r| r.1.clone()).or(here.filter(|_| self.pad.took).cloned()) {
+                self.pick_up(None, None);
+                // La grille n'a peut-être encore jamais été ouverte ; un jeu rangé dans un dossier n'y a pas de case.
+                self.cfg.style.grid = self.grid_slots(games).0;
+                self.grid_held = self.cfg.style.grid.contains(&key).then(|| key.clone());
+                self.grid_return(&key);
+            }
+            self.pad.patient = here.is_some();
         }
         self.ux.first = current.or(self.ux.first);
         match chosen {

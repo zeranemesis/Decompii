@@ -18,6 +18,10 @@ pub struct Pad {
     /// `DECOMPII_MANETTE` : le clavier passe pour une manette, pour les essais.
     played: bool,
     held: Option<(Key, Instant)>,
+    /// Le curseur est sur ce qui se déplace : Valider attend de savoir si l'appui est long. `took` : il vient de l'être.
+    pub patient: bool,
+    pub took: bool,
+    press: Option<Press>,
     /// Le bouton de chaque action, dans l'ordre de `ACTIONS`.
     map: [&'static str; ACTIONS.len()],
     /// L'action qui attend son nouveau bouton, puis le bouton reçu.
@@ -165,7 +169,65 @@ fn repeat(keys: &mut Vec<Key>, direction: Option<Key>, held: &mut Option<(Key, I
     *held = Some((k, now + wait));
 }
 
+/// Un appui plus long que cela prend une tuile.
+pub const HOLD: Duration = Duration::from_millis(450);
+
+/// Valider, appuyé sur une tuile et pas encore relâché.
+struct Press {
+    since: Instant,
+    pad: bool,
+    done: bool,
+}
+
+fn tap(raw: &mut RawInput, key: Key) {
+    for pressed in [true, false] {
+        raw.events.push(Event::Key { key, physical_key: None, pressed, repeat: false, modifiers: Modifiers::NONE });
+    }
+}
+
+/// Retient Valider tant qu'on ignore si l'appui est long : court, il part au relâcher ; long, il rend vrai une fois et ne
+/// valide rien. `holding` : le bouton de la manette est encore tenu.
+fn weigh(press: &mut Option<Press>, patient: bool, raw: &mut RawInput, keys: &mut Vec<Key>, holding: bool, now: Instant) -> bool {
+    let mut freed = false;
+    raw.events.retain(|e| match e {
+        Event::WindowFocused(false) => {
+            *press = None;
+            true
+        }
+        // Tenue, la touche se répète : seul le premier appui compte.
+        Event::Key { key: Key::Enter, pressed: true, modifiers, .. } if press.is_some() || patient && modifiers.is_none() => {
+            press.get_or_insert(Press { since: now, pad: false, done: false });
+            false
+        }
+        Event::Key { key: Key::Enter, pressed: false, .. } if press.as_ref().is_some_and(|p| !p.pad) => {
+            freed = true;
+            false
+        }
+        _ => true,
+    });
+    if patient && press.is_none() && keys.contains(&Key::Enter) {
+        keys.retain(|k| *k != Key::Enter);
+        *press = Some(Press { since: now, pad: true, done: false });
+    }
+    let Some(p) = press else { return false };
+    if freed || p.pad && !holding {
+        if !p.done {
+            tap(raw, Key::Enter);
+        }
+        *press = None;
+        return false;
+    }
+    let long = !p.done && now - p.since >= HOLD;
+    p.done |= long;
+    long && patient
+}
+
 impl Pad {
+    /// Un appui attend : l'image suivante doit venir sans tarder.
+    pub fn weighing(&self) -> bool {
+        self.press.as_ref().is_some_and(|p| !p.done)
+    }
+
     pub fn new() -> Pad {
         // Sans pilote de manette, le clavier et la souris suffisent.
         Pad {
@@ -176,6 +238,9 @@ impl Pad {
             used: cfg!(target_os = "android"),
             played: std::env::var_os("DECOMPII_MANETTE").is_some(),
             held: None,
+            patient: false,
+            took: false,
+            press: None,
             map: ACTIONS.map(|a| a.2),
             waiting: None,
             caught: None,
@@ -379,6 +444,9 @@ impl Pad {
         // Sur la console, la manette est toujours là, même après un toucher.
         self.used &= !typed || cfg!(target_os = "android");
         self.used |= self.played;
+        self.used |= raw.focused && !keys.is_empty();
+        let holding = self.press.as_ref().is_none_or(|p| p.pad) && self.holding(Key::Enter);
+        self.took = weigh(&mut self.press, self.patient, raw, &mut keys, holding, Instant::now());
         // Le jeu au premier plan garde la manette pour lui.
         if !raw.focused {
             self.held = None;
@@ -391,9 +459,7 @@ impl Pad {
         repeat(&mut keys, direction, &mut self.held, now);
         self.used |= !keys.is_empty();
         for key in keys {
-            for pressed in [true, false] {
-                raw.events.push(Event::Key { key, physical_key: None, pressed, repeat: false, modifiers: Modifiers::NONE });
-            }
+            tap(raw, key);
         }
     }
 }
@@ -509,6 +575,29 @@ pub fn watch_chord(wake: impl Fn(Call) + Send + 'static) {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn a_short_press_confirms_and_a_long_one_only_lifts() {
+        let enter = |pressed| Event::Key { key: Key::Enter, physical_key: None, pressed, repeat: false, modifiers: Modifiers::NONE };
+        let at = Instant::now();
+        let later = |ms| at + Duration::from_millis(ms);
+        let raw = |events| RawInput { events, ..Default::default() };
+        let (mut press, mut none) = (None, vec![]);
+        // Au clavier, court : rien à l'appui, la touche entière au relâcher.
+        let mut r = raw(vec![enter(true)]);
+        assert!(!weigh(&mut press, true, &mut r, &mut none, false, at) && r.events.is_empty());
+        let mut r = raw(vec![enter(false)]);
+        assert!(!weigh(&mut press, true, &mut r, &mut none, false, later(90)) && r.events == [enter(true), enter(false)]);
+        // Tenu à la manette : pris une seule fois, et relâcher ne valide pas.
+        let (mut r, mut keys) = (raw(vec![]), vec![Key::Enter]);
+        assert!(!weigh(&mut press, true, &mut r, &mut keys, true, at) && keys.is_empty());
+        assert!(weigh(&mut press, true, &mut r, &mut keys, true, later(500)));
+        assert!(!weigh(&mut press, true, &mut r, &mut keys, true, later(600)));
+        assert!(!weigh(&mut press, false, &mut r, &mut keys, false, later(700)) && r.events.is_empty() && press.is_none());
+        // Ailleurs que sur une tuile, l'appui compte tout de suite.
+        let mut r = raw(vec![enter(true)]);
+        assert!(!weigh(&mut press, false, &mut r, &mut none, false, at) && r.events.len() == 1);
+    }
+
     #[test]
     fn the_chord_fires_once_when_held() {
         let (t, mut since, mut fired) = (std::time::Instant::now(), None, false);

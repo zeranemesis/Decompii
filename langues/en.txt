@@ -1328,3 +1328,8 @@ Another game
 {0}: iiDB has no picture yet
 {0}. Choose an icon for the tile, or a cover for the game.
 This icon
+Smaller
+Larger
+View
+All settings
+Press and hold an icon to move it
