@@ -543,7 +543,6 @@ Aquí tus juegos de Nintendo y Sega no se emulan: se recompilan para funcionar d
 En Juegos te espera toda tu colección, con portadas y banners animados. ¡Ordénala como quieras!
 En Música, escucha las canciones de tus juegos y elige las que suenan en los menús.
 En Amigos, intercambia tu código con tus amigos para veros en línea, escribiros e invitaros a jugar.
-En Ajustes, cambia los colores, el fondo, los widgets del inicio y los botones de tu mando.
 Una última cosa: necesitas una cara para jugar con tus amigos. ¡Creemos tu Mii!
 Saltar
 A: continuar  ·  LB / RB: página
@@ -1368,3 +1367,11 @@ Sonido
 Conectar
 Un momento…
 Wi-Fi
+El botón de las tres ondas abre las conexiones: el Wi-Fi, el Bluetooth, el sonido y el brillo, también con el mando.
+En el inicio, mantén pulsado un icono con el dedo o el botón: así lo mueves. Y «Vista» cambia la disposición con una pulsación.
+En iiDB hay jugadores que dibujan iconos y carátulas. Añade aquí tu clave y podrás elegirlos en la página de cada juego, en «Editar».
+Conexiones: el Wi-Fi, el Bluetooth, el sonido y el brillo desde Decompii, con el mando; ábrelas con el botón de las tres ondas
+Las páginas, las ventanas, las listas y los interruptores ahora se animan
+«Vista», arriba en el inicio, cambia la disposición y el tamaño con una pulsación; mantener pulsado un icono lo mueve
+Iconos y carátulas hechos por jugadores: el banco de imágenes de iiSU (iiDB), opcional y con tu propia clave
+Colecciones grandes: el inicio es mucho más ligero y las carátulas ocupan menos memoria

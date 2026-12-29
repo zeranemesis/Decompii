@@ -543,7 +543,6 @@ Hier worden je Nintendo- en Sega-games niet geëmuleerd: ze worden opnieuw gecom
 In Games wacht je hele collectie, met hoesjes en bewegende banners. Rangschik ze zoals je wilt!
 In Muziek luister je naar de nummers van je games en kies je welke in de menu's spelen.
 In Vrienden wissel je codes met je vrienden om elkaar online te zien, te schrijven en uit te nodigen om te spelen.
-In Instellingen verander je de kleuren, de achtergrond, de widgets van het startscherm en de knoppen van je controller.
 Nog één ding: je hebt een gezicht nodig om met je vrienden te spelen. Laten we je Mii maken!
 Overslaan
 A: verder  ·  LB / RB: pagina
@@ -1367,4 +1366,12 @@ Koppelen mislukt. Zet het apparaat opnieuw in koppelmodus en probeer het nog een
 Geluid
 Verbinden
 Een ogenblik…
-Wi-Fi
+Wifi
+De knop met de drie golven opent de verbindingen: wifi, bluetooth, geluid en helderheid, ook met je controller.
+Houd op het startscherm je vinger of de knop op een pictogram ingedrukt: zo verplaats je het. En ‘Weergave’ verandert de indeling met één druk.
+Op iiDB tekenen spelers pictogrammen en hoezen. Voeg hier je sleutel toe, dan kies je ze op de pagina van elk spel, onder ‘Bewerken’.
+Verbindingen: wifi, bluetooth, geluid en helderheid vanuit Decompii, met je controller; open ze met de knop met drie golven
+Pagina's, vensters, lijsten en schakelaars bewegen nu
+‘Weergave’, bovenaan het startscherm, verandert indeling en grootte met één druk; lang drukken op een pictogram verplaatst het
+Pictogrammen en hoezen van spelers: de afbeeldingenbank van iiSU (iiDB), optioneel, met je eigen sleutel
+Grote verzamelingen: het startscherm is veel lichter en hoezen gebruiken minder geheugen

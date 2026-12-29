@@ -543,7 +543,6 @@ Hier werden deine Nintendo- und Sega-Spiele nicht emuliert: Sie werden neu kompi
 In Spiele wartet deine ganze Sammlung, mit Covern und animierten Bannern. Ordne sie, wie du willst!
 In Musik hörst du die Stücke deiner Spiele und wählst die, die in den Menüs laufen.
 In Freunde tauschst du Codes mit deinen Freunden, um euch online zu sehen, zu schreiben und zum Spielen einzuladen.
-In Einstellungen änderst du Farben, Hintergrund, die Widgets der Startseite und die Tasten deines Controllers.
 Eine Sache noch: Du brauchst ein Gesicht, um mit deinen Freunden zu spielen. Lass uns deinen Mii erstellen!
 Überspringen
 A: weiter  ·  LB / RB: Seite
@@ -1368,3 +1367,11 @@ Ton
 Verbinden
 Einen Moment…
 WLAN
+Die Taste mit den drei Wellen öffnet die Verbindungen: WLAN, Bluetooth, Ton und Helligkeit, auch mit dem Controller.
+Halte auf dem Startbildschirm den Finger oder die Taste auf einem Symbol gedrückt: So verschiebst du es. Und „Ansicht“ ändert das Layout mit einem Druck.
+Auf iiDB zeichnen Spieler Symbole und Cover. Trag hier deinen Schlüssel ein, dann wählst du sie auf der Seite jedes Spiels unter „Bearbeiten“.
+Verbindungen: WLAN, Bluetooth, Ton und Helligkeit direkt in Decompii, mit dem Controller; du öffnest sie über die Taste mit den drei Wellen
+Seiten, Fenster, Listen und Schalter sind jetzt animiert
+„Ansicht“ oben auf dem Startbildschirm ändert Layout und Größe mit einem Druck; langes Drücken auf ein Symbol verschiebt es
+Symbole und Cover von Spielern: die Bilddatenbank von iiSU (iiDB), auf Wunsch und mit deinem eigenen Schlüssel
+Große Sammlungen: Der Startbildschirm ist viel leichter, und Cover brauchen weniger Speicher

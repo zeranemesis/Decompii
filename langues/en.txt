@@ -543,7 +543,6 @@ Here, your Nintendo and Sega games aren't emulated: they're recompiled to run di
 In Games, your whole collection is waiting, with covers and animated banners. Arrange it however you like!
 In Music, listen to your games' tracks, and pick the ones that play in the menus.
 In Friends, swap codes with your friends to see each other online, chat and invite each other to play.
-In Settings, change the colours, the background, the home widgets and your controller's buttons.
 One last thing: you need a face to play with your friends. Let's create your Mii!
 Skip
 A: continue  ·  LB / RB: page
@@ -1368,3 +1367,11 @@ Sound
 Connect
 One moment…
 Wi-Fi
+The button with three waves opens the connections: Wi-Fi, Bluetooth, sound and brightness, with your controller too.
+On the home screen, keep your finger or the button held on an icon to move it. And “View” changes the layout in one press.
+Players draw icons and covers on iiDB. Add your key here, and you can pick them on each game's page, in “Edit”.
+Connections: Wi-Fi, Bluetooth, sound and brightness from Decompii, with your controller; open them with the three-wave button
+Pages, windows, lists and switches are now animated
+“View”, at the top of the home screen, changes layout and size in one press; a long press on an icon moves it
+Icons and covers made by players: the iiSU image bank (iiDB), optional, with your own key
+Large collections: the home screen is much lighter, and covers use less memory

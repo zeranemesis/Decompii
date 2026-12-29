@@ -5,6 +5,16 @@ use eframe::egui::{Align2, Context, Id, OpenUrl, Rect, pos2, vec2};
 
 pub const NOTES: &[(&str, &[&str])] = &[
     (
+        "0.6.6",
+        &[
+            later!("Connexions : le Wi-Fi, le Bluetooth, le son et la luminosité depuis Decompii, à la manette ; ouvre-les par le bouton aux trois ondes"),
+            later!("Les pages, les fenêtres, les listes et les interrupteurs s'animent"),
+            later!("« Affichage », en haut de l'accueil, change la disposition et la taille en un appui ; un appui long sur une icône la déplace"),
+            later!("Icônes et jaquettes faites par des joueurs : la banque d'images d'iiSU (iiDB), en option, avec ta propre clé"),
+            later!("Grandes collections : l'accueil est bien plus léger, et les jaquettes prennent moins de mémoire"),
+        ],
+    ),
+    (
         "0.6.5",
         &[
             later!("18 thèmes complets, de nouveaux accueils et 38 tuiles de personnages ; chaque case a sa taille, sa forme, sa couleur, son image et son mouvement"),
@@ -118,7 +128,7 @@ impl App {
     pub fn greet_version(&mut self) {
         if self.cfg.seen_version != updating::VERSION {
             if self.cfg.welcomed && crate::guide::has_news() {
-                self.tour = Some(crate::guide::Tour::new(true));
+                self.tour = Some(crate::guide::Tour::new(crate::guide::Told::since(&self.cfg.seen_version)));
             } else {
                 self.notes_open = self.cfg.welcomed && !current().is_empty();
             }

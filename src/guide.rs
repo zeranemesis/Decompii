@@ -48,7 +48,24 @@ impl Place {
 
 const PC: bool = !cfg!(target_os = "android");
 /// La version dont `news` raconte les nouveautés : pour une autre, la fenêtre des notes s'ouvre à sa place.
-const TOLD: &str = "0.6.5";
+const TOLD: &str = "0.6.6";
+/// La grande version juste avant : qui l'a manquée en entend aussi les nouveautés.
+const BEFORE: &str = "0.6.5";
+
+/// Ce que Deco raconte : la visite des nouveaux, ou les nouveautés, avec celles de la version d'avant si elle a été sautée.
+#[derive(Clone, Copy, PartialEq, Debug)]
+pub enum Told {
+    Visit,
+    Latest,
+    Both,
+}
+
+impl Told {
+    /// `seen` : la dernière version lancée ici.
+    pub fn since(seen: &str) -> Told {
+        if seen == BEFORE { Told::Latest } else { Told::Both }
+    }
+}
 
 /// Deco a-t-il quelque chose à dire de cette version ?
 pub fn has_news() -> bool {
@@ -86,11 +103,21 @@ fn pad_page() -> Page {
     }
 }
 
+fn links_page() -> Page {
+    (Place::Center, tr!("Le bouton aux trois ondes ouvre les connexions : le Wi-Fi, le Bluetooth, le son et la luminosité, à la manette aussi."))
+}
+
 /// Ce que dit Deco, page après page : la visite complète des nouveaux, ou les nouveautés après une mise à jour.
-fn pages(news: bool) -> Vec<Page> {
+fn pages(told: Told) -> Vec<Page> {
+    let news = told != Told::Visit;
     let mut all = if news {
-        vec![
+        let mut all = vec![
             (Place::Center, tr!("Me revoilà ! Decompii vient de changer de version, et j'ai plein de choses à te montrer. Tu me suis ?")),
+            links_page(),
+            (Place::Menu(Tab::Home), tr!("Sur l'accueil, garde le doigt ou le bouton appuyé sur une icône : tu la déplaces. Et « Affichage » change la disposition en un appui.")),
+            (Place::Drawer(0), tr!("Des joueurs dessinent des icônes et des jaquettes sur iiDB. Ajoute ta clé ici, et tu les choisis sur la page de chaque jeu, dans « Modifier ».")),
+        ];
+        let before = [
             home_page(),
             themes_page(),
             shop_page(),
@@ -99,8 +126,12 @@ fn pages(news: bool) -> Vec<Page> {
             (Place::Menu(Tab::Games), tr!("Tes succès RetroAchievements ont leur page, dans Jeux. Elle montre aussi ceux qu'il te reste, les plus courants d'abord.")),
             (Place::Drawer(crate::screens::ENGINES_DRAWER), tr!("Deux consoles arrivent : la Super Nintendo et la NES. Leurs moteurs s'installent ici, une seule fois.")),
             pad_page(),
-            (Place::Center, tr!("C'est tout pour cette fois ! La liste complète t'attend dans Réglages, Moteurs, sous « Nouveautés ». Amuse-toi bien !")),
-        ]
+        ];
+        if told == Told::Both {
+            all.extend(before);
+        }
+        all.push((Place::Center, tr!("C'est tout pour cette fois ! La liste complète t'attend dans Réglages, Moteurs, sous « Nouveautés ». Amuse-toi bien !")));
+        all
     } else {
         vec![
             (Place::Center, tr!("Salut ! Moi, c'est Deco. Bienvenue dans Decompii ! Je te fais visiter ?")),
@@ -123,7 +154,7 @@ fn pages(news: bool) -> Vec<Page> {
             (Place::Menu(Tab::Friends), tr!("Dans Amis, échange ton code avec tes amis pour vous voir en ligne, vous écrire et vous inviter à jouer.")),
             drawing_page(),
             themes_page(),
-            (Place::Drawer(0), tr!("Dans Réglages, change les couleurs, le fond, les widgets de l'accueil et les boutons de ta manette.")),
+            links_page(),
             pad_page(),
             (Place::Center, tr!("Decompii se met à jour tout seul. À chaque grande nouveauté, je reviens te la montrer !")),
             (Place::Center, tr!("Dernière chose : il te faut un visage pour jouer avec tes amis. Créons ton Mii !")),
@@ -167,7 +198,7 @@ fn openings(parts: &[&str]) -> Vec<f32> {
 pub struct Tour {
     page: usize,
     /// Les nouveautés après une mise à jour, plutôt que la visite complète.
-    news: bool,
+    told: Told,
     /// Quand Deco est arrivé là où il parle ; rien tant qu'il marche.
     since: Option<Instant>,
     /// Où il est, en x ; `None` avant sa première image : il entre alors par la gauche.
@@ -180,14 +211,14 @@ pub struct Tour {
 }
 
 impl Tour {
-    pub fn new(news: bool) -> Tour {
-        Tour { page: 0, news, since: None, x: None, voiced: 0, popped: 0, walked: 0.0 }
+    pub fn new(told: Told) -> Tour {
+        Tour { page: 0, told, since: None, x: None, voiced: 0, popped: 0, walked: 0.0 }
     }
 
     /// Une autre page ; `None` après la dernière.
     pub fn turn(mut self, more: bool) -> Option<Tour> {
         match (more, self.page) {
-            (true, p) if p + 1 >= pages(self.news).len() => return None,
+            (true, p) if p + 1 >= pages(self.told).len() => return None,
             (true, _) => self.page += 1,
             (false, 0) => {}
             (false, _) => self.page -= 1,
@@ -384,13 +415,13 @@ impl App {
         if keep {
             self.tour = Some(tour);
         } else {
-            self.end_tour(tour.news);
+            self.end_tour(tour.told != Told::Visit);
         }
     }
 
     pub fn turn_tour(&mut self, more: bool) {
         let Some(tour) = self.tour.take() else { return };
-        let news = tour.news;
+        let news = tour.told != Told::Visit;
         self.tour = tour.turn(more);
         if self.tour.is_none() {
             self.end_tour(news);
@@ -436,7 +467,7 @@ impl App {
 
     fn tour_frame(&mut self, ui: &mut Ui, screen: Rect, tour: &mut Tour) -> bool {
         let pal = self.ux.pal;
-        let all = pages(tour.news);
+        let all = pages(tour.told);
         let (place, line) = all[tour.page.min(all.len() - 1)];
         let tab = place.tab();
         let p = ui.painter().clone();
@@ -634,7 +665,7 @@ impl App {
             None => Rect::from_center_size(pos2(foot.x + s * 0.6, floor - 30.0), vec2(150.0, 42.0)),
         };
         let label = match last && done {
-            true if tour.news => tr!("C'est parti !"),
+            true if tour.told != Told::Visit => tr!("C'est parti !"),
             true => tr!("Créer mon Mii"),
             false => tr!("Suivant"),
         };
@@ -645,7 +676,7 @@ impl App {
                 tour.voiced = usize::MAX / 2;
             } else if last {
                 keep = false;
-            } else if let Some(t) = std::mem::replace(tour, Tour::new(tour.news)).turn(true) {
+            } else if let Some(t) = std::mem::replace(tour, Tour::new(tour.told)).turn(true) {
                 *tour = t;
             }
         }
@@ -688,17 +719,17 @@ mod tests {
 
     #[test]
     fn the_tour_ends_after_its_last_page() {
-        for news in [false, true] {
-            let last = pages(news).len() - 1;
-            let mut tour = Some(Tour::new(news));
+        for told in [Told::Visit, Told::Latest, Told::Both] {
+            let last = pages(told).len() - 1;
+            let mut tour = Some(Tour::new(told));
             for _ in 0..last {
                 tour = tour.and_then(|t| t.turn(true));
             }
             let tour = tour.expect("encore une page");
-            assert_eq!((tour.page, tour.news), (last, news));
+            assert_eq!((tour.page, tour.told), (last, told));
             assert_eq!(tour.turn(false).map(|t| t.page), Some(last - 1));
-            assert!(Tour::new(news).turn(false).is_some_and(|t| t.page == 0));
-            let mut end = Tour::new(news);
+            assert!(Tour::new(told).turn(false).is_some_and(|t| t.page == 0));
+            let mut end = Tour::new(told);
             end.page = last;
             assert!(end.turn(true).is_none());
         }
@@ -706,9 +737,10 @@ mod tests {
 
     #[test]
     fn newcomers_hear_more_than_players_who_update() {
-        assert!(pages(false).len() > pages(true).len());
+        assert_eq!([Told::since(BEFORE), Told::since("0.6.4"), Told::since("")], [Told::Latest, Told::Both, Told::Both]);
+        assert!(pages(Told::Visit).len() > pages(Told::Both).len() && pages(Told::Both).len() > pages(Told::Latest).len());
         // Le panneau des pages, en haut à droite, tient dix-sept points.
-        assert!(pages(false).len() <= 17);
+        assert!(pages(Told::Visit).len() <= 17);
         assert_eq!(sentences("やあ！ぼくはDeco。見て"), ["やあ！", "ぼくはDeco。", "見て"]);
     }
 }

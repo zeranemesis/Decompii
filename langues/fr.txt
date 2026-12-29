@@ -543,7 +543,6 @@ Ici, tes jeux Nintendo et Sega ne sont pas émulés : ils sont recompilés pour 
 Dans Jeux, toute ta collection t'attend, avec ses jaquettes et ses bannières animées. Range-la comme tu veux !
 Dans Musique, écoute les morceaux de tes jeux, et choisis ceux qui accompagnent les menus.
 Dans Amis, échange ton code avec tes amis pour vous voir en ligne, vous écrire et vous inviter à jouer.
-Dans Réglages, change les couleurs, le fond, les widgets de l'accueil et les boutons de ta manette.
 Dernière chose : il te faut un visage pour jouer avec tes amis. Créons ton Mii !
 Passer
 A : continuer  ·  LB / RB : page
@@ -1368,3 +1367,11 @@ Son
 Relier
 Un instant…
 Wi-Fi
+Le bouton aux trois ondes ouvre les connexions : le Wi-Fi, le Bluetooth, le son et la luminosité, à la manette aussi.
+Sur l'accueil, garde le doigt ou le bouton appuyé sur une icône : tu la déplaces. Et « Affichage » change la disposition en un appui.
+Des joueurs dessinent des icônes et des jaquettes sur iiDB. Ajoute ta clé ici, et tu les choisis sur la page de chaque jeu, dans « Modifier ».
+Connexions : le Wi-Fi, le Bluetooth, le son et la luminosité depuis Decompii, à la manette ; ouvre-les par le bouton aux trois ondes
+Les pages, les fenêtres, les listes et les interrupteurs s'animent
+« Affichage », en haut de l'accueil, change la disposition et la taille en un appui ; un appui long sur une icône la déplace
+Icônes et jaquettes faites par des joueurs : la banque d'images d'iiSU (iiDB), en option, avec ta propre clé
+Grandes collections : l'accueil est bien plus léger, et les jaquettes prennent moins de mémoire

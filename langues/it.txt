@@ -543,7 +543,6 @@ Qui i tuoi giochi Nintendo e Sega non sono emulati: vengono ricompilati per gira
 In Giochi ti aspetta tutta la tua collezione, con copertine e banner animati. Sistemala come vuoi!
 In Musica ascolta i brani dei tuoi giochi e scegli quelli che accompagnano i menu.
 In Amici scambia il tuo codice con gli amici per vedervi online, scrivervi e invitarvi a giocare.
-In Impostazioni cambia i colori, lo sfondo, i widget della home e i tasti del tuo controller.
 Un'ultima cosa: ti serve un volto per giocare con i tuoi amici. Creiamo il tuo Mii!
 Salta
 A: continua  ·  LB / RB: pagina
@@ -1368,3 +1367,11 @@ Audio
 Collega
 Un momento…
 Wi-Fi
+Il pulsante con le tre onde apre le connessioni: Wi-Fi, Bluetooth, audio e luminosità, anche con il controller.
+Nella home, tieni premuto il dito o il pulsante su un'icona: così la sposti. E «Vista» cambia la disposizione con un tocco.
+Su iiDB dei giocatori disegnano icone e copertine. Aggiungi qui la tua chiave e potrai sceglierle nella pagina di ogni gioco, in «Modifica».
+Connessioni: Wi-Fi, Bluetooth, audio e luminosità da Decompii, con il controller; aprile con il pulsante delle tre onde
+Pagine, finestre, elenchi e interruttori ora sono animati
+«Vista», in alto nella home, cambia disposizione e dimensione con un tocco; una pressione lunga su un'icona la sposta
+Icone e copertine fatte dai giocatori: la banca immagini di iiSU (iiDB), facoltativa, con la tua chiave
+Grandi raccolte: la home è molto più leggera e le copertine usano meno memoria
