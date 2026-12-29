@@ -1034,7 +1034,6 @@ Lautstärke
 Jingles
 Lege hier deine Töne als .wav oder .mp3 ab: curseur, appui, retour, onglet und message. Zum Beispiel appui.wav. Wähle danach „Meine“.
 Einstellen
-18 komplette Designs und neue Startseiten (Kanäle, Seiten, Kreuz); jede Kachel hat ihre Größe, Form, Farbe, ihr Bild und ihre Bewegung
 Eine Musik (.mp3 oder .wav)
 Drehung
 Spiegeln
@@ -1293,3 +1292,5 @@ Du hast sie alle. Bravo!
 verpassbar
 Zeichne für deine Freunde, auf ein Blatt oder eine Aufnahme aus dem Spiel, und zeichne auf ihren Bildern weiter; oder mal das Bild einer Kachel, Pixel für Pixel
 Alle deine RetroAchievements-Erfolge auf einer Seite, auch die noch offenen, die häufigsten zuerst. Alles geht mit dem Controller, auch Tippen und den PC ausschalten
+Charakterkacheln
+18 komplette Designs, neue Startseiten und 38 Charakterkacheln; jede Kachel hat ihre Größe, Form, Farbe, ihr Bild und ihre Bewegung

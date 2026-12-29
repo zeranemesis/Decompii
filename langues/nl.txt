@@ -1034,7 +1034,6 @@ Volume
 Jingles
 Zet hier je geluiden als .wav of .mp3: curseur (cursor), appui (drukken), retour (terug), onglet (tabblad) en message (bericht). Bijvoorbeeld appui.wav. Kies daarna je eigen geluiden.
 Instellen
-18 complete thema's en nieuwe startschermen (kanalen, pagina's, kruis); elke tegel heeft eigen grootte, vorm, kleur, beeld en beweging
 Muziek (.mp3 of .wav)
 Draaiing
 Spiegelen
@@ -1293,3 +1292,5 @@ Je hebt ze allemaal. Goed gedaan!
 te missen
 Teken voor je vrienden, op een blaadje of op een schermafbeelding uit je spel, en ga verder op hun tekeningen; of maak het plaatje van een vak, pixel voor pixel
 Al je RetroAchievements-prestaties op één pagina, ook die je nog mist, de meest behaalde eerst. Alles gaat met de controller, ook typen en de pc uitzetten
+Personagetegels
+18 complete thema's, nieuwe startschermen en 38 personagetegels; elke tegel heeft eigen grootte, vorm, kleur, beeld en beweging

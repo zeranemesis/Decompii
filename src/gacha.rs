@@ -40,11 +40,11 @@ fn rarity(n: usize) -> u8 {
     }
 }
 
-const N64: &str = "Nintendo_-_Nintendo_64";
-const GC: &str = "Nintendo_-_GameCube";
-const GBA: &str = "Nintendo_-_Game_Boy_Advance";
-const DS: &str = "Nintendo_-_Nintendo_DS";
-const MD: &str = "Sega_-_Mega_Drive_-_Genesis";
+pub const N64: &str = "Nintendo_-_Nintendo_64";
+pub const GC: &str = "Nintendo_-_GameCube";
+pub const GBA: &str = "Nintendo_-_Game_Boy_Advance";
+pub const DS: &str = "Nintendo_-_Nintendo_DS";
+pub const MD: &str = "Sega_-_Mega_Drive_-_Genesis";
 const PS1: &str = "Sony_-_PlayStation";
 
 /// La collection, des légendaires aux communs : le personnage, la console et la jaquette où il est ; `assets/pins.txt` a leur
@@ -57,7 +57,7 @@ const BADGES: [(&str, &str, &str); 40] = [
     ("Samus", GC, "Metroid Prime (USA)"),
     ("Kirby", N64, "Kirby 64 - The Crystal Shards (USA)"),
     ("Donkey Kong", GC, "Donkey Kong Jungle Beat (USA)"),
-    ("Luigi", GC, "Luigi's Mansion (USA)"),
+    ("Luigi", GC, "Luigi's Mansion (USA, Canada)"),
     (later!("Dracaufeu"), GBA, "Pokemon - FireRed Version (USA, Europe)"),
     ("Yoshi", N64, "Yoshi's Story (USA) (En,Ja)"),
     ("Wario", GC, "Wario World (USA)"),
@@ -217,6 +217,11 @@ fn pick(won: &BTreeMap<usize, Badge>, rolls: [u64; 2]) -> Option<usize> {
         roll -= chance;
     }
     None
+}
+
+/// Où est la jaquette d'un personnage dans la banque : sa console et son nom exact.
+pub fn jacket(n: usize) -> Option<(&'static str, &'static str)> {
+    BADGES.get(n).map(|b| (b.1, b.2))
 }
 
 /// Le personnage, et le jeu de sa jaquette.

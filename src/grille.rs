@@ -778,7 +778,10 @@ impl App {
         let round = self.round(small);
         let own = if art.mode == 4 { self.own_image(ui, art.image) } else { None };
         // Grandes, les cases montrent la boîte entière : l'icône de 48 pixels y serait floue. Larges, une carte.
-        let done = if let Some(tex) = own {
+        let done = if art.mode == 5 {
+            self.character(&p, r, art.image as usize, Some(game), art.tint);
+            Some(round)
+        } else if let Some(tex) = own {
             ui::picture(&p, r, round, tex.id(), style::fill(tex.resolution_vec2(), r.size()), Color32::WHITE);
             Some(round)
         } else if art.mode == 0 && r.width() > r.height() * 1.4 && r.width() > 190.0 {
@@ -794,7 +797,7 @@ impl App {
             None
         };
         if let Some(round) = done {
-            if let Some([a, b, c]) = art.tint {
+            if let Some([a, b, c]) = art.tint.filter(|_| art.mode != 5) {
                 p.rect_stroke(r, round, Stroke::new(4.0, Color32::from_rgb(a, b, c)), StrokeKind::Inside);
             }
             if named {
@@ -1003,6 +1006,10 @@ impl App {
         let mut width = r.right() - x - 20.0;
         if let Some(n) = self.badge_of(key) {
             self.badge_drawn(ui, &p, pic.expand(8.0), n);
+        }
+        let face = self.piece(key).filter(|p| p.what == What::Tile).map(|p| (p.text.parse().unwrap_or(0), p.tint));
+        if let Some((n, tint)) = face {
+            self.character(&p, pic, n, None, tint);
         }
         // À droite, la bannière animée du jeu 3DS, comme sur l'écran du haut de la console.
         #[cfg(not(target_os = "android"))]

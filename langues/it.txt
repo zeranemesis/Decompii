@@ -1034,7 +1034,6 @@ Volume
 Jingle
 Metti qui i tuoi suoni in .wav o .mp3: curseur (cursore), appui (pressione), retour (indietro), onglet (scheda) e message (messaggio). Per esempio appui.wav. Poi scegli i tuoi.
 Regola
-18 temi completi e nuove home (canali, pagine, croce); ogni casella ha dimensione, forma, colore, immagine e movimento propri
 Una musica .mp3 o .wav
 Rotazione
 Specchio
@@ -1293,3 +1292,5 @@ Li hai tutti. Bravo!
 si può perdere
 Disegna per i tuoi amici, su un foglio o su una schermata di gioco, e continua i loro disegni; o crea l'immagine di una casella, pixel per pixel
 Tutti i tuoi obiettivi RetroAchievements in una pagina, con quelli che ti mancano, prima i più comuni. Si fa tutto col controller, anche scrivere e spegnere il PC
+Caselle dei personaggi
+18 temi completi, nuove home e 38 caselle dei personaggi; ogni casella ha dimensione, forma, colore, immagine e movimento propri

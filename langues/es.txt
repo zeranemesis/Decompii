@@ -1034,7 +1034,6 @@ Volumen
 Sintonías
 Pon aquí tus sonidos en .wav o .mp3: curseur (cursor), appui (pulsar), retour (volver), onglet (pestaña) y message (mensaje). Por ejemplo, appui.wav. Luego elige los tuyos.
 Ajustar
-18 temas completos y nuevos inicios (canales, páginas, cruz); cada casilla tiene su tamaño, forma, color, imagen y movimiento
 Una música .mp3 o .wav
 Rotación
 Espejo
@@ -1293,3 +1292,5 @@ Los tienes todos. ¡Bravo!
 se puede perder
 Dibuja para tus amigos, en una hoja o en una captura del juego, y continúa sus dibujos; o crea la imagen de una casilla, píxel a píxel
 Todos tus logros de RetroAchievements en una página, con los que te faltan, los más comunes primero. Todo se hace con el mando, incluso escribir y apagar el PC
+Casillas de personajes
+18 temas completos, nuevos inicios y 38 casillas de personajes; cada casilla tiene su tamaño, forma, color, imagen y movimiento

@@ -115,6 +115,8 @@ pub enum What {
     Lucky,
     /// Un badge de la collection ; `text` : son rang (voir `gacha.rs`).
     Badge,
+    /// Un visage en gros plan ; `text` : le rang du personnage (voir `tuiles.rs`).
+    Tile,
 }
 
 #[derive(Serialize, Deserialize, Clone, PartialEq, Debug, Default)]
@@ -145,7 +147,7 @@ impl Piece {
 #[derive(Serialize, Deserialize, Clone, PartialEq, Debug, Default)]
 #[serde(default)]
 pub struct Art {
-    /// 0 : comme les autres ; 1 icône, 2 boîte, 3 jaquette plein cadre, 4 image à soi.
+    /// 0 : comme les autres ; 1 icône, 2 boîte, 3 jaquette plein cadre, 4 image à soi, 5 tuile de personnage (`image` : son rang).
     pub mode: u8,
     pub image: u32,
     pub tint: Option<[u8; 3]>,
@@ -542,7 +544,7 @@ impl App {
             What::Shortcut => crate::langue::t(shortcuts().iter().find(|s| s.0 == piece.text).map_or("Big Picture", |s| s.0)).into(),
             What::Shelf => tr!("Étagère").into(),
             What::Lucky => tr!("Jeu au hasard").into(),
-            What::Badge => crate::gacha::badge_name(piece.text.parse().unwrap_or(0)).0.into(),
+            What::Badge | What::Tile => crate::gacha::badge_name(piece.text.parse().unwrap_or(0)).0.into(),
             _ if !piece.text.trim().is_empty() => piece.text.clone(),
             What::Picture => tr!("Image").into(),
             What::Title => tr!("Titre").into(),
@@ -616,7 +618,7 @@ impl App {
         let (pal, name) = (self.ux.pal, self.piece_name(&piece));
         let id = Id::unique(("case à soi", key));
         let tint = piece.tint.map(rgb);
-        let decor = matches!(piece.what, What::Picture | What::Title);
+        let decor = matches!(piece.what, What::Picture | What::Title | What::Tile);
         if decor {
             // Un décor ne prend le curseur que pour être rangé.
             let editing = self.arranging.is_some();
@@ -636,6 +638,8 @@ impl App {
                 let size = (rect.height() * 0.42).clamp(16.0, 44.0);
                 let ink = tint.map_or(pal.text, |c| pal.ink(c));
                 text(&p, rect.left_center() + vec2(14.0, 0.0), Align2::LEFT_CENTER, &name, size, true, ink, rect.width() - 28.0);
+            } else if piece.what == What::Tile {
+                self.character(&p, rect, piece.text.parse().unwrap_or(0), None, piece.tint);
             } else if let Some(tex) = self.own_image(ui, piece.image) {
                 let size = tex.resolution_vec2();
                 let turned = |uv: Rect| if piece.flip { Rect::from_min_max(pos2(uv.right(), uv.top()), pos2(uv.left(), uv.bottom())) } else { uv };
@@ -1231,6 +1235,9 @@ impl App {
         let program = card(self, ui, "programme", tr!("Programme"), tr!("Ouvre un autre logiciel d'ici"), pal.second);
         y += k.div_ceil(columns) as f32 * 84.0;
         self.badge_choices(ui, space, &mut y);
+        if let Some(n) = self.tile_choices(ui, space, &mut y, None, None) {
+            chosen = Some((What::Tile, n.to_string(), [2, 2]));
+        }
         ui.allocate_space(vec2(1.0, y + 10.0 - space.top()));
         if draw {
             self.open_drawing("");
@@ -1302,6 +1309,11 @@ impl App {
             let r = self.case_row(ui, space, &mut y, tr!("Cadre"), 118.0);
             if let Some(c) = self.picker(ui, r, "cadre", art.tint.map(rgb), true) {
                 self.cfg.style.arts.entry(key.into()).or_default().tint = c.map(|c| [c.r(), c.g(), c.b()]);
+            }
+            let now = (art.mode == 5).then_some(art.image as usize);
+            if let Some(n) = self.tile_choices(ui, space, &mut y, Some(game), now) {
+                let art = self.cfg.style.arts.entry(key.into()).or_default();
+                (art.mode, art.image) = (5, n as u32);
             }
             y = self.box_choices(ui, space, y, game);
         }

@@ -72,6 +72,7 @@ mod storage;
 mod style;
 mod synth;
 mod tray;
+mod tuiles;
 mod ui;
 mod surprises;
 mod updating;

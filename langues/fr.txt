@@ -1034,7 +1034,6 @@ Force
 Jingles
 Pose ici tes sons en .wav ou .mp3 : curseur, appui, retour, onglet et message. Par exemple appui.wav. Choisis ensuite « Les miens ».
 Régler
-18 thèmes complets et de nouveaux accueils (chaînes, pages, croix) ; chaque case a sa taille, sa forme, sa couleur, son image et son mouvement
 Une musique .mp3 ou .wav
 Rotation
 Miroir
@@ -1293,3 +1292,5 @@ Tu les as tous. Bravo !
 peut se rater
 Dessine pour tes amis, sur une feuille ou sur une capture prise en jeu, et continue leurs dessins ; ou crée l'image d'une case, pixel par pixel
 Tous tes succès RetroAchievements sur une page, avec ceux qu'il te reste, les plus courants d'abord. Tout se fait à la manette, même écrire et éteindre le PC
+Tuiles de personnages
+18 thèmes complets, de nouveaux accueils et 38 tuiles de personnages ; chaque case a sa taille, sa forme, sa couleur, son image et son mouvement
