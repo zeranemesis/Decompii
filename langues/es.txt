@@ -1367,3 +1367,4 @@ El emparejamiento ha fallado. Vuelve a poner el dispositivo en modo de emparejam
 Sonido
 Conectar
 Un momento…
+Wi-Fi

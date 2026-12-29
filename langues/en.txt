@@ -1367,3 +1367,4 @@ Pairing failed. Put the device back in pairing mode and try again.
 Sound
 Connect
 One moment…
+Wi-Fi

@@ -1367,3 +1367,4 @@ Koppelen mislukt. Zet het apparaat opnieuw in koppelmodus en probeer het nog een
 Geluid
 Verbinden
 Een ogenblik…
+Wi-Fi

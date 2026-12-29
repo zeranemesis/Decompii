@@ -1367,3 +1367,4 @@ L'association a échoué. Remets l'appareil en mode association et réessaie.
 Son
 Relier
 Un instant…
+Wi-Fi

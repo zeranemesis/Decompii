@@ -401,7 +401,7 @@ impl App {
         let (pal, p) = (self.ux.pal, ui.painter());
         p.rect_filled(r, 20.0, pal.plate[0].gamma_multiply(0.7));
         p.rect_stroke(r, 20.0, Stroke::new(1.0, pal.edge), eframe::egui::StrokeKind::Inside);
-        let id = Id::unique((name, "interrupteur"));
+        let id = Id::unique((icon as u8, "interrupteur"));
         let wish = links.wish.filter(|w| w.0 == id).map(|w| w.1);
         let on = on.map(|on| wish.unwrap_or(on));
         let bar = Rect::from_min_size(r.min + vec2(6.0, 6.0), vec2(r.width() - 12.0, 50.0));
@@ -484,7 +484,7 @@ impl App {
 
     fn links_wifi(&mut self, ui: &mut Ui, r: Rect, links: &mut Links, state: &State) {
         let (pal, seen) = (self.ux.pal, &state.seen);
-        if let Some(on) = self.links_head(ui, r, (Icon::Links, "Wi-Fi"), seen.wifi, tr!("Pas de carte Wi-Fi sur cet appareil."), links, false) {
+        if let Some(on) = self.links_head(ui, r, (Icon::Links, tr!("Wi-Fi")), seen.wifi, tr!("Pas de carte Wi-Fi sur cet appareil."), links, false) {
             if os::LISTS {
                 let _ = links.send.send(Order::Wifi(on));
             } else {
@@ -496,7 +496,7 @@ impl App {
             return;
         }
         if !os::LISTS {
-            self.ux.first = Some(Id::unique(("Wi-Fi", "interrupteur")));
+            self.ux.first = Some(Id::unique((Icon::Links as u8, "interrupteur")));
             text(ui.painter(), r.min + vec2(18.0, 80.0), Align2::LEFT_CENTER, tr!("Réglages du système"), 15.0, false, pal.muted, r.width() - 36.0);
             return;
         }

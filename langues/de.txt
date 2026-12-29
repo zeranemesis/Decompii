@@ -1367,3 +1367,4 @@ Kopplung fehlgeschlagen. Versetze das Gerät erneut in den Kopplungsmodus und ve
 Ton
 Verbinden
 Einen Moment…
+WLAN

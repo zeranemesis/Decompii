@@ -1367,3 +1367,4 @@ Associazione non riuscita. Rimetti il dispositivo in modalità di associazione e
 Audio
 Collega
 Un momento…
+Wi-Fi

@@ -1367,3 +1367,4 @@ O emparelhamento falhou. Volta a pôr o dispositivo em modo de emparelhamento e 
 Som
 Ligar
 Um momento…
+Wi-Fi
