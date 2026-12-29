@@ -272,6 +272,9 @@ impl App {
 
     pub fn take_part_art(&mut self, path: std::path::PathBuf) {
         let Some(part) = self.art_for.take() else { return };
+        if part == "dessin" {
+            return self.trace_picked(path);
+        }
         if let Some(game) = part.strip_prefix("boite:") {
             return self.take_box(game.to_string(), path);
         }

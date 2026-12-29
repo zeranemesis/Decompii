@@ -934,8 +934,6 @@ Iniciar Decompii al encender el PC
 Además del menú de aplicaciones.
 Aún no instalado: menú de aplicaciones, acceso directo, desinstalación
 El adaptador de GameCube está conectado, pero Linux restringe su acceso: añade una regla udev para 057e:0337.
-Todo se hace con el mando: un teclado en pantalla y la elección de tus archivos y carpetas
-PC: al salir, también puedes suspender, reiniciar o apagar el ordenador
 Mucho menos procesador y memoria; mover un icono del inicio ya no cierra Decompii
 Consola portátil: botones a elegir con su prueba, modo ligero y ajuste del archivado
 firma ausente o falsa, instalación rechazada
@@ -1215,3 +1213,31 @@ Cerrar mi puerta
 Abrir mi puerta
 Tus amigos aceptados pueden visitar tu inicio: su tema, casillas, imágenes y los títulos de tus juegos.
 Colores, fuente, sonidos y carátula de cada juego a tu gusto; guarda varios inicios y visita los de tus amigos cuando abran su puerta
+Taller de dibujo
+Dibujo
+Dibujar…
+Dibujar
+Crea tu imagen, píxel a píxel
+Lápiz
+Goma
+Rellenar
+Cuentagotas
+Lienzo
+Herramientas
+Detalle: {0} píxeles
+Trazo: {0}
+Simetría
+Borrar todo
+Rehacer
+Desde una imagen…
+Desde su carátula
+Tu lienzo está vacío: dibuja algo
+Pulsa otra vez para descartar tu dibujo
+Clic derecho: goma  ·  R: deshacer  ·  Re Pág y Av Pág: color
+Enviar un dibujo
+Todos mis amigos
+Te he enviado un dibujo: actualiza Decompii para verlo
+{0} te ha enviado un dibujo
+Dibujo de {0}. Ábrelo para continuarlo
+Dibuja: envía hojas a tus amigos y continúa las suyas, o crea la imagen de una casilla, píxel a píxel
+Todo se hace con el mando, incluso escribir y elegir archivos; al salir, también puedes suspender o apagar el PC

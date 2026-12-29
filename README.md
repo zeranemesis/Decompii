@@ -59,7 +59,7 @@ Un jeu copié dans un de tes dossiers, ou retiré, change la liste en quelques s
 | Mods | Ceux de GameBanana pour tes jeux : images, description complète, taille avant de télécharger, installation, activation, suppression ; place prise et libre, nettoyage, autre disque |
 | Juke-box | Les musiques enregistrées dans tes jeux, à la suite ou au hasard, avec leur volume |
 | Pass | Pass de combat gratuit : XP en jouant et avec les succès, défis du jour et de la semaine, 36 récompenses (couleurs, cadres, titres, fonds animés, chapeaux de Mii) sans date limite ; des points pour une boutique de thèmes et 40 pin's à collectionner |
-| Amis | Ajout par code, messages et coucou, réponse depuis la notification, Mii sur la jaquette du jeu en cours ; profil de chacun : carte décorée avec le pass (cadre, titre, couleurs, fond animé), derniers jeux et derniers succès ; visite de son accueil quand sa porte est ouverte |
+| Amis | Ajout par code, messages, dessins et coucou, réponse depuis la notification, Mii sur la jaquette du jeu en cours ; profil de chacun : carte décorée avec le pass (cadre, titre, couleurs, fond animé), derniers jeux et derniers succès ; visite de son accueil quand sa porte est ouverte |
 | Réglages | En sept rubriques : affichage et son, jeux et manette, moteurs (installation et mises à jour depuis GitHub), stockage (place restante, place prise par jeu, libération de ce qui se refabrique), sauvegardes, en ligne, système |
 
 Sur un petit PC (quatre cœurs logiques ou 8 Go de mémoire au plus), un **mode léger** s'active tout seul : fond immobile et moins de
@@ -149,6 +149,8 @@ souris ou au doigt : n'importe quelle case, même vide ou plus loin. Posé sur u
   boîte, jaquette ou ta propre image, et une autre jaquette parmi celles trouvées en ligne. Chaque case a aussi sa forme,
   son mouvement (respire, flotte, reflet) et son opacité ; un jeu ou une console se renomme. **Même allure pour toutes** les
   donne aux cases de la même sorte ;
+- **Dessiner…** ouvre l'atelier : une image de 16, 32 ou 64 pixels de côté, à la souris, au doigt ou à la manette, à partir
+  de rien, d'une image ou de la jaquette ; elle se retouche plus tard ;
 - **Défaire** (ou Ctrl + Z) revient en arrière, jusqu'à trente fois, tant que tu n'as pas terminé.
 
 **Jeux et tuiles** choisit ce qui apparaît dans la grille. La croix (ou F / X) retire une icône ; un dossier défait rend
@@ -268,6 +270,8 @@ Ton code ami est une clé publique, créée sur ton PC. Les échanges vont direc
 - En ligne, ton adresse est publiée sous ta clé dans l'annuaire distribué de BitTorrent (Mainline DHT) pour que tes amis
   te trouvent. Un réseau d'entreprise peut signaler ce trafic.
 - Les relais de secours aident quand la box bloque le direct. Ils ne voient que du chiffré, et se coupent dans Réglages.
+- Un dessin est une feuille de 160 × 90 en 32 couleurs, écrite en texte dans le message et vérifiée à l'arrivée : aucune
+  image venue d'ailleurs n'est décodée.
 - Un message écrit à un ami absent attend sur ton PC et part quand vous êtes tous les deux en ligne. Les 200 derniers de chaque
   ami sont gardés, en clair, dans `messages.json`.
 - Une demande refusée ne revient pas. Pour changer d'avis, ajoute toi-même le code de cette personne.

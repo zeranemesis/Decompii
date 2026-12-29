@@ -21,6 +21,7 @@ mod consoles;
 mod covers;
 mod croix;
 mod decors;
+mod dessin;
 #[cfg(not(target_os = "android"))]
 mod dossiers;
 mod cseq;
@@ -286,6 +287,8 @@ enum Event {
     Art(u32, u32, perso::Frames),
     /// L'image choisie pour une case est copiée sous ce numéro.
     CaseImage(String, Result<u32, String>),
+    /// L'image à redessiner en pixels est lue.
+    Traced(Option<dessin::Canvas>),
     /// La jaquette choisie pour ce jeu est copiée ; un accueil reçu est lu, sous ce numéro.
     Box(String, Result<PathBuf, String>),
     /// L'accueil d'un ami est là, ou pas (voir `visite.rs`) ; et sa porte à soi, ouverte depuis une annonce.
@@ -326,6 +329,7 @@ struct Notice {
 /// Ce que le joueur choisit sous une annonce.
 enum Quick {
     Write,
+    Draw,
     Say(String),
     Judge(bool),
     Door,
@@ -561,6 +565,9 @@ struct App {
     linking: bool,
     mii: Option<mii::Mii>,
     atelier: Option<atelier::Atelier>,
+    drawing: Option<dessin::Drawing>,
+    /// Les dessins de la conversation ouverte, par numéro de message.
+    letters: HashMap<(bool, i64), TextureHandle>,
     /// Sans icône près de l'horloge, fermer la fenêtre quitte pour de bon.
     tray: Option<tray::Tray>,
     /// L'ami annoncé par la dernière notification Windows.
@@ -775,6 +782,8 @@ impl App {
             linking: false,
             mii: mii::load(),
             atelier: None,
+            drawing: None,
+            letters: HashMap::new(),
             tray: None,
             caller: None,
             quick: None,
@@ -855,6 +864,7 @@ impl App {
             Ok("accueil") => app.open_part(arrange::PARTS[2]),
             Ok("edition") => app.arranging = Some(Default::default()),
             Ok("atelier") => app.open_atelier(false),
+            Ok(at) if at.starts_with("dessin:") => app.open_drawing(&at[7..]),
             Ok("deco") => app.surprise(surprises::Surprise::Code),
             Ok(at) if at.starts_with("boite:") => app.opening = app.games.iter().find(|g| g.engine.short == &at[6..]).map(|g| (g.clone(), Instant::now() + Duration::from_secs(5))),
             Ok("pass") => app.tab = Tab::Pass,
@@ -1971,6 +1981,7 @@ impl App {
                 Event::HomeRead(id, kept) => self.home_read(id, kept),
                 Event::Pack(got) => self.pack_read(got),
                 Event::CaseImage(key, image) => self.case_image_ready(&key, image),
+                Event::Traced(canvas) => self.traced(canvas),
                 Event::Home(said) => self.toast(said.unwrap_or_else(|e| tr!("Accueil non enregistré : {0}", e))),
                 Event::Albums(albums, done) => self.music_found(albums, done),
                 Event::BootSong(short, place, sound) => self.boot_song_cut(short, place, sound),
@@ -2309,7 +2320,7 @@ impl App {
         let wanted = self.cfg.auto_archive.is_none() && self.cfg.welcomed && self.running.is_none() && !self.quick_menu;
         #[cfg(target_os = "android")]
         let wanted = !self.cfg.menu_asked || self.cfg.auto_archive.is_none() && self.running.is_none();
-        wanted && !self.ask_later && !self.setup_open() && self.tour.is_none() && self.atelier.is_none() && self.sheet.is_none() && !self.notes_open && self.pull.is_none() && self.shown_badge.is_none() && !self.leaving
+        wanted && !self.ask_later && !self.setup_open() && self.tour.is_none() && self.atelier.is_none() && self.drawing.is_none() && self.sheet.is_none() && !self.notes_open && self.pull.is_none() && self.shown_badge.is_none() && !self.leaving
     }
 
     /// `careful` : le curseur attend sur « Non », pour qu'un appui de trop n'accepte rien.
@@ -2430,7 +2441,7 @@ impl App {
             }
             return;
         }
-        if !self.ux.was_editing() && self.tour.is_none() && self.atelier.is_none() && !self.leaving {
+        if !self.ux.was_editing() && self.tour.is_none() && self.atelier.is_none() && self.drawing.is_none() && !self.leaving {
             self.follow_code();
         }
         let pressed = |k| self.ctx.input(|i| i.key_pressed(k));
@@ -2479,6 +2490,10 @@ impl App {
         } else if self.tour.is_some() {
             if esc || prev != next {
                 self.turn_tour(next && !esc);
+            }
+        } else if self.drawing.is_some() {
+            if esc {
+                self.leave_drawing(false);
             }
         } else if self.atelier.is_some() {
             if esc {
@@ -2969,12 +2984,18 @@ impl App {
         self.ux.inert = self.visiting();
         let (whole, screen) = (screen, self.trial_room(screen));
         let (real, had) = (std::mem::replace(&mut self.tab, self.base), self.sheet.is_some());
-        self.screen(ui, Rect::from_min_max(screen.min + vec2(24.0, 18.0), screen.max - vec2(24.0, 100.0)));
+        if self.drawing.is_some() {
+            self.drawing_screen(ui, screen);
+        } else {
+            self.screen(ui, Rect::from_min_max(screen.min + vec2(24.0, 18.0), screen.max - vec2(24.0, 100.0)));
+        }
         // Un jeu touché en bas ferme le menu du haut : sa fiche prend la place. Une fiche venue de ce menu y revient.
         if self.tab == self.base && (had || self.sheet.is_none()) {
             self.tab = real;
         }
-        self.dock(ui, screen);
+        if self.drawing.is_none() {
+            self.dock(ui, screen);
+        }
         (self.ux.fenced, self.ux.inert) = (false, false);
         self.trial_band(ui, whole);
         if self.tour.is_some() {
@@ -3146,13 +3167,17 @@ impl App {
             let p = egui::Painter::new(ctx.clone(), egui::LayerId::new(egui::Order::Tooltip, place), screen);
             // La place du visage.
             let inset = if from.is_some() { 82.0 } else { 38.0 };
-            let wide = (screen.width() - 40.0).min(620.0) - 22.0 - inset - if from.is_some_and(|(_, why)| why == friends::Why::Trophy) { 60.0 } else { 0.0 };
+            let wide = (screen.width() - 40.0).min(620.0) - 22.0 - inset - match from {
+                Some((_, friends::Why::Trophy)) => 60.0,
+                Some((_, friends::Why::Drawing)) => 176.0,
+                _ => 0.0,
+            };
             let enter = (at.map_or(0.0, |at| at.elapsed().as_secs_f32()) * 6.0).min(1.0);
             let said = p.layout(text.clone(), egui::FontId::new(14.0, FontFamily::Name("bold".into())), Color32::WHITE, wide).size();
             let lines = said.y.min(76.0);
             let room = if from.is_some() { 48.0 } else { 0.0 };
             let across = if from.is_some() { (screen.width() - 40.0).min(620.0) } else { said.x + inset + 24.0 };
-            let pill = Rect::from_min_size(pos2(screen.center().x - across / 2.0, top - (1.0 - enter) * 24.0), vec2(across, lines + 22.0 + room));
+            let pill = Rect::from_min_size(pos2(screen.center().x - across / 2.0, top - (1.0 - enter) * 24.0), vec2(across, if matches!(from, Some((_, friends::Why::Drawing))) { 118.0 } else { lines + 22.0 + room }));
             top += pill.height() + 8.0;
             self.ux.shadow(&p, pill, 20.0, 10);
             ui::gradient(&p, pill, 20.0, self.ux.pal.plate);
@@ -3166,6 +3191,14 @@ impl App {
             // Le plus récent, en image, à droite.
             if let Some(t) = friend.filter(|_| why == friends::Why::Trophy).and_then(|f| f.trophies.first()) {
                 self.draw_badge(&p, Rect::from_center_size(pill.right_center() - vec2(44.0, 0.0), vec2(52.0, 52.0)), &t.badge);
+            }
+            // Le dessin lui-même : on ne répond pas à ce qu'on n'a pas vu.
+            if why == friends::Why::Drawing
+                && let Some((number, drawing)) = self.social.notes(&id).into_iter().rev().filter(|n| !n.mine).find_map(|n| Some((n.number, n.drawing?)))
+                && let Some(tex) = self.letter_tex((false, number), &drawing)
+            {
+                let r = Rect::from_center_size(pill.right_center() - vec2(101.0, 0.0), vec2(160.0, 90.0));
+                dessin::sheet(&p, r, &tex, &id, friend.map_or("", |f| &f.name));
             }
             self.portrait(&p, pill.left_center() + vec2(43.0, 0.0), 27.0, id.as_bytes(), look, false);
             // Le premier bouton de l'annonce du haut porte le nom que cherche le raccourci.
@@ -3189,6 +3222,7 @@ impl App {
                 }
                 let choices = match why {
                     friends::Why::Message => vec![(tr!("Répondre"), Quick::Write), (tr!("Coucou"), Quick::Say(t(chat::WAVE).into()))],
+                    friends::Why::Drawing => vec![(tr!("Répondre"), Quick::Draw), (t(chat::BRAVO), Quick::Say(t(chat::BRAVO).into()))],
                     friends::Why::Invite => vec![(t(chat::COMING), Quick::Say(t(chat::COMING).into())), (t(chat::LATER), Quick::Say(t(chat::LATER).into())), (tr!("Répondre"), Quick::Write)],
                     friends::Why::Trophy => vec![(t(chat::BRAVO), Quick::Say(t(chat::BRAVO).into())), (tr!("Répondre"), Quick::Write)],
                     friends::Why::Knock => vec![(tr!("Ouvrir ma porte"), Quick::Door)],
@@ -3208,6 +3242,10 @@ impl App {
         self.quick = None;
         match quick {
             Some(Quick::Write) => (self.quick, self.ux.refocus) = (Some((id, String::new())), Some(Id::unique("réponse"))),
+            Some(Quick::Draw) => {
+                self.settle(id);
+                self.draw_back(id);
+            }
             Some(Quick::Say(words)) => self.reply(id, &words),
             Some(Quick::Judge(yes)) => self.judge(id, yes),
             Some(Quick::Door) => self.open_door(id),
@@ -3353,7 +3391,7 @@ impl eframe::App for App {
         }
         self.follow_windows();
         self.ux.begin(&ctx);
-        self.ux.pad = self.pad.used;
+        (self.ux.pad, self.pad.brisk) = (self.pad.used, false);
         self.shortcuts();
 
         let screen = ctx.content_rect();
@@ -3366,15 +3404,21 @@ impl eframe::App for App {
             self.two_screens(ui, screen);
             return;
         }
-        if self.setup_open() || self.atelier.is_some() {
+        if self.setup_open() || self.atelier.is_some() || self.drawing.is_some() {
             #[cfg(not(target_os = "android"))]
             if self.setup.is_some() {
                 self.setup_screen(ui, screen);
+            } else if self.drawing.is_some() {
+                self.drawing_screen(ui, screen);
             } else {
                 self.atelier_screen(ui, screen);
             }
             #[cfg(target_os = "android")]
-            self.atelier_screen(ui, screen);
+            if self.drawing.is_some() {
+                self.drawing_screen(ui, screen);
+            } else {
+                self.atelier_screen(ui, screen);
+            }
             self.overlays(&ctx);
             self.draw_toasts(screen);
             self.announce(&ctx);

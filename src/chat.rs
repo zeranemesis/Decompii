@@ -24,6 +24,7 @@ impl App {
     pub fn open_chat(&mut self, id: EndpointId) {
         self.chat = Some(id);
         self.draft.clear();
+        self.letters.clear();
         // À la manette, un champ de texte retiendrait le curseur pour rien.
         self.ux.refocus = Some(Id::unique(if self.pad.used { "coucou" } else { "message" }));
     }
@@ -87,7 +88,10 @@ impl App {
         let list = Rect::from_min_max(pos2(area.left(), head.bottom() + 12.0), pos2(area.right(), foot.top() - 12.0));
         self.notes(ui, list, id, friend);
 
-        let field = foot.with_max_x(foot.right() - 130.0);
+        let field = foot.with_max_x(foot.right() - 260.0);
+        if self.ux.button(ui, Rect::from_min_size(pos2(field.right() + 12.0, foot.top()), vec2(118.0, foot.height())), Id::unique("dessiner ami"), tr!("Dessiner"), Kind::Plain) {
+            self.open_letter(id, None);
+        }
         let done = self.ux.field(ui, field, Id::unique("message"), &mut self.draft, tr!("Écrire un message"), MAX_TEXT);
         let entered = done && ui.input(|i| i.key_pressed(Key::Enter));
         if self.ux.button(ui, foot.with_min_x(foot.right() - 118.0), Id::unique("envoyer"), tr!("Envoyer"), Kind::Primary) || entered {
@@ -100,6 +104,7 @@ impl App {
     fn notes(&mut self, ui: &mut Ui, list: Rect, id: EndpointId, friend: &Friend) {
         let pal = self.ux.pal;
         let notes = self.social.notes(&id);
+        let mut again = None;
         if notes.is_empty() {
             let hint = tr!("Rien encore. Dis bonjour à {0} !", friend.name);
             text(ui.painter(), list.center() - vec2(0.0, 12.0), Align2::CENTER_CENTER, &hint, 16.0, true, pal.text, list.width());
@@ -119,6 +124,28 @@ impl App {
                         y = r.bottom() + 16.0;
                         continue;
                     }
+                    let (time, color) = if note.sent { (when(note.at), pal.muted) } else { (tr!("{0}  ·  en attente", when(note.at)), if self.cfg.dark { AMBER } else { pal.text }) };
+                    if let Some(drawing) = &note.drawing {
+                        let size = crate::dessin::fit(ui, (list.width() * 0.66).min(420.0), crate::dessin::SHEET);
+                        let x = if note.mine { list.right() - size.x - 20.0 } else { start.x + 12.0 };
+                        let r = Rect::from_min_size(pos2(x, y + 5.0), size);
+                        y = r.bottom() + 31.0;
+                        let (who, name) = if note.mine { (self.social.id(), self.cfg.name.clone()) } else { (id, friend.name.clone()) };
+                        let resp = self.ux.hit(ui, r, Id::unique(("note", &id, i)), &tr!("Dessin de {0}. Ouvre-le pour continuer dessus", name));
+                        // Hors de l'écran, il ne se prépare même pas.
+                        if ui.is_rect_visible(r) && let Some(tex) = self.letter_tex((note.mine, note.number), drawing) {
+                            crate::dessin::sheet(ui.painter(), r, &tex, &who, &name);
+                        }
+                        let (at, side) = if note.mine { (r.right_bottom() + vec2(-2.0, 8.0), Align2::RIGHT_TOP) } else { (r.left_bottom() + vec2(2.0, 8.0), Align2::LEFT_TOP) };
+                        text(ui.painter(), at, side, &time, 11.5, false, color, 200.0);
+                        if resp.has_focus() {
+                            self.ux.ring(ui, r.expand(5.0), 10.0);
+                        }
+                        if resp.clicked() {
+                            again = Some(drawing.clone());
+                        }
+                        continue;
+                    }
                     let ink = if note.mine { Color32::from_rgb(28, 22, 46) } else { pal.text };
                     let words = ui.painter().layout(note.text.clone(), FontId::proportional(15.0), ink, list.width() * 0.66);
                     let size = words.size() + vec2(28.0, 18.0);
@@ -129,7 +156,6 @@ impl App {
                     let p = ui.painter();
                     gradient(p, r, 16.0, if note.mine { [pal.accent.lerp_to_gamma(Color32::WHITE, 0.3), pal.accent.lerp_to_gamma(Color32::WHITE, 0.14)] } else { pal.plate });
                     p.galley(r.min + vec2(14.0, 9.0), words, ink);
-                    let (time, color) = if note.sent { (when(note.at), pal.muted) } else { (tr!("{0}  ·  en attente", when(note.at)), if self.cfg.dark { AMBER } else { pal.text }) };
                     let (at, side) = if note.mine { (r.right_bottom() + vec2(-6.0, 3.0), Align2::RIGHT_TOP) } else { (r.left_bottom() + vec2(6.0, 3.0), Align2::LEFT_TOP) };
                     text(p, at, side, &time, 11.5, false, color, 200.0);
                     if resp.has_focus() {
@@ -140,5 +166,9 @@ impl App {
                 ui.allocate_space(vec2(1.0, y - start.y));
             });
         });
+        // Reprendre un dessin de la conversation, comme sur PictoChat.
+        if let Some(drawing) = again {
+            self.open_letter(id, Some(&*drawing));
+        }
     }
 }

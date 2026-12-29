@@ -934,8 +934,6 @@ Decompii starten bij het opstarten van de pc
 Naast het toepassingenmenu.
 Nog niet geïnstalleerd: toepassingenmenu, snelkoppeling, verwijderen
 De GameCube-adapter is aangesloten, maar Linux beperkt de toegang: voeg een udev-regel toe voor 057e:0337.
-Alles kan met de controller: een toetsenbord op het scherm en het kiezen van je bestanden en mappen
-Pc: bij het afsluiten kun je de computer ook in slaapstand zetten, herstarten of uitzetten
 Veel minder processor en geheugen; een pictogram op het startscherm verplaatsen sluit Decompii niet meer af
 Handheld: zelf gekozen knoppen met een test, lichte modus en een instelling voor archiveren
 handtekening ontbreekt of klopt niet, installatie geweigerd
@@ -1215,3 +1213,31 @@ Deur sluiten
 Deur openen
 Geaccepteerde vrienden kunnen je startscherm bezoeken: thema, vakken, afbeeldingen en de titels van je games.
 Kleuren, lettertype, geluiden en hoes van elke game naar keuze; bewaar meerdere startschermen en bezoek die van je vrienden als hun deur openstaat
+Tekenatelier
+Tekening
+Tekenen…
+Tekenen
+Maak je eigen plaatje, pixel voor pixel
+Potlood
+Gum
+Vullen
+Pipet
+Doek
+Gereedschap
+Detail: {0} pixels
+Lijn: {0}
+Symmetrie
+Alles wissen
+Opnieuw
+Vanaf een plaatje…
+Vanaf de hoes
+Je doek is leeg: teken iets
+Druk nogmaals om je tekening weg te gooien
+Rechtsklik: gum  ·  R: ongedaan maken  ·  Page Up en Down: kleur
+Een tekening sturen
+Al mijn vrienden
+Ik heb je een tekening gestuurd: werk Decompii bij om hem te zien
+{0} heeft je een tekening gestuurd
+Tekening van {0}. Open hem om erop verder te gaan
+Teken: stuur blaadjes naar je vrienden en ga verder op die van hen, of maak het plaatje van een vak, pixel voor pixel
+Alles kan met de controller, ook typen en bestanden kiezen; bij het afsluiten kun je de pc ook in slaapstand zetten of uitschakelen

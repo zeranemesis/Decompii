@@ -934,8 +934,6 @@ Iniciar o Decompii ao ligar o PC
 Além do menu de aplicações.
 Ainda não instalado: menu de aplicações, atalho, desinstalação
 O adaptador GameCube está ligado, mas o Linux restringe o acesso: adiciona uma regra udev para 057e:0337.
-Tudo se faz com o controle: um teclado na tela e a escolha dos seus arquivos e pastas
-PC: ao sair, você também pode suspender, reiniciar ou desligar o computador
 Muito menos processador e memória; mover um ícone do início já não fecha o Decompii
 Console portátil: botões à escolha com teste, modo leve e ajuste do arquivamento
 assinatura ausente ou inválida, instalação recusada
@@ -1215,3 +1213,31 @@ Fechar a porta
 Abrir a porta
 Amigos aceitos podem visitar seu início: tema, blocos, imagens e os títulos dos seus jogos.
 Cores, fonte, sons e capa de cada jogo à sua escolha; guarde vários inícios e visite os dos seus amigos quando abrirem a porta
+Ateliê de desenho
+Desenho
+Desenhar…
+Desenhar
+Crie sua imagem, pixel a pixel
+Lápis
+Borracha
+Preencher
+Conta-gotas
+Tela
+Ferramentas
+Detalhe: {0} pixels
+Traço: {0}
+Simetria
+Apagar tudo
+Refazer
+De uma imagem…
+Da capa
+Sua tela está vazia: desenhe algo
+Pressione de novo para descartar o desenho
+Clique direito: borracha  ·  R: desfazer  ·  Page Up e Down: cor
+Enviar um desenho
+Todos os meus amigos
+Enviei um desenho para você: atualize o Decompii para vê-lo
+{0} enviou um desenho para você
+Desenho de {0}. Abra para continuar a partir dele
+Desenhe: envie folhas aos seus amigos e continue as deles, ou crie a imagem de um bloco, pixel a pixel
+Tudo funciona com o controle, até digitar e escolher arquivos; ao sair, você também pode suspender ou desligar o PC

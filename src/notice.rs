@@ -14,7 +14,7 @@ fn choices(why: Why) -> Vec<(String, &'static str)> {
     let say = |words: &'static str| (format!("dit:{}", t(words)), t(words));
     match why {
         Why::Message => vec![say(WAVE)],
-        Why::Trophy => vec![say(BRAVO)],
+        Why::Trophy | Why::Drawing => vec![say(BRAVO)],
         Why::Knock => vec![("porte".into(), tr!("Ouvrir ma porte"))],
         Why::Invite => vec![say(COMING), say(LATER)],
         Why::Request => vec![("oui".into(), tr!("Accepter")), ("non".into(), tr!("Refuser"))],

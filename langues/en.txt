@@ -934,8 +934,6 @@ Start Decompii when the PC starts
 In addition to the applications menu.
 Not installed yet: applications menu, shortcut, uninstall
 The GameCube adapter is plugged in, but Linux restricts access to it: add a udev rule for 057e:0337.
-Everything works with a controller: an on-screen keyboard, and picking your files and folders
-PC: when quitting, you can also put the computer to sleep, restart it or shut it down
 Much less processor and memory use; moving an icon on the home screen no longer closes Decompii
 Handheld: choose your buttons and test them, light mode, and an archiving setting
 missing or invalid signature, installation refused
@@ -1215,3 +1213,31 @@ Close my door
 Open my door
 Accepted friends can visit your home: its theme, tiles, pictures and the titles of your games.
 Colours, font, sounds and each game's cover are up to you; keep several homes, and visit your friends' when they open their door
+Drawing studio
+Drawing
+Draw…
+Draw
+Make your own picture, pixel by pixel
+Pencil
+Eraser
+Fill
+Eyedropper
+Canvas
+Tools
+Detail: {0} pixels
+Stroke: {0}
+Symmetry
+Clear all
+Redo
+From a picture…
+From its cover
+Your canvas is empty: draw something
+Press again to discard your drawing
+Right-click: eraser  ·  R: undo  ·  Page Up and Down: colour
+Send a drawing
+All my friends
+I sent you a drawing: update Decompii to see it
+{0} sent you a drawing
+Drawing by {0}. Open it to carry on from it
+Draw: send sheets to your friends and carry on from theirs, or make a tile's picture, pixel by pixel
+Everything works with a controller, typing and picking files included; when you quit, you can also put the PC to sleep or shut it down

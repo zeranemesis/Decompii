@@ -6,7 +6,7 @@ use crate::{
     style::{self, Back, Style},
     ui::{self, INK, Kind, gradient, text},
 };
-use eframe::egui::{Align2, Color32, ColorImage, Id, Rect, Stroke, StrokeKind, TextureHandle, TextureOptions, Ui, pos2, vec2};
+use eframe::egui::{Align2, Color32, ColorImage, Id, Rect, Stroke, StrokeKind, TextureFilter, TextureHandle, TextureOptions, Ui, pos2, vec2};
 use image::{AnimationDecoder, ImageFormat, ImageReader, imageops::FilterType};
 use serde::{Deserialize, Serialize};
 use std::{
@@ -450,9 +450,14 @@ pub fn take_image(path: &Path, home: &Path) -> Result<u32, String> {
         img.to_rgba8().write_to(&mut out, ImageFormat::Png).map_err(|e| e.to_string())?;
         out.into_inner()
     };
+    keep_image(&bytes, home)
+}
+
+/// Écrit une image déjà vérifiée dans l'accueil, sous le premier numéro libre.
+pub fn keep_image(bytes: &[u8], home: &Path) -> Result<u32, String> {
     let n = (1..).find(|n| !image_file(home, *n).exists()).unwrap_or(1);
     let to = image_file(home, n);
-    fs::create_dir_all(home.join("fonds")).and_then(|()| write_atomic(&to, &bytes)).map_err(|e| tr!("Fond non enregistré : {0}", e))?;
+    fs::create_dir_all(home.join("fonds")).and_then(|()| write_atomic(&to, bytes)).map_err(|e| tr!("Fond non enregistré : {0}", e))?;
     Ok(n)
 }
 
@@ -488,7 +493,13 @@ impl App {
             return; // l'accueil a changé pendant la lecture
         }
         let long = frames.iter().map(|f| f.1).sum();
-        let frames = frames.into_iter().enumerate().map(|(k, (image, long))| (self.ctx.load_texture(format!("image {n}.{k}"), image, TextureOptions::LINEAR), long)).collect();
+        // Un dessin de l'atelier, ou une petite icône, garde ses pixels nets.
+        let crisp = TextureOptions { magnification: TextureFilter::Nearest, ..TextureOptions::LINEAR };
+        let sharp = |image: &ColorImage| if image.width().max(image.height()) <= crate::dessin::SIDES[2] { crisp } else { TextureOptions::LINEAR };
+        let frames = frames.into_iter().enumerate().map(|(k, (image, long))| {
+            let look = sharp(&image);
+            (self.ctx.load_texture(format!("image {n}.{k}"), image, look), long)
+        }).collect();
         self.arts.insert(n, Some(Moving { frames, long }));
     }
 
@@ -577,7 +588,7 @@ impl App {
     }
 
     /// Pose une nouvelle case dans la première place libre et ouvre sa page.
-    fn add_piece(&mut self, what: What, words: &str, size: [u8; 2]) -> String {
+    pub fn add_piece(&mut self, what: What, words: &str, size: [u8; 2]) -> String {
         let key = self.new_piece(what, words);
         let style = &mut self.cfg.style;
         if size != [1, 1] {
@@ -1156,14 +1167,17 @@ impl App {
         }
         // Son code exact, à taper ou à recopier d'ailleurs.
         let field = Rect::from_min_size(pos2(r.right() - 136.0, r.center().y - 19.0), vec2(120.0, 38.0));
+        self.code_field(ui, field, salt, now).map(Some).or(chosen)
+    }
+
+    /// Le code d'une couleur, à taper ; rend la couleur quand il en donne une autre.
+    pub fn code_field(&mut self, ui: &mut Ui, field: Rect, salt: &str, now: Option<Color32>) -> Option<Color32> {
         let id = Id::unique((salt, "code"));
         let shown = now.map(to_hex).unwrap_or_default();
         let mut typed = ui.data(|d| d.get_temp::<String>(id)).unwrap_or_else(|| shown.clone());
         self.ux.field(ui, field, id, &mut typed, "#RRGGBB", 7);
         let typing = ui.memory(|m| m.has_focus(id)) || self.ux.typing.as_ref().is_some_and(|t| t.id == id);
-        if let Some(c) = from_hex(&typed).filter(|c| Some(*c) != now) {
-            chosen = Some(Some(c));
-        }
+        let chosen = from_hex(&typed).filter(|c| Some(*c) != now);
         ui.data_mut(|d| if typing { _ = d.insert_temp(id, typed) } else { _ = d.remove_temp::<String>(id) });
         chosen
     }
@@ -1205,6 +1219,7 @@ impl App {
             }
             resp.clicked()
         };
+        let draw = card(self, ui, "dessin", tr!("Dessin"), tr!("Crée ton image, pixel par pixel"), pal.accent);
         let mut chosen = None;
         for (name, hint, color, what, words, size) in &all {
             if card(self, ui, words, name, hint, *color) {
@@ -1217,6 +1232,9 @@ impl App {
         y += k.div_ceil(columns) as f32 * 84.0;
         self.badge_choices(ui, space, &mut y);
         ui.allocate_space(vec2(1.0, y + 10.0 - space.top()));
+        if draw {
+            self.open_drawing("");
+        }
         if folder {
             self.new_folder();
         }
@@ -1381,6 +1399,12 @@ impl App {
                 self.pick(Pick::PartArt);
             }
         }
+        if game.is_some() || tile || piece.as_ref().is_some_and(|p| matches!(p.what, What::Picture | What::Program | What::Shortcut | What::Lucky)) {
+            let r = self.case_row(ui, space, &mut y, tr!("Dessin"), 60.0);
+            if self.ux.button(ui, slot(r, 0), Id::unique("dessiner"), tr!("Dessiner…"), Kind::Plain) {
+                self.open_drawing(key);
+            }
+        }
         if key.starts_with("console:") || piece.as_ref().is_some_and(|p| p.what == What::Widget) {
             let r = self.case_row(ui, space, &mut y, tr!("Couleur"), 118.0);
             if let Some(c) = self.picker(ui, r, "couleur tuile", art.tint.map(rgb), true) {
@@ -1521,12 +1545,18 @@ impl App {
         }
     }
 
-    fn cover_as_backdrop(&mut self, game: &Game) {
+    /// La jaquette du jeu, si elle est déjà sur le disque, et si c'est un boîtier déplié.
+    pub fn cover_file(&self, game: &Game) -> Option<(PathBuf, bool)> {
         let own = self.cfg.boxes.get(&game.key).cloned();
-        let first = own.or_else(|| crate::covers::urls(game).into_iter().next());
-        let path = first.map(|u| if u.starts_with("https://") { crate::covers::kept(&self.dir.join("images"), &u) } else { u.into() });
-        match path.filter(|p| p.is_file()) {
-            Some(path) => {
+        let first = own.or_else(|| crate::covers::urls(game).into_iter().next())?;
+        let unfolded = crate::covers::unfolded(&first);
+        let path = if first.starts_with("https://") { crate::covers::kept(&self.dir.join("images"), &first) } else { first.into() };
+        path.is_file().then_some((path, unfolded))
+    }
+
+    fn cover_as_backdrop(&mut self, game: &Game) {
+        match self.cover_file(game) {
+            Some((path, _)) => {
                 self.take_backdrop(path);
                 self.cfg.style.back = Back::Picture;
             }

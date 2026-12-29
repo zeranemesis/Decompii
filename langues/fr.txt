@@ -934,8 +934,6 @@ Lancer Decompii au démarrage du PC
 En plus du menu des applications.
 Pas encore installé : menu des applications, raccourci, désinstallation
 L'adaptateur GameCube est branché, mais Linux en réserve l'accès : ajoute une règle udev pour 057e:0337.
-Tout se fait à la manette : un clavier à l'écran, et le choix de tes fichiers et de tes dossiers
-PC : en quittant, tu peux aussi mettre l'ordinateur en veille, le redémarrer ou l'éteindre
 Bien moins de processeur et de mémoire ; déplacer une icône de l'accueil ne ferme plus Decompii
 Console portable : boutons au choix avec leur test, mode léger et réglage de l'archivage
 signature absente ou fausse, installation refusée
@@ -1215,3 +1213,31 @@ Fermer ma porte
 Ouvrir ma porte
 Tes amis acceptés peuvent visiter ton accueil : son thème, ses cases, ses images et les titres de tes jeux.
 Couleurs, police, sons et jaquette de chaque jeu au choix ; garde plusieurs accueils, et visite ceux de tes amis quand ils ouvrent leur porte
+Atelier de dessin
+Dessin
+Dessiner…
+Dessiner
+Crée ton image, pixel par pixel
+Crayon
+Gomme
+Remplir
+Pipette
+Toile
+Outils
+Finesse : {0} pixels
+Trait : {0}
+Symétrie
+Tout effacer
+Rétablir
+Partir d'une image…
+Partir de sa jaquette
+Ta toile est vide : dessine quelque chose
+Appuie encore pour jeter ton dessin
+Clic droit : gomme  ·  R : défaire  ·  Page haut et bas : couleur
+Envoyer un dessin
+Tous mes amis
+Je t'ai envoyé un dessin : mets Decompii à jour pour le voir
+{0} t'a envoyé un dessin
+Dessin de {0}. Ouvre-le pour continuer dessus
+Dessine : envoie des feuilles à tes amis et continue les leurs, ou crée l'image d'une case, pixel par pixel
+Tout se fait à la manette, écrire et choisir un fichier compris ; en quittant, tu peux aussi mettre le PC en veille ou l'éteindre

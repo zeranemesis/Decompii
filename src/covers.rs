@@ -197,16 +197,24 @@ pub fn save(cache: &Path, file: &Path, bytes: &[u8]) {
     let _ = fs::create_dir_all(cache).and_then(|()| write_atomic(file, bytes));
 }
 
+/// Scan d'un boîtier déplié, net : dos, tranche et face. On n'en montre que la face.
+pub fn unfolded(url: &str) -> bool {
+    url.contains("/coverfullHQ/")
+}
+
+pub fn face(img: DynamicImage) -> DynamicImage {
+    let face = (img.height() as f32 * 0.712) as u32;
+    if face < img.width() { img.crop_imm(img.width() - face, 0, face, img.height()) } else { img }
+}
+
 async fn decode(bytes: Vec<u8>, url: &str) -> Option<Art> {
-    // Scan du boîtier déplié, net : dos, tranche et face. On n'en montre que la face.
-    let (unfolded, logo, title, sega) = (url.contains("/coverfullHQ/"), url.contains("/Named_Logos/"), url.contains("/Named_Titles/"), url.contains("/Sega_"));
+    let (unfolded, logo, title, sega) = (unfolded(url), url.contains("/Named_Logos/"), url.contains("/Named_Titles/"), url.contains("/Sega_"));
     let work = move || {
         let img = image::load_from_memory(&bytes).ok()?;
         if logo {
             return prepare(&trim(&img)?);
         }
-        let face = (img.height() as f32 * 0.712) as u32;
-        let img = if unfolded && face < img.width() { img.crop_imm(img.width() - face, 0, face, img.height()) } else { img };
+        let img = if unfolded { face(img) } else { img };
         if title {
             return prepare(&poster(&img, if sega { 0.71 } else { 1.0 }));
         }

@@ -204,6 +204,20 @@ impl Ux {
         resp
     }
 
+    /// Une surface où l'on dessine : elle prend les glissés, et le curseur comme un bouton.
+    pub fn board(&mut self, ui: &Ui, rect: Rect, id: Id, label: &str) -> Response {
+        let resp = ui.interact(rect, id, Sense::drag());
+        resp.widget_info(|| WidgetInfo::labeled(Role::Canvas, true, label));
+        self.first.get_or_insert(id);
+        if resp.is_pointer_button_down_on() || resp.hovered() && self.moved && !self.was_editing {
+            resp.request_focus();
+        }
+        if ui.memory(|m| m.has_focus(id)) {
+            self.last = Some(id);
+        }
+        resp
+    }
+
     /// La tuile sous le curseur a changé de place : la vue la suit.
     pub fn follow(&mut self) {
         self.chase = Some(f32::NAN);

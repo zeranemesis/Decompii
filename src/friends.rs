@@ -22,7 +22,7 @@ use tokio::{sync::{Notify, oneshot}, task::JoinSet, time::timeout};
 
 const ALPN: &[u8] = b"decompii/amis/1";
 const MAX_MSG: usize = 4096;
-/// Une réponse à notre question peut être plus longue : la liste des succès.
+/// Une réponse à notre question peut être plus longue : la liste des succès. Un ami peut aussi envoyer un dessin.
 const MAX_REPLY: usize = 64 * 1024;
 /// Un accueil visité, avec ses images ; `visite::ROOM` en laisse un peu pour le reste.
 const MAX_HOME: usize = 32 << 20;
@@ -94,7 +94,8 @@ enum Msg {
     Presence { name: String, status: Status },
     Invite { game: String },
     /// Le numéro, propre à l'expéditeur, écarte un message remis deux fois.
-    Chat { number: i64, text: String },
+    /// Une version sans dessins n'en lit que le texte.
+    Chat { number: i64, text: String, #[serde(default, skip_serializing_if = "Option::is_none")] drawing: Option<Arc<str>> },
     Received,
     /// Un thème offert : couleurs, fond, vagues, sons ; ni image ni musiques, qui restent chez l'expéditeur.
     Theme { theme: crate::style::Theme },
@@ -108,6 +109,7 @@ enum Msg {
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub enum Why {
     Message,
+    Drawing,
     Invite,
     Request,
     /// Il vient de gagner un succès : de quoi le féliciter.
@@ -204,7 +206,7 @@ type Friends = BTreeMap<EndpointId, Friend>;
 
 #[derive(Serialize, Deserialize, Clone)]
 pub struct Note {
-    number: i64,
+    pub number: i64,
     /// Heure de ce PC, à l'envoi ou à la réception.
     pub at: i64,
     pub mine: bool,
@@ -214,6 +216,9 @@ pub struct Note {
     /// Un succès de l'ami, montré avec son image.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub trophy: Option<Trophy>,
+    /// Une feuille dessinée (voir `dessin.rs`), montrée à la place du texte.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub drawing: Option<Arc<str>>,
 }
 
 #[derive(Serialize, Deserialize, Default)]
@@ -493,6 +498,10 @@ impl Social {
 
     /// Garde le message puis l'envoie ; si l'ami n'est pas joignable, il partira à son retour.
     pub fn say(&self, id: EndpointId, text: &str, rt: &tokio::runtime::Handle) {
+        self.post(id, text, None, rt);
+    }
+
+    pub fn post(&self, id: EndpointId, text: &str, drawing: Option<String>, rt: &tokio::runtime::Handle) {
         let text = plain(text, MAX_TEXT);
         if text.is_empty() {
             return;
@@ -502,7 +511,7 @@ impl Social {
         let now = chrono::Utc::now();
         // Toujours croissant, même si l'horloge recule.
         let number = chat.notes.iter().filter(|n| n.mine).map(|n| n.number + 1).max().unwrap_or(0).max(now.timestamp_micros());
-        chat.push(Note { number, at: now.timestamp(), mine: true, sent: false, text, trophy: None });
+        chat.push(Note { number, at: now.timestamp(), mine: true, sent: false, text, trophy: None, drawing: drawing.map(Into::into) });
         self.shared.save_chats(&chats);
         drop(chats);
         let sh = self.shared.clone();
@@ -569,7 +578,7 @@ async fn serve(sh: Arc<Shared>, incoming: Incoming) -> Option<()> {
     let mut idle = WAIT;
     loop {
         let (mut tx, mut rx) = timeout(idle, conn.accept_bi()).await.ok()?.ok()?;
-        let buf = timeout(WAIT, rx.read_to_end(MAX_MSG)).await.ok()?.ok()?;
+        let buf = timeout(WAIT, rx.read_to_end(if sh.trusts(id) { MAX_REPLY } else { MAX_MSG })).await.ok()?.ok()?;
         let msg = serde_json::from_slice(&buf).ok()?;
         if matches!(msg, Msg::Visit) {
             // À part : un accueil met parfois du temps à partir, et les nouvelles n'attendent pas.
@@ -623,6 +632,10 @@ impl Shared {
         live
     }
 
+    fn trusts(&self, id: EndpointId) -> bool {
+        lock(&self.friends).get(&id).is_some_and(|f| f.state == State::Friend)
+    }
+
     /// Un ami, et pas plus souvent qu'un humain n'écrit. Au-delà, sa machine réessaie au cycle suivant : rien ne se perd.
     fn heard(&self, id: EndpointId) -> Option<String> {
         let mut friends = lock(&self.friends);
@@ -650,14 +663,14 @@ impl Shared {
     }
 
     /// Range un message reçu ; faux s'il était déjà là. Les invitations ont un numéro négatif, à nous.
-    fn receive(&self, id: EndpointId, number: i64, text: String) -> bool {
+    fn receive(&self, id: EndpointId, number: i64, text: String, drawing: Option<Arc<str>>) -> bool {
         let mut chats = lock(&self.chats);
         let chat = chats.entry(id).or_default();
         if chat.notes.iter().any(|n| !n.mine && n.number == number) {
             return false;
         }
         let read = *lock(&self.reading) == Some(id);
-        chat.push(Note { number, at: chrono::Utc::now().timestamp(), mine: false, sent: true, text, trophy: None });
+        chat.push(Note { number, at: chrono::Utc::now().timestamp(), mine: false, sent: true, text, trophy: None, drawing });
         chat.unread += u32::from(!read);
         self.save_chats(&chats);
         !read
@@ -683,7 +696,9 @@ impl Shared {
             let next = lock(&self.chats).get(&id).and_then(|c| c.notes.iter().find(|n| n.mine && !n.sent).cloned());
             let conn = lock(&self.conns).get(&id).cloned();
             let (Some(note), Some(conn)) = (next, conn) else { return };
-            if !matches!(ask(&conn, &Msg::Chat { number: note.number, text: note.text }).await, Some(Msg::Received)) {
+            // Une version plus ancienne n'annonce pas de porte, et refuserait un message aussi long.
+            let draws = lock(&self.friends).get(&id).is_some_and(|f| f.status.door > 0);
+            if !matches!(ask(&conn, &Msg::Chat { number: note.number, text: note.text, drawing: note.drawing.filter(|_| draws) }).await, Some(Msg::Received)) {
                 return;
             }
             let mut chats = lock(&self.chats);
@@ -749,7 +764,7 @@ impl Shared {
             let chat = chats.entry(id).or_default();
             let now = chrono::Utc::now();
             for (k, t) in fresh.into_iter().take(5).rev().enumerate() {
-                chat.push(Note { number: -now.timestamp_micros() - k as i64, at: t.at, mine: false, sent: true, text: t.title.clone(), trophy: Some(t.clone()) });
+                chat.push(Note { number: -now.timestamp_micros() - k as i64, at: t.at, mine: false, sent: true, text: t.title.clone(), trophy: Some(t.clone()), drawing: None });
             }
             self.save_chats(&chats);
         }
@@ -821,13 +836,17 @@ impl Shared {
             Msg::Invite { game } => {
                 let (name, game) = (self.heard(id)?, clean(&game, 60));
                 // Dans la conversation aussi : la fenêtre est peut-être fermée.
-                self.receive(id, -chrono::Utc::now().timestamp_micros(), tr!("Viens jouer à {0} !", game));
+                self.receive(id, -chrono::Utc::now().timestamp_micros(), tr!("Viens jouer à {0} !", game), None);
                 (self.notify)(tr!("{0} t'invite à jouer à {1}", name, game), Some((id, Why::Invite)));
                 Some(Msg::Received)
             }
-            Msg::Chat { number, text } => {
+            Msg::Chat { number, text, drawing } => {
                 let (name, text) = (self.heard(id)?, plain(&text, MAX_TEXT));
-                if !text.is_empty() && self.receive(id, number, text.clone()) {
+                if let Some(drawing) = drawing.and_then(|d| crate::dessin::checked(&d)) {
+                    if self.receive(id, number, text, Some(drawing.into())) {
+                        (self.notify)(tr!("{0} t'a envoyé un dessin", name), Some((id, Why::Drawing)));
+                    }
+                } else if !text.is_empty() && self.receive(id, number, text.clone(), None) {
                     (self.notify)(format!("{name} : {text}"), Some((id, Why::Message)));
                 }
                 Some(Msg::Received)
@@ -951,7 +970,7 @@ mod tests {
         lea.social.say(tom.social.id(), "   ", &rt);
         until("message remis", &[], || texts(&tom, &lea) == ["Salut Tom"] && lea.social.notes(&tom.social.id())[0].sent).await;
         assert!(tom.got("Lea : Salut Tom") && tom.social.unread()[&lea.social.id()] == 1);
-        let again = Msg::Chat { number: lea.social.notes(&tom.social.id())[0].number, text: "Salut Tom".into() };
+        let again = Msg::Chat { number: lea.social.notes(&tom.social.id())[0].number, text: "Salut Tom".into(), drawing: None };
         let conn = lea.ep.connect(tom.social.id(), ALPN).await.unwrap();
         assert!(matches!(ask(&conn, &again).await, Some(Msg::Received)));
         assert_eq!(texts(&tom, &lea).len(), 1);
@@ -962,6 +981,22 @@ mod tests {
         ["un", "deux"].iter().for_each(|t| lea.social.say(tom.social.id(), t, &rt));
         until("messages en attente remis", &[&lea], || texts(&tom, &lea) == ["Salut Tom", "un", "deux"]).await;
         assert!(tom.social.unread().is_empty() && !tom.got("Lea : un"));
+
+        // Un dessin : entier chez qui sait le lire, son texte seul sinon ; plus long qu'un message, et vérifié.
+        let sheet = "ab".repeat(7200);
+        lea.social.post(tom.social.id(), "dessin", Some(sheet.clone()), &rt);
+        until("dessin remis", &[], || tom.social.notes(&lea.social.id()).last().unwrap().drawing.as_deref() == Some(&sheet)).await;
+        tom.social.post(lea.social.id(), "mets à jour", Some(sheet), &rt);
+        until("texte seul", &[], || lea.social.notes(&tom.social.id()).last().is_some_and(|n| n.text == "mets à jour" && n.drawing.is_none())).await;
+        assert!(matches!(ask(&conn, &Msg::Chat { number: 9, text: String::new(), drawing: Some("a99999".into()) }).await, Some(Msg::Received)));
+        for (a, b) in [(&tom, &lea), (&lea, &tom)] {
+            let mut chats = lock(&a.social.shared.chats);
+            chats.get_mut(&b.social.id()).unwrap().notes.retain(|n| n.drawing.is_none() && n.text != "mets à jour");
+            a.social.shared.save_chats(&chats);
+        }
+        assert_eq!(texts(&tom, &lea), ["Salut Tom", "un", "deux"]);
+        lea.social.read(Some(tom.social.id()));
+        lea.social.read(None);
 
         // Porte fermée, la visite s'annonce ; ouverte, l'accueil arrive avec ses jeux, mais ni leur chemin ni les cachés.
         assert_eq!((lea.social.visit(tom.social.id()).await, seen().door), (Some(vec![]), 1));
@@ -974,7 +1009,7 @@ mod tests {
         assert!(eve.social.visit(tom.social.id()).await.is_none());
 
         // Une inconnue qui connaît le code ne reçoit ni présence, ni droit d'inviter ou d'écrire.
-        for msg in [eve.social.shared.presence(), Msg::Invite { game: "x".into() }, Msg::Chat { number: 1, text: "x".into() }, Msg::Theme { theme: Default::default() }, Msg::Trophies { list: vec![] }, Msg::Visit] {
+        for msg in [eve.social.shared.presence(), Msg::Invite { game: "x".into() }, Msg::Chat { number: 1, text: "x".into(), drawing: None }, Msg::Theme { theme: Default::default() }, Msg::Trophies { list: vec![] }, Msg::Visit] {
             let conn = eve.ep.connect(tom.social.id(), ALPN).await.unwrap();
             assert!(ask(&conn, &msg).await.is_none());
         }
@@ -1049,10 +1084,10 @@ mod tests {
 
         // Un ami bavard : il finit par attendre, et n'efface pas ce qui n'est pas encore parti.
         social.accept(real);
-        lock(&sh.chats).entry(real).or_default().push(Note { number: 1, at: 0, mine: true, sent: false, text: "à toi".into(), trophy: None });
-        let heard = (0..100).filter(|n| sh.handle(real, Msg::Chat { number: *n, text: "spam".into() }).is_some()).count();
+        lock(&sh.chats).entry(real).or_default().push(Note { number: 1, at: 0, mine: true, sent: false, text: "à toi".into(), trophy: None, drawing: None });
+        let heard = (0..100).filter(|n| sh.handle(real, Msg::Chat { number: *n, text: "spam".into(), drawing: None }).is_some()).count();
         assert!((30..40).contains(&heard), "{heard} : 30, et un de plus toutes les deux secondes si la machine est lente");
-        assert!((1000..1300).all(|n| sh.receive(real, n, "spam".into())));
+        assert!((1000..1300).all(|n| sh.receive(real, n, "spam".into(), None)));
         let notes = social.notes(&real);
         assert!(notes.len() == MAX_NOTES && notes[0].text == "à toi");
         // Son nom change à chaque message : cinq écritures, pas cent.

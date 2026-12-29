@@ -934,8 +934,6 @@ Avvia Decompii all'accensione del PC
 Oltre al menu delle applicazioni.
 Non ancora installato: menu delle applicazioni, collegamento, disinstallazione
 L'adattatore GameCube è collegato, ma Linux ne limita l'accesso: aggiungi una regola udev per 057e:0337.
-Si fa tutto con il controller: una tastiera sullo schermo e la scelta di file e cartelle
-PC: uscendo puoi anche mettere il computer in standby, riavviarlo o spegnerlo
 Molto meno processore e memoria; spostare un'icona della home non chiude più Decompii
 Console portatile: pulsanti a scelta con la loro prova, modalità leggera e impostazione dell'archiviazione
 firma assente o non valida, installazione rifiutata
@@ -1215,3 +1213,31 @@ Chiudi la porta
 Apri la porta
 Gli amici accettati possono visitare la tua home: tema, caselle, immagini e titoli dei tuoi giochi.
 Colori, carattere, suoni e copertina di ogni gioco a scelta; tieni più home e visita quelle dei tuoi amici quando aprono la porta
+Atelier di disegno
+Disegno
+Disegna…
+Disegna
+Crea la tua immagine, pixel per pixel
+Matita
+Gomma
+Riempi
+Contagocce
+Tela
+Strumenti
+Dettaglio: {0} pixel
+Tratto: {0}
+Simmetria
+Cancella tutto
+Ripeti
+Da un'immagine…
+Dalla copertina
+La tela è vuota: disegna qualcosa
+Premi ancora per buttare il disegno
+Clic destro: gomma  ·  R: annulla  ·  Pag su e giù: colore
+Invia un disegno
+Tutti i miei amici
+Ti ho inviato un disegno: aggiorna Decompii per vederlo
+{0} ti ha inviato un disegno
+Disegno di {0}. Aprilo per continuarlo
+Disegna: invia fogli ai tuoi amici e continua i loro, o crea l'immagine di una casella, pixel per pixel
+Si fa tutto con il controller, anche scrivere e scegliere i file; uscendo, puoi anche sospendere o spegnere il PC

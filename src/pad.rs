@@ -6,6 +6,7 @@ use std::{collections::BTreeMap, time::{Duration, Instant}};
 
 const DELAY: Duration = Duration::from_millis(380);
 const REPEAT: Duration = Duration::from_millis(95);
+const BRISK: Duration = Duration::from_millis(40);
 
 pub struct Pad {
     #[cfg(not(target_os = "android"))]
@@ -24,6 +25,8 @@ pub struct Pad {
     pub caught: Option<(usize, &'static str)>,
     /// Le test des boutons : ils ne font plus rien, sauf Start + Select ensemble, qui le finit.
     pub testing: bool,
+    /// Sur une toile, la direction tenue avance plus vite.
+    pub brisk: bool,
     /// La dernière manette touchée : c'est elle que le test montre.
     #[cfg(not(target_os = "android"))]
     last: Option<GamepadId>,
@@ -177,6 +180,7 @@ impl Pad {
             waiting: None,
             caught: None,
             testing: false,
+            brisk: false,
             #[cfg(not(target_os = "android"))]
             last: None,
             #[cfg(not(target_os = "android"))]
@@ -201,6 +205,15 @@ impl Pad {
             return if matches!(name, "LT" | "RT") { "–" } else { crate::padview::label(Brand::GameCube, name) };
         }
         name
+    }
+
+    /// Le bouton de cette action est tenu : `feed` n'en dit que l'appui.
+    pub fn holding(&self, key: Key) -> bool {
+        let Some(name) = ACTIONS.iter().position(|a| a.1 == key).map(|i| self.map[i]) else { return false };
+        #[cfg(target_os = "android")]
+        return self.hands.live.pressed.contains(&name);
+        #[cfg(not(target_os = "android"))]
+        self.live().is_some_and(|l| l.pressed.contains(&name))
     }
 
     /// Les manettes branchées : nom, et batterie quand elle en a une.
@@ -371,7 +384,11 @@ impl Pad {
             self.held = None;
             return;
         }
-        repeat(&mut keys, direction, &mut self.held, Instant::now());
+        let now = Instant::now();
+        if let Some((_, due)) = self.held.as_mut().filter(|(_, due)| self.brisk && *due <= now + REPEAT) {
+            *due = (*due).min(now + BRISK);
+        }
+        repeat(&mut keys, direction, &mut self.held, now);
         self.used |= !keys.is_empty();
         for key in keys {
             for pressed in [true, false] {
