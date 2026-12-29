@@ -276,6 +276,11 @@ démarre, donc Start + Z n'ouvre pas le menu rapide pendant une partie. Les jeux
 Select + Start tenus, sur n'importe quelle manette, le font revenir de n'importe où avec un menu rapide : reprendre ou
 quitter le jeu, batterie des manettes, volume, veille, arrêt ou redémarrage du PC.
 
+Les **ondes en haut de l'écran** (en bas à gauche sur une console à deux écrans) ouvrent les **connexions**, à la manette aussi :
+son, luminosité, Wi-Fi et Bluetooth. Sur PC, Decompii choisit le réseau, tape son mot de passe et associe une manette ou un
+casque. Windows 11 ne montre les réseaux autour qu'avec la localisation permise ; sinon Decompii ouvre la liste de Windows.
+Android garde le Wi-Fi et le Bluetooth pour lui : Decompii dit où ils en sont et ouvre le bon panneau.
+
 ## Amis, sans serveur central
 
 Ton code ami est une clé publique, créée sur ton PC. Les échanges vont directement d'un PC à l'autre, chiffrés

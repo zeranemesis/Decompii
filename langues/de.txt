@@ -1333,3 +1333,37 @@ Größer
 Ansicht
 Alle Einstellungen
 Symbol lange drücken, um es zu verschieben
+Verbindungen
+WLAN, Bluetooth und Ton
+Windows-Einstellungen
+Systemeinstellungen
+Helligkeit
+Verbindung mit {0}…
+Suche… Versetze Controller oder Kopfhörer in den Kopplungsmodus.
+{0} wird gekoppelt…
+Kein neues Gerät gefunden
+Wähle das Gerät zum Koppeln
+{0} ist gekoppelt
+Passwort abgelehnt
+Trotzdem ausschalten?
+Kein WLAN in diesem Gerät.
+Kein Bluetooth in diesem Gerät.
+Windows zeigt Netzwerke in der Nähe nur bei erlaubtem Standort. Die eigene Liste von Windows geht immer.
+Netzwerk wählen
+Standort erlauben
+Verbunden
+Offen
+Kein Netzwerk gefunden
+Andere Netzwerke
+Vergessen?
+Koppeln
+Controller oder Kopfhörer hinzufügen
+Tippe {0} auf dem Gerät ein, dann Enter
+Verbindung nicht möglich
+Dieses Netzwerk ist außer Reichweite
+Windows hat abgelehnt
+Das System hat abgelehnt
+Kopplung fehlgeschlagen. Versetze das Gerät erneut in den Kopplungsmodus und versuche es noch einmal.
+Ton
+Verbinden
+Einen Moment…

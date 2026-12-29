@@ -18,6 +18,7 @@ mod battery;
 mod boutique;
 mod cartridge;
 mod chat;
+mod connexions;
 mod consoles;
 mod covers;
 mod croix;
@@ -482,6 +483,7 @@ struct App {
     arranging: Option<arrange::Arranging>,
     /// Le panneau « Affichage » est ouvert.
     displaying: bool,
+    links: Option<connexions::Links>,
     touched: Option<(Id, bool, bool)>,
     /// La jaquette dont on a ouvert la fiche : le curseur y revient.
     opened_from: Option<Id>,
@@ -751,6 +753,7 @@ impl App {
             running: None,
             arranging: None,
             displaying: false,
+            links: None,
             touched: None,
             opened_from: None,
             opening: None,
@@ -908,6 +911,7 @@ impl App {
             Ok("notes") => app.notes_open = true,
             Ok("accueil") => app.open_part(arrange::PARTS[2]),
             Ok("affichage") => app.displaying = true,
+            Ok("connexions") => app.open_links(),
             Ok("edition") => app.arranging = Some(Default::default()),
             Ok("atelier") => app.open_atelier(false),
             Ok(at) if at.starts_with("dessin:") => app.open_drawing(&at[7..]),
@@ -2576,6 +2580,10 @@ impl App {
         }
         // Le menu rapide vient par-dessus tout : retour le ferme d'abord, sans toucher à ce qu'il couvre.
         if esc && self.close_quick() {
+        } else if self.links.is_some() {
+            if esc {
+                self.close_links();
+            }
         } else if self.displaying {
             if esc {
                 self.close_display();
@@ -2692,7 +2700,7 @@ impl App {
     /// Un bouton de la barre du haut : clic, et sous le curseur ou non. Au clavier et à la manette, seul « haut » y mène ;
     /// sinon « droite » y sauterait depuis n'importe quel écran.
     fn corner(&mut self, ui: &Ui, rect: Rect, name: &str, label: &str) -> (bool, bool) {
-        let on_top = ui.memory(|m| m.focused()).is_some_and(|f| ["mon mii", "bouton quitter", "bouton big picture"].map(Id::unique).contains(&f));
+        let on_top = ui.memory(|m| m.focused()).is_some_and(|f| ["mon mii", "bouton quitter", "bouton connexions", "bouton big picture"].map(Id::unique).contains(&f));
         if on_top || ui.input(|i| i.key_pressed(Key::ArrowUp)) {
             let resp = self.ux.hit(ui, rect, Id::unique(name), label);
             if resp.has_focus() {
@@ -2812,8 +2820,15 @@ impl App {
         let (quit, lit) = self.corner(ui, off, "bouton quitter", tr!("Quitter Decompii"));
         self.ux.skin.icon(p, off.center(), 9.5, Icon::Power, if lit { pal.ink(pal.accent) } else { pal.text });
         self.leaving |= quit;
+        let links = off.translate(vec2(-50.0, 0.0));
+        self.ux.glass(p, links, 22.0);
+        let (clicked, lit) = self.corner(ui, links, "bouton connexions", tr!("Wi-Fi, Bluetooth et son"));
+        self.ux.skin.icon(p, links.center(), 9.0, Icon::Links, if lit { pal.ink(pal.accent) } else { pal.text });
+        if clicked {
+            self.open_links();
+        }
         if self.big_button() {
-            let grow = off.translate(vec2(-50.0, 0.0));
+            let grow = off.translate(vec2(-100.0, 0.0));
             self.ux.glass(p, grow, 22.0);
             let (clicked, lit) = self.corner(ui, grow, "bouton big picture", tr!("Passer en Big Picture"));
             self.ux.skin.icon(p, grow.center(), 9.5, Icon::Screen, if lit { pal.ink(pal.accent) } else { pal.text });
@@ -2854,7 +2869,7 @@ impl App {
 
     fn title_pill(&self, ui: &Ui, screen: Rect) {
         // Centré : il cède des deux côtés la place des jauges et des boutons.
-        let wide = (screen.width() - if self.big_button() { 690.0 } else { 590.0 } - 2.0 * self.gauges()).min(430.0);
+        let wide = (screen.width() - if self.big_button() { 790.0 } else { 690.0 } - 2.0 * self.gauges()).min(430.0);
         let wide = self.update_button(screen).map_or(wide, |r| wide.min(2.0 * (screen.center().x - r.right() - 10.0)));
         if wide < 100.0 {
             return; // une toute petite fenêtre : les boutons d'abord
@@ -2889,7 +2904,7 @@ impl App {
         let focused = ui.memory(|m| m.focused());
         let free = !self.ux.fenced && ui.memory(|m| m.top_modal_layer().is_none()) && self.ux.refocus.is_none();
         let pressed = |k| ui.input(|i| i.key_pressed(k));
-        let top = ["mon mii", "bouton quitter", "bouton big picture"].map(Id::unique);
+        let top = ["mon mii", "bouton quitter", "bouton connexions", "bouton big picture"].map(Id::unique);
         let tools = ["tri", "recherche"].map(Id::unique);
         if let Some((_, up)) = self.stuck.take().filter(|(id, _)| focused == Some(*id) && free) {
             self.ux.refocus = match focused {
@@ -2902,7 +2917,7 @@ impl App {
         } else if free && (pressed(Key::ArrowDown) || self.arranging.is_none() && pressed(Key::ArrowUp)) {
             self.stuck = focused.map(|id| (id, pressed(Key::ArrowUp)));
         }
-        let big = Id::unique("bouton big picture");
+        let [big, near] = ["bouton big picture", "bouton connexions"].map(Id::unique);
         // Gauche et droite restent dans la barre : egui irait chercher plus haut une fois au bout.
         if let Some(at) = tabs.iter().position(|t| focused == Some(dock_id(t.0))) {
             let sideways = egui::EventFilter { horizontal_arrows: true, ..Default::default() };
@@ -2913,6 +2928,8 @@ impl App {
                 self.ux.refocus = Some(Id::unique("compilation"));
             } else if right && at == tabs.len() - 1 && self.dual && !self.cfg.big_picture {
                 self.ux.refocus = Some(big);
+            } else if left && at == 0 && self.dual {
+                self.ux.refocus = Some(near);
             } else if to != at {
                 self.ux.refocus = Some(dock_id(tabs[to].0));
             }
@@ -2922,6 +2939,13 @@ impl App {
             ui.memory_mut(|m| m.set_focus_lock_filter(big, egui::EventFilter { horizontal_arrows: true, ..Default::default() }));
             if ui.input(|i| i.key_pressed(Key::ArrowLeft)) {
                 self.ux.refocus = Some(dock_id(tabs[tabs.len() - 1].0));
+            }
+        }
+        // Celui des connexions est à l'autre bout.
+        if self.dual && focused == Some(near) {
+            ui.memory_mut(|m| m.set_focus_lock_filter(near, egui::EventFilter { horizontal_arrows: true, ..Default::default() }));
+            if ui.input(|i| i.key_pressed(Key::ArrowRight)) {
+                self.ux.refocus = Some(dock_id(tabs[0].0));
             }
         }
         // Un écran encore vide, le temps d'un chargement : le curseur attend sur sa case, pas sur la première.
@@ -2958,16 +2982,21 @@ impl App {
             }
         }
         if self.dual {
-            if !self.cfg.big_picture {
-                let r = Rect::from_center_size(pos2((bar.right() + screen.right()) / 2.0, bar.center().y), vec2(64.0, 64.0));
+            for (id, x, icon, label) in [(near, screen.left() + bar.left(), Icon::Links, tr!("Wi-Fi, Bluetooth et son")), (big, bar.right() + screen.right(), Icon::Screen, tr!("Passer en Big Picture"))] {
+                if id == big && self.cfg.big_picture {
+                    continue;
+                }
+                let r = Rect::from_center_size(pos2(x / 2.0, bar.center().y), vec2(64.0, 64.0));
                 self.ux.glass(ui.painter(), r, 20.0);
-                let resp = self.ux.hit(ui, r, big, tr!("Passer en Big Picture"));
-                self.ux.skin.icon(ui.painter(), r.center(), 14.0, Icon::Screen, if resp.has_focus() { pal.ink(pal.accent) } else { pal.text });
+                let resp = self.ux.hit(ui, r, id, label);
+                self.ux.skin.icon(ui.painter(), r.center(), 14.0, icon, if resp.has_focus() { pal.ink(pal.accent) } else { pal.text });
                 if resp.has_focus() {
                     self.ux.ring(ui, r, 20.0);
                 }
-                if resp.clicked() {
+                if resp.clicked() && id == big {
                     self.toggle_big();
+                } else if resp.clicked() {
+                    self.open_links();
                 }
             }
             return; // le reste est écrit en haut : voir marquee
@@ -3082,7 +3111,7 @@ impl App {
             self.base = self.tab;
         }
         let menu = self.atelier.is_some() || !main(self.tab);
-        self.ux.fenced = menu || self.sheet.is_some() || self.displaying || self.leaving || self.tour.is_some() || self.trial.is_some() || self.door.is_some() || self.asking();
+        self.ux.fenced = menu || self.sheet.is_some() || self.displaying || self.links.is_some() || self.leaving || self.tour.is_some() || self.trial.is_some() || self.door.is_some() || self.asking();
         self.ux.inert = self.visiting();
         let (whole, screen) = (screen, self.trial_room(screen));
         let (real, had) = (std::mem::replace(&mut self.tab, self.base), self.sheet.is_some());
@@ -3126,6 +3155,7 @@ impl App {
         }
         self.show_sheet(&ctx);
         self.show_display(&ctx);
+        self.show_links(&ctx);
         self.ask_to_leave(&ctx);
         self.ask(&ctx);
         #[cfg(not(target_os = "android"))]
@@ -3561,6 +3591,7 @@ impl eframe::App for App {
         self.tour_overlay(ui, screen);
         self.show_sheet(&ctx);
         self.show_display(&ctx);
+        self.show_links(&ctx);
         self.ask_to_leave(&ctx);
         self.ask(&ctx);
         #[cfg(not(target_os = "android"))]

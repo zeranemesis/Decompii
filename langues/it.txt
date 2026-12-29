@@ -1333,3 +1333,37 @@ Più grande
 Vista
 Tutte le opzioni
 Tieni premuta un'icona per spostarla
+Connessioni
+Wi-Fi, Bluetooth e audio
+Impostazioni di Windows
+Impostazioni di sistema
+Luminosità
+Connessione a {0}…
+Ricerca… Metti il controller o le cuffie in modalità di associazione.
+Associazione di {0}…
+Nessun nuovo dispositivo trovato
+Scegli il dispositivo da associare
+{0} è associato
+Password rifiutata
+Spegnere comunque?
+Nessuna scheda Wi-Fi su questo dispositivo.
+Nessun Bluetooth su questo dispositivo.
+Windows mostra le reti vicine solo se la posizione è consentita. Il suo elenco funziona sempre.
+Scegli una rete
+Consenti la posizione
+Connesso
+Aperta
+Nessuna rete trovata
+Altre reti
+Dimenticare?
+Associa
+Aggiungi un controller o cuffie
+Digita {0} sul dispositivo, poi Invio
+Connessione non riuscita
+Questa rete non è più raggiungibile
+Windows ha rifiutato
+Il sistema ha rifiutato
+Associazione non riuscita. Rimetti il dispositivo in modalità di associazione e riprova.
+Audio
+Collega
+Un momento…

@@ -159,7 +159,14 @@ impl App {
         self.ux.fenced = fenced;
     }
 
+    /// Une page qui s'ouvre monte d'un rien en apparaissant ; l'accueil a déjà l'arrivée de ses tuiles.
     fn draw_screen(&mut self, ui: &mut Ui, area: Rect) {
+        let deep = (self.styling, self.reading, self.placing, self.mapping, self.mods.is_some(), self.console.is_some(), self.feats.page.is_some());
+        let t = ui::arriving(ui.ctx(), Id::unique(("page", self.tab as u8, deep)), 0.24);
+        ui::rise(ui, area, if self.opens_on() && self.arrival < 2.0 { 1.0 } else { t }, (1.0, 16.0, 0.5), |ui| self.page(ui, area));
+    }
+
+    fn page(&mut self, ui: &mut Ui, area: Rect) {
         // Ni caché près de l'horloge, ni sous les nouveautés : l'arrivée des tuiles attend d'être vue.
         if self.opens_on() && self.arrival < 2.0 && !self.hidden && !self.notes_open {
             if self.arrival == 0.0 && !self.games.is_empty() {
@@ -1710,12 +1717,8 @@ impl App {
         let state = if on { tr!("Activé") } else { tr!("Désactivé") };
         let resp = self.ux.hit(ui, r, Id::unique(id), &format!("{title}  ·  {state}"));
         let pal = self.ux.pal;
-        let p = ui.painter();
-        let slide = ui.ctx().animate_bool_with_time(Id::unique((id, "glisse")), on, 0.14);
         let track = Rect::from_center_size(pos2(r.right() - 50.0, r.center().y), vec2(56.0, 30.0));
-        p.rect_filled(track, 15.0, pal.text.gamma_multiply(0.14).lerp_to_gamma(pal.accent, slide));
-        p.rect_stroke(track, 15.0, eframe::egui::Stroke::new(1.0, pal.edge), eframe::egui::StrokeKind::Inside);
-        p.circle_filled(pos2(track.left() + 15.0 + 26.0 * slide, track.center().y), 11.0, Color32::WHITE);
+        ui::switch(ui, track, Id::unique(id), on, &pal);
         if resp.has_focus() {
             self.ux.ring(ui, r, 20.0);
         }

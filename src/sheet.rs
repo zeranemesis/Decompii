@@ -58,7 +58,7 @@ impl App {
         let Some(key) = self.sheet.clone() else { return };
         // Deux fenêtres se disputeraient le curseur : la fiche revient quand le menu rapide se ferme.
         #[cfg(not(target_os = "android"))]
-        if self.quick_menu {
+        if self.quick_menu || self.links.is_some() {
             return;
         }
         let games = self.games.clone();

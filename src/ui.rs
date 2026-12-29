@@ -257,7 +257,8 @@ impl Ux {
     pub fn ring(&mut self, ui: &Ui, rect: Rect, radius: f32) {
         let (dt, time) = ui.input(|i| (i.stable_dt.min(0.05), i.time as f32));
         let target = rect.expand(4.0);
-        let from = self.ring.unwrap_or(target);
+        // Venu de l'autre écran, il ne traverse pas celui-ci : il se resserre sur place.
+        let from = self.ring.filter(|r| (r.center().x - target.center().x).abs() < 1200.0).unwrap_or(target.expand(14.0));
         let k = 1.0 - (-dt * 24.0).exp();
         let now = Rect::from_min_max(from.min.lerp(target.min, k), from.max.lerp(target.max, k));
         self.ring = Some(now);
@@ -559,8 +560,57 @@ pub fn breadth(s: &str) -> f32 {
 /// La hauteur de la barre d'Android sur l'écran du haut.
 pub const BAR: f32 = 62.0;
 
+/// Où en est l'arrivée de ce qui vient d'apparaître, de 0 à 1. Absent une image, il arrivera de nouveau.
+pub fn arriving(ctx: &Context, id: Id, lasts: f32) -> f32 {
+    let (frame, now) = (ctx.cumulative_frame_nr(), ctx.input(|i| i.time));
+    let since = ctx.data_mut(|d| {
+        let seen = d.get_temp_mut_or(id.with("arrivée"), (frame, now));
+        *seen = (frame, if seen.0 + 1 < frame { now } else { seen.1 });
+        seen.1
+    });
+    let t = ((now - since) as f32 / lasts).min(1.0);
+    if t < 1.0 {
+        ctx.request_repaint();
+    }
+    t
+}
+
+/// Un peu trop grande, puis à sa taille : le petit rebond des menus de console. `t` : de 0 à 1.
+pub fn surge(ui: &mut Ui, r: Rect, t: f32, draw: impl FnOnce(&mut Ui)) {
+    if t >= 1.0 {
+        return draw(ui);
+    }
+    let u = t - 1.0;
+    let size = 0.45 + 0.55 * (1.0 + 2.9 * u * u * u + 1.9 * u * u);
+    let shift = r.center().to_vec2() * (1.0 - size) + vec2(0.0, 30.0 * u * u);
+    ui.with_visual_transform(eframe::egui::emath::TSTransform::new(shift, size), |ui| {
+        ui.set_opacity((t * 2.5).min(1.0));
+        draw(ui);
+    });
+}
+
+/// Monte de `drop` points en se dévoilant, sans rebond : une grande surface reste calme. `t` : de 0 à 1 ; `from` et `dim` : la taille et
+/// l'opacité de départ.
+pub fn rise(ui: &mut Ui, r: Rect, t: f32, (from, drop, dim): (f32, f32, f32), draw: impl FnOnce(&mut Ui)) {
+    let left = 1.0 - eframe::egui::emath::easing::cubic_out(t);
+    // Toujours dans un cadre à part : arrivée finie, ce qui défile dedans garde son nom, donc sa place.
+    if left <= 0.0 {
+        ui.scope(draw);
+        return;
+    }
+    let size = 1.0 - (1.0 - from) * left;
+    ui.with_visual_transform(eframe::egui::emath::TSTransform::new(r.center().to_vec2() * (1.0 - size) + vec2(0.0, drop * left), size), |ui| {
+        ui.set_opacity((dim + t * 2.0).min(1.0));
+        draw(ui);
+    });
+}
+
 pub fn popup(ctx: &Context, name: &str, size: Vec2, veil: u8, top: Option<Rect>, show: impl FnOnce(&mut Ui, Rect)) -> bool {
-    let (id, veil) = (Id::unique(name), Color32::from_black_alpha(veil));
+    let id = Id::unique(name);
+    // Elle grandit un peu et le fond s'assombrit avec elle : on voit d'où vient la fenêtre.
+    let t = arriving(ctx, id, 0.26);
+    let veil = Color32::from_black_alpha((f32::from(veil) * (t * 2.0).min(1.0)) as u8);
+    let show = |ui: &mut Ui, rect: Rect| rise(ui, rect, t, (0.95, 18.0, 0.0), |ui| show(ui, rect));
     let Some(top) = top else {
         let modal = eframe::egui::Modal::new(id).backdrop_color(veil).frame(eframe::egui::Frame::NONE);
         return modal.show(ctx, |ui| { let (rect, _) = ui.allocate_exact_size(size, Sense::hover()); show(ui, rect) }).backdrop_response.clicked();
@@ -744,10 +794,27 @@ pub enum Icon {
     Sliders,
     Power,
     Screen,
+    Links,
+    Bluetooth,
+    Sound,
+    Sun,
     #[cfg_attr(target_os = "android", allow(dead_code))]
     Folder,
     #[cfg_attr(target_os = "android", allow(dead_code))]
     Sheet,
+}
+
+/// L'interrupteur de `id`. Son bouton s'étire en chemin, dépasse un peu, puis se cale.
+pub fn switch(ui: &Ui, track: Rect, id: Id, on: bool, pal: &Pal) {
+    let (p, id) = (ui.painter(), id.with("glisse"));
+    let go = ui.ctx().animate_bool_with_time_and_easing(id, on, 0.28, eframe::egui::emath::easing::back_out);
+    let go = if go > 1.0 { 1.0 + (go - 1.0) * 0.6 } else { go.max(go * 0.6) };
+    let (slide, stretch) = (go.clamp(0.0, 1.0), 7.0 * (go * (1.0 - go) * 4.0).max(0.0));
+    let round = track.height() / 2.0;
+    p.rect_filled(track, round, pal.text.gamma_multiply(0.14).lerp_to_gamma(pal.accent, slide));
+    p.rect_stroke(track, round, Stroke::new(1.0, pal.edge), StrokeKind::Inside);
+    let knob = pos2(track.left() + round + (track.width() - track.height()) * go, track.center().y);
+    p.rect_filled(Rect::from_center_size(knob, Vec2::splat(track.height() - 8.0) + vec2(stretch, 0.0)), round - 4.0, Color32::WHITE);
 }
 
 /// Icônes du dock, dessinées.
@@ -836,6 +903,29 @@ pub fn icon(p: &Painter, c: Pos2, s: f32, which: Icon, color: Color32) {
         Icon::Screen => {
             p.rect_stroke(rect(-1.05, -0.8, 1.05, 0.5), s * 0.25, line, StrokeKind::Middle);
             p.line_segment([at(-0.45, 0.9), at(0.45, 0.9)], line);
+        }
+        Icon::Bluetooth => {
+            p.line([(-0.5, -0.5), (0.5, 0.5), (0.0, 1.0), (0.0, -1.0), (0.5, -0.5), (-0.5, 0.5)].map(|(x, y)| at(x, y)).to_vec(), line);
+        }
+        Icon::Sound => {
+            p.add(Shape::convex_polygon([(-0.95, -0.35), (-0.55, -0.35), (-0.05, -0.8), (-0.05, 0.8), (-0.55, 0.35), (-0.95, 0.35)].map(|(x, y)| at(x, y)).to_vec(), color, Stroke::NONE));
+            for far in [0.42, 0.85] {
+                p.line((0..=10).map(|i| (-0.28 + i as f32 * 0.056) * PI).map(|a| at(0.1 + a.cos() * far, a.sin() * far)).collect(), line);
+            }
+        }
+        Icon::Sun => {
+            p.circle_filled(c, s * 0.42, color);
+            for k in 0..8 {
+                let way = Vec2::angled(k as f32 * PI / 4.0) * s;
+                p.line_segment([c + way * 0.68, c + way], line);
+            }
+        }
+        Icon::Links => {
+            // Trois ondes au-dessus d'un point.
+            for far in [0.55, 1.05, 1.55] {
+                p.line((0..=12).map(|i| (-0.75 + i as f32 / 24.0) * PI).map(|a| at(a.cos() * far, 0.7 + a.sin() * far)).collect(), line);
+            }
+            p.circle_filled(at(0.0, 0.7), s * 0.17, color);
         }
         Icon::Sliders => {
             for (y, x) in [(-0.62, 0.35), (0.0, -0.4), (0.62, 0.15)] {

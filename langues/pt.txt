@@ -1333,3 +1333,37 @@ Maior
 Vista
 Todas as definições
 Mantém um ícone premido para o mover
+Ligações
+Wi-Fi, Bluetooth e som
+Definições do Windows
+Definições do sistema
+Brilho
+A ligar a {0}…
+A procurar… Põe o comando ou os auscultadores em modo de emparelhamento.
+A emparelhar {0}…
+Nenhum dispositivo novo encontrado
+Escolhe o dispositivo a emparelhar
+{0} está emparelhado
+Palavra-passe recusada
+Desligar mesmo assim?
+Este dispositivo não tem Wi-Fi.
+Este dispositivo não tem Bluetooth.
+O Windows só mostra as redes próximas se a localização for permitida. A lista dele funciona sempre.
+Escolher uma rede
+Permitir a localização
+Ligado
+Aberta
+Nenhuma rede encontrada
+Outras redes
+Esquecer?
+Emparelhar
+Adicionar um comando ou auscultadores
+Escreve {0} no dispositivo e depois Enter
+Não foi possível ligar
+Esta rede já não está ao alcance
+O Windows recusou
+O sistema recusou
+O emparelhamento falhou. Volta a pôr o dispositivo em modo de emparelhamento e tenta de novo.
+Som
+Ligar
+Um momento…

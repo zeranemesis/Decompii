@@ -14,8 +14,8 @@ impl App {
         let game = self.running.as_ref().map(|r| (r.title.clone(), r.pid));
         let shoots = self.running.as_ref().is_some_and(|r| r.progress.playing && r.pid != 0);
         (self.ux.first, self.ux.last) = (None, None);
-        let mut close = false;
-        let beside = ui::popup(ctx, "menu rapide", vec2(640.0, 342.0), 150, self.upper, |ui, rect| {
+        let (mut close, mut links) = (false, false);
+        let beside = ui::popup(ctx, "menu rapide", vec2(640.0, 412.0), 150, self.upper, |ui, rect| {
             let (pal, p) = (self.ux.pal, ui.painter().clone());
             self.ux.shadow(&p, rect, 30.0, 24);
             ui::gradient(&p, rect, 30.0, [pal.plate[1], pal.bg[0]]);
@@ -48,6 +48,9 @@ impl App {
             if self.ux.button(ui, slot(0.0, if game.is_some() { 2.0 } else { 0.0 }), Id::unique("rapide decompii"), "Decompii", ui::Kind::Plain) {
                 close = true;
             }
+            if self.ux.button(ui, slot(3.0, 0.0).with_max_x(slot(3.0, 2.0).right()), Id::unique("rapide connexions"), tr!("Wi-Fi, Bluetooth et son"), ui::Kind::Plain) {
+                (close, links) = (true, true);
+            }
             for (i, (up, label)) in [(false, tr!("Volume −")), (true, tr!("Volume +"))].into_iter().enumerate() {
                 if self.ux.button(ui, slot(2.0, i as f32), Id::unique(("rapide volume", i)), label, ui::Kind::Plain) {
                     window::volume(up);
@@ -68,6 +71,9 @@ impl App {
         });
         if beside || close {
             self.quick_menu = false;
+            if links {
+                self.open_links();
+            }
         } else if self.ux.last.is_none() && self.ux.refocus.is_none() {
             self.ux.refocus = self.ux.first;
         }

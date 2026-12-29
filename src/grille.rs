@@ -65,20 +65,6 @@ fn put(list: &[String], size: impl Fn(&str) -> [u8; 2], rows: usize, key: &str, 
     out
 }
 
-/// Un peu trop grande, puis à sa taille : le petit rebond des menus de console. `t` : de 0 à 1.
-fn surge(ui: &mut Ui, r: Rect, t: f32, draw: impl FnOnce(&mut Ui)) {
-    if t >= 1.0 {
-        return draw(ui);
-    }
-    let u = t - 1.0;
-    let size = 0.45 + 0.55 * (1.0 + 2.9 * u * u * u + 1.9 * u * u);
-    let shift = r.center().to_vec2() * (1.0 - size) + vec2(0.0, 30.0 * u * u);
-    ui.with_visual_transform(eframe::egui::emath::TSTransform::new(shift, size), |ui| {
-        ui.set_opacity((t * 2.5).min(1.0));
-        draw(ui);
-    });
-}
-
 impl App {
     /// Les cases dans l'ordre du joueur : un nouveau venu prend la suite, un disparu laisse sa case vide.
     pub fn grid_slots(&self, games: &[Game]) -> (Vec<String>, HashMap<String, Cell>) {
@@ -270,7 +256,7 @@ impl App {
     /// À l'ouverture de Decompii, les tuiles de la première page surgissent l'une après l'autre ; `rank` : leur tour.
     pub fn arrive(&mut self, ui: &mut Ui, r: Rect, rank: f32, draw: impl FnOnce(&mut Self, &mut Ui)) {
         let t = ((self.arrival - rank.clamp(0.0, 14.0) * 0.055) / 0.42).clamp(0.0, 1.0);
-        surge(ui, r, if self.opens_on() { t } else { 1.0 }, |ui| draw(self, ui));
+        ui::surge(ui, r, if self.opens_on() { t } else { 1.0 }, |ui| draw(self, ui));
     }
 
     /// Dans « Ajouter » et la page d'une case, ce qui est en `r` surgit à son tour, du coin en haut à gauche au coin opposé.
@@ -280,7 +266,7 @@ impl App {
         if t < 1.0 {
             ui.ctx().request_repaint();
         }
-        surge(ui, r, t, |ui| draw(self, ui));
+        ui::surge(ui, r, t, |ui| draw(self, ui));
     }
 
     /// Une case de ces pages sous le curseur : elle grossit, et un reflet la traverse. Rend sa place et son élan (de 0 à 1).

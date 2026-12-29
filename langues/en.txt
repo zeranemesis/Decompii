@@ -1333,3 +1333,37 @@ Larger
 View
 All settings
 Press and hold an icon to move it
+Connections
+Wi-Fi, Bluetooth and sound
+Windows settings
+System settings
+Brightness
+Connecting to {0}…
+Searching… Put your controller or headset in pairing mode.
+Pairing {0}…
+No new device found
+Choose the device to pair
+{0} is paired
+Password refused
+Turn off anyway?
+No Wi-Fi card in this device.
+No Bluetooth in this device.
+Windows only shows nearby networks when location is allowed. Its own list always works.
+Choose a network
+Allow location
+Connected
+Open
+No network found
+Other networks
+Forget?
+Pair
+Add a controller or headset
+Type {0} on the device, then Enter
+Could not connect
+This network is out of range
+Windows refused
+The system refused
+Pairing failed. Put the device back in pairing mode and try again.
+Sound
+Connect
+One moment…

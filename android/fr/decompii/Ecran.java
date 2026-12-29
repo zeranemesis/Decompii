@@ -648,6 +648,44 @@ public class Ecran extends NativeActivity {
         return "oui";
     }
 
+    /** « wifi|bluetooth|son|luminosité », en pour cent ; vide quand Android ne le dit pas. */
+    public String appareil() {
+        android.media.AudioManager audio = getSystemService(android.media.AudioManager.class);
+        int music = android.media.AudioManager.STREAM_MUSIC, most = Math.max(1, audio.getStreamMaxVolume(music));
+        int light = android.provider.Settings.System.getInt(getContentResolver(), android.provider.Settings.System.SCREEN_BRIGHTNESS, -1);
+        return etat(android.provider.Settings.Global.WIFI_ON) + "|" + etat(android.provider.Settings.Global.BLUETOOTH_ON) + "|"
+            + Math.round(audio.getStreamVolume(music) * 100f / most) + "|" + (light < 0 ? "" : String.valueOf(Math.min(100, Math.round(light * 100f / 255))));
+    }
+
+    private String etat(String key) {
+        int value = android.provider.Settings.Global.getInt(getContentResolver(), key, -1);
+        return value < 0 ? "" : value == 0 ? "0" : "1";
+    }
+
+    public String son(String up) {
+        getSystemService(android.media.AudioManager.class).adjustStreamVolume(android.media.AudioManager.STREAM_MUSIC,
+            up.isEmpty() ? android.media.AudioManager.ADJUST_LOWER : android.media.AudioManager.ADJUST_RAISE, 0);
+        return "";
+    }
+
+    public String lumiere(String up) {
+        if (!android.provider.Settings.System.canWrite(this)) {
+            startActivity(new Intent(android.provider.Settings.ACTION_MANAGE_WRITE_SETTINGS, Uri.parse("package:" + getPackageName())));
+            return "";
+        }
+        int now = android.provider.Settings.System.getInt(getContentResolver(), android.provider.Settings.System.SCREEN_BRIGHTNESS, 128);
+        android.provider.Settings.System.putInt(getContentResolver(), android.provider.Settings.System.SCREEN_BRIGHTNESS, Math.max(10, Math.min(255, now + (up.isEmpty() ? -13 : 13))));
+        return "";
+    }
+
+    /** Le panneau du Wi-Fi s'ouvre par-dessus Decompii ; le Bluetooth et le reste ont leur page. */
+    public String reglage(String page) {
+        String action = page.equals("wifi") ? (Build.VERSION.SDK_INT >= 29 ? android.provider.Settings.Panel.ACTION_WIFI : android.provider.Settings.ACTION_WIFI_SETTINGS)
+            : page.equals("bluetooth") ? android.provider.Settings.ACTION_BLUETOOTH_SETTINGS : android.provider.Settings.ACTION_SETTINGS;
+        startActivity(new Intent(action));
+        return "";
+    }
+
     public String quitter() {
         runOnUiThread(this::finishAndRemoveTask);
         return "";

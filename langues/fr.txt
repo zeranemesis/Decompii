@@ -1333,3 +1333,37 @@ Plus grand
 Affichage
 Tous les réglages
 Appui long sur une icône : la déplacer
+Connexions
+Wi-Fi, Bluetooth et son
+Réglages de Windows
+Réglages du système
+Luminosité
+Connexion à {0}…
+Recherche… Mets ta manette ou ton casque en mode association.
+Association de {0}…
+Aucun nouvel appareil trouvé
+Choisis l'appareil à associer
+{0} est associé
+Mot de passe refusé
+Couper quand même ?
+Pas de carte Wi-Fi sur cet appareil.
+Pas de Bluetooth sur cet appareil.
+Windows ne montre les réseaux autour que si la localisation est permise. Sa propre liste, elle, marche toujours.
+Choisir un réseau
+Permettre la localisation
+Relié
+Ouvert
+Aucun réseau trouvé
+Autres réseaux
+Oublier ?
+Associer
+Ajouter une manette ou un casque
+Tape {0} sur l'appareil, puis Entrée
+Connexion impossible
+Ce réseau n'est plus à portée
+Windows a refusé
+Le système a refusé
+L'association a échoué. Remets l'appareil en mode association et réessaie.
+Son
+Relier
+Un instant…

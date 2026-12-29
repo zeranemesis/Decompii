@@ -105,7 +105,7 @@ fn passes(mine: Rect, other: Rect, p: Pos2) -> bool {
 
 impl App {
     pub fn can_arrange(&self) -> bool {
-        matches!(self.tab, Tab::Home | Tab::Games) && self.feats.page.is_none() && !self.displaying && self.sheet.is_none() && self.mods.is_none() && self.home_editing.is_none() && self.trial.is_none()
+        matches!(self.tab, Tab::Home | Tab::Games) && self.feats.page.is_none() && !self.displaying && self.links.is_none() && self.sheet.is_none() && self.mods.is_none() && self.home_editing.is_none() && self.trial.is_none()
     }
 
     /// Le mode édition, avec ses boutons ; pas le simple déplacement d'un appui long.

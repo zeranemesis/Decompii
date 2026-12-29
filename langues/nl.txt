@@ -1333,3 +1333,37 @@ Groter
 Weergave
 Alle instellingen
 Houd een pictogram ingedrukt om het te verplaatsen
+Verbindingen
+Wifi, bluetooth en geluid
+Windows-instellingen
+Systeeminstellingen
+Helderheid
+Verbinden met {0}…
+Zoeken… Zet je controller of koptelefoon in koppelmodus.
+{0} koppelen…
+Geen nieuw apparaat gevonden
+Kies het apparaat om te koppelen
+{0} is gekoppeld
+Wachtwoord geweigerd
+Toch uitzetten?
+Geen wifi in dit apparaat.
+Geen bluetooth in dit apparaat.
+Windows toont netwerken in de buurt alleen als locatie is toegestaan. De eigen lijst werkt altijd.
+Kies een netwerk
+Locatie toestaan
+Verbonden
+Open
+Geen netwerk gevonden
+Andere netwerken
+Vergeten?
+Koppelen
+Controller of koptelefoon toevoegen
+Typ {0} op het apparaat en druk op Enter
+Verbinden is niet gelukt
+Dit netwerk is buiten bereik
+Windows weigerde
+Het systeem weigerde
+Koppelen mislukt. Zet het apparaat opnieuw in koppelmodus en probeer het nog eens.
+Geluid
+Verbinden
+Een ogenblik…

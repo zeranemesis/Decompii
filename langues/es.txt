@@ -1333,3 +1333,37 @@ Más grande
 Vista
 Todos los ajustes
 Mantén pulsado un icono para moverlo
+Conexiones
+Wi-Fi, Bluetooth y sonido
+Ajustes de Windows
+Ajustes del sistema
+Brillo
+Conectando con {0}…
+Buscando… Pon tu mando o tus auriculares en modo de emparejamiento.
+Emparejando {0}…
+No se ha encontrado ningún dispositivo nuevo
+Elige el dispositivo que quieres emparejar
+{0} está emparejado
+Contraseña rechazada
+¿Apagar de todos modos?
+Este dispositivo no tiene Wi-Fi.
+Este dispositivo no tiene Bluetooth.
+Windows solo muestra las redes cercanas si se permite la ubicación. Su propia lista funciona siempre.
+Elegir una red
+Permitir la ubicación
+Conectado
+Abierta
+No se ha encontrado ninguna red
+Otras redes
+¿Olvidar?
+Emparejar
+Añadir un mando o auriculares
+Escribe {0} en el dispositivo y pulsa Intro
+No se ha podido conectar
+Esta red ya no está al alcance
+Windows lo ha rechazado
+El sistema lo ha rechazado
+El emparejamiento ha fallado. Vuelve a poner el dispositivo en modo de emparejamiento e inténtalo de nuevo.
+Sonido
+Conectar
+Un momento…

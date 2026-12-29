@@ -56,7 +56,7 @@ def run(*cmd, **more):
 def manifest(text):
     text, engines = re.subn(r"<intent-filter>.*?</intent-filter>", "", text, flags=re.S)
     assert engines == 1, "le manifeste du moteur n'a pas la forme attendue"
-    for wanted in ("INTERNET", "ACCESS_NETWORK_STATE"):
+    for wanted in ("INTERNET", "ACCESS_NETWORK_STATE", "WRITE_SETTINGS"):
         if f"permission.{wanted}\"" not in text:
             text = text.replace("<application", f'<uses-permission android:name="android.permission.{wanted}" />\n    <application', 1)
     # Pour retrouver le menu d'Android quand Decompii prend sa place.
