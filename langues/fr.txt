@@ -1294,3 +1294,19 @@ Dessine pour tes amis, sur une feuille ou sur une capture prise en jeu, et conti
 Tous tes succès RetroAchievements sur une page, avec ceux qu'il te reste, les plus courants d'abord. Tout se fait à la manette, même écrire et éteindre le PC
 Tuiles de personnages
 18 thèmes complets, de nouveaux accueils et 38 tuiles de personnages ; chaque case a sa taille, sa forme, sa couleur, son image et son mouvement
+Ici, c'est ton accueil, et il se décore ! Choisis « Modifier », puis « Ajouter » : des widgets, des dossiers et 38 tuiles de personnages t'attendent. Chaque case a sa taille, sa forme, sa couleur et son image.
+Voici les thèmes : ils changent les cadres, les icônes, le curseur et même la musique. 16 thèmes de jeux cultes sont gratuits. Tu peux aussi composer le tien, et garder plusieurs accueils.
+En jouant, tu gagnes aussi des points. Dépense-les à la boutique : ses thèmes changent toutes les semaines, et tu peux les essayer avant. Jamais d'argent, seulement du jeu !
+Et voici la machine à capsules ! Elle cache 40 pin's, du plus commun au plus rare. Colle-les ensuite sur ton accueil, et pense à les dépoussiérer.
+Tu peux dessiner pour tes amis, et ils peuvent continuer ton dessin. Quand ils ouvrent leur porte, visite leur accueil !
+Tout se fait à la manette, même écrire et éteindre le PC. Pour la télé, Big Picture affiche tout en grand : appuie sur F11 ou sur Select.
+Choisis le rôle de chaque bouton, et essaie-les ici. Le mode léger, lui, économise la batterie.
+Me revoilà ! Decompii vient de changer de version, et j'ai plein de choses à te montrer. Tu me suis ?
+Tes succès RetroAchievements ont leur page, dans Jeux. Elle montre aussi ceux qu'il te reste, les plus courants d'abord.
+Deux consoles arrivent : la Super Nintendo et la NES. Leurs moteurs s'installent ici, une seule fois.
+C'est tout pour cette fois ! La liste complète t'attend dans Réglages, Moteurs, sous « Nouveautés ». Amuse-toi bien !
+Ouvre un jeu pour voir sa fiche. De là, tu le lances, tu regardes ses succès, et tu le mets dans tes favoris.
+Dans Mods, trouve de quoi transformer tes jeux, avec des images et une description. Un bouton suffit pour les installer.
+Dans Pass, chaque minute de jeu te fait avancer. Des défis changent tous les jours et toutes les semaines, et chaque palier débloque une récompense.
+Decompii se met à jour tout seul. À chaque grande nouveauté, je reviens te la montrer !
+C'est parti !

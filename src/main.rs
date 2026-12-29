@@ -891,7 +891,7 @@ impl App {
             app.toast(tr!("Decompii {0} plantait au démarrage : la version d'avant est revenue", version));
         }
         if !app.cfg.welcomed {
-            app.tour = Some(guide::Tour::new());
+            app.tour = Some(guide::Tour::new(false));
         }
         // Pour `outils/captures.ps1` : une fenêtre ouverte dès le départ, à photographier.
         match std::env::var("DECOMPII_MONTRER").as_deref() {

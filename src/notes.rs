@@ -113,10 +113,15 @@ fn current() -> Vec<&'static str> {
 }
 
 impl App {
-    /// Au démarrage : une version encore jamais lancée montre ses nouveautés, sauf à la toute première installation.
+    /// Au démarrage : Deco présente une version encore jamais lancée, ou ses notes s'ouvrent s'il n'a rien à en dire.
+    /// À la toute première installation, sa visite complète passe à la place.
     pub fn greet_version(&mut self) {
         if self.cfg.seen_version != updating::VERSION {
-            self.notes_open = self.cfg.welcomed && !current().is_empty();
+            if self.cfg.welcomed && crate::guide::has_news() {
+                self.tour = Some(crate::guide::Tour::new(true));
+            } else {
+                self.notes_open = self.cfg.welcomed && !current().is_empty();
+            }
             self.cfg.seen_version = updating::VERSION.into();
             self.save();
         }

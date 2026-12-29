@@ -1294,3 +1294,19 @@ Zeichne für deine Freunde, auf ein Blatt oder eine Aufnahme aus dem Spiel, und 
 Alle deine RetroAchievements-Erfolge auf einer Seite, auch die noch offenen, die häufigsten zuerst. Alles geht mit dem Controller, auch Tippen und den PC ausschalten
 Charakterkacheln
 18 komplette Designs, neue Startseiten und 38 Charakterkacheln; jede Kachel hat ihre Größe, Form, Farbe, ihr Bild und ihre Bewegung
+Das hier ist deine Startseite, und du kannst sie dekorieren! Wähle „Bearbeiten“, dann „Hinzufügen“: Widgets, Ordner und 38 Charakterkacheln warten auf dich. Jede Kachel hat ihre Größe, Form, Farbe und ihr Bild.
+Das sind die Designs: Sie ändern Rahmen, Symbole, Zeiger und sogar die Musik. 16 Designs zu Kultspielen sind kostenlos. Du kannst auch dein eigenes zusammenstellen und mehrere Startseiten behalten.
+Beim Spielen sammelst du auch Punkte. Gib sie im Shop aus: Seine Designs wechseln jede Woche, und du kannst sie vorher ausprobieren. Nie echtes Geld, nur Spielen!
+Und hier ist der Kapselautomat! In ihm stecken 40 Pins, von häufig bis ganz selten. Kleb sie danach auf deine Startseite, und denk daran, sie abzustauben.
+Du kannst für deine Freunde zeichnen, und sie können deine Zeichnung fortsetzen. Wenn sie ihre Tür öffnen, besuch ihre Startseite!
+Alles geht mit dem Controller, sogar schreiben und den PC ausschalten. Für den Fernseher zeigt Big Picture alles groß: Drück F11 oder Select.
+Leg hier fest, was jede Taste tut, und probier sie gleich aus. Der Sparmodus schont den Akku.
+Da bin ich wieder! Decompii hat eine neue Version, und ich habe dir viel zu zeigen. Kommst du mit?
+Deine RetroAchievements-Erfolge haben ihre eigene Seite, unter Spiele. Sie zeigt auch, welche dir noch fehlen, die häufigsten zuerst.
+Zwei Konsolen kommen dazu: Super Nintendo und NES. Ihre Engines werden hier installiert, nur ein einziges Mal.
+Das war's für dieses Mal! Die ganze Liste findest du in Einstellungen, Engines, unter „Neuigkeiten“. Viel Spaß!
+Öffne ein Spiel, um seine Seite zu sehen. Von dort startest du es, siehst seine Erfolge und machst es zum Favoriten.
+In Mods findest du alles, um deine Spiele zu verwandeln, mit Bildern und Beschreibung. Ein Knopf genügt, um sie zu installieren.
+Im Pass bringt dich jede gespielte Minute voran. Die Herausforderungen wechseln jeden Tag und jede Woche, und jede Stufe schaltet eine Belohnung frei.
+Decompii aktualisiert sich von selbst. Bei jeder großen Neuerung komme ich wieder und zeige sie dir!
+Los geht's!

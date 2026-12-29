@@ -233,7 +233,8 @@ cours reste ouvert. Si Decompii n'est pas au premier plan, un message, une invit
 notification Windows : réponds directement dedans, ou clique dessus pour ouvrir la conversation. Sinon, Decompii l'annonce
 lui-même, avec les mêmes réponses rapides. Rien ne s'affiche pendant une partie. Une annonce ratée se relit dans **Réglages → Derniers messages**.
 
-Et Deco, qui fait la visite du premier lancement, cache quelques surprises.
+Deco fait la visite complète au premier lancement ; après une grande mise à jour, il revient montrer les nouveautés, chacune
+devant son écran. « Passer » l'arrête. Il cache aussi quelques surprises.
 
 **Big Picture** : le bouton en haut à droite, F11, ou Select à la manette.
 

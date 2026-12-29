@@ -20,33 +20,127 @@ const BREATH: f32 = 0.45;
 /// Pas de Deco, en points par seconde.
 const PACE: f32 = 520.0;
 
-/// Ce que dit Deco, page après page, et le menu où il se rend pour le dire.
-fn pages() -> Vec<(Option<Tab>, &'static str)> {
-    vec![
-        (None, tr!("Salut ! Moi, c'est Deco. Bienvenue dans Decompii ! Je te fais visiter ?")),
-        (
-            Some(Tab::Settings),
-            if cfg!(target_os = "android") {
-                tr!("Ici, tes jeux 3DS ne sont pas émulés : ils sont recompilés pour tourner directement sur cette console. Plus fluides, et plus économes en batterie !")
-            } else {
-                tr!("Ici, tes jeux Nintendo et Sega ne sont pas émulés : ils sont recompilés pour tourner directement sur ton PC. Les moteurs qui font ça s'installent ici, une seule fois.")
-            },
-        ),
-        (Some(Tab::Games), tr!("Dans Jeux, toute ta collection t'attend, avec ses jaquettes et ses bannières animées. Range-la comme tu veux !")),
-        (Some(Tab::Music), tr!("Dans Musique, écoute les morceaux de tes jeux, et choisis ceux qui accompagnent les menus.")),
-        (Some(Tab::Friends), tr!("Dans Amis, échange ton code avec tes amis pour vous voir en ligne, vous écrire et vous inviter à jouer.")),
-        (Some(Tab::Settings), tr!("Dans Réglages, change les couleurs, le fond, les widgets de l'accueil et les boutons de ta manette.")),
-        (None, tr!("Dernière chose : il te faut un visage pour jouer avec tes amis. Créons ton Mii !")),
-    ]
+/// Où Deco se rend pour parler, et ce qui s'ouvre derrière lui.
+#[derive(Clone, Copy, PartialEq)]
+enum Place {
+    /// Au milieu, devant l'accueil.
+    Center,
+    Menu(Tab),
+    /// Une rubrique des Réglages.
+    Drawer(usize),
+    /// Un onglet du Pass : le Pass, la boutique, les badges.
+    Shelf(usize),
+    /// Les thèmes, dans Personnaliser.
+    Themes,
 }
 
-/// Une phrase par bulle : coupée après « . », « ! » ou « ? » suivis d'une espace.
+impl Place {
+    /// Le menu du dock à côté duquel il se pose.
+    fn tab(self) -> Option<Tab> {
+        match self {
+            Place::Center => None,
+            Place::Menu(tab) => Some(tab),
+            Place::Drawer(_) | Place::Themes => Some(Tab::Settings),
+            Place::Shelf(_) => Some(Tab::Pass),
+        }
+    }
+}
+
+const PC: bool = !cfg!(target_os = "android");
+/// La version dont `news` raconte les nouveautés : pour une autre, la fenêtre des notes s'ouvre à sa place.
+const TOLD: &str = "0.6.5";
+
+/// Deco a-t-il quelque chose à dire de cette version ?
+pub fn has_news() -> bool {
+    crate::updating::VERSION == TOLD
+}
+
+type Page = (Place, &'static str);
+
+// Ce que Deco montre aux nouveaux comme à ceux qui mettent à jour.
+fn home_page() -> Page {
+    (Place::Menu(Tab::Home), tr!("Ici, c'est ton accueil, et il se décore ! Choisis « Modifier », puis « Ajouter » : des widgets, des dossiers et 38 tuiles de personnages t'attendent. Chaque case a sa taille, sa forme, sa couleur et son image."))
+}
+
+fn themes_page() -> Page {
+    (Place::Themes, tr!("Voici les thèmes : ils changent les cadres, les icônes, le curseur et même la musique. 16 thèmes de jeux cultes sont gratuits. Tu peux aussi composer le tien, et garder plusieurs accueils."))
+}
+
+fn shop_page() -> Page {
+    (Place::Shelf(1), tr!("En jouant, tu gagnes aussi des points. Dépense-les à la boutique : ses thèmes changent toutes les semaines, et tu peux les essayer avant. Jamais d'argent, seulement du jeu !"))
+}
+
+fn badges_page() -> Page {
+    (Place::Shelf(2), tr!("Et voici la machine à capsules ! Elle cache 40 pin's, du plus commun au plus rare. Colle-les ensuite sur ton accueil, et pense à les dépoussiérer."))
+}
+
+fn drawing_page() -> Page {
+    (Place::Menu(Tab::Friends), tr!("Tu peux dessiner pour tes amis, et ils peuvent continuer ton dessin. Quand ils ouvrent leur porte, visite leur accueil !"))
+}
+
+fn pad_page() -> Page {
+    if PC {
+        (Place::Center, tr!("Tout se fait à la manette, même écrire et éteindre le PC. Pour la télé, Big Picture affiche tout en grand : appuie sur F11 ou sur Select."))
+    } else {
+        (Place::Drawer(1), tr!("Choisis le rôle de chaque bouton, et essaie-les ici. Le mode léger, lui, économise la batterie."))
+    }
+}
+
+/// Ce que dit Deco, page après page : la visite complète des nouveaux, ou les nouveautés après une mise à jour.
+fn pages(news: bool) -> Vec<Page> {
+    let mut all = if news {
+        vec![
+            (Place::Center, tr!("Me revoilà ! Decompii vient de changer de version, et j'ai plein de choses à te montrer. Tu me suis ?")),
+            home_page(),
+            themes_page(),
+            shop_page(),
+            badges_page(),
+            drawing_page(),
+            (Place::Menu(Tab::Games), tr!("Tes succès RetroAchievements ont leur page, dans Jeux. Elle montre aussi ceux qu'il te reste, les plus courants d'abord.")),
+            (Place::Drawer(crate::screens::ENGINES_DRAWER), tr!("Deux consoles arrivent : la Super Nintendo et la NES. Leurs moteurs s'installent ici, une seule fois.")),
+            pad_page(),
+            (Place::Center, tr!("C'est tout pour cette fois ! La liste complète t'attend dans Réglages, Moteurs, sous « Nouveautés ». Amuse-toi bien !")),
+        ]
+    } else {
+        vec![
+            (Place::Center, tr!("Salut ! Moi, c'est Deco. Bienvenue dans Decompii ! Je te fais visiter ?")),
+            (
+                Place::Drawer(crate::screens::ENGINES_DRAWER),
+                if PC {
+                    tr!("Ici, tes jeux Nintendo et Sega ne sont pas émulés : ils sont recompilés pour tourner directement sur ton PC. Les moteurs qui font ça s'installent ici, une seule fois.")
+                } else {
+                    tr!("Ici, tes jeux 3DS ne sont pas émulés : ils sont recompilés pour tourner directement sur cette console. Plus fluides, et plus économes en batterie !")
+                },
+            ),
+            home_page(),
+            (Place::Menu(Tab::Games), tr!("Dans Jeux, toute ta collection t'attend, avec ses jaquettes et ses bannières animées. Range-la comme tu veux !")),
+            (Place::Menu(Tab::Games), tr!("Ouvre un jeu pour voir sa fiche. De là, tu le lances, tu regardes ses succès, et tu le mets dans tes favoris.")),
+            (Place::Menu(Tab::Mods), tr!("Dans Mods, trouve de quoi transformer tes jeux, avec des images et une description. Un bouton suffit pour les installer.")),
+            (Place::Menu(Tab::Music), tr!("Dans Musique, écoute les morceaux de tes jeux, et choisis ceux qui accompagnent les menus.")),
+            (Place::Shelf(0), tr!("Dans Pass, chaque minute de jeu te fait avancer. Des défis changent tous les jours et toutes les semaines, et chaque palier débloque une récompense.")),
+            shop_page(),
+            badges_page(),
+            (Place::Menu(Tab::Friends), tr!("Dans Amis, échange ton code avec tes amis pour vous voir en ligne, vous écrire et vous inviter à jouer.")),
+            drawing_page(),
+            themes_page(),
+            (Place::Drawer(0), tr!("Dans Réglages, change les couleurs, le fond, les widgets de l'accueil et les boutons de ta manette.")),
+            pad_page(),
+            (Place::Center, tr!("Decompii se met à jour tout seul. À chaque grande nouveauté, je reviens te la montrer !")),
+            (Place::Center, tr!("Dernière chose : il te faut un visage pour jouer avec tes amis. Créons ton Mii !")),
+        ]
+    };
+    // La console n'a ni page Mods, ni moteurs à installer pour ces consoles.
+    all.retain(|(place, _)| PC || *place != Place::Menu(Tab::Mods) && !(news && *place == Place::Drawer(crate::screens::ENGINES_DRAWER)));
+    all
+}
+
+/// Une phrase par bulle : coupée après « . », « ! » ou « ? » suivis d'une espace, ou après leur forme chinoise et japonaise.
 fn sentences(line: &str) -> Vec<&str> {
     let mut out = vec![];
     let mut start = 0;
     let chars: Vec<(usize, char)> = line.char_indices().collect();
     for w in chars.windows(2) {
-        if matches!(w[0].1, '.' | '!' | '?') && w[1].1 == ' ' {
+        if matches!(w[0].1, '.' | '!' | '?') && w[1].1 == ' ' || matches!(w[0].1, '。' | '！' | '？') {
             out.push(line[start..w[1].0].trim());
             start = w[1].0;
         }
@@ -71,7 +165,9 @@ fn openings(parts: &[&str]) -> Vec<f32> {
 
 /// Où en est la visite.
 pub struct Tour {
-    pub page: usize,
+    page: usize,
+    /// Les nouveautés après une mise à jour, plutôt que la visite complète.
+    news: bool,
     /// Quand Deco est arrivé là où il parle ; rien tant qu'il marche.
     since: Option<Instant>,
     /// Où il est, en x ; `None` avant sa première image : il entre alors par la gauche.
@@ -84,14 +180,14 @@ pub struct Tour {
 }
 
 impl Tour {
-    pub fn new() -> Tour {
-        Tour { page: 0, since: None, x: None, voiced: 0, popped: 0, walked: 0.0 }
+    pub fn new(news: bool) -> Tour {
+        Tour { page: 0, news, since: None, x: None, voiced: 0, popped: 0, walked: 0.0 }
     }
 
     /// Une autre page ; `None` après la dernière.
     pub fn turn(mut self, more: bool) -> Option<Tour> {
         match (more, self.page) {
-            (true, p) if p + 1 >= pages().len() => return None,
+            (true, p) if p + 1 >= pages(self.news).len() => return None,
             (true, _) => self.page += 1,
             (false, 0) => {}
             (false, _) => self.page -= 1,
@@ -288,29 +384,61 @@ impl App {
         if keep {
             self.tour = Some(tour);
         } else {
-            self.end_tour();
+            self.end_tour(tour.news);
         }
     }
 
     pub fn turn_tour(&mut self, more: bool) {
-        match self.tour.take().map(|t| t.turn(more)) {
-            Some(Some(t)) => self.tour = Some(t),
-            Some(None) => self.end_tour(),
-            None => {}
+        let Some(tour) = self.tour.take() else { return };
+        let news = tour.news;
+        self.tour = tour.turn(more);
+        if self.tour.is_none() {
+            self.end_tour(news);
         }
     }
 
-    /// Fin de la visite : retour à l'accueil, puis la création du Mii.
-    fn end_tour(&mut self) {
+    /// Fin de la visite : retour à l'accueil, puis, pour un nouveau, la création du Mii.
+    fn end_tour(&mut self, news: bool) {
         self.tour = None;
+        (self.shop, self.drawer) = (0, 0);
         self.switch(Tab::Home);
-        self.open_atelier(true);
+        if !news {
+            self.open_atelier(true);
+        }
+    }
+
+    /// Ouvre derrière Deco ce dont il parle, s'il n'y est pas déjà.
+    fn tour_shows(&mut self, place: Place) {
+        let tab = place.tab().unwrap_or(Tab::Home);
+        let there = self.tab == tab
+            && match place {
+                Place::Drawer(d) => self.drawer == d && !self.styling,
+                Place::Shelf(s) => self.shop == s,
+                Place::Themes => self.styling && self.style_page == 0,
+                _ => true,
+            };
+        if there {
+            return;
+        }
+        match place {
+            Place::Drawer(d) => self.open_drawer(d, None),
+            Place::Shelf(s) => {
+                self.switch(tab);
+                self.shop = s;
+            }
+            Place::Themes => {
+                self.switch(tab);
+                (self.styling, self.style_page) = (true, 0);
+            }
+            _ => self.switch(tab),
+        }
     }
 
     fn tour_frame(&mut self, ui: &mut Ui, screen: Rect, tour: &mut Tour) -> bool {
         let pal = self.ux.pal;
-        let all = pages();
-        let (tab, line) = all[tour.page.min(all.len() - 1)];
+        let all = pages(tour.news);
+        let (place, line) = all[tour.page.min(all.len() - 1)];
+        let tab = place.tab();
         let p = ui.painter().clone();
         let t = ui.input(|i| i.time) as f32;
         let dt = ui.input(|i| i.stable_dt).min(0.1);
@@ -318,15 +446,8 @@ impl App {
         ui.interact(screen, Id::unique("visite"), Sense::click());
 
         // Le menu dont il parle s'ouvre derrière lui ; son icône du dock reste en lumière.
-        let shown = tab.unwrap_or(Tab::Home);
-        // Deco va deux fois dans les Réglages : d'abord pour les moteurs.
-        let drawer = if tour.page == 1 { crate::screens::ENGINES_DRAWER } else { 0 };
-        if tour.since.is_some() && (self.tab != shown || shown == Tab::Settings && self.drawer != drawer) {
-            if shown == Tab::Settings {
-                self.open_drawer(drawer, None);
-            } else {
-                self.switch(shown);
-            }
+        if tour.since.is_some() {
+            self.tour_shows(place);
         }
         // Le curseur reste sur « Suivant » : ailleurs, il serait sur un bouton caché derrière le voile.
         self.ux.first = Some(Id::unique("visite suivante"));
@@ -411,9 +532,9 @@ impl App {
             let land = (age / 0.4).min(1.0);
             pose.hop = (land * PI).sin() * 0.12;
             pose.squash = 1.0 - (1.0 - land) * 0.12;
-            match (tour.page, tab) {
+            match (tour.page, place) {
                 (0, _) => pose.arms = [down_l, -1.1 + (t * 9.0).sin() * 0.4],
-                (1, _) => {
+                (_, Place::Drawer(crate::screens::ENGINES_DRAWER) | Place::Shelf(_) | Place::Themes) => {
                     pose.arms = [up_l + (t * 3.0).sin() * 0.15, up_r - (t * 3.0).sin() * 0.15];
                     for k in 0..6 {
                         let phase = (t * 0.6 + k as f32 / 6.0) % 1.0;
@@ -423,8 +544,8 @@ impl App {
                     }
                 }
                 // Il montre l'icône du doigt.
-                (_, Some(Tab::Games)) => pose.arms = if spot.is_some_and(|c| c.center().x > foot.x) { [down_l, 0.5] } else { [2.6, down_r] },
-                (_, Some(Tab::Music)) => {
+                (_, Place::Menu(Tab::Home | Tab::Games | Tab::Mods)) => pose.arms = if spot.is_some_and(|c| c.center().x > foot.x) { [down_l, 0.5] } else { [2.6, down_r] },
+                (_, Place::Menu(Tab::Music)) => {
                     pose.look = (t * 4.0).sin() * 0.5;
                     pose.hop = (t * 8.0).sin().abs() * 0.05;
                     pose.arms = [2.0 + (t * 8.0).sin() * 0.7, 1.1 - (t * 8.0).sin() * 0.7];
@@ -434,7 +555,7 @@ impl App {
                         ui::icon(&p, at, s * 0.05, ui::Icon::Note, CORAL.gamma_multiply(1.0 - phase));
                     }
                 }
-                (_, Some(Tab::Friends)) => {
+                (_, Place::Menu(Tab::Friends)) => {
                     pose.happy = true;
                     pose.arms = [up_l, up_r];
                     for k in 0..5 {
@@ -443,7 +564,7 @@ impl App {
                         ui::heart(&p, at, s * 0.045, CORAL.gamma_multiply((1.0 - phase) * 0.9));
                     }
                 }
-                (_, Some(Tab::Settings)) => {
+                (_, Place::Drawer(_)) => {
                     // Il réfléchit, la main sous le menton ; trois points montent.
                     pose.arms = [down_l, -2.6];
                     for k in 0..3 {
@@ -512,7 +633,11 @@ impl App {
             Some(b) => Rect::from_min_size(pos2(b.left() - 164.0, b.bottom() - 42.0), vec2(150.0, 42.0)),
             None => Rect::from_center_size(pos2(foot.x + s * 0.6, floor - 30.0), vec2(150.0, 42.0)),
         };
-        let label = if last && done { tr!("Créer mon Mii") } else { tr!("Suivant") };
+        let label = match last && done {
+            true if tour.news => tr!("C'est parti !"),
+            true => tr!("Créer mon Mii"),
+            false => tr!("Suivant"),
+        };
         if !walking && self.ux.button(ui, next, Id::unique("visite suivante"), label, Kind::Primary) {
             if !done {
                 // Un appui pendant qu'il parle fait tout dire d'un coup.
@@ -520,7 +645,7 @@ impl App {
                 tour.voiced = usize::MAX / 2;
             } else if last {
                 keep = false;
-            } else if let Some(t) = std::mem::replace(tour, Tour::new()).turn(true) {
+            } else if let Some(t) = std::mem::replace(tour, Tour::new(tour.news)).turn(true) {
                 *tour = t;
             }
         }
@@ -560,16 +685,27 @@ mod tests {
 
     #[test]
     fn the_tour_ends_after_its_last_page() {
-        let mut tour = Some(Tour::new());
-        for _ in 1..pages().len() {
-            tour = tour.and_then(|t| t.turn(true));
+        for news in [false, true] {
+            let last = pages(news).len() - 1;
+            let mut tour = Some(Tour::new(news));
+            for _ in 0..last {
+                tour = tour.and_then(|t| t.turn(true));
+            }
+            let tour = tour.expect("encore une page");
+            assert_eq!((tour.page, tour.news), (last, news));
+            assert_eq!(tour.turn(false).map(|t| t.page), Some(last - 1));
+            assert!(Tour::new(news).turn(false).is_some_and(|t| t.page == 0));
+            let mut end = Tour::new(news);
+            end.page = last;
+            assert!(end.turn(true).is_none());
         }
-        let tour = tour.expect("encore une page");
-        assert_eq!(tour.page, pages().len() - 1);
-        assert_eq!(tour.turn(false).map(|t| t.page), Some(pages().len() - 2));
-        assert!(Tour::new().turn(false).is_some_and(|t| t.page == 0));
-        let mut end = Tour::new();
-        end.page = pages().len() - 1;
-        assert!(end.turn(true).is_none());
+    }
+
+    #[test]
+    fn newcomers_hear_more_than_players_who_update() {
+        assert!(pages(false).len() > pages(true).len());
+        // Le panneau des pages, en haut à droite, tient dix-sept points.
+        assert!(pages(false).len() <= 17);
+        assert_eq!(sentences("やあ！ぼくはDeco。見て"), ["やあ！", "ぼくはDeco。", "見て"]);
     }
 }

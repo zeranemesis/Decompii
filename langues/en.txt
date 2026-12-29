@@ -1294,3 +1294,19 @@ Draw for your friends, on a sheet or on a screenshot taken in game, and carry on
 All your RetroAchievements on one page, with those still to get, most common first. Everything works with a controller, even typing and turning off the PC
 Character tiles
 18 complete themes, new home screens and 38 character tiles; every tile has its own size, shape, color, picture and motion
+This is your home screen, and you can decorate it! Choose “Edit”, then “Add”: widgets, folders and 38 character tiles are waiting for you. Every tile has its own size, shape, color and picture.
+Here are the themes: they change the frames, the icons, the cursor and even the music. 16 cult game themes are free. You can also make your own, and keep several home screens.
+Playing also earns you points. Spend them in the shop: its themes change every week, and you can try them first. Never any money, just playing!
+And here's the capsule machine! It hides 40 pins, from the most common to the rarest. Then stick them on your home screen, and remember to dust them.
+You can draw for your friends, and they can carry on your drawing. When they open their door, visit their home screen!
+Everything works with the controller, even typing and shutting down the PC. For the TV, Big Picture makes everything large: press F11 or Select.
+Choose what each button does, and test them right here. Light mode saves battery.
+I'm back! Decompii has a new version, and I have lots to show you. Will you follow me?
+Your RetroAchievements have their own page, in Games. It also shows the ones you still need, the most common first.
+Two consoles are joining: the Super Nintendo and the NES. Their engines install here, just once.
+That's all for this time! The full list is in Settings, Engines, under “What's new”. Have fun!
+Open a game to see its page. From there you launch it, look at its achievements and add it to your favorites.
+In Mods, find ways to transform your games, with pictures and a description. One button is all it takes to install them.
+In Pass, every minute you play moves you forward. Challenges change every day and every week, and each tier unlocks a reward.
+Decompii updates itself. Whenever something big arrives, I'll come back and show you!
+Let's go!
