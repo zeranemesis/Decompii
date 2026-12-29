@@ -471,8 +471,24 @@ fn accent(img: &DynamicImage) -> Color32 {
 /// Prise dans le décor, près du bord droit et sous le logo, qui a ses propres couleurs ; jamais une moyenne de deux teintes.
 fn frank(img: &DynamicImage) -> Color32 {
     let small = img.thumbnail_exact(50, 50).to_rgb8();
+    let all = hues(small.enumerate_pixels().filter(|(x, y, _)| *x >= 36 && (12..42).contains(y)).map(|(_, _, p)| p));
+    all.into_iter().max_by(|a, b| a.1.total_cmp(&b.1)).unwrap_or_default().0
+}
+
+/// La couleur qui domine une image, puis celle d'une autre teinte qui y ressort le plus ; rien pour une image grise.
+pub fn duo(img: &DynamicImage) -> Option<[Color32; 2]> {
+    let all = hues(img.thumbnail_exact(64, 64).to_rgb8().pixels());
+    let first = (0..12).max_by(|a, b| all[*a].1.total_cmp(&all[*b].1))?;
+    let (main, weight) = all[first];
+    let far = |i: usize| (3..=9).contains(&((i + 12 - first) % 12));
+    let other = (0..12).filter(|i| far(*i) && all[*i].1 > weight * 0.06).max_by(|a, b| all[*a].1.total_cmp(&all[*b].1));
+    (weight > 64.0).then(|| [main, other.map_or(main.lerp_to_gamma(Color32::WHITE, 0.35), |i| all[i].0)])
+}
+
+/// Les pixels rangés par teinte, en douze parts : la couleur moyenne de chacune, et son poids, plus fort pour une couleur vive.
+fn hues<'a>(pixels: impl Iterator<Item = &'a image::Rgb<u8>>) -> [(Color32, f32); 12] {
     let mut hues = [([0f32; 3], 0.0f32); 12];
-    for (_, _, p) in small.enumerate_pixels().filter(|(x, y, _)| *x >= 36 && (12..42).contains(y)) {
+    for p in pixels {
         let [r, g, b] = p.0.map(f32::from);
         let (hi, lo) = (r.max(g).max(b), r.min(g).min(b));
         let span = (hi - lo).max(1.0);
@@ -482,9 +498,10 @@ fn frank(img: &DynamicImage) -> Color32 {
         [r, g, b].iter().zip(sum).for_each(|(c, s)| *s += c * weight);
         *total += weight;
     }
-    let (sum, total) = hues.into_iter().max_by(|a, b| a.1.total_cmp(&b.1)).unwrap_or_default();
-    let [r, g, b] = sum.map(|s| (s / total.max(0.0001)) as u8);
-    Color32::from_rgb(r, g, b)
+    hues.map(|(sum, total)| {
+        let [r, g, b] = sum.map(|s| (s / total.max(0.0001)) as u8);
+        (Color32::from_rgb(r, g, b), total)
+    })
 }
 
 #[cfg(test)]
@@ -529,6 +546,17 @@ mod tests {
         let art = RgbaImage::from_fn(100, 100, |x, y| Rgba(match (x, y) { (..20, _) => [90, 60, 200, 255], (_, ..40) => [20, 40, 210, 255], _ => [210, 30, 20, 255] }));
         let c = frank(&art.into());
         assert!(c.r() > 190 && c.b() < 40, "{c:?}");
+    }
+
+    #[test]
+    fn a_picture_gives_two_different_colors() {
+        // Un ciel bleu et un toit orange ; tout bleu, la seconde est la même en plus clair ; gris, rien.
+        let sky = |roof: u32| DynamicImage::from(RgbaImage::from_fn(100, 100, |_, y| Rgba(if y >= 100 - roof { [220, 90, 30, 255] } else { [60, 110, 230, 255] })));
+        let [main, other] = duo(&sky(20)).unwrap();
+        assert!(main.b() > 200 && other.r() > 200 && other.b() < 60, "{main:?} {other:?}");
+        let [main, other] = duo(&sky(0)).unwrap();
+        assert!(other.b() >= main.b() && other.r() > main.r(), "{main:?} {other:?}");
+        assert!(duo(&RgbaImage::from_pixel(9, 9, Rgba([120, 120, 120, 255])).into()).is_none());
     }
 
     #[test]

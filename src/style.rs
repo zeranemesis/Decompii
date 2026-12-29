@@ -487,7 +487,7 @@ pub fn open(path: &Path) -> Option<DynamicImage> {
 
 /// Copie l'image choisie dans le dossier de Decompii : l'original peut ensuite bouger ou disparaître.
 fn import(path: &Path, dir: &Path) -> Result<DynamicImage, String> {
-    let img = open(path).ok_or(tr!("Cette image ne se lit pas : il faut un PNG, un JPEG ou un WebP"))?;
+    let img = crisp(open(path).ok_or(tr!("Cette image ne se lit pas : il faut un PNG, un JPEG ou un WebP"))?);
     let img = if img.width().max(img.height()) > 2560 { img.resize(2560, 2560, FilterType::Triangle) } else { img };
     let rgb = DynamicImage::ImageRgb8(img.to_rgb8());
     let mut out = vec![];
@@ -496,8 +496,15 @@ fn import(path: &Path, dir: &Path) -> Result<DynamicImage, String> {
     Ok(rgb)
 }
 
+/// Agrandit une image à la taille d'un écran de console sans la flouter ; une photo, plus grande, reste comme elle est.
+fn crisp(img: DynamicImage) -> DynamicImage {
+    let (w, h) = (img.width(), img.height());
+    let times = 1920u32.div_ceil(w.max(h).max(1));
+    if w.max(h) > 400 { img } else { img.resize_exact(w * times, h * times, FilterType::Nearest) }
+}
+
 /// Le fond d'un pack ; `motif` : une petite image à répéter sur tout l'écran.
-pub fn import_back(raw: &Path, dir: &Path, motif: bool) -> Result<(), String> {
+pub fn import_back(raw: &Path, dir: &Path, motif: bool) -> Result<DynamicImage, String> {
     if motif && let Some(one) = open(raw).filter(|i| i.width().max(i.height()) <= 640) {
         let one = one.resize(128, 128, FilterType::Triangle).to_rgba8();
         let mut all = image::RgbaImage::from_pixel(1920, 1080, image::Rgba([255; 4]));
@@ -506,7 +513,7 @@ pub fn import_back(raw: &Path, dir: &Path, motif: bool) -> Result<(), String> {
         }
         DynamicImage::ImageRgba8(all).to_rgb8().save_with_format(raw, image::ImageFormat::Png).map_err(|e| e.to_string())?;
     }
-    import(raw, dir).map(|_| ())
+    import(raw, dir)
 }
 
 /// L'image de fond, adoucie comme choisi : elle ne détourne plus le regard des jaquettes.

@@ -110,7 +110,8 @@ ligne, sans image ni musiques). **Couleurs** : clair, sombre ou comme Windows, h
 (et ceux gagnés dans le pass), ou n'importe quelle couleur par le nuancier ou son code `#RRGGBB`, et une teinte pour les
 fonds et les panneaux ; une couleur illisible est ajustée. **Ouvrir un pack…** prend un pack de thème (`.zip` ou `.ibxpack`, le
 format de [Kame](https://github.com/atzski/Kame)) : son fond, ses sons et sa musique en `.wav` ou `.mp3`, sa police et son
-curseur ; ses icônes de console ne sont pas reprises. Decompii ne fournit aucun pack. Quitter ce thème rend ta police, ta
+curseur ; ses icônes de console ne sont pas reprises. Les couleurs des menus sont tirées de ce fond, et une petite image de console
+garde ses pixels nets. Decompii ne fournit aucun pack. Quitter ce thème rend ta police, ta
 musique et ton curseur. **Fond** : jaquette du jeu choisi ou d'un jeu au hasard,
 couleurs, seize décors dessinés (ciel, océan, nuit étoilée, galaxie, néon, pois, damier, cœurs…) ou ta propre image, plus
 ou moins nette et voilée, animé ou immobile. **Accueil** : disposition, forme et cadre des icônes, noms, contenu.

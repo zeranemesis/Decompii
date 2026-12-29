@@ -2829,13 +2829,23 @@ impl App {
         let lines = if room < 200.0 { shown.to_vec() } else { vec![shown.join("      ")] };
         // Sous la carte de compilation, il reste une ligne.
         for (line, y) in lines.iter().rev().zip([0.0, 22.0]).take(if room < 90.0 { 0 } else if busy { 1 } else { 2 }) {
-            ui::text(ui.painter(), pos2(screen.right() - 24.0, screen.bottom() - if busy { 15.0 } else { 40.0 } - y), Align2::RIGHT_CENTER, line, if busy { 12.0 } else { 14.0 }, true, pal.text, room);
+            self.on_plate(ui, 0.0, |p| ui::text(p, pos2(screen.right() - 24.0, screen.bottom() - if busy { 15.0 } else { 40.0 } - y), Align2::RIGHT_CENTER, line, if busy { 12.0 } else { 14.0 }, true, pal.text, room));
         }
         if let Some(r) = self.running.as_ref().filter(|r| r.progress.playing) {
             let text = format!("{} : {}", tr!("En cours"), r.title);
-            ui::text(ui.painter(), pos2(screen.left() + 24.0, screen.bottom() - 40.0), Align2::LEFT_CENTER, &text, 13.0, true, pal.ink(pal.second), room.min(290.0));
+            self.on_plate(ui, 0.0, |p| ui::text(p, pos2(screen.left() + 24.0, screen.bottom() - 40.0), Align2::LEFT_CENTER, &text, 13.0, true, pal.ink(pal.second), room.min(290.0)));
         } else {
             self.music_corner(ui, screen);
+        }
+    }
+
+    /// Une ligne écrite à même le fond : sur une image, une plaque la garde lisible. `before` : la place d'une icône devant elle.
+    pub fn on_plate(&self, ui: &Ui, before: f32, write: impl FnOnce(&egui::Painter) -> Rect) {
+        let under = ui.painter().add(egui::Shape::Noop);
+        let mut r = write(ui.painter()).expand2(vec2(10.0, 2.0));
+        r.min.x -= before;
+        if self.cfg.style.back == style::Back::Picture {
+            ui.painter().set(under, egui::epaint::RectShape::filled(r, r.height() / 2.0, self.ux.pal.glass));
         }
     }
 

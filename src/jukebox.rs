@@ -705,8 +705,10 @@ impl App {
     pub fn music_corner(&self, ui: &Ui, screen: Rect) {
         if let Some(now) = self.now_playing().filter(|_| self.tab != Tab::Music) {
             let at = screen.left_bottom() + vec2(32.0, -40.0);
-            ui::icon(ui.painter(), at, 8.0, ui::Icon::Note, self.ux.pal.ink(self.ux.pal.accent));
-            text(ui.painter(), at + vec2(18.0, 0.0), Align2::LEFT_CENTER, &now, 13.0, true, self.ux.pal.text, (screen.width() / 2.0 - 340.0).min(290.0));
+            self.on_plate(ui, 28.0, |p| {
+                ui::icon(p, at, 8.0, ui::Icon::Note, self.ux.pal.ink(self.ux.pal.accent));
+                text(p, at + vec2(18.0, 0.0), Align2::LEFT_CENTER, &now, 13.0, true, self.ux.pal.text, (screen.width() / 2.0 - 340.0).min(290.0))
+            });
         }
     }
 }

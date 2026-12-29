@@ -2,7 +2,9 @@
 //! un curseur), au format `.ibxpack` de Kame. Decompii n'en fournit aucun et n'en partage aucun. Chacun est rangé dans son
 //! dossier, sans toucher aux fichiers du joueur, et devient un de ses thèmes.
 use crate::style::{self, Back, Style, Theme};
-use crate::{App, Event, perso};
+use crate::{App, Event, covers, perso};
+use eframe::egui::Color32;
+use image::DynamicImage;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use std::io::Read;
@@ -45,6 +47,21 @@ fn named<'a>(from: &'a Value, keys: &[&str], exts: &[&str]) -> Option<&'a str> {
 const PICTURES: [&str; 5] = ["png", "jpg", "jpeg", "webp", "gif"];
 const SOUNDS: [&str; 2] = ["wav", "mp3"];
 
+/// Les couleurs de l'interface viennent du fond ; déjà sombre sous une interface sombre, ou clair sous une claire, il est moins voilé.
+fn dress(theme: &mut Theme, img: &DynamicImage) {
+    let small = img.thumbnail_exact(16, 16).to_luma8();
+    let light = small.pixels().map(|p| p.0[0] as u32).sum::<u32>() / 256;
+    if let Some(form) = &mut theme.form
+        && (if theme.dark { light < 90 } else { light > 120 })
+    {
+        form.veil = 0;
+    }
+    if let Some([main, other]) = covers::duo(img) {
+        let bytes = |c: Color32| [c.r(), c.g(), c.b()];
+        (theme.own, theme.tone) = (Some([bytes(other), bytes(main)]), Some(bytes(main)));
+    }
+}
+
 /// Lit un pack dans `to`, un dossier neuf. Les noms de l'archive ne servent qu'à y chercher : ceux du disque sont les nôtres.
 fn read(from: &Path, to: &Path) -> Result<Theme, String> {
     let wrong = || tr!("ce fichier n'est pas un pack de thème").to_string();
@@ -60,7 +77,7 @@ fn read(from: &Path, to: &Path) -> Result<Theme, String> {
     let pack: Value = serde_json::from_slice(&get("pack.json").ok_or_else(wrong)?).map_err(|_| wrong())?;
     let kind = pack["theme"].as_str().unwrap_or_default();
     let mut theme = style::for_pack(kind);
-    theme.name = pack["name"].as_str().unwrap_or(tr!("Pack")).chars().take(24).collect();
+    theme.name = pack["name"].as_str().unwrap_or(tr!("Pack")).chars().take(40).collect();
     std::fs::create_dir_all(to.join("interface")).map_err(|e| e.to_string())?;
     let raw = to.join("brut");
     let mut some = false;
@@ -68,9 +85,10 @@ fn read(from: &Path, to: &Path) -> Result<Theme, String> {
     let night = named(&pack["imagesDark"], &["background"], &PICTURES).filter(|_| theme.dark);
     if let Some(bytes) = night.or_else(|| named(&pack["images"], &["background"], &PICTURES)).and_then(&mut get)
         && std::fs::write(&raw, bytes).is_ok()
-        && style::import_back(&raw, to, kind == "wii").is_ok()
+        && let Ok(img) = style::import_back(&raw, to, kind == "wii")
     {
         (theme.back, some) = (Back::Picture, true);
+        dress(&mut theme, &img);
     }
     let sounds = [("curseur", &["move"][..]), ("appui", &["tap", "select", "confirm"]), ("retour", &["back", "close"]), ("onglet", &["tab", "pageTurn"]), ("message", &["message", "notify"])];
     for (ours, theirs) in sounds {
@@ -223,7 +241,10 @@ mod tests {
         let zip = dir.join("p.ibxpack");
         zipped(&zip, &[("P/pack.json", json.to_vec()), ("P/a/f.png", png.clone()), ("P/s/m.wav", vec![1, 2]), ("P/c.png", png), ("P/abimee.ttf", vec![0; 40]), ("P/mechant.exe", vec![0])]);
         let theme = read(&zip, &dir.join("1")).unwrap();
-        assert_eq!((theme.name.chars().count(), theme.back, theme.chime, theme.tip), (24, Back::Picture, 4, [0.25, 0.25]));
+        assert_eq!((theme.name.chars().count(), theme.back, theme.chime, theme.tip), (40, Back::Picture, 4, [0.25, 0.25]));
+        // Un fond bleu et sombre, tout petit : ses couleurs, moins de voile, agrandi au pixel près.
+        assert!(theme.own.unwrap()[1][2] > 180 && theme.form.as_ref().unwrap().veil == 0);
+        assert_eq!(image::image_dimensions(dir.join("1").join("fond.jpg")).unwrap(), (1920, 960));
         assert_eq!(theme.form.as_ref().unwrap().plan, 3);
         let mut all: Vec<_> = ["", "interface", "fonds"].iter().flat_map(|s| std::fs::read_dir(dir.join("1").join(s)).unwrap().flatten()).filter(|e| e.path().is_file()).map(|e| e.file_name().into_string().unwrap()).collect();
         all.sort();
