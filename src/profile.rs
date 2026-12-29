@@ -98,7 +98,7 @@ pub fn earns(engine: &str) -> bool {
 
 /// Sous Windows, le jeton est chiffré pour cette session : le fichier copié ailleurs ne sert à rien. Ailleurs, le fichier n'est
 /// lisible que par son propriétaire (voir `write_atomic`).
-mod hidden {
+pub mod hidden {
     use serde::{Deserialize, Deserializer, Serializer};
 
     #[cfg(windows)]

@@ -1310,3 +1310,21 @@ In Mod trovi come trasformare i tuoi giochi, con immagini e descrizione. Basta u
 In Pass, ogni minuto di gioco ti fa avanzare. Le sfide cambiano ogni giorno e ogni settimana, e ogni livello sblocca una ricompensa.
 Decompii si aggiorna da solo. A ogni grande novità, torno a mostrartela!
 Si parte!
+iiDB rifiuta questa chiave
+iiDB chiede di attendere un po'
+iiDB non risponde
+Banca immagini di iiSU (iiDB)
+In Modifica, la pagina di un gioco mostra le sue icone e copertine di iiDB. Il suo nome viene inviato a iiDB con la tua chiave.
+Togli chiave
+Icone e copertine fatte da giocatori. Serve la tua chiave personale, da copiare dal tuo profilo sul loro sito.
+Aggiungi chiave
+La tua chiave iiDB
+Incolla prima la tua chiave iiDB
+Apri iiDB
+iiDB è pronto: apri la pagina di un gioco in Modifica
+Ricerca su iiDB…
+iiDB non ha immagini per questo gioco
+Un altro gioco
+{0}: iiDB non ha ancora immagini
+{0}. Scegli un'icona per la casella o una copertina per il gioco.
+Questa icona

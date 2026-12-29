@@ -1310,3 +1310,21 @@ En Mods encontrarás con qué transformar tus juegos, con imágenes y descripci�
 En Pase, cada minuto de juego te hace avanzar. Los retos cambian cada día y cada semana, y cada nivel desbloquea una recompensa.
 Decompii se actualiza solo. Con cada gran novedad, ¡volveré para enseñártela!
 ¡Vamos allá!
+iiDB rechaza esta clave
+iiDB pide esperar un poco
+iiDB no responde
+Banco de imágenes de iiSU (iiDB)
+En Editar, la página de un juego muestra sus iconos y carátulas de iiDB. Su nombre se envía a iiDB con tu clave.
+Quitar clave
+Iconos y carátulas hechos por jugadores. Necesitas tu clave personal, que se copia desde tu perfil en su sitio.
+Añadir clave
+Tu clave de iiDB
+Pega primero tu clave de iiDB
+Abrir iiDB
+iiDB está listo: abre la página de un juego en Editar
+Buscando en iiDB…
+iiDB no tiene imágenes de este juego
+Otro juego
+{0}: iiDB aún no tiene imágenes
+{0}. Elige un icono para la casilla o una carátula para el juego.
+Este icono

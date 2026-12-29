@@ -1310,3 +1310,21 @@ Em Mods encontras como transformar os teus jogos, com imagens e uma descrição.
 Em Passe, cada minuto de jogo faz-te avançar. Os desafios mudam todos os dias e todas as semanas, e cada nível desbloqueia uma recompensa.
 O Decompii atualiza-se sozinho. A cada grande novidade, volto para ta mostrar!
 Vamos a isso!
+O iiDB recusa esta chave
+O iiDB pede para esperar um pouco
+O iiDB não responde
+Banco de imagens do iiSU (iiDB)
+Em Editar, a página de um jogo mostra os ícones e as capas do iiDB. O nome é enviado ao iiDB com a tua chave.
+Remover
+Ícones e capas feitos por jogadores. É preciso a tua chave pessoal, a copiar do teu perfil no site deles.
+Adicionar chave
+A tua chave iiDB
+Cola primeiro a tua chave iiDB
+Abrir o iiDB
+O iiDB está pronto: abre a página de um jogo em Editar
+A procurar no iiDB…
+O iiDB não tem imagens deste jogo
+Outro jogo
+{0}: o iiDB ainda não tem imagens
+{0}. Escolhe um ícone para a casa ou uma capa para o jogo.
+Este ícone

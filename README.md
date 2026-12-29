@@ -84,6 +84,11 @@ Jaquettes et disques viennent de [GameTDB](https://www.gametdb.com), à partir d
 Game Boy, Master System et Mega Drive des [images de libretro](https://github.com/libretro-thumbnails) ; **Réglages → Images en
 ligne** coupe ces demandes.
 
+En option, la page d'un jeu (**Modifier**) propose aussi les icônes et les jaquettes d'[iiDB](https://iidb.iisu.network), la banque
+d'images d'iiSU. Chacun y met **sa propre clé**, à copier depuis son profil sur leur site, dans **Réglages → Affichage et son** :
+Decompii n'en fournit aucune, la garde chiffrée sous Windows, et ne l'envoie qu'à iiDB. Une recherche ne part que pour le jeu dont tu ouvres
+la page. Les images restent à leurs auteurs ; Decompii n'est ni affilié à iiSU ni approuvé par eux.
+
 Sans jaquette en ligne, un jeu prend une image rangée à côté de lui (`Jeu.png`, ou `images/Jeu-image.png` comme Recalbox et Batocera),
 l'écran-titre de la cartouche, ou son icône.
 

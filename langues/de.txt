@@ -1310,3 +1310,21 @@ In Mods findest du alles, um deine Spiele zu verwandeln, mit Bildern und Beschre
 Im Pass bringt dich jede gespielte Minute voran. Die Herausforderungen wechseln jeden Tag und jede Woche, und jede Stufe schaltet eine Belohnung frei.
 Decompii aktualisiert sich von selbst. Bei jeder großen Neuerung komme ich wieder und zeige sie dir!
 Los geht's!
+iiDB lehnt diesen Schlüssel ab
+iiDB bittet um etwas Geduld
+iiDB antwortet nicht
+Bilderdatenbank von iiSU (iiDB)
+In „Bearbeiten“ zeigt die Seite eines Spiels seine Symbole und Hüllen von iiDB. Sein Name wird mit deinem Schlüssel an iiDB gesendet.
+Entfernen
+Symbole und Hüllen, von Spielern gemacht. Du brauchst deinen persönlichen Schlüssel, den du in deinem Profil auf ihrer Seite kopierst.
+Schlüssel eingeben
+Dein iiDB-Schlüssel
+Füge zuerst deinen iiDB-Schlüssel ein
+iiDB öffnen
+iiDB ist bereit: Öffne in „Bearbeiten“ die Seite eines Spiels
+Suche auf iiDB…
+iiDB hat kein Bild für dieses Spiel
+Anderes Spiel
+{0}: iiDB hat noch kein Bild
+{0}. Wähle ein Symbol für die Kachel oder eine Hülle für das Spiel.
+Dieses Symbol

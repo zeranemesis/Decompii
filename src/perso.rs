@@ -1528,33 +1528,46 @@ impl App {
             self.pick(Pick::PartArt);
         }
         y += 54.0;
-        let (tall, mut x) = (150.0, space.left());
-        for url in if self.cfg.fetch_covers { crate::covers::choices(game) } else { vec![] } {
+        let urls = if self.cfg.fetch_covers { crate::covers::choices(game) } else { vec![] };
+        let (y, taken) = self.picture_rows(ui, space, y, 150.0, &urls, tr!("Cette jaquette"), now.as_deref());
+        if let Some(i) = taken {
+            self.set_box(game, Some(urls[i].clone()));
+        }
+        self.iidb_choices(ui, space, y, game)
+    }
+
+    /// Des images en ligne à choisir, de la même hauteur, ligne après ligne. Rend le bas, et celle qui est prise.
+    #[allow(clippy::too_many_arguments)]
+    pub fn picture_rows(&mut self, ui: &mut Ui, space: Rect, mut y: f32, tall: f32, urls: &[String], word: &str, now: Option<&str>) -> (f32, Option<usize>) {
+        let (pal, p) = (self.ux.pal, ui.painter().clone());
+        let (mut x, mut taken) = (space.left(), None);
+        for (i, url) in urls.iter().enumerate() {
             let key = format!("choix:{url}");
             if !self.covers.contains_key(&key) {
                 self.want_picture(key.clone(), vec![url.clone()], None);
             }
             // Celles qui n'existent pas ne laissent pas de trou.
             let Some(Some((tex, size))) = self.covers.get(&key).map(|c| c.as_ref().map(|c| (c.tex.id(), c.tex.resolution_vec2()))) else { continue };
-            let wide = tall * size.x / size.y;
+            self.cover_uses.insert(key, std::time::Instant::now());
+            let wide = (tall * size.x / size.y).min(space.width());
             if x + wide > space.right() && x > space.left() {
                 (x, y) = (space.left(), y + tall + 14.0);
             }
             let r = Rect::from_min_size(pos2(x, y), vec2(wide, tall));
             x += wide + 14.0;
-            let resp = self.ux.hit(ui, r, Id::unique(("autre jaquette", &url)), tr!("Cette jaquette"));
+            let resp = self.ux.hit(ui, r, Id::unique((word, url)), word);
             ui::picture(&p, r, 10.0, tex, ui::FULL, Color32::WHITE);
-            if now.as_deref() == Some(url.as_str()) {
+            if now == Some(url) {
                 p.rect_stroke(r, 10.0, Stroke::new(3.0, pal.accent), StrokeKind::Outside);
             }
             if resp.has_focus() {
                 self.ux.ring(ui, r, 10.0);
             }
             if resp.clicked() {
-                self.set_box(game, Some(url));
+                taken = Some(i);
             }
         }
-        y + tall + 20.0
+        (if x > space.left() { y + tall + 20.0 } else { y }, taken)
     }
 
     /// La jaquette choisie pour ce jeu : une adresse, un fichier à soi, ou celle d'origine.

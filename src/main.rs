@@ -82,6 +82,7 @@ mod grille;
 mod guide;
 mod habillage;
 mod home;
+mod iidb;
 mod notes;
 #[cfg(windows)]
 mod hidpads;
@@ -269,6 +270,8 @@ enum Event {
     /// Les succès RetroAchievements du joueur (voir `profile.rs`).
     Trophies { linking: bool, asked: String, found: Result<profile::News, profile::Refusal> },
     /// La liste entière d'un jeu, et ceux gagnés ; `None` : rien de neuf.
+    /// La banque d'images d'iiSU (voir `iidb.rs`).
+    Iidb(iidb::Said),
     Feats { user: String, id: u32, list: Option<Vec<succes::Feat>>, won: Option<Vec<u32>> },
     Downloaded(&'static str, f32),
     /// Où en est la mise à jour de Decompii lui-même.
@@ -587,6 +590,7 @@ struct App {
     feats: succes::Feats,
     /// La connexion à RetroAchievements attend sa réponse.
     linking: bool,
+    iidb: iidb::Desk,
     mii: Option<mii::Mii>,
     atelier: Option<atelier::Atelier>,
     drawing: Option<dessin::Drawing>,
@@ -683,15 +687,15 @@ impl App {
             }
         };
         let social = Social::new(&dir, &cfg.name, notify)?;
-        let http = reqwest::Client::builder();
-        #[cfg(target_os = "android")]
-        let http = http.tls_certs_only(android::authorities());
-        let http = http
-            .user_agent("decompii")
-            .connect_timeout(Duration::from_secs(15))
-            .read_timeout(Duration::from_secs(30))
-            .build()
-            .map_err(|e| e.to_string())?;
+        let client = || {
+            let http = reqwest::Client::builder();
+            #[cfg(target_os = "android")]
+            let http = http.tls_certs_only(android::authorities());
+            http.user_agent("decompii").connect_timeout(Duration::from_secs(15)).read_timeout(Duration::from_secs(30))
+        };
+        let http = client().build().map_err(|e| e.to_string())?;
+        // Celui qui porte une clé dans son en-tête ne suit aucun renvoi : elle partirait ailleurs.
+        let direct = client().redirect(reqwest::redirect::Policy::none()).build().map_err(|e| e.to_string())?;
         // À côté de ses données, ou de decompii.exe pour qui l'emporte sur une clé.
         univers::look_in([Some(dir.clone()), std::env::current_exe().ok().and_then(|e| Some(e.parent()?.to_path_buf()))].into_iter().flatten());
         fonts(ctx, cfg.style.font, &packs::place(&dir, cfg.home, &cfg.style, "police.ttf"));
@@ -812,6 +816,7 @@ impl App {
             asked_trophies: None,
             feats: Default::default(),
             linking: false,
+            iidb: iidb::Desk::new(direct),
             mii: mii::load(),
             atelier: None,
             drawing: None,
@@ -1934,6 +1939,7 @@ impl App {
                     }
                 }
                 Event::Trophies { linking, asked, found } => self.got_trophies(linking, asked, found),
+                Event::Iidb(said) => self.iidb_said(said),
                 Event::Feats { user, id, list, won } => self.feats_read(&user, id, list, won),
                 Event::Look => {
                     self.tried.clear();

@@ -1310,3 +1310,21 @@ In Mods vind je van alles om je games te veranderen, met afbeeldingen en een bes
 In Pass brengt elke gespeelde minuut je verder. De uitdagingen wisselen elke dag en elke week, en elk niveau geeft een beloning.
 Decompii werkt zichzelf bij. Bij elk groot nieuwtje kom ik terug om het je te laten zien!
 Daar gaan we!
+iiDB weigert deze sleutel
+iiDB vraagt om even te wachten
+iiDB reageert niet
+Beeldbank van iiSU (iiDB)
+Bij Bewerken toont de pagina van een game de pictogrammen en hoezen van iiDB. De naam wordt met je sleutel naar iiDB gestuurd.
+Verwijderen
+Pictogrammen en hoezen, gemaakt door spelers. Je hebt je persoonlijke sleutel nodig, te kopiëren uit je profiel op hun site.
+Sleutel invoeren
+Je iiDB-sleutel
+Plak eerst je iiDB-sleutel
+iiDB openen
+iiDB is klaar: open de pagina van een game bij Bewerken
+Zoeken op iiDB…
+iiDB heeft geen afbeelding voor deze game
+Een andere game
+{0}: iiDB heeft nog geen afbeelding
+{0}. Kies een pictogram voor de tegel of een hoes voor de game.
+Dit pictogram

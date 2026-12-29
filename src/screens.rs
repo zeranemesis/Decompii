@@ -1667,7 +1667,7 @@ impl App {
     }
 
     /// Un réglage qui ouvre ou lance quelque chose.
-    fn action(&mut self, ui: &Ui, at: &mut Rect, (title, detail): (&str, &str), id: impl std::hash::Hash + std::fmt::Debug, label: &str, kind: Kind) -> bool {
+    pub fn action(&mut self, ui: &Ui, at: &mut Rect, (title, detail): (&str, &str), id: impl std::hash::Hash + std::fmt::Debug, label: &str, kind: Kind) -> bool {
         let r = self.line(ui, at, title, detail, 172.0);
         self.ux.button(ui, Rect::from_center_size(pos2(r.right() - 84.0, r.center().y), vec2(140.0, 42.0)), Id::unique(id), label, kind)
     }
@@ -1690,7 +1690,7 @@ impl App {
         resp.clicked()
     }
 
-    fn look_settings(&mut self, ui: &Ui, at: &mut Rect) {
+    fn look_settings(&mut self, ui: &mut Ui, at: &mut Rect) {
         if self.action(ui, at, (tr!("Apparence"), tr!("Thème, couleurs, fond, taille des jaquettes et contenu de l'accueil")), "apparence", tr!("Personnaliser"), Kind::Primary) {
             self.switch(Tab::Settings);
             self.styling = true;
@@ -1737,6 +1737,9 @@ impl App {
             self.cfg.fetch_covers = !self.cfg.fetch_covers;
             self.covers.retain(|_, c| c.is_some());
             self.save();
+        }
+        if self.cfg.fetch_covers {
+            self.iidb_setting(ui, at);
         }
         let light = if cfg!(target_os = "android") { tr!("Fond immobile, moins de mémoire et de processeur.") } else { tr!("Fond immobile, moins de mémoire et de processeur. Activé d'office sur les petits PC.") };
         if self.option(ui, at, (tr!("Mode léger"), light), "mode léger", self.light()) {

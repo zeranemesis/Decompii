@@ -1310,3 +1310,21 @@ In Mods, find ways to transform your games, with pictures and a description. One
 In Pass, every minute you play moves you forward. Challenges change every day and every week, and each tier unlocks a reward.
 Decompii updates itself. Whenever something big arrives, I'll come back and show you!
 Let's go!
+iiDB rejects this key
+iiDB asks you to wait a moment
+iiDB isn't responding
+iiSU image bank (iiDB)
+In Edit, a game's page shows its icons and covers from iiDB. Its name is sent to iiDB with your key.
+Remove key
+Icons and covers made by players. You need your personal key, copied from your profile on their site.
+Add my key
+Your iiDB key
+Paste your iiDB key first
+Open iiDB
+iiDB is ready: open a game's page in Edit
+Searching iiDB…
+iiDB has no picture for this game
+Another game
+{0}: iiDB has no picture yet
+{0}. Choose an icon for the tile, or a cover for the game.
+This icon

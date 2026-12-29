@@ -135,6 +135,7 @@ pub struct Config {
     pub pass: crate::pass::Pass,
     #[serde(default)]
     pub retro: crate::profile::Retro,
+    pub iidb: crate::iidb::Account,
     /// Android : la question du menu de la console a eu sa réponse.
     pub menu_asked: bool,
     /// Archiver d'office les jeux délaissés ; `None` : la question n'a pas eu sa réponse (voir `archive.rs`).
@@ -184,6 +185,7 @@ impl Default for Config {
             stats: BTreeMap::new(),
             pass: Default::default(),
             retro: Default::default(),
+            iidb: Default::default(),
             menu_asked: false,
             auto_archive: None,
             kept_whole: BTreeSet::new(),

@@ -1310,3 +1310,21 @@ Dans Mods, trouve de quoi transformer tes jeux, avec des images et une descripti
 Dans Pass, chaque minute de jeu te fait avancer. Des défis changent tous les jours et toutes les semaines, et chaque palier débloque une récompense.
 Decompii se met à jour tout seul. À chaque grande nouveauté, je reviens te la montrer !
 C'est parti !
+iiDB refuse cette clé
+iiDB demande d'attendre un peu
+iiDB ne répond pas
+Banque d'images d'iiSU (iiDB)
+Dans Modifier, la page d'un jeu montre ses icônes et ses jaquettes d'iiDB. Son nom est envoyé à iiDB avec ta clé.
+Retirer la clé
+Des icônes et des jaquettes faites par des joueurs. Il faut ta clé personnelle, à copier depuis ton profil sur leur site.
+Ajouter ma clé
+Ta clé iiDB
+Colle d'abord ta clé iiDB
+Ouvrir iiDB
+iiDB est prêt : ouvre la page d'un jeu dans Modifier
+Recherche sur iiDB…
+iiDB n'a pas d'image pour ce jeu
+Un autre jeu
+{0} : iiDB n'a pas encore d'image
+{0}. Choisis une icône pour la case, ou une jaquette pour le jeu.
+Cette icône
