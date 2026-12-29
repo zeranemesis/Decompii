@@ -6,7 +6,7 @@ use crate::{
     style::{self, Back, Style},
     ui::{self, INK, Kind, gradient, text},
 };
-use eframe::egui::{Align2, Color32, ColorImage, Id, Rect, Stroke, StrokeKind, TextureFilter, TextureHandle, TextureOptions, Ui, pos2, vec2};
+use eframe::egui::{Align2, Color32, ColorImage, Id, Rect, Stroke, StrokeKind, TextureFilter, TextureHandle, TextureOptions, Ui, UiBuilder, pos2, vec2};
 use image::{AnimationDecoder, ImageFormat, ImageReader, imageops::FilterType};
 use serde::{Deserialize, Serialize};
 use std::{
@@ -602,6 +602,19 @@ impl App {
         key
     }
 
+    /// La pose sur l'accueil, où elle tombe à sa place.
+    pub fn drop_piece(&mut self, what: What, n: usize, size: [u8; 2]) {
+        let key = self.new_piece(what, &n.to_string());
+        if size != [1, 1] {
+            self.cfg.style.spans.insert(key.clone(), size);
+        }
+        self.grid_insert(&key);
+        self.home_editing = None;
+        self.land(&key);
+        self.grid_follow = Some(key);
+        self.save();
+    }
+
     pub fn remove_piece(&mut self, key: &str) {
         // Un badge laisse sa case libre : rien d'autre ne bouge.
         if self.badge_of(key).is_some() {
@@ -639,7 +652,7 @@ impl App {
                 let ink = tint.map_or(pal.text, |c| pal.ink(c));
                 text(&p, rect.left_center() + vec2(14.0, 0.0), Align2::LEFT_CENTER, &name, size, true, ink, rect.width() - 28.0);
             } else if piece.what == What::Tile {
-                self.character(&p, rect, piece.text.parse().unwrap_or(0), None, piece.tint);
+                self.character_tile(ui, rect, key, &piece);
             } else if let Some(tex) = self.own_image(ui, piece.image) {
                 let size = tex.resolution_vec2();
                 let turned = |uv: Rect| if piece.flip { Rect::from_min_max(pos2(uv.right(), uv.top()), pos2(uv.left(), uv.bottom())) } else { uv };
@@ -1191,6 +1204,9 @@ impl App {
         let (pal, p) = (self.ux.pal, ui.painter().clone());
         let title = text(&p, space.min + vec2(4.0, 4.0), Align2::LEFT_TOP, tr!("Ajouter à l'accueil"), 28.0, true, pal.text, space.width());
         let mut y = text(&p, title.left_bottom() + vec2(0.0, 6.0), Align2::LEFT_TOP, tr!("Chaque case se déplace, change de taille et se règle ensuite."), 15.0, false, pal.muted, space.width()).bottom() + 18.0;
+        let tile = self.tile_choices(ui, space, &mut y, None, None);
+        let mut chosen = None;
+        y += 10.0;
         let mut all: Vec<(String, &str, Color32, What, &str, [u8; 2])> = vec![
             (tr!("Image ou GIF").into(), tr!("Un décor à toi, animé si tu veux"), ui::TEAL, What::Picture, "", [2, 2]),
             (tr!("Titre").into(), tr!("Quelques mots pour nommer un coin de l'accueil"), ui::AMBER, What::Title, "", [3, 1]),
@@ -1209,22 +1225,31 @@ impl App {
         let columns = 3;
         let wide = (space.width() - 12.0 * (columns - 1) as f32) / columns as f32;
         let mut k = 0usize;
-        let mut card = |app: &mut App, ui: &Ui, id: &str, name: &str, hint: &str, color: Color32| {
+        let mut card = |app: &mut App, ui: &mut Ui, id: &str, name: &str, hint: &str, color: Color32| {
             let r = Rect::from_min_size(pos2(space.left() + (k % columns) as f32 * (wide + 12.0), y + (k / columns) as f32 * 84.0), vec2(wide, 74.0));
             k += 1;
             let resp = app.ux.hit(ui, r, Id::unique(("poser", id, name)), name);
-            gradient(&p, r, 20.0, pal.plate);
-            p.circle_filled(r.left_center() + vec2(34.0, 0.0), 18.0, color);
-            text(&p, r.left_center() + vec2(34.0, -1.0), Align2::CENTER_CENTER, "+", 24.0, true, INK, 30.0);
-            text(&p, r.min + vec2(66.0, 15.0), Align2::LEFT_TOP, name, 16.0, true, pal.text, wide - 80.0);
-            text(&p, r.min + vec2(66.0, 40.0), Align2::LEFT_TOP, hint, 13.0, false, pal.muted, wide - 80.0);
-            if resp.has_focus() {
-                app.ux.ring(ui, r, 20.0);
-            }
+            let (r, on) = app.stir(ui, r, &resp);
+            app.unfold(&mut ui.new_child(UiBuilder::new().max_rect(space)), space, r, |app, ui| {
+                let p = ui.painter();
+                gradient(p, r, 20.0, pal.plate);
+                app.gleam(ui, r, &resp);
+                // Le « + » fait un quart de tour quand on arrive dessus.
+                let c = r.left_center() + vec2(34.0, 0.0);
+                p.circle_filled(c, 18.0 + 2.0 * on, color);
+                for turn in [0.0, 1.0] {
+                    let arm = eframe::egui::Vec2::angled((turn + on) * std::f32::consts::FRAC_PI_2) * 7.0;
+                    p.line_segment([c - arm, c + arm], eframe::egui::Stroke::new(3.0, INK));
+                }
+                text(p, r.min + vec2(66.0, 15.0), Align2::LEFT_TOP, name, 16.0, true, pal.text, wide - 80.0);
+                text(p, r.min + vec2(66.0, 40.0), Align2::LEFT_TOP, hint, 13.0, false, pal.muted, wide - 80.0);
+                if resp.has_focus() {
+                    app.ux.ring(ui, r, 20.0);
+                }
+            });
             resp.clicked()
         };
         let draw = card(self, ui, "dessin", tr!("Dessin"), tr!("Crée ton image, pixel par pixel"), pal.accent);
-        let mut chosen = None;
         for (name, hint, color, what, words, size) in &all {
             if card(self, ui, words, name, hint, *color) {
                 chosen = Some((*what, words.to_string(), *size));
@@ -1235,10 +1260,10 @@ impl App {
         let program = card(self, ui, "programme", tr!("Programme"), tr!("Ouvre un autre logiciel d'ici"), pal.second);
         y += k.div_ceil(columns) as f32 * 84.0;
         self.badge_choices(ui, space, &mut y);
-        if let Some(n) = self.tile_choices(ui, space, &mut y, None, None) {
-            chosen = Some((What::Tile, n.to_string(), [2, 2]));
-        }
         ui.allocate_space(vec2(1.0, y + 10.0 - space.top()));
+        if let Some(n) = tile {
+            self.drop_piece(What::Tile, n, [2, 2]);
+        }
         if draw {
             self.open_drawing("");
         }

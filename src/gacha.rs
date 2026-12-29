@@ -199,6 +199,22 @@ fn landing(t: f32) -> (f32, f32, f32) {
     (1.0 - 0.2 * (-after * 9.0).exp() * (after * 24.0).cos(), 0.22 * hop * (1.0 - hop), 1.0)
 }
 
+/// L'onde de ce qui vient de se poser ; `after` : de 0 à 1.
+fn ripple(p: &Painter, c: Pos2, side: f32, color: Color32, after: f32) {
+    let fade = (1.0 - after).powi(2);
+    glow(p, c, side * (0.6 + 0.5 * after), color.gamma_multiply(0.7 * fade * fade));
+    p.circle_stroke(c, side * (0.45 + 0.65 * after.sqrt()), Stroke::new(1.0 + side * 0.05 * fade, color.lerp_to_gamma(Color32::WHITE, 0.4).gamma_multiply(fade)));
+}
+
+fn sparks(p: &Painter, c: Pos2, side: f32, color: Color32, after: f32, stars: usize) {
+    for i in 0..stars {
+        let a = (i as f32 + luck(i, 3.0) * 0.6) / stars as f32 * TAU;
+        let far = side * (0.42 + (0.45 + 0.35 * luck(i, 4.0)) * after.sqrt());
+        let at = c + vec2(a.cos(), a.sin()) * far + vec2(0.0, side * 0.25 * after * after);
+        pass::star(p, at, side * (0.05 + 0.05 * luck(i, 5.0)) * (1.0 - after), a + after * 4.0, color.lerp_to_gamma(Color32::WHITE, 0.55));
+    }
+}
+
 /// Dépasse un peu son but avant d'y revenir.
 fn spring(x: f32) -> f32 {
     let x = x.clamp(0.0, 1.0) - 1.0;
@@ -442,11 +458,7 @@ impl App {
     pub fn badge_tile(&mut self, ui: &Ui, rect: Rect, key: &str, piece: &Piece) {
         let (id, case, small) = (Id::unique(("case à soi", key)), piece.small, self.case_size(key) == [1, 1]);
         let n = piece.text.parse().unwrap_or(0).min(ALL - 1);
-        let age = self.landed.as_ref().filter(|(k, _)| k == key).map(|(_, at)| at.elapsed().as_secs_f32());
-        if age.is_some_and(|a| a > SETTLED) {
-            self.landed = None;
-        }
-        let age = age.unwrap_or(SETTLED);
+        let age = self.landed_for(key);
         let (p, color) = (ui.painter().clone(), metal(rarity(n), if self.light() { 0.0 } else { ui.input(|i| i.time) as f32 * 0.05 }));
         let boxed = case == 2 || case == 0 && small;
         let r = if boxed {
@@ -489,20 +501,12 @@ impl App {
             let over = ui.ctx().layer_painter(eframe::egui::LayerId::new(eframe::egui::Order::Tooltip, Id::unique("badge posé")));
             let ((scale, lift, turned), after) = (landing(age), (age - LANDS) / (SETTLED - LANDS));
             if after > 0.0 {
-                let fade = (1.0 - after).powi(2);
-                glow(&over, c, side * (0.6 + 0.5 * after), color.gamma_multiply(0.7 * fade * fade));
-                over.circle_stroke(c, side * (0.45 + 0.65 * after.sqrt()), Stroke::new(1.0 + side * 0.05 * fade, color.lerp_to_gamma(Color32::WHITE, 0.4).gamma_multiply(fade)));
+                ripple(&over, c, side, color, after);
             }
             self.pin(&over, (c - vec2(0.0, lift * side), side * size * scale), turned, n, badge, light);
             if after > 0.0 {
                 // Plus il est rare, plus il en jaillit d'étoiles.
-                let stars = 7 + 4 * rarity(n) as usize;
-                for i in 0..stars {
-                    let a = (i as f32 + luck(i, 3.0) * 0.6) / stars as f32 * TAU;
-                    let far = side * (0.42 + (0.45 + 0.35 * luck(i, 4.0)) * after.sqrt());
-                    let at = c + vec2(a.cos(), a.sin()) * far + vec2(0.0, side * 0.25 * after * after);
-                    pass::star(&over, at, side * (0.05 + 0.05 * luck(i, 5.0)) * (1.0 - after), a + after * 4.0, color.lerp_to_gamma(Color32::WHITE, 0.55));
-                }
+                sparks(&over, c, side, color, after, 7 + 4 * rarity(n) as usize);
             }
         } else {
             self.pin(&p, (c, side * size), 1.0, n, badge, light);
@@ -512,9 +516,38 @@ impl App {
         }
     }
 
-    /// Le badge de cette case vient d'être posé : il tombe à sa place, avec son bruit.
-    pub fn land_badge(&mut self, key: &str) {
-        let Some(n) = self.badge_of(key) else { return };
+    /// Depuis combien de secondes cette case se pose ; `SETTLED` : elle l'est.
+    fn landed_for(&mut self, key: &str) -> f32 {
+        let age = self.landed.as_ref().filter(|(k, _)| k == key).map_or(SETTLED, |(_, at)| at.elapsed().as_secs_f32());
+        if age > SETTLED {
+            self.landed = None;
+        }
+        age.min(SETTLED)
+    }
+
+    /// Une tuile de personnage sur l'accueil : elle y tombe, rebondit, et des étoiles à la couleur de sa console en jaillissent.
+    pub fn character_tile(&mut self, ui: &Ui, rect: Rect, key: &str, piece: &Piece) {
+        let (n, age) = (piece.text.parse().unwrap_or(0), self.landed_for(key));
+        if age >= SETTLED {
+            return self.character(ui.painter(), rect, n, None, piece.tint);
+        }
+        ui.ctx().request_repaint();
+        let over = ui.ctx().layer_painter(eframe::egui::LayerId::new(eframe::egui::Order::Tooltip, Id::unique("tuile posée")));
+        let ((scale, lift, _), after) = (landing(age), (age - LANDS) / (SETTLED - LANDS));
+        let (c, side) = (rect.center(), rect.width().min(rect.height()));
+        let [red, green, blue] = piece.tint.unwrap_or(crate::tuiles::color(n));
+        let color = Color32::from_rgb(red, green, blue).lerp_to_gamma(Color32::WHITE, 0.3);
+        if after > 0.0 {
+            ripple(&over, c, side, color, after);
+            sparks(&over, c, side * 1.2, color, after, 14);
+        }
+        self.character(&over, Rect::from_center_size(c - vec2(0.0, lift * side), rect.size() * scale), n, None, piece.tint);
+    }
+
+    /// Le badge, ou la tuile, de cette case vient d'être posé : il tombe à sa place, avec son bruit.
+    pub fn land(&mut self, key: &str) {
+        let tile = self.piece(key).is_some_and(|p| p.what == What::Tile);
+        let Some(n) = self.badge_of(key).or(tile.then_some(ALL - 1)) else { return };
         if !self.cfg.style.still {
             self.landed = Some((key.into(), Instant::now()));
         }
@@ -578,12 +611,7 @@ impl App {
                 self.ux.ring(ui, r, 18.0);
             }
             if resp.clicked() {
-                let key = self.new_piece(What::Badge, &n.to_string());
-                self.grid_insert(&key);
-                self.home_editing = None;
-                self.land_badge(&key);
-                self.grid_follow = Some(key);
-                self.save();
+                self.drop_piece(What::Badge, *n, [1, 1]);
             }
         }
         *y += free.len().div_ceil(columns) as f32 * (side + gap);

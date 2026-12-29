@@ -65,6 +65,20 @@ fn put(list: &[String], size: impl Fn(&str) -> [u8; 2], rows: usize, key: &str, 
     out
 }
 
+/// Un peu trop grande, puis à sa taille : le petit rebond des menus de console. `t` : de 0 à 1.
+fn surge(ui: &mut Ui, r: Rect, t: f32, draw: impl FnOnce(&mut Ui)) {
+    if t >= 1.0 {
+        return draw(ui);
+    }
+    let u = t - 1.0;
+    let size = 0.45 + 0.55 * (1.0 + 2.9 * u * u * u + 1.9 * u * u);
+    let shift = r.center().to_vec2() * (1.0 - size) + vec2(0.0, 30.0 * u * u);
+    ui.with_visual_transform(eframe::egui::emath::TSTransform::new(shift, size), |ui| {
+        ui.set_opacity((t * 2.5).min(1.0));
+        draw(ui);
+    });
+}
+
 impl App {
     /// Les cases dans l'ordre du joueur : un nouveau venu prend la suite, un disparu laisse sa case vide.
     fn grid_slots(&self, games: &[Game]) -> (Vec<String>, HashMap<String, Cell>) {
@@ -241,7 +255,7 @@ impl App {
             }
         }
         self.grid_held = None;
-        self.land_badge(held);
+        self.land(held);
         self.save();
     }
 
@@ -253,17 +267,37 @@ impl App {
     /// À l'ouverture de Decompii, les tuiles de la première page surgissent l'une après l'autre ; `rank` : leur tour.
     pub fn arrive(&mut self, ui: &mut Ui, r: Rect, rank: f32, draw: impl FnOnce(&mut Self, &mut Ui)) {
         let t = ((self.arrival - rank.clamp(0.0, 14.0) * 0.055) / 0.42).clamp(0.0, 1.0);
-        if t >= 1.0 || !self.opens_on() {
-            return draw(self, ui);
+        surge(ui, r, if self.opens_on() { t } else { 1.0 }, |ui| draw(self, ui));
+    }
+
+    /// Dans « Ajouter » et la page d'une case, ce qui est en `r` surgit à son tour, du coin en haut à gauche au coin opposé.
+    pub fn unfold(&mut self, ui: &mut Ui, space: Rect, r: Rect, draw: impl FnOnce(&mut Self, &mut Ui)) {
+        let far = (r.min - space.min) / vec2(140.0, 70.0);
+        let t = if self.light() || self.cfg.style.still { 1.0 } else { ((self.unfolded.elapsed().as_secs_f32() - (far.x + far.y).clamp(0.0, 14.0) * 0.04) / 0.42).clamp(0.0, 1.0) };
+        if t < 1.0 {
+            ui.ctx().request_repaint();
         }
-        // Un peu trop grande, puis à sa taille : le petit rebond des menus de console.
-        let u = t - 1.0;
-        let size = 0.45 + 0.55 * (1.0 + 2.9 * u * u * u + 1.9 * u * u);
-        let shift = r.center().to_vec2() * (1.0 - size) + vec2(0.0, 30.0 * u * u);
-        ui.with_visual_transform(eframe::egui::emath::TSTransform::new(shift, size), |ui| {
-            ui.set_opacity((t * 2.5).min(1.0));
-            draw(self, ui);
-        });
+        surge(ui, r, t, |ui| draw(self, ui));
+    }
+
+    /// Une case de ces pages sous le curseur : elle grossit, et un reflet la traverse. Rend sa place et son élan (de 0 à 1).
+    pub fn stir(&self, ui: &Ui, r: Rect, resp: &eframe::egui::Response) -> (Rect, f32) {
+        let on = ui.ctx().animate_bool_with_time(resp.id.with("taille"), resp.has_focus(), 0.14);
+        (r.expand(on * 5.0 - if resp.is_pointer_button_down_on() { 5.0 } else { 0.0 }), on)
+    }
+
+    pub fn gleam(&self, ui: &Ui, r: Rect, resp: &eframe::egui::Response) {
+        let t = ui.ctx().animate_bool_with_time(resp.id.with("reflet"), resp.has_focus(), 0.6);
+        if !resp.has_focus() || t >= 1.0 || self.light() {
+            return;
+        }
+        let (p, h) = (ui.painter().with_clip_rect(r.intersect(ui.clip_rect())), r.height());
+        let x = r.left() - h + (r.width() + 1.6 * h) * t;
+        for (k, wide) in [0.34, 0.2].into_iter().enumerate() {
+            let x = x + k as f32 * 0.07 * h;
+            let band = vec![pos2(x + 0.4 * h, r.top()), pos2(x + (0.4 + wide) * h, r.top()), pos2(x + wide * h, r.bottom()), pos2(x, r.bottom())];
+            p.add(eframe::egui::Shape::convex_polygon(band, Color32::from_white_alpha((70.0 * (t * std::f32::consts::PI).sin()) as u8), eframe::egui::Stroke::NONE));
+        }
     }
 
     pub fn home_grid(&mut self, ui: &mut Ui, area: Rect, games: &[Game]) {

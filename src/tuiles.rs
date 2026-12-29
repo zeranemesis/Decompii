@@ -9,7 +9,7 @@ use crate::{
     style,
     ui::{self, text},
 };
-use eframe::egui::{Align2, Color32, ColorImage, CornerRadius, Id, Painter, Rect, TextureId, Ui, pos2, vec2};
+use eframe::egui::{Align2, Color32, ColorImage, CornerRadius, Id, Painter, Rect, TextureId, Ui, UiBuilder, pos2, vec2};
 use image::{DynamicImage, imageops::FilterType};
 use std::time::Instant;
 
@@ -78,6 +78,11 @@ fn console(n: usize) -> (&'static str, [u8; 3], Option<&'static Engine>) {
     }
 }
 
+/// La couleur de sa console.
+pub fn color(n: usize) -> [u8; 3] {
+    console(n).1
+}
+
 impl App {
     /// `wide` : son côté en pixels.
     fn want_tile(&mut self, n: usize, wide: u32) -> Option<TextureId> {
@@ -141,7 +146,9 @@ impl App {
     }
 
     /// Les tuiles à choisir, celles qui vont à ce jeu d'abord. Rend celle qui est prise.
-    pub fn tile_choices(&mut self, ui: &Ui, space: Rect, y: &mut f32, game: Option<&Game>, now: Option<usize>) -> Option<usize> {
+    pub fn tile_choices(&mut self, ui: &mut Ui, space: Rect, y: &mut f32, game: Option<&Game>, now: Option<usize>) -> Option<usize> {
+        // Une page à part : ce qui surgit n'y prend pas de place.
+        let ui = &mut ui.new_child(UiBuilder::new().max_rect(space));
         let (p, pal) = (ui.painter().clone(), self.ux.pal);
         text(&p, pos2(space.left() + 4.0, *y + 20.0), Align2::LEFT_CENTER, tr!("Tuiles de personnages"), 20.0, true, pal.text, space.width());
         *y += 42.0;
@@ -154,14 +161,18 @@ impl App {
         for (i, (n, ..)) in all.iter().enumerate() {
             let r = Rect::from_min_size(pos2(space.left() + (i % columns) as f32 * (side + gap), *y + (i / columns) as f32 * (side + gap)), vec2(side, side));
             let resp = self.ux.hit(ui, r, Id::unique(("tuile", n)), gacha::badge_name(*n).0);
+            let (r, _) = self.stir(ui, r, &resp);
             if ui.is_rect_visible(r) {
-                if now == Some(*n) {
-                    p.rect_filled(r.expand(4.0), self.round(side) + 4.0, pal.accent);
-                }
-                self.character(&p, r, *n, game, None);
-            }
-            if resp.has_focus() {
-                self.ux.ring(ui, r, self.round(side));
+                self.unfold(ui, space, r, |app, ui| {
+                    if now == Some(*n) {
+                        ui.painter().rect_filled(r.expand(4.0), app.round(side) + 4.0, pal.accent);
+                    }
+                    app.character(ui.painter(), r, *n, game, None);
+                    app.gleam(ui, r.shrink(side * 0.036), &resp);
+                    if resp.has_focus() {
+                        app.ux.ring(ui, r, app.round(side));
+                    }
+                });
             }
             if resp.clicked() {
                 chosen = Some(*n);

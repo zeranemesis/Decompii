@@ -524,6 +524,8 @@ struct App {
     spending: Option<essai::Spending>,
     /// Le badge qui vient d'être posé sur l'accueil, et quand (voir `gacha.rs`).
     landed: Option<(String, Instant)>,
+    /// Quand la page d'une case, ou « Ajouter », s'est ouverte : ce qu'elle montre surgit.
+    unfolded: Instant,
     /// La capsule en train de sortir de la machine.
     pull: Option<gacha::Pull>,
     /// Le badge regardé en grand.
@@ -772,6 +774,7 @@ impl App {
             door: None,
             spending: None,
             landed: None,
+            unfolded: Instant::now(),
             pull: None,
             shown_badge: None,
             style_page: 0,

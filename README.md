@@ -151,7 +151,7 @@ souris ou au doigt : n'importe quelle case, même vide ou plus loin. Posé sur u
   son mouvement (respire, flotte, reflet) et son opacité ; un jeu ou une console se renomme. **Même allure pour toutes** les
   donne aux cases de la même sorte ;
 - **Tuiles de personnages** : 38 visages en gros plan, dans un liseré à la couleur de leur console. Sur la page d'un jeu de l'accueil (Modifier), une tuile
-  devient son icône ; celles qui lui vont viennent d'abord. Dans **Ajouter**, elle se pose en décor, en 2 × 2 au départ. Decompii ne contient que les cadrages : l'image est prise
+  devient son icône ; celles qui lui vont viennent d'abord. Dans **Ajouter**, elle tombe en décor sur l'accueil, en 2 × 2 au départ. Decompii ne contient que les cadrages : l'image est prise
   sur la jaquette, dans la banque publique, sur l'ordinateur du joueur.
 - **Dessiner…** ouvre l'atelier : une image de 16, 32 ou 64 pixels de côté, à la souris, au doigt ou à la manette, à partir
   de rien, d'une image ou de la jaquette ; elle se retouche plus tard ;

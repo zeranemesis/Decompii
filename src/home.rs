@@ -29,6 +29,7 @@ fn size_key(key: &str) -> Option<&str> {
 impl App {
     pub fn open_part(&mut self, part: &str) {
         self.home_editing = Some(part.to_string());
+        self.unfolded = std::time::Instant::now();
         self.ux.refocus = None;
         self.ctx.memory_mut(|m| m.focused().map(|id| m.surrender_focus(id)));
     }
