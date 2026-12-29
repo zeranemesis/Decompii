@@ -34,7 +34,7 @@ pub fn urls(game: &Game) -> Vec<String> {
         let mut all = addresses(game, "wii/coverfullHQ", "png");
         // Pas numérisée en entier : la face seule. Puis le même jeu ailleurs, dont une version modifiée garde les quatre lettres.
         all.extend(addresses(game, "wii/cover", "png"));
-        if let Some(id) = game.cover.get(..3).filter(|_| game.cover.len() == 6) {
+        if let Some(id) = game.cover.get(..3).filter(|_| game.cover.len() == 6 && game.cover.is_ascii()) {
             let maker = if game.cover.ends_with("01") { "01" } else { &game.cover[4..] };
             let others = [('P', "EN"), ('E', "US"), ('J', "JA")].iter().flat_map(|(r, l)| [maker, "01"].map(|m| format!("https://art.gametdb.com/wii/coverfullHQ/{l}/{id}{r}{m}.png")));
             others.for_each(|u| if !all.contains(&u) { all.push(u) });
@@ -89,6 +89,10 @@ pub fn logo_urls(game: &Game) -> Vec<String> {
 /// « Console/Nom de la boîte », chez libretro ; GameTDB n'a pas ces consoles.
 fn libretro(game: &Game, kind: &str, cover: &str) -> Option<String> {
     let (console, name) = if game.engine.is_n64() { ("Nintendo_-_Nintendo_64", cover) } else { cover.split_once('/')? };
+    // Chez un ami, la console vient de lui : elle ne doit pas mener ailleurs que dans cette banque.
+    if !console.chars().all(|c| c.is_ascii_alphanumeric() || "_-".contains(c)) {
+        return None;
+    }
     let mut url = reqwest::Url::parse(&format!("https://raw.githubusercontent.com/libretro-thumbnails/{console}/master/Named_{kind}/")).ok()?;
     url.path_segments_mut().ok()?.pop_if_empty().push(&format!("{name}.png"));
     (!name.is_empty()).then(|| url.into())

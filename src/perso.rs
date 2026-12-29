@@ -7,7 +7,7 @@ use crate::{
     ui::{self, INK, Kind, gradient, text},
 };
 use eframe::egui::{Align2, Color32, ColorImage, Id, Rect, Stroke, StrokeKind, TextureFilter, TextureHandle, TextureOptions, Ui, UiBuilder, pos2, vec2};
-use image::{AnimationDecoder, ImageFormat, ImageReader, imageops::FilterType};
+use image::{AnimationDecoder, ImageDecoder, ImageFormat, ImageReader, imageops::FilterType};
 use serde::{Deserialize, Serialize};
 use std::{
     fs,
@@ -413,11 +413,15 @@ pub fn unpack_home(from: impl Read + std::io::Seek, home: &Path) -> Result<(Kept
 // ---- images ----
 
 /// Lit une image à soi. Un GIF garde ses mouvements, dans une limite qui laisse de la mémoire aux petits PC.
-fn frames(bytes: &[u8], still: bool) -> Option<Frames> {
+pub fn frames(bytes: &[u8], still: bool) -> Option<Frames> {
     let format = image::guess_format(bytes).ok()?;
     let pixels = |img: &image::RgbaImage| ColorImage::from_rgba_unmultiplied([img.width() as usize, img.height() as usize], img.as_raw());
     if format == ImageFormat::Gif && !still {
-        let decoder = image::codecs::gif::GifDecoder::new(Cursor::new(bytes)).ok()?;
+        let mut decoder = image::codecs::gif::GifDecoder::new(Cursor::new(bytes)).ok()?;
+        // Quelques octets peuvent annoncer des gigaoctets : l'image vient parfois d'un ami.
+        let mut limits = image::Limits::default();
+        (limits.max_image_width, limits.max_image_height) = (Some(4096), Some(4096));
+        decoder.set_limits(limits).ok()?;
         let mut out: Frames = vec![];
         // shortcut: 90 vues au plus, la suite d'un très long GIF n'est pas jouée ; décoder au fil de l'eau si cela manque.
         for frame in decoder.into_frames().take(90) {

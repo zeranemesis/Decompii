@@ -415,6 +415,29 @@ mod tests {
         fs::remove_dir_all(dir).unwrap();
     }
 
+    /// De quoi arrêter Decompii net : des noms coupés au milieu d'une lettre, des images de plusieurs gigaoctets.
+    #[test]
+    fn a_hostile_home_stops_nothing() {
+        for engine in ENGINES.iter().chain([&STEAM]) {
+            for cover in ["abcéa", "éé01", "abé", "é", "a/é", "/", "../../..", "..\\\\x\\\\y/z", ""] {
+                let game = Game { key: "k".into(), title: "é".into(), engine, rom: PathBuf::new(), inner: String::new(), code: "A".into(), cover: cover.into(), english: "é".into(), encrypted: false, packed: false };
+                let all = [crate::covers::urls(&game), crate::covers::choices(&game), crate::covers::disc_urls(&game)].concat();
+                assert!(engine.is_steam() || all.iter().all(|u| u.starts_with("https://art.gametdb.com/") || u.starts_with("https://raw.githubusercontent.com/libretro-thumbnails/")), "{all:?}");
+            }
+        }
+        let gif = [b"GIF89a\xff\xff\xff\xff\x80\0\0".as_slice(), &[0; 6], b",\0\0\0\0\x01\0\x01\0\0\x02\x02D\x01\0;"].concat();
+        assert!(perso::frames(&gif, false).is_none());
+        let mut jpeg = crate::photo::jpeg(&image::DynamicImage::new_rgb8(16, 16), 80).unwrap();
+        let file = std::env::temp_dir().join(format!("decompii-geante-{}.jpg", std::process::id()));
+        fs::write(&file, &jpeg).unwrap();
+        assert!(crate::style::open(&file).is_some());
+        let at = jpeg.windows(2).position(|w| w == [0xFF, 0xC0]).unwrap() + 5;
+        jpeg[at..at + 4].copy_from_slice(&[0xFF, 0xF0, 0xFF, 0xF0]);
+        fs::write(&file, &jpeg).unwrap();
+        assert!(crate::style::open(&file).is_none());
+        fs::remove_file(file).unwrap();
+    }
+
     #[test]
     fn a_heavy_picture_stays_at_home() {
         let dir = std::env::temp_dir().join(format!("decompii-lourd-{}", std::process::id()));

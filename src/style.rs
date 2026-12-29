@@ -516,6 +516,8 @@ pub fn open(path: &Path) -> Option<DynamicImage> {
     let mut decoder = ImageReader::open(path).ok()?.with_guessed_format().ok()?.into_decoder().ok()?;
     // Une photo de téléphone est souvent couchée, avec son sens noté à côté.
     let way = decoder.orientation().ok()?;
+    // `from_decoder` ne regarde pas la taille annoncée, qui peut mentir.
+    image::Limits::default().reserve(decoder.total_bytes()).ok()?;
     let mut img = DynamicImage::from_decoder(decoder).ok()?;
     img.apply_orientation(way);
     Some(img)
