@@ -227,6 +227,10 @@ impl App {
                 }
             }
         }
+        let feats = self.cfg.retro.games.get(&game.key).map_or(stat.total, |l| l.total.max(stat.total));
+        if feats > 0 && crate::profile::earns(engine.id) && button(self, "succès", &tr!("Succès {0}/{1}", stat.done, feats), Kind::Plain) {
+            return self.open_feats(Some(game));
+        }
         #[cfg(not(target_os = "android"))]
         if stat.last > 0 && button(self, "captures", tr!("Captures"), Kind::Plain) {
             return self.open_captures(Some(game));

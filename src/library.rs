@@ -289,7 +289,7 @@ impl Config {
 }
 
 /// Sans casse ni accents : « pokemon » trouve « Pokémon ».
-fn fold(text: &str) -> String {
+pub fn fold(text: &str) -> String {
     let plain = |c: char| match c {
         'à' | 'â' | 'ä' | 'á' | 'ã' => 'a',
         'é' | 'è' | 'ê' | 'ë' => 'e',
@@ -451,7 +451,7 @@ fn read_part<F: Read + Seek>(f: &mut F, at: u64, len: usize) -> Option<Vec<u8>> 
 /// Le plus grand bloc qu'un disque compressé puisse demander.
 const BLOCK: u64 = 1 << 27;
 
-fn open_disc(path: &Path) -> Option<Disc> {
+pub fn open_disc(path: &Path) -> Option<Disc> {
     if !path.exists() {
         let mut f = open_copy(path)?;
         return Some(Box::new(move |pos, len| read_part(&mut f, pos, len)));
@@ -997,7 +997,7 @@ pub fn follow_keys(cfg: &mut Config, games: &[Game]) -> bool {
     }
 }
 
-fn identify(path: &Path) -> Option<Game> {
+pub fn identify(path: &Path) -> Option<Game> {
     let ext = path.extension()?.to_str()?.to_lowercase();
     if ext == "gcnc" {
         // Sa copie est encore là : c'est elle qui compte.

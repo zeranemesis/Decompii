@@ -793,7 +793,6 @@ Nog geen prestaties
 Geen
 Gekoppeld aan {0}
 Ontkoppelen
-Log in bij RetroAchievements: je vrienden zien je laatste prestaties. Je wachtwoord wordt één keer gebruikt en niet bewaard.
 Gebruikersnaam
 Wachtwoord
 Inloggen
@@ -1239,7 +1238,6 @@ Al mijn vrienden
 Ik heb je een tekening gestuurd: werk Decompii bij om hem te zien
 {0} heeft je een tekening gestuurd
 Tekening van {0}. Open hem om erop verder te gaan
-Teken: stuur blaadjes naar je vrienden en ga verder op die van hen, of maak het plaatje van een vak, pixel voor pixel
 Schermafbeelding niet opgeslagen: {0}
 Het spelvenster laat zich niet vastleggen
 Schermafbeelding toegevoegd aan je album
@@ -1269,4 +1267,29 @@ Bewaren
 {0} heeft je een schermafbeelding gestuurd
 Schermafbeelding
 Schermafbeeldingen
-Schermafbeeldingen uit je spel komen in een album: teken erop en stuur ze naar vrienden. Alles gaat met de controller, ook typen, een bestand kiezen en de pc uitzetten
+Al mijn prestaties
+Log in bij RetroAchievements om al je prestaties te zien en de laatste aan je vrienden te tonen. Je wachtwoord wordt één keer gebruikt en niet bewaard.
+Prestaties {0}/{1}
+{0}% van de spelers
+Prestatie behaald: {0}
+{0} prestaties behaald in {1}
+prestaties behaald van de {0}
+spellen begonnen van de {0}
+spellen 100% voltooid
+Binnen bereik
+die de meeste spelers al hebben, in je laatste spellen
+Begonnen
+100% voltooid
+Nog te beginnen
+Prestaties bestaan voor spellen van GameCube, Super Nintendo, NES, Game Boy, Master System en Mega Drive. Voeg zo'n spel toe aan je bibliotheek.
+Je spellen worden opgezocht op RetroAchievements…
+{0} van je spellen hebben geen prestaties op RetroAchievements, of niet in deze versie: de site kent vooral de Amerikaanse versies.
+{0}/{1} prestaties
+RetroAchievements heeft geen prestaties voor dit spel, of herkent deze versie niet.
+Te behalen
+Behaald
+Meest behaalde eerst
+Je hebt ze allemaal. Goed gedaan!
+te missen
+Teken voor je vrienden, op een blaadje of op een schermafbeelding uit je spel, en ga verder op hun tekeningen; of maak het plaatje van een vak, pixel voor pixel
+Al je RetroAchievements-prestaties op één pagina, ook die je nog mist, de meest behaalde eerst. Alles gaat met de controller, ook typen en de pc uitzetten

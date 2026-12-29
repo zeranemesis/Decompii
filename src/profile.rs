@@ -3,8 +3,10 @@
 use crate::{
     App, Event,
     friends::{EndpointId, Friend, Status, plain},
+    library::Game,
     pass::{card, dress, title},
     screens::{record, scroll},
+    succes::{self, Link},
     ui::{self, AMBER, GREEN, Kind, gradient, text},
 };
 use eframe::egui::{Align2, Color32, Id, Key, Painter, Rect, Ui, Vec2, pos2, vec2};
@@ -46,6 +48,52 @@ pub struct Retro {
     token: String,
     pub trophies: Arc<Vec<Trophy>>,
     known: Known,
+    /// Les jeux de la bibliothèque reconnus par le site (voir `succes.rs`).
+    pub games: BTreeMap<String, Link>,
+}
+
+impl Retro {
+    pub fn linked(&self) -> bool {
+        !self.token.is_empty()
+    }
+
+    /// Combien de succès dans ce jeu.
+    pub fn count(&self, id: u32) -> u32 {
+        self.known.get(&id).map_or(0, |k| k.0)
+    }
+
+    /// Lesquels ; `None` : le site ne l'a pas encore dit.
+    pub fn won(&self, id: u32) -> Option<Vec<u32>> {
+        self.known.get(&id).map_or(Some(vec![]), |k| k.1.clone())
+    }
+
+    /// Ce que d'autres réponses ont appris pendant que `fetch` travaillait.
+    fn keep(&mut self, old: &Retro) {
+        for (id, (_, won)) in &old.known {
+            won.iter().for_each(|won| self.learn(*id, won.clone()));
+        }
+        old.games.iter().for_each(|(key, link)| _ = self.games.entry(key.clone()).or_insert(*link));
+    }
+
+    /// Une liste déjà connue ne change qu'avec `fetch`, qui annonce les nouveaux.
+    pub fn learn(&mut self, id: u32, won: Vec<u32>) {
+        if let Some((_, slot @ None)) = self.known.get_mut(&id) {
+            *slot = Some(won);
+        }
+    }
+
+    pub async fn ask(&self, http: &reqwest::Client, what: &str, more: &[(&str, &str)]) -> Option<Value> {
+        ask(http, what, &self.user, &[&[("t", self.token.as_str())], more].concat()).await.ok()
+    }
+}
+
+/// Les consoles d'un moteur qui débloque des succès ; aucune pour les autres.
+pub fn consoles(engine: &str) -> &'static [u32] {
+    EARNING.iter().find(|(id, _)| *id == engine).map_or(&[], |(_, c)| c)
+}
+
+pub fn earns(engine: &str) -> bool {
+    !consoles(engine).is_empty()
 }
 
 /// Sous Windows, le jeton est chiffré pour cette session : le fichier copié ailleurs ne sert à rien. Ailleurs, le fichier n'est
@@ -118,7 +166,7 @@ const CONSOLES: [u32; 10] = [1, 2, 3, 4, 5, 6, 7, 11, 16, 62];
 /// Les moteurs qui débloquent des succès.
 const EARNING: [(&str, &[u32]); 6] = [("dolnative", &[16]), ("gb-recomp", &[4, 5, 6]), ("mk-1601native", &[1]), ("nes-recomp", &[7]), ("segamark3native", &[11]), ("snes-recomp", &[3])];
 /// Au-delà commencent les faux succès dont le site se sert pour avertir.
-const FAKE: u32 = 101_000_000;
+pub const FAKE: u32 = 101_000_000;
 /// Au premier lien, les jeux dont on demande la liste : les autres attendent d'y rejouer.
 const FIRST: usize = 40;
 
@@ -129,7 +177,7 @@ pub fn fresh<'a>(known: &[Trophy], list: &'a [Trophy]) -> Vec<&'a Trophy> {
 }
 
 /// Les succès rangés par jeu, celui du dernier succès d'abord.
-fn by_game(list: &[Trophy]) -> Vec<(&str, Vec<&Trophy>)> {
+pub fn by_game(list: &[Trophy]) -> Vec<(&str, Vec<&Trophy>)> {
     let mut games: Vec<(&str, Vec<&Trophy>)> = vec![];
     for t in list {
         match games.iter_mut().find(|(game, _)| *game == t.game) {
@@ -140,9 +188,15 @@ fn by_game(list: &[Trophy]) -> Vec<(&str, Vec<&Trophy>)> {
     games
 }
 
+/// `DECOMPII_RETRO` : un faux site sur ce PC, pour les essais ; jamais une autre machine, à qui partirait le jeton.
+fn site() -> String {
+    let fake = std::env::var("DECOMPII_RETRO").ok().filter(|s| s.starts_with("http://127.0.0.1:"));
+    fake.unwrap_or_else(|| "https://retroachievements.org/dorequest.php".into())
+}
+
 /// Une question au site. Le mot de passe et le jeton partent dans le corps, jamais dans l'adresse, et aucune erreur ne les répète.
 async fn ask(http: &reqwest::Client, what: &str, user: &str, more: &[(&str, &str)]) -> Result<Value, Refusal> {
-    let mut form = reqwest::Url::parse("https://retroachievements.org/dorequest.php").map_err(|_| Refusal::Silent)?;
+    let mut form = reqwest::Url::parse(&site()).map_err(|_| Refusal::Silent)?;
     let url = form.clone();
     form.query_pairs_mut().append_pair("r", what).append_pair("u", user).extend_pairs(more);
     let resp = http
@@ -160,13 +214,19 @@ async fn ask(http: &reqwest::Client, what: &str, user: &str, more: &[(&str, &str
     serde_json::from_slice::<Value>(&body).ok().filter(|v| v["Success"] == true).ok_or(Refusal::Silent)
 }
 
+/// Le nombre de succès à gagner dans chaque jeu.
+fn totals(answer: &Value) -> impl Iterator<Item = (u32, u32)> {
+    let games = answer["Response"].as_object().into_iter().flatten();
+    games.filter_map(|(id, g)| Some((id.parse().ok()?, g["Achievements"].as_u64()? as u32)))
+}
+
 /// Le nombre de succès de chaque jeu commencé.
 fn counts(answer: &Value) -> Vec<(u32, u32)> {
     let games = answer["Response"].as_object().into_iter().flatten();
     games.filter_map(|(id, g)| Some((id.parse().ok()?, g["Unlocked"].as_u64().filter(|n| *n > 0)? as u32))).collect()
 }
 
-fn unlocks(answer: &Value) -> Vec<u32> {
+pub fn unlocks(answer: &Value) -> Vec<u32> {
     answer["UserUnlocks"].as_array().into_iter().flatten().filter_map(|v| v.as_u64()).map(|n| n as u32).filter(|n| *n < FAKE).collect()
 }
 
@@ -189,7 +249,7 @@ fn describe(answer: &Value, ids: &[u32], at: i64) -> Vec<Trophy> {
 }
 
 /// `password` : au moment de relier ; ensuite, le jeton suffit. Le site ne donne pas les dates : un succès porte celle où on le découvre.
-async fn fetch(http: &reqwest::Client, mut account: Retro, password: Option<String>, consoles: &[u32]) -> Result<News, Refusal> {
+async fn fetch(http: &reqwest::Client, mut account: Retro, password: Option<String>, consoles: &[u32], games: Vec<Game>) -> Result<News, Refusal> {
     if let Some(password) = password {
         let answer = ask(http, "login2", &account.user, &[("p", &password)]).await?;
         account.token = answer["Token"].as_str().ok_or(Refusal::Silent)?.into();
@@ -197,9 +257,10 @@ async fn fetch(http: &reqwest::Client, mut account: Retro, password: Option<Stri
     }
     let Retro { user, token, known, .. } = &mut account;
     let first = known.is_empty();
-    let mut changed = vec![];
+    let (mut changed, mut all) = (vec![], BTreeMap::new());
     for console in consoles {
         let answer = ask(http, "allprogress", user, &[("t", token), ("c", &console.to_string())]).await?;
+        all.extend(totals(&answer));
         changed.extend(counts(&answer).into_iter().filter(|(id, n)| known.get(id).is_none_or(|(old, _)| old != n)));
     }
     changed.sort_by_key(|(_, n)| std::cmp::Reverse(*n));
@@ -218,6 +279,11 @@ async fn fetch(http: &reqwest::Client, mut account: Retro, password: Option<Stri
             won.extend(describe(&patch, &wanted, if first { 0 } else { chrono::Utc::now().timestamp() }));
         }
         known.insert(game, (count, Some(now)));
+    }
+    // Sans réponse, la bibliothèque attend la prochaine fois : les succès, eux, sont là.
+    account.games.extend(succes::recognise(http, &account, games, consoles).await.unwrap_or_default());
+    for link in account.games.values_mut() {
+        link.total = all.get(&link.id).copied().unwrap_or(link.total);
     }
     Ok(News { account, won })
 }
@@ -240,8 +306,11 @@ impl App {
     /// `engine` : le jeu en cours ou qu'on vient de quitter ; sinon tout le compte, de loin en loin.
     pub fn refresh_trophies(&mut self, engine: Option<&str>) {
         let consoles = match engine {
-            Some(engine) => EARNING.iter().find(|(id, _)| *id == engine).map(|(_, c)| *c),
-            None => self.asked_trophies.is_none_or(|at| at.elapsed() > Duration::from_secs(300)).then_some(&CONSOLES[..]),
+            Some(engine) => Some(consoles(engine)).filter(|c| !c.is_empty()),
+            None => {
+                let unknown = self.games.iter().any(|g| earns(g.engine.id) && !self.cfg.retro.games.contains_key(&g.key));
+                (unknown || self.asked_trophies.is_none_or(|at| at.elapsed() > Duration::from_secs(300))).then_some(&CONSOLES[..])
+            }
         };
         let Some(consoles) = consoles.filter(|_| !self.cfg.retro.token.is_empty()) else { return };
         self.asked_trophies = Some(Instant::now());
@@ -250,8 +319,9 @@ impl App {
 
     fn ask_trophies(&self, account: Retro, password: Option<String>, consoles: &'static [u32]) {
         let (http, linking, asked) = (self.http.clone(), password.is_some(), account.token.clone());
+        let games = self.games.iter().filter(|g| self::consoles(g.engine.id).iter().any(|c| consoles.contains(c))).cloned().collect();
         self.background(async move {
-            let found = fetch(&http, account, password, consoles).await;
+            let found = fetch(&http, account, password, consoles, games).await;
             Some(Event::Trophies { linking, asked, found })
         });
     }
@@ -268,11 +338,21 @@ impl App {
                 if linking {
                     self.toast(tr!("Compte RetroAchievements relié"));
                     self.retro_draft = Default::default();
+                    self.feats.again();
                 }
+                self.feats.quiet(false);
+                // Au premier compte, sans heure, ils sont d'avant ; et deux réponses peuvent dire le même.
+                let had = self.cfg.retro.trophies.clone();
+                let new: Vec<Trophy> = won.iter().filter(|t| t.at > 0 && !had.iter().any(|h| h.title == t.title && h.game == t.game)).cloned().collect();
+                self.rejoice(&new);
                 if !won.is_empty() {
                     account.trophies = Arc::new(tidy(won.into_iter().chain(self.cfg.retro.trophies.iter().cloned()).collect()));
                 }
+                if !linking {
+                    account.keep(&self.cfg.retro);
+                }
                 self.cfg.retro = account;
+                self.count_feats();
                 self.save();
                 self.tell_friends();
             }
@@ -282,7 +362,7 @@ impl App {
                 self.toast(if linking { tr!("RetroAchievements refuse cet identifiant ou ce mot de passe") } else { tr!("RetroAchievements demande de te reconnecter") });
             }
             Err(Refusal::Silent) if linking => self.toast(tr!("RetroAchievements ne répond pas")),
-            Err(Refusal::Silent) => {}
+            Err(Refusal::Silent) => self.feats.quiet(true),
         }
     }
 
@@ -324,6 +404,12 @@ impl App {
                     }
                 }
                 at.y += 14.0;
+            }
+            if friend.is_none() {
+                let r = Rect::from_min_size(pos2(space.right() - 210.0, at.y - 18.0), vec2(210.0, 38.0));
+                if self.ux.button(ui, r, Id::unique("tous mes succès"), tr!("Tous mes succès"), Kind::Plain) {
+                    self.open_feats(None);
+                }
             }
             heading(ui, &mut at, tr!("Derniers succès"));
             let list = friend.map_or_else(|| self.cfg.retro.trophies.clone(), |f| f.trophies.clone());
@@ -388,7 +474,7 @@ impl App {
     }
 
     /// Relier son compte, ou le délier.
-    fn retro_link(&mut self, ui: &mut Ui, at: &mut eframe::egui::Pos2, width: f32) {
+    pub fn retro_link(&mut self, ui: &mut Ui, at: &mut eframe::egui::Pos2, width: f32) {
         let pal = self.ux.pal;
         if !self.cfg.retro.token.is_empty() {
             let r = Rect::from_min_size(*at, vec2(width, 42.0));
@@ -401,7 +487,7 @@ impl App {
             at.y += 54.0;
             return;
         }
-        let note = tr!("Connecte-toi à RetroAchievements : tes amis verront tes derniers succès. Ton mot de passe sert une seule fois et n'est pas enregistré.");
+        let note = tr!("Connecte-toi à RetroAchievements pour voir tous tes succès, et montrer les derniers à tes amis. Ton mot de passe sert une seule fois et n'est pas enregistré.");
         let note = ui::paragraph(ui.painter(), *at + vec2(4.0, 0.0), note, 14.0, false, pal.muted, width - 8.0, 3);
         at.y = note.bottom() + 12.0;
         let half = Vec2::new((width - 12.0) / 2.0, 44.0);
@@ -434,7 +520,8 @@ impl App {
         }
         match self.covers.get(&key) {
             Some(Some(image)) => ui::picture(p, art, 10.0, image.tex.id(), ui::FULL, Color32::WHITE),
-            _ => ui::icon(p, art.center(), art.width() * 0.32, ui::Icon::Star, AMBER),
+            // Sans image : une étoile, éteinte tant que le succès reste à gagner.
+            _ => ui::icon(p, art.center(), art.width() * 0.32, ui::Icon::Star, if badge.ends_with("_lock") { self.ux.pal.muted } else { AMBER }),
         }
     }
 
@@ -485,7 +572,7 @@ mod tests {
     #[ignore]
     fn the_site_refuses_an_unknown_account() {
         let account = Retro { user: format!("x{:x}", chrono::Utc::now().timestamp_micros()), ..Retro::default() };
-        let answer = tokio::runtime::Runtime::new().unwrap().block_on(fetch(&reqwest::Client::new(), account, Some("é & =+".into()), &CONSOLES));
+        let answer = tokio::runtime::Runtime::new().unwrap().block_on(fetch(&reqwest::Client::new(), account, Some("é & =+".into()), &CONSOLES, vec![]));
         assert!(matches!(answer, Err(Refusal::Account)));
     }
 

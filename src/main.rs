@@ -64,6 +64,7 @@ mod saves;
 mod screens;
 mod sheet;
 mod sounds;
+mod succes;
 #[cfg_attr(not(target_os = "android"), allow(dead_code))] // sur le PC, seulement photographiée pour les jaquettes
 mod stage;
 mod steam;
@@ -266,6 +267,8 @@ enum Event {
     Release(&'static str, Result<Release, String>),
     /// Les succès RetroAchievements du joueur (voir `profile.rs`).
     Trophies { linking: bool, asked: String, found: Result<profile::News, profile::Refusal> },
+    /// La liste entière d'un jeu, et ceux gagnés ; `None` : rien de neuf.
+    Feats { user: String, id: u32, list: Option<Vec<succes::Feat>>, won: Option<Vec<u32>> },
     Downloaded(&'static str, f32),
     /// Où en est la mise à jour de Decompii lui-même.
     Updated(updating::State),
@@ -339,6 +342,8 @@ struct Notice {
     text: String,
     at: Option<Instant>,
     from: Option<friends::Caller>,
+    /// L'image d'un succès tout juste gagné ; vide : une étoile.
+    badge: Option<String>,
 }
 
 /// Ce que le joueur choisit sous une annonce.
@@ -576,6 +581,7 @@ struct App {
     profile: Option<EndpointId>,
     retro_draft: [String; 2],
     asked_trophies: Option<Instant>,
+    feats: succes::Feats,
     /// La connexion à RetroAchievements attend sa réponse.
     linking: bool,
     mii: Option<mii::Mii>,
@@ -800,6 +806,7 @@ impl App {
             profile: None,
             retro_draft: Default::default(),
             asked_trophies: None,
+            feats: Default::default(),
             linking: false,
             mii: mii::load(),
             atelier: None,
@@ -897,6 +904,7 @@ impl App {
             Ok("pass") => app.tab = Tab::Pass,
             Ok("boutique") => (app.tab, app.shop) = (Tab::Pass, 1),
             Ok("badges") => (app.tab, app.shop) = (Tab::Pass, 2),
+            Ok("succes") => app.open_feats(None),
             Ok("inventaire") => (app.tab, app.shop) = (Tab::Pass, 3),
             Ok(at) if at.starts_with("perso") => (app.tab, app.styling, app.style_page) = (Tab::Settings, true, at[5..].parse().unwrap_or(0)),
             Ok(at) if at.starts_with("pack:") => app.import_pack(at[5..].into()),
@@ -962,7 +970,7 @@ impl App {
         self.news.push((text.clone(), chrono::Local::now()));
         let extra = self.news.len().saturating_sub(50);
         self.news.drain(..extra);
-        self.toasts.push(Notice { text, at: None, from });
+        self.toasts.push(Notice { text, at: None, from, badge: None });
     }
 
     /// Les annonces de cet ami n'attendent plus de réponse.
@@ -1922,6 +1930,7 @@ impl App {
                     }
                 }
                 Event::Trophies { linking, asked, found } => self.got_trophies(linking, asked, found),
+                Event::Feats { user, id, list, won } => self.feats_read(&user, id, list, won),
                 Event::Look => {
                     self.tried.clear();
                     for engine in ENGINES.iter().filter(|e| !cfg!(target_os = "android") && self.cfg.engines.contains_key(e.id)) {
@@ -1962,10 +1971,7 @@ impl App {
                     let news = p.playing != r.progress.playing || p.achievements != r.progress.achievements;
                     let mut fresh = 0;
                     if let Some((done, total)) = p.achievements {
-                        let stat = self.cfg.stats.entry(r.key.clone()).or_default();
-                        // Au premier lancement, ceux gagnés ailleurs avant ne comptent pas.
-                        fresh = if stat.total > 0 { done.saturating_sub(stat.done) } else { 0 };
-                        (stat.done, stat.total) = (done, total);
+                        fresh = succes::note(self.cfg.stats.entry(r.key.clone()).or_default(), done, total);
                     }
                     #[cfg(windows)]
                     if p.playing && !r.progress.playing && r.engine == "ctrnative" {
@@ -2111,6 +2117,7 @@ impl App {
         (self.confirm, self.chat, self.styling, self.placing, self.reading, self.mapping) = (None, None, false, false, false, false);
         self.home_editing = None;
         self.profile = None;
+        self.feats.page = None;
         self.pad.testing = false;
         self.pad.waiting = None;
         if tab != Tab::Games {
@@ -2203,7 +2210,7 @@ impl App {
             } else {
                 self.ux.refocus = Some(if self.tab == Tab::Settings { Id::unique(("place", "mods", &page.game.key)) } else { Id::unique(("jeu", &page.game.key)) });
             }
-        } else if self.close_home_edit() || self.close_folder() || std::mem::take(&mut self.pad.testing) || self.close_album() || self.close_chat() || self.close_profile() || self.close_style() || self.close_places() || self.close_news() || self.close_notes() {
+        } else if self.close_home_edit() || self.close_folder() || std::mem::take(&mut self.pad.testing) || self.close_album() || self.close_feats() || self.close_chat() || self.close_profile() || self.close_style() || self.close_places() || self.close_news() || self.close_notes() {
         } else if self.tab == Tab::Games && !self.search.is_empty() {
             self.search.clear();
         } else if let Some(console) = self.console.take() {
@@ -2951,6 +2958,7 @@ impl App {
             None if self.visiting() => vec![(esc, tr!("Repartir"))],
             None if self.can_arrange() && self.tab == Tab::Home => vec![(enter, tr!("Ouvrir")), (tidy, tr!("Modifier")), (like, tr!("Favori"))],
             None if self.can_arrange() => vec![(enter, tr!("Ouvrir")), (esc, tr!("Retour")), (tidy, tr!("Ranger"))],
+            None if self.feats.page.is_some() => vec![(enter, tr!("Ouvrir")), (esc, tr!("Retour"))],
             None => vec![(enter, tr!("Ouvrir")), (esc, tr!("Retour")), (like, tr!("Favori"))],
         };
         if self.toasts.iter().any(|n| n.from.is_some()) {
@@ -3225,7 +3233,7 @@ impl App {
         // Sur le titre du haut, qui ne dit rien d'urgent, plutôt que sur l'écran lui-même.
         let mut top = screen.top() + if self.dual { 62.0 } else { 18.0 };
         let mut plain = 0;
-        for (i, Notice { text, at, from }) in toasts.iter().rev().enumerate() {
+        for (i, Notice { text, at, from, badge }) in toasts.iter().rev().enumerate() {
             plain += usize::from(from.is_none());
             if from.is_none() && plain > 2 {
                 continue;
@@ -3234,7 +3242,7 @@ impl App {
             let place = from.map_or(Id::unique("messages"), |(id, _)| Id::unique(("annonce", &id)));
             let p = egui::Painter::new(ctx.clone(), egui::LayerId::new(egui::Order::Tooltip, place), screen);
             // La place du visage.
-            let inset = if from.is_some() { 82.0 } else { 38.0 };
+            let inset = if from.is_some() || badge.is_some() { 82.0 } else { 38.0 };
             let wide = (screen.width() - 40.0).min(620.0) - 22.0 - inset - match from {
                 Some((_, friends::Why::Trophy)) => 60.0,
                 Some((_, friends::Why::Drawing)) => 176.0,
@@ -3242,15 +3250,19 @@ impl App {
             };
             let enter = (at.map_or(0.0, |at| at.elapsed().as_secs_f32()) * 6.0).min(1.0);
             let said = p.layout(text.clone(), egui::FontId::new(14.0, FontFamily::Name("bold".into())), Color32::WHITE, wide).size();
-            let lines = said.y.min(76.0);
+            let lines = said.y.min(76.0).max(if badge.is_some() { 42.0 } else { 0.0 });
             let room = if from.is_some() { 48.0 } else { 0.0 };
             let across = if from.is_some() { (screen.width() - 40.0).min(620.0) } else { said.x + inset + 24.0 };
             let pill = Rect::from_min_size(pos2(screen.center().x - across / 2.0, top - (1.0 - enter) * 24.0), vec2(across, if matches!(from, Some((_, friends::Why::Drawing))) { 118.0 } else { lines + 22.0 + room }));
             top += pill.height() + 8.0;
             self.ux.shadow(&p, pill, 20.0, 10);
             ui::gradient(&p, pill, 20.0, self.ux.pal.plate);
-            ui::paragraph(&p, pill.min + vec2(inset, 11.0), text, 14.0, true, self.ux.pal.text, wide, 4);
+            ui::paragraph(&p, pill.min + vec2(inset, 11.0 + if badge.is_some() { (lines - said.y).max(0.0) / 2.0 } else { 0.0 }), text, 14.0, true, self.ux.pal.text, wide, 4);
             let Some((id, why)) = *from else {
+                if let Some(badge) = badge {
+                    self.draw_badge(&p, Rect::from_center_size(pill.left_center() + vec2(43.0, 0.0), vec2(48.0, 48.0)), badge);
+                    continue;
+                }
                 p.circle_filled(pill.left_center() + vec2(22.0, 0.0), 5.0, self.ux.pal.accent);
                 continue;
             };

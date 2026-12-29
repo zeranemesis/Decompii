@@ -793,7 +793,6 @@ Nenhuma conquista por enquanto
 Nenhum
 Ligado a {0}
 Desligar
-Entra no RetroAchievements: os teus amigos verão as tuas últimas conquistas. A palavra-passe é usada uma só vez e não é guardada.
 Nome de utilizador
 Palavra-passe
 Entrar
@@ -1239,7 +1238,6 @@ Todos os meus amigos
 Enviei um desenho para você: atualize o Decompii para vê-lo
 {0} enviou um desenho para você
 Desenho de {0}. Abra para continuar a partir dele
-Desenhe: envie folhas aos seus amigos e continue as deles, ou crie a imagem de um bloco, pixel a pixel
 Captura não salva: {0}
 A janela do jogo não pode ser capturada
 Captura adicionada ao teu álbum
@@ -1269,4 +1267,29 @@ Guardar
 {0} enviou-te uma captura
 Captura
 Capturas
-As capturas feitas no jogo vão para um álbum: desenha por cima e envia-as aos amigos. Tudo se faz com o comando, até escrever, escolher um ficheiro e desligar o PC
+Todas as minhas conquistas
+Entra no RetroAchievements para veres todas as tuas conquistas e mostrares as últimas aos teus amigos. A palavra-passe é usada uma só vez e não é guardada.
+Conquistas {0}/{1}
+{0}% dos jogadores
+Conquista desbloqueada: {0}
+{0} conquistas desbloqueadas em {1}
+conquistas desbloqueadas de {0}
+jogos começados de {0}
+jogos concluídos a 100%
+Ao teu alcance
+a que mais jogadores já têm, nos teus últimos jogos
+Começados
+Concluídos a 100%
+Por começar
+Há conquistas para jogos de GameCube, Super Nintendo, NES, Game Boy, Master System e Mega Drive. Adiciona um desses jogos à tua biblioteca.
+A procurar os teus jogos no RetroAchievements…
+{0} dos teus jogos não têm conquistas no RetroAchievements, ou não nesta versão: o site conhece sobretudo as versões americanas.
+{0}/{1} conquistas
+O RetroAchievements não tem conquistas para este jogo, ou não reconhece esta versão.
+Por desbloquear
+Desbloqueadas
+As mais comuns primeiro
+Tens todas. Parabéns!
+pode perder-se
+Desenha para os teus amigos, numa folha ou numa captura do jogo, e continua os desenhos deles; ou cria a imagem de um bloco, pixel a pixel
+Todas as tuas conquistas do RetroAchievements numa página, com as que te faltam, as mais comuns primeiro. Tudo se faz com o comando, até escrever e desligar o PC

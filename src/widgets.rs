@@ -39,7 +39,7 @@ fn hue(id: &str) -> Color32 {
 }
 
 /// Un anneau : le fond, puis la part remplie depuis midi, dans le sens des aiguilles.
-fn gauge(p: &Painter, c: Pos2, r: f32, part: f32, width: f32, color: Color32, track: Color32) {
+pub fn gauge(p: &Painter, c: Pos2, r: f32, part: f32, width: f32, color: Color32, track: Color32) {
     p.circle_stroke(c, r, Stroke::new(width, track));
     let part = part.clamp(0.0, 1.0);
     if part > 0.0 {
@@ -236,6 +236,7 @@ impl App {
                 "batteries" => {
                     self.open_drawer(1, None); // la manette
                 }
+                "succes" => self.open_feats(None),
                 _ => self.switch(Tab::Games),
             }
         }

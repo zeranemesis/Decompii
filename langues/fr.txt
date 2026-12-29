@@ -793,7 +793,6 @@ Aucun succès pour l'instant
 Aucun
 Relié à {0}
 Délier
-Connecte-toi à RetroAchievements : tes amis verront tes derniers succès. Ton mot de passe sert une seule fois et n'est pas enregistré.
 Identifiant
 Mot de passe
 Se connecter
@@ -1239,7 +1238,6 @@ Tous mes amis
 Je t'ai envoyé un dessin : mets Decompii à jour pour le voir
 {0} t'a envoyé un dessin
 Dessin de {0}. Ouvre-le pour continuer dessus
-Dessine : envoie des feuilles à tes amis et continue les leurs, ou crée l'image d'une case, pixel par pixel
 Capture non enregistrée : {0}
 La fenêtre du jeu ne se laisse pas capturer
 Capture ajoutée à ton album
@@ -1269,4 +1267,29 @@ Garder
 {0} t'a envoyé une capture
 Capture
 Captures
-Les captures prises en jeu vont dans un album : dessine dessus et envoie-les à tes amis. Tout se fait à la manette, même écrire, choisir un fichier et éteindre le PC
+Tous mes succès
+Connecte-toi à RetroAchievements pour voir tous tes succès, et montrer les derniers à tes amis. Ton mot de passe sert une seule fois et n'est pas enregistré.
+Succès {0}/{1}
+{0} % des joueurs
+Succès débloqué : {0}
+{0} succès débloqués dans {1}
+succès débloqués sur {0}
+jeux commencés sur {0}
+jeux finis à 100 %
+À ta portée
+celui que le plus de joueurs ont déjà, dans tes derniers jeux
+Commencés
+Finis à 100 %
+À commencer
+Les succès existent pour les jeux GameCube, Super Nintendo, NES, Game Boy, Master System et Mega Drive. Ajoute un de ces jeux à ta bibliothèque.
+Recherche de tes jeux sur RetroAchievements…
+{0} de tes jeux n'ont pas de succès sur RetroAchievements, ou pas dans cette version : le site connaît surtout les versions américaines.
+{0}/{1} succès
+RetroAchievements n'a pas de succès pour ce jeu, ou ne reconnaît pas cette version.
+À débloquer
+Débloqués
+Les plus courants d'abord
+Tu les as tous. Bravo !
+peut se rater
+Dessine pour tes amis, sur une feuille ou sur une capture prise en jeu, et continue leurs dessins ; ou crée l'image d'une case, pixel par pixel
+Tous tes succès RetroAchievements sur une page, avec ceux qu'il te reste, les plus courants d'abord. Tout se fait à la manette, même écrire et éteindre le PC

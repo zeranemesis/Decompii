@@ -793,7 +793,6 @@ Noch keine Erfolge
 Keine
 Verknüpft mit {0}
 Trennen
-Melde dich bei RetroAchievements an: Deine Freunde sehen deine letzten Erfolge. Dein Passwort wird nur einmal verwendet und nicht gespeichert.
 Benutzername
 Passwort
 Anmelden
@@ -1239,7 +1238,6 @@ Alle meine Freunde
 Ich habe dir eine Zeichnung geschickt: Aktualisiere Decompii, um sie zu sehen
 {0} hat dir eine Zeichnung geschickt
 Zeichnung von {0}. Öffne sie, um daran weiterzuzeichnen
-Zeichne: Schick deinen Freunden Blätter und zeichne auf ihren weiter, oder mal das Bild einer Kachel, Pixel für Pixel
 Aufnahme nicht gespeichert: {0}
 Das Spielfenster lässt sich nicht aufnehmen
 Aufnahme in dein Album gelegt
@@ -1269,4 +1267,29 @@ Behalten
 {0} hat dir eine Aufnahme geschickt
 Aufnahme
 Aufnahmen
-Aufnahmen aus dem Spiel sammeln sich in einem Album: Zeichne darauf und schick sie Freunden. Alles geht mit dem Controller, auch Tippen, Dateien wählen und den PC ausschalten
+Alle meine Erfolge
+Melde dich bei RetroAchievements an, um alle deine Erfolge zu sehen und Freunden die letzten zu zeigen. Dein Passwort wird nur einmal verwendet und nicht gespeichert.
+Erfolge {0}/{1}
+{0} % der Spieler
+Erfolg freigeschaltet: {0}
+{0} Erfolge in {1} freigeschaltet
+Erfolge freigeschaltet von {0}
+Spiele angefangen von {0}
+Spiele zu 100 % geschafft
+Zum Greifen nah
+was die meisten Spieler schon haben, in deinen letzten Spielen
+Angefangen
+Zu 100 % geschafft
+Noch nicht angefangen
+Erfolge gibt es für Spiele von GameCube, Super Nintendo, NES, Game Boy, Master System und Mega Drive. Füge deiner Bibliothek eins davon hinzu.
+Deine Spiele werden auf RetroAchievements gesucht…
+{0} deiner Spiele haben auf RetroAchievements keine Erfolge oder nicht in dieser Fassung: Die Seite kennt vor allem die US-Fassungen.
+{0}/{1} Erfolge
+RetroAchievements hat keine Erfolge für dieses Spiel oder kennt diese Fassung nicht.
+Noch offen
+Freigeschaltet
+Die häufigsten zuerst
+Du hast sie alle. Bravo!
+verpassbar
+Zeichne für deine Freunde, auf ein Blatt oder eine Aufnahme aus dem Spiel, und zeichne auf ihren Bildern weiter; oder mal das Bild einer Kachel, Pixel für Pixel
+Alle deine RetroAchievements-Erfolge auf einer Seite, auch die noch offenen, die häufigsten zuerst. Alles geht mit dem Controller, auch Tippen und den PC ausschalten

@@ -793,7 +793,6 @@ Ningún logro por ahora
 Ninguno
 Vinculado a {0}
 Desvincular
-Inicia sesión en RetroAchievements: tus amigos verán tus últimos logros. Tu contraseña se usa una sola vez y no se guarda.
 Usuario
 Contraseña
 Iniciar sesión
@@ -1239,7 +1238,6 @@ Todos mis amigos
 Te he enviado un dibujo: actualiza Decompii para verlo
 {0} te ha enviado un dibujo
 Dibujo de {0}. Ábrelo para continuarlo
-Dibuja: envía hojas a tus amigos y continúa las suyas, o crea la imagen de una casilla, píxel a píxel
 Captura no guardada: {0}
 La ventana del juego no se deja capturar
 Captura añadida a tu álbum
@@ -1269,4 +1267,29 @@ Guardar
 {0} te ha enviado una captura
 Captura
 Capturas
-Las capturas hechas en el juego van a un álbum: dibuja encima y envíalas a tus amigos. Todo se hace con el mando, incluso escribir, elegir un archivo y apagar el PC
+Todos mis logros
+Inicia sesión en RetroAchievements para ver todos tus logros y mostrar los últimos a tus amigos. Tu contraseña se usa una sola vez y no se guarda.
+Logros {0}/{1}
+{0} % de los jugadores
+Logro desbloqueado: {0}
+{0} logros desbloqueados en {1}
+logros desbloqueados de {0}
+juegos empezados de {0}
+juegos completados al 100 %
+A tu alcance
+el que más jugadores tienen ya, en tus últimos juegos
+Empezados
+Completados al 100 %
+Por empezar
+Hay logros para los juegos de GameCube, Super Nintendo, NES, Game Boy, Master System y Mega Drive. Añade uno de esos juegos a tu biblioteca.
+Buscando tus juegos en RetroAchievements…
+{0} de tus juegos no tienen logros en RetroAchievements, o no en esta versión: el sitio conoce sobre todo las versiones estadounidenses.
+{0}/{1} logros
+RetroAchievements no tiene logros para este juego, o no reconoce esta versión.
+Por desbloquear
+Desbloqueados
+Los más comunes primero
+Los tienes todos. ¡Bravo!
+se puede perder
+Dibuja para tus amigos, en una hoja o en una captura del juego, y continúa sus dibujos; o crea la imagen de una casilla, píxel a píxel
+Todos tus logros de RetroAchievements en una página, con los que te faltan, los más comunes primero. Todo se hace con el mando, incluso escribir y apagar el PC

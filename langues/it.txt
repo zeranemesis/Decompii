@@ -793,7 +793,6 @@ Ancora nessun obiettivo
 Nessuno
 Collegato a {0}
 Scollega
-Accedi a RetroAchievements: i tuoi amici vedranno i tuoi ultimi obiettivi. La password viene usata una sola volta e non viene salvata.
 Nome utente
 Password
 Accedi
@@ -1239,7 +1238,6 @@ Tutti i miei amici
 Ti ho inviato un disegno: aggiorna Decompii per vederlo
 {0} ti ha inviato un disegno
 Disegno di {0}. Aprilo per continuarlo
-Disegna: invia fogli ai tuoi amici e continua i loro, o crea l'immagine di una casella, pixel per pixel
 Schermata non salvata: {0}
 La finestra del gioco non si lascia catturare
 Schermata aggiunta al tuo album
@@ -1269,4 +1267,29 @@ Conserva
 {0} ti ha mandato una schermata
 Schermata
 Schermate
-Le schermate catturate in gioco vanno in un album: disegnaci sopra e mandale agli amici. Si fa tutto col controller, anche scrivere, scegliere un file e spegnere il PC
+Tutti i miei obiettivi
+Accedi a RetroAchievements per vedere tutti i tuoi obiettivi e mostrare gli ultimi agli amici. La password viene usata una sola volta e non viene salvata.
+Obiettivi {0}/{1}
+{0}% dei giocatori
+Obiettivo sbloccato: {0}
+{0} obiettivi sbloccati in {1}
+obiettivi sbloccati su {0}
+giochi iniziati su {0}
+giochi completati al 100%
+A portata di mano
+quello che più giocatori hanno già, nei tuoi ultimi giochi
+Iniziati
+Completati al 100%
+Da iniziare
+Gli obiettivi esistono per i giochi GameCube, Super Nintendo, NES, Game Boy, Master System e Mega Drive. Aggiungi uno di questi giochi alla tua libreria.
+Ricerca dei tuoi giochi su RetroAchievements…
+{0} dei tuoi giochi non hanno obiettivi su RetroAchievements, o non in questa versione: il sito conosce soprattutto le versioni americane.
+{0}/{1} obiettivi
+RetroAchievements non ha obiettivi per questo gioco, o non riconosce questa versione.
+Da sbloccare
+Sbloccati
+Prima i più comuni
+Li hai tutti. Bravo!
+si può perdere
+Disegna per i tuoi amici, su un foglio o su una schermata di gioco, e continua i loro disegni; o crea l'immagine di una casella, pixel per pixel
+Tutti i tuoi obiettivi RetroAchievements in una pagina, con quelli che ti mancano, prima i più comuni. Si fa tutto col controller, anche scrivere e spegnere il PC

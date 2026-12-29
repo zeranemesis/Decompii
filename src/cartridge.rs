@@ -191,7 +191,7 @@ pub fn remove(m: &Mod) -> std::io::Result<()> {
 // ---- Au lancement ----
 
 /// La cartouche elle-même, sortie de son archive, dans l'ordre d'octets qu'attendent les correctifs.
-fn cartridge(game: &Game) -> Result<Vec<u8>, String> {
+pub fn cartridge(game: &Game) -> Result<Vec<u8>, String> {
     let mut rom = vec![];
     let file = fs::File::open(&game.rom).map_err(|e| e.to_string())?;
     if game.inner.is_empty() {

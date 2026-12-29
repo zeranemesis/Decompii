@@ -819,10 +819,11 @@ impl Skin {
         let icon = match sign {
             "TV" => Some(Icon::Screen),
             "*" => Some(Icon::Sliders),
+            "étoile" => Some(Icon::Star),
             _ => None,
         };
         match icon {
-            Some(ic) if self != Skin::Standard => self.icon(p, c, size * 0.52, ic, INK),
+            Some(ic) if self != Skin::Standard || ic == Icon::Star => self.icon(p, c, size * 0.52, ic, INK),
             _ => _ = ui::text(p, c, eframe::egui::Align2::CENTER_CENTER, sign, size * 1.15, true, INK, 40.0),
         }
     }

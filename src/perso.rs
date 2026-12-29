@@ -210,7 +210,7 @@ fn phase(key: &str) -> f32 {
 
 /// Le dernier jeu lancé, sinon le premier de la liste.
 pub fn last_played<'a>(stats: &std::collections::BTreeMap<String, crate::library::Stat>, games: &'a [Game]) -> Option<&'a Game> {
-    games.iter().filter_map(|g| Some((stats.get(&g.key)?.last, g))).max_by_key(|(at, _)| *at).map(|(_, g)| g).or(games.first())
+    games.iter().filter_map(|g| Some((stats.get(&g.key)?.last, g))).filter(|(at, _)| *at > 0).max_by_key(|(at, _)| *at).map(|(_, g)| g).or(games.first())
 }
 
 /// Range des cases de tailles données dans des colonnes de `rows` : chacune prend la première place où elle tient.
@@ -813,7 +813,7 @@ impl App {
 
     /// Ouvre un jeu au hasard, plutôt un qu'on n'a pas encore lancé.
     pub fn lucky_game(&mut self, games: &[Game]) {
-        let fresh: Vec<&Game> = games.iter().filter(|g| !self.cfg.stats.contains_key(&g.key)).collect();
+        let fresh: Vec<&Game> = games.iter().filter(|g| self.cfg.stats.get(&g.key).is_none_or(|s| s.last == 0)).collect();
         let list = if fresh.is_empty() { games.iter().collect() } else { fresh };
         let n = chrono::Local::now().timestamp_micros() as usize;
         if let Some(game) = list.get(n % list.len().max(1)) {

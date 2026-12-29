@@ -332,9 +332,10 @@ python android/apk.py moteur.apk AndroidManifest.xml decompii.apk
   chaque jeu y a son propre programme de son.
 - **Succès montrés aux amis** : le détail vient de RetroAchievements. Dans Amis → Personnaliser, connecte-toi avec ton
   identifiant et ton mot de passe : il sert une fois et n'est pas enregistré. Le jeton reçu en échange reste dans `config.json`,
-  en clair, et n'est envoyé qu'à RetroAchievements. Le site ne donne pas les dates : un succès porte celle où Decompii le découvre.
-- **RetroAchievements** : annoncés par Decompii pour la GameCube seulement. Tu te connectes dans le menu du jeu (F1). dolnative n'annonce le décompte qu'au
-  démarrage du jeu, donc un succès débloqué apparaît au lancement suivant.
+  chiffré sous Windows, et n'est envoyé qu'à RetroAchievements. Le site ne donne pas les dates : un succès porte celle où Decompii le découvre.
+- **RetroAchievements** : les succès se débloquent dans les moteurs (GameCube, Super Nintendo, NES, Game Boy, Master System et Mega Drive), une fois connecté
+  dans le menu du jeu. Decompii, relié au même compte, les annonce, les compte pour le pass et montre la liste entière de chaque jeu (Jeux → Succès). Le site
+  reconnaît une copie à son empreinte : beaucoup de versions européennes, surtout sur GameCube, n'y ont aucun succès, et ne comptent donc pas.
 - **Juke-box** : les morceaux d'au moins 25 secondes. Ceux que la console joue note à note sont rejoués sans écho ni filtres,
   et n'ont pas toujours de nom dans le jeu (« Morceau 12 »). Une copie compressée n'est lisible qu'après un premier lancement.
 - **Amis dans deux langues** : un même jeu peut avoir deux titres ; son Mii n'apparaît alors pas sur ta jaquette.

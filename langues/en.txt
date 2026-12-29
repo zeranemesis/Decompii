@@ -793,7 +793,6 @@ No achievements yet
 None
 Linked to {0}
 Unlink
-Log in to RetroAchievements: your friends will see your latest achievements. Your password is used once and is not saved.
 Username
 Password
 Log in
@@ -1239,7 +1238,6 @@ All my friends
 I sent you a drawing: update Decompii to see it
 {0} sent you a drawing
 Drawing by {0}. Open it to carry on from it
-Draw: send sheets to your friends and carry on from theirs, or make a tile's picture, pixel by pixel
 Screenshot not saved: {0}
 The game window can't be captured
 Screenshot added to your album
@@ -1269,4 +1267,29 @@ Keep
 {0} sent you a screenshot
 Screenshot
 Screenshots
-Screenshots taken in game go into an album: draw on them and send them to your friends. Everything works with a controller, even typing, picking a file and turning off the PC
+All my achievements
+Log in to RetroAchievements to see all your achievements and show the latest ones to your friends. Your password is used once and is not saved.
+Achievements {0}/{1}
+{0}% of players
+Achievement unlocked: {0}
+{0} achievements unlocked in {1}
+achievements unlocked out of {0}
+games started out of {0}
+games completed 100%
+Within reach
+the one most players already have, in your latest games
+Started
+Completed 100%
+Not started
+Achievements exist for GameCube, Super Nintendo, NES, Game Boy, Master System and Mega Drive games. Add one of these games to your library.
+Looking up your games on RetroAchievements…
+{0} of your games have no achievements on RetroAchievements, or not in this version: the site mostly knows the US versions.
+{0}/{1} achievements
+RetroAchievements has no achievements for this game, or doesn't recognise this version.
+To unlock
+Unlocked
+Most common first
+You have them all. Well done!
+missable
+Draw for your friends, on a sheet or on a screenshot taken in game, and carry on from their drawings; or make a tile's picture, pixel by pixel
+All your RetroAchievements on one page, with those still to get, most common first. Everything works with a controller, even typing and turning off the PC

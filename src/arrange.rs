@@ -45,6 +45,7 @@ impl Cell {
             Cell::Update(e, _) => (0, format!("maj:{}", e.id)),
             Cell::AddFolder => (0, "dossier".into()),
             Cell::Album => (0, "album".into()),
+            Cell::Feats => (0, "succes".into()),
             Cell::BigPicture => (0, "big".into()),
             Cell::Customize => (0, "perso".into()),
             Cell::Liked(i) => (1, format!("jeu:{}", games[*i].key)),
@@ -86,7 +87,7 @@ fn shift(group: &mut Vec<String>, from: &str, to: &str) {
 
 impl App {
     pub fn can_arrange(&self) -> bool {
-        matches!(self.tab, Tab::Home | Tab::Games) && !self.on_rail() && self.sheet.is_none() && self.mods.is_none() && self.home_editing.is_none() && self.trial.is_none()
+        matches!(self.tab, Tab::Home | Tab::Games) && self.feats.page.is_none() && !self.on_rail() && self.sheet.is_none() && self.mods.is_none() && self.home_editing.is_none() && self.trial.is_none()
     }
 
     pub fn toggle_arranging(&mut self) {
