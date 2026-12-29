@@ -88,6 +88,8 @@ pub struct Config {
     pub relays: bool,
     /// Jeu en cours, temps de jeu et succès visibles par les amis acceptés.
     pub share: bool,
+    /// Ses amis peuvent visiter son accueil (voir `visite.rs`).
+    pub door: bool,
     pub fetch_covers: bool,
     /// L'accueil du premier démarrage est passé.
     pub welcomed: bool,
@@ -158,6 +160,7 @@ impl Default for Config {
             online: true,
             relays: true,
             share: true,
+            door: false,
             fetch_covers: true,
             welcomed: false,
             install_asked: false,

@@ -1038,7 +1038,6 @@ Jingles
 Zet hier je geluiden als .wav of .mp3: curseur (cursor), appui (drukken), retour (terug), onglet (tabblad) en message (bericht). Bijvoorbeeld appui.wav. Kies daarna je eigen geluiden.
 Instellen
 18 complete thema's en nieuwe startschermen (kanalen, pagina's, kruis); elke tegel heeft eigen grootte, vorm, kleur, beeld en beweging
-Kleuren, lettertype, geluiden en de hoes van elk spel naar keuze; bewaar meerdere startschermen en deel ze als bestand
 Muziek (.mp3 of .wav)
 Draaiing
 Spiegelen
@@ -1199,3 +1198,20 @@ Ze staan allemaal op het startscherm.
 Van start halen
 Op start zetten
 Doosje
+{0} wil je startscherm bezoeken
+{0} bezoekt je startscherm
+Je deur staat open: je vrienden zien je startscherm, de afbeeldingen en de titels van je games
+Je deur is dicht
+De deur van {0} is dicht: je bezoek is aangekondigd
+Bij {0}
+Dit startscherm overnemen
+Vertrekken
+Kijk rond: er verandert niets, hier noch bij jou
+Er wordt zo opengedaan
+Mijn deur staat open, kom binnen!
+Bezoeken
+Kloppen
+Deur sluiten
+Deur openen
+Geaccepteerde vrienden kunnen je startscherm bezoeken: thema, vakken, afbeeldingen en de titels van je games.
+Kleuren, lettertype, geluiden en hoes van elke game naar keuze; bewaar meerdere startschermen en bezoek die van je vrienden als hun deur openstaat

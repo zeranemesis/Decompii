@@ -7,6 +7,7 @@ use crate::{
     decors, pass,
     sounds::Cue,
     style::{self, Style, Theme},
+    visite::Host,
 };
 use eframe::egui::{Align2, Color32, Context, Id, Key, LayerId, Order, Painter, Rect, Sense, Stroke, StrokeKind, Ui, pos2, vec2};
 use std::time::Instant;
@@ -17,6 +18,15 @@ pub struct Trial {
     style: Style,
     dark: bool,
     songs: Vec<(String, usize)>,
+    home: u32,
+    /// L'accueil d'un ami (voir `visite.rs`), au lieu d'un thème à l'essai.
+    pub host: Option<Host>,
+}
+
+impl Trial {
+    pub fn home(style: Style, dark: bool, host: Host) -> Trial {
+        Trial { theme: Theme::default(), style, dark, songs: vec![], home: crate::perso::VISIT, host: Some(host) }
+    }
 }
 
 /// Un thème vient d'être payé : ses points volent jusqu'à lui.
@@ -29,14 +39,14 @@ pub struct Spending {
 }
 
 /// La bande de l'essai, en haut de l'écran.
-const BAND: f32 = 62.0;
+pub const BAND: f32 = 62.0;
 const STARS: usize = 12;
 /// Le vol, puis le thème s'allume, puis il se met.
 const FLIGHT: f32 = 1.5;
 const LONG: f32 = 2.4;
 const GOLD: Color32 = Color32::from_rgb(244, 200, 84);
 
-fn ease(x: f32) -> f32 {
+pub fn ease(x: f32) -> f32 {
     let x = x.clamp(0.0, 1.0);
     x * x * (3.0 - 2.0 * x)
 }
@@ -73,12 +83,18 @@ impl App {
             std::mem::swap(&mut t.style, &mut self.cfg.style);
             std::mem::swap(&mut t.dark, &mut self.cfg.dark);
             std::mem::swap(&mut t.songs, &mut self.cfg.menu_songs);
+            std::mem::swap(&mut t.home, &mut self.cfg.home);
         }
+    }
+
+    pub fn wear_trial(&mut self, t: Trial) {
+        self.trial = Some(t);
+        self.swap_trial();
     }
 
     pub fn try_theme(&mut self, t: &Theme) {
         self.drop_trial();
-        self.trial = Some(Trial { theme: t.clone(), style: self.cfg.style.clone(), dark: self.cfg.dark, songs: self.cfg.menu_songs.clone() });
+        self.trial = Some(Trial { theme: t.clone(), style: self.cfg.style.clone(), dark: self.cfg.dark, songs: self.cfg.menu_songs.clone(), home: self.cfg.home, host: None });
         let pack = self.cfg.style.pack;
         self.leave_pack();
         self.put_on(t);
@@ -95,17 +111,27 @@ impl App {
     pub fn drop_trial(&mut self) -> Option<Theme> {
         self.swap_trial();
         let tried = self.trial.take()?;
+        self.confirm = None;
+        if tried.host.is_some() {
+            self.settle_home();
+            return None;
+        }
         if self.cfg.style.pack != 0 {
             self.reload_pack();
         }
         self.load_backdrop();
         self.restyle();
-        self.confirm = None;
         Some(tried.theme)
     }
 
-    /// Retour à la boutique, sur l'affiche de ce thème.
+    /// Retour à la boutique, sur l'affiche de ce thème ; ou à la liste d'amis, après une visite.
     pub fn leave_trial(&mut self) {
+        if let Some(id) = self.trial.as_ref().and_then(|t| t.host.as_ref()).map(Host::id) {
+            self.drop_trial();
+            self.switch(Tab::Friends);
+            self.ux.refocus = Some(Id::unique(("visiter", &id)));
+            return;
+        }
         if let Some(t) = self.drop_trial() {
             self.open_shop();
             self.ux.refocus = Some(Id::unique(("boutique", &t.name)));
@@ -119,6 +145,9 @@ impl App {
 
     /// Pendant l'essai, rien de l'interface ne réagit, sauf la barre du bas et cette bande.
     pub fn trial_band(&mut self, ui: &Ui, screen: Rect) {
+        if self.visiting() {
+            return self.visit_band(ui, screen);
+        }
         let Some(t) = self.trial.as_ref().map(|t| t.theme.clone()) else { return };
         let under = self.trial_room(screen);
         if ui.interact(under, Id::unique("sous l'essai"), Sense::click()).clicked()

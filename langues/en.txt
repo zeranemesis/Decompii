@@ -1038,7 +1038,6 @@ Jingles
 Put your sounds here as .wav or .mp3: curseur (cursor), appui (press), retour (back), onglet (tab) and message. For example appui.wav. Then choose "Mine".
 Set up
 18 complete themes and new home screens (channels, pages, cross); every tile has its own size, shape, color, picture and motion
-Any colours, font and sounds, and a cover of your own for each game; keep several homes and share them as a file
 A .mp3 or .wav music file
 Rotation
 Mirror
@@ -1199,3 +1198,20 @@ They are all on the home screen.
 Remove from home
 Place on home
 Display case
+{0} would like to visit your home
+{0} is visiting your home
+Your door is open: your friends can see your home, its pictures and the titles of your games
+Your door is closed
+{0}'s door is closed: they have been told you came by
+{0}'s home
+Take this home
+Leave
+Look around: nothing changes, here or at your place
+Someone is coming to the door
+My door is open, come in!
+Visit
+Knock
+Close my door
+Open my door
+Accepted friends can visit your home: its theme, tiles, pictures and the titles of your games.
+Colours, font, sounds and each game's cover are up to you; keep several homes, and visit your friends' when they open their door

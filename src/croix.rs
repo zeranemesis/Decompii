@@ -230,7 +230,7 @@ impl App {
         // Le curseur arrive sur un jeu, pas sur ce bouton.
         self.ux.first = current;
         let edit = Rect::from_min_size(area.right_top() + vec2(-160.0, 12.0), vec2(140.0, 42.0));
-        if self.ux.button(ui, edit, Id::unique(("grille", "modifier")), tr!("Modifier"), Kind::Plain) {
+        if self.trial.is_none() && self.ux.button(ui, edit, Id::unique(("grille", "modifier")), tr!("Modifier"), Kind::Plain) {
             self.toggle_arranging();
         }
         self.ux.first = current.or(self.ux.first);

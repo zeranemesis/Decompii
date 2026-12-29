@@ -839,7 +839,9 @@ impl App {
     fn folder_tile(&mut self, ui: &Ui, rect: Rect, n: usize, games: &[Game]) {
         let Some(section) = self.cfg.style.sections.get(n).cloned() else { return };
         let name = if section.name.trim().is_empty() { tr!("Nouveau dossier").to_string() } else { section.name.clone() };
+        let inert = std::mem::replace(&mut self.ux.inert, false); // le dossier d'un ami s'ouvre
         let (r, _, focus) = self.tile(ui, rect, Id::unique(("dossier", &section.id)), &name);
+        self.ux.inert = inert;
         let tint = self.folder_tint(&section.id);
         let round = self.round(r.width().min(r.height()));
         if !self.skin_image(ui, r, round) {
@@ -1073,6 +1075,7 @@ impl App {
 
     /// Au-dessus de la grille : le zoom, puis Modifier ; dans un dossier, Retour et son nom.
     fn grid_bar(&mut self, ui: &Ui, bar: Rect, folder: Option<&str>) {
+        let inert = std::mem::replace(&mut self.ux.inert, false); // chez un ami aussi, on zoome et on sort d'un dossier
         let pal = self.ux.pal;
         let editing = self.arranging.is_some();
         // Le curseur arrive sur une icône, pas sur ces boutons.
@@ -1110,6 +1113,7 @@ impl App {
             app.ux.button(ui, r, Id::unique(("grille", id)), label, kind)
         };
         match (editing, folder) {
+            _ if inert => {}
             (true, _) => {
                 if button(self, "terminer", tr!("Terminer"), Kind::Primary, 140.0) {
                     self.toggle_arranging();
@@ -1137,7 +1141,7 @@ impl App {
                 }
             }
         }
-        self.ux.first = first;
+        (self.ux.first, self.ux.inert) = (first, inert);
     }
 
     /// Un dossier vide dans la première case libre ; sa page s'ouvre pour le nommer.

@@ -1038,7 +1038,6 @@ Jingle
 Metti qui i tuoi suoni in .wav o .mp3: curseur (cursore), appui (pressione), retour (indietro), onglet (scheda) e message (messaggio). Per esempio appui.wav. Poi scegli i tuoi.
 Regola
 18 temi completi e nuove home (canali, pagine, croce); ogni casella ha dimensione, forma, colore, immagine e movimento propri
-Colori, font, suoni e copertina di ogni gioco a scelta; conserva più home e condividile in un file
 Una musica .mp3 o .wav
 Rotazione
 Specchio
@@ -1199,3 +1198,20 @@ Sono già tutti sulla home.
 Togli dalla home
 Metti sulla home
 Cofanetto
+{0} vorrebbe visitare la tua home
+{0} sta visitando la tua home
+La tua porta è aperta: i tuoi amici vedono la tua home, le sue immagini e i titoli dei tuoi giochi
+La tua porta è chiusa
+La porta di {0} è chiusa: la tua visita è annunciata
+Da {0}
+Prendi questa home
+Vai via
+Fai un giro: non cambia nulla, né qui né da te
+Stanno venendo ad aprirti
+La mia porta è aperta, entra!
+Visita
+Bussa
+Chiudi la porta
+Apri la porta
+Gli amici accettati possono visitare la tua home: tema, caselle, immagini e titoli dei tuoi giochi.
+Colori, carattere, suoni e copertina di ogni gioco a scelta; tieni più home e visita quelle dei tuoi amici quando aprono la porta

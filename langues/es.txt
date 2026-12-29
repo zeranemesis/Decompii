@@ -1038,7 +1038,6 @@ Sintonías
 Pon aquí tus sonidos en .wav o .mp3: curseur (cursor), appui (pulsar), retour (volver), onglet (pestaña) y message (mensaje). Por ejemplo, appui.wav. Luego elige los tuyos.
 Ajustar
 18 temas completos y nuevos inicios (canales, páginas, cruz); cada casilla tiene su tamaño, forma, color, imagen y movimiento
-Colores, fuente y sonidos a tu gusto, y carátula propia para cada juego; guarda varios inicios y compártelos en un archivo
 Una música .mp3 o .wav
 Rotación
 Espejo
@@ -1199,3 +1198,20 @@ Ya están todas en el inicio.
 Quitar del inicio
 Poner en el inicio
 Estuche
+{0} quiere visitar tu inicio
+{0} está visitando tu inicio
+Tu puerta está abierta: tus amigos ven tu inicio, sus imágenes y los títulos de tus juegos
+Tu puerta está cerrada
+La puerta de {0} está cerrada: tu visita queda anunciada
+En casa de {0}
+Usar este inicio
+Irme
+Date una vuelta: nada cambia, ni aquí ni en tu casa
+Ya te abren
+Mi puerta está abierta, ¡entra!
+Visitar
+Llamar
+Cerrar mi puerta
+Abrir mi puerta
+Tus amigos aceptados pueden visitar tu inicio: su tema, casillas, imágenes y los títulos de tus juegos.
+Colores, fuente, sonidos y carátula de cada juego a tu gusto; guarda varios inicios y visita los de tus amigos cuando abran su puerta

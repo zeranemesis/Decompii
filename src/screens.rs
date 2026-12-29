@@ -129,7 +129,20 @@ fn below(tiles: &[(Id, Rect)], from: Id) -> Option<Id> {
 }
 
 impl App {
+    /// L'écran du moment ; chez un ami, son accueil avec ses jeux, où le curseur se promène sans rien ouvrir.
     pub fn screen(&mut self, ui: &mut Ui, area: Rect) {
+        if self.tab != Tab::Home || !self.visiting() {
+            return self.draw_screen(ui, area);
+        }
+        let fenced = std::mem::replace(&mut self.ux.fenced, self.door.is_some() || self.leaving);
+        ui.input_mut(|i| [Key::F, Key::T].map(|k| i.consume_key(eframe::egui::Modifiers::NONE, k)));
+        self.swap_host();
+        self.draw_screen(ui, area);
+        self.swap_host();
+        self.ux.fenced = fenced;
+    }
+
+    fn draw_screen(&mut self, ui: &mut Ui, area: Rect) {
         // Ni caché près de l'horloge, ni sous les nouveautés : l'arrivée des tuiles attend d'être vue.
         if self.opens_on() && self.arrival < 2.0 && !self.hidden && !self.notes_open {
             if self.arrival == 0.0 && !self.games.is_empty() {
@@ -1254,12 +1267,16 @@ impl App {
             self.portrait(p, r.left_center() + vec2(44.0, 0.0), 29.0, self.social.id().as_bytes(), me.mii.as_deref(), false);
             crate::pass::dress(p, r.left_center() + vec2(44.0, 0.0), 29.0, me.frame, me.hat);
             self.worn_badge(ui, p, r.left_center() + vec2(44.0, 0.0), 29.0, me.badge);
-            let name = text(p, r.left_center() + vec2(92.0, -11.0), Align2::LEFT_CENTER, &self.cfg.name, 18.0, true, Color32::WHITE, r.width() - 270.0);
+            let name = text(p, r.left_center() + vec2(92.0, -11.0), Align2::LEFT_CENTER, &self.cfg.name, 18.0, true, Color32::WHITE, r.width() - 440.0);
             let worn = crate::pass::title(me.title);
-            text(p, name.left_center() + vec2(0.0, 24.0), Align2::LEFT_CENTER, if worn.is_empty() { tr!("Mon profil") } else { worn }, 14.0, true, Color32::from_white_alpha(225), r.width() - 270.0);
+            text(p, name.left_center() + vec2(0.0, 24.0), Align2::LEFT_CENTER, if worn.is_empty() { tr!("Mon profil") } else { worn }, 14.0, true, Color32::from_white_alpha(225), r.width() - 440.0);
             let slot = Rect::from_min_size(pos2(r.right() - 164.0, r.center().y - 20.0), vec2(148.0, 40.0));
             if self.ux.sign(ui, slot, Id::unique(("profil", &self.social.id())), &format!("{}  ·  {}", tr!("Mon profil"), tr!("Personnaliser")), tr!("Personnaliser"), Kind::Primary) {
                 self.open_profile(self.social.id());
+            }
+            let word = if self.cfg.door { tr!("Fermer ma porte") } else { tr!("Ouvrir ma porte") };
+            if self.ux.button(ui, slot.translate(vec2(-172.0, 0.0)).with_max_x(slot.left() - 12.0), Id::unique("ma porte"), word, Kind::Plain) {
+                self.toggle_door();
             }
             let space = space.with_min_y(space.top() + 100.0);
             let top = if asking.len() > 2 { 54.0 } else { 0.0 };
@@ -1294,7 +1311,7 @@ impl App {
                     (State::Friend, None) => (tr!("Hors ligne").into(), pal.muted),
                 };
                 p.circle_filled(r.left_center() + vec2(98.0, 1.0), 5.0, dot);
-                let room = r.width() - 110.0 - 140.0;
+                let room = r.width() - 110.0 - 140.0 - if shared.door > 0 { 122.0 } else { 0.0 };
                 text(p, r.left_center() + vec2(110.0, 1.0), Align2::LEFT_CENTER, &status, 13.0, false, pal.text, if friend.state == State::Outgoing { room } else { room - 122.0 });
                 let recent: Vec<String> = shared.games.iter().filter(|g| Some(&g.title) != shared.playing.as_ref()).take(2).map(|g: &Played| format!("{} ({})", g.title, record(g.secs, g.done, g.total))).collect();
                 if !recent.is_empty() {
@@ -1320,6 +1337,11 @@ impl App {
                     }
                     if self.ux.sign(ui, slot(2.0), Id::unique(("profil", id)), &format!("{}  ·  {}", friend.name, tr!("Profil")), tr!("Profil"), Kind::Plain) {
                         self.open_profile(*id);
+                    }
+                    // Porte fermée, on frappe : il saura qu'on aimerait venir.
+                    let (word, kind) = if shared.door == 2 { (tr!("Visiter"), Kind::Primary) } else { (tr!("Frapper"), Kind::Plain) };
+                    if shared.door > 0 && self.ux.sign(ui, slot(3.0), Id::unique(("visiter", id)), &format!("{}  ·  {word}", friend.name), word, kind) {
+                        self.knock(*id);
                     }
                 }
             }
@@ -1772,6 +1794,9 @@ impl App {
             self.cfg.share = !self.cfg.share;
             self.save();
             self.tell_friends();
+        }
+        if self.option(ui, at, (tr!("Ouvrir ma porte"), tr!("Tes amis acceptés peuvent visiter ton accueil : son thème, ses cases, ses images et les titres de tes jeux.")), "porte ouverte", self.cfg.door) {
+            self.toggle_door();
         }
         if self.option(ui, at, (tr!("Relais de secours"), tr!("Utiles si ta box bloque le direct ; ils ne voient que du chiffré. Sans eux, ton adresse IP est publiée.")), "relais", self.cfg.relays) {
             self.cfg.relays = !self.cfg.relays;

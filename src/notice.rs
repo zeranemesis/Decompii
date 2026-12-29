@@ -15,6 +15,7 @@ fn choices(why: Why) -> Vec<(String, &'static str)> {
     match why {
         Why::Message => vec![say(WAVE)],
         Why::Trophy => vec![say(BRAVO)],
+        Why::Knock => vec![("porte".into(), tr!("Ouvrir ma porte"))],
         Why::Invite => vec![say(COMING), say(LATER)],
         Why::Request => vec![("oui".into(), tr!("Accepter")), ("non".into(), tr!("Refuser"))],
     }
@@ -23,6 +24,7 @@ fn choices(why: Why) -> Vec<(String, &'static str)> {
 /// Ce que le joueur a fait de la notification. Un envoi sans texte ouvre la conversation.
 fn answer(id: EndpointId, does: &str, typed: &str) -> Event {
     match does {
+        "porte" => Event::OpenDoor(id),
         "oui" | "non" => Event::Judge(id, does == "oui"),
         "dire" if !typed.trim().is_empty() => Event::Reply(id, typed.into()),
         _ => does.strip_prefix("dit:").map_or(Event::Answer(Some(id)), |words| Event::Reply(id, words.into())),

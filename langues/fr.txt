@@ -1038,7 +1038,6 @@ Jingles
 Pose ici tes sons en .wav ou .mp3 : curseur, appui, retour, onglet et message. Par exemple appui.wav. Choisis ensuite « Les miens ».
 Régler
 18 thèmes complets et de nouveaux accueils (chaînes, pages, croix) ; chaque case a sa taille, sa forme, sa couleur, son image et son mouvement
-Couleurs, police, sons et jaquette de chaque jeu au choix ; garde plusieurs accueils et partage-les dans un fichier
 Une musique .mp3 ou .wav
 Rotation
 Miroir
@@ -1199,3 +1198,20 @@ Ils sont tous sur l'accueil.
 Retirer de l'accueil
 Poser sur l'accueil
 Écrin
+{0} aimerait visiter ton accueil
+{0} visite ton accueil
+Ta porte est ouverte : tes amis voient ton accueil, ses images et les titres de tes jeux
+Ta porte est fermée
+La porte de {0} est fermée : ta visite est annoncée
+Chez {0}
+Reprendre cet accueil
+Repartir
+Promène-toi : rien ne change, ni ici ni chez toi
+On vient t'ouvrir
+Ma porte est ouverte, entre !
+Visiter
+Frapper
+Fermer ma porte
+Ouvrir ma porte
+Tes amis acceptés peuvent visiter ton accueil : son thème, ses cases, ses images et les titres de tes jeux.
+Couleurs, police, sons et jaquette de chaque jeu au choix ; garde plusieurs accueils, et visite ceux de tes amis quand ils ouvrent leur porte

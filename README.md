@@ -59,7 +59,7 @@ Un jeu copié dans un de tes dossiers, ou retiré, change la liste en quelques s
 | Mods | Ceux de GameBanana pour tes jeux : images, description complète, taille avant de télécharger, installation, activation, suppression ; place prise et libre, nettoyage, autre disque |
 | Juke-box | Les musiques enregistrées dans tes jeux, à la suite ou au hasard, avec leur volume |
 | Pass | Pass de combat gratuit : XP en jouant et avec les succès, défis du jour et de la semaine, 36 récompenses (couleurs, cadres, titres, fonds animés, chapeaux de Mii) sans date limite ; des points pour une boutique de thèmes et 40 pin's à collectionner |
-| Amis | Ajout par code, messages et coucou, réponse depuis la notification, Mii sur la jaquette du jeu en cours ; profil de chacun : carte décorée avec le pass (cadre, titre, couleurs, fond animé), derniers jeux et derniers succès |
+| Amis | Ajout par code, messages et coucou, réponse depuis la notification, Mii sur la jaquette du jeu en cours ; profil de chacun : carte décorée avec le pass (cadre, titre, couleurs, fond animé), derniers jeux et derniers succès ; visite de son accueil quand sa porte est ouverte |
 | Réglages | En sept rubriques : affichage et son, jeux et manette, moteurs (installation et mises à jour depuis GitHub), stockage (place restante, place prise par jeu, libération de ce qui se refabrique), sauvegardes, en ligne, système |
 
 Sur un petit PC (quatre cœurs logiques ou 8 Go de mémoire au plus), un **mode léger** s'active tout seul : fond immobile et moins de
@@ -271,6 +271,11 @@ Ton code ami est une clé publique, créée sur ton PC. Les échanges vont direc
 - Un message écrit à un ami absent attend sur ton PC et part quand vous êtes tous les deux en ligne. Les 200 derniers de chaque
   ami sont gardés, en clair, dans `messages.json`.
 - Une demande refusée ne revient pas. Pour changer d'avis, ajoute toi-même le code de cette personne.
+- **Visiter un ami** : « Visiter » ouvre son accueil avec son thème, ses cases, ses pin's et ses jeux ; on s'y promène et on ouvre
+  ses dossiers, sans rien changer. « Reprendre cet accueil » l'ajoute aux tiens (Réglages → Personnaliser → Accueil), sans décor de
+  la boutique, pin's ni jeux. Ta porte est fermée au départ ; **Ouvrir ma porte** laisse tes amis voir ton accueil, ses images et
+  les titres de tes jeux, sauf ceux que tu as cachés. Aucun fichier de jeu ni chemin de ton PC ne part. Une image pour laquelle il
+  ne reste pas de place (24 Mo en tout) n'est pas envoyée, ni celles d'un pack.
 - Seuls les amis que tu as acceptés voient ton activité ; **Réglages → Partager mon activité** la coupe.
 
 ## Sous Linux

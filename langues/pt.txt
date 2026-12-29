@@ -1038,7 +1038,6 @@ Vinhetas
 Coloque aqui seus sons em .wav ou .mp3: curseur (cursor), appui (apertar), retour (voltar), onglet (aba) e message (mensagem). Por exemplo, appui.wav. Depois escolha os seus.
 Ajustar
 18 temas completos e novos inícios (canais, páginas, cruz); cada casa tem tamanho, forma, cor, imagem e movimento próprios
-Cores, fonte, sons e capa de cada jogo à sua escolha; guarde várias telas iniciais e compartilhe-as em um arquivo
 Uma música .mp3 ou .wav
 Rotação
 Espelhar
@@ -1199,3 +1198,20 @@ Já estão todos no início.
 Retirar do início
 Pôr no início
 Estojo
+{0} gostaria de visitar seu início
+{0} está visitando seu início
+Sua porta está aberta: seus amigos veem seu início, as imagens e os títulos dos seus jogos
+Sua porta está fechada
+A porta de {0} está fechada: sua visita foi anunciada
+Casa de {0}
+Usar este início
+Ir embora
+Dê uma volta: nada muda, nem aqui nem na sua casa
+Já vão abrir
+Minha porta está aberta, entre!
+Visitar
+Bater
+Fechar a porta
+Abrir a porta
+Amigos aceitos podem visitar seu início: tema, blocos, imagens e os títulos dos seus jogos.
+Cores, fonte, sons e capa de cada jogo à sua escolha; guarde vários inícios e visite os dos seus amigos quando abrirem a porta

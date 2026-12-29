@@ -251,18 +251,21 @@ pub struct HomeRef {
 }
 
 /// Ce qui change avec l'accueil.
-#[derive(Serialize, Deserialize, Default)]
+#[derive(Serialize, Deserialize, Clone, Default)]
 #[serde(default)]
 pub struct Kept {
-    name: String,
-    dark: bool,
-    style: Style,
-    songs: Vec<(String, usize)>,
+    pub name: String,
+    pub dark: bool,
+    pub style: Style,
+    pub songs: Vec<(String, usize)>,
 }
+
+/// L'accueil de l'ami chez qui l'on est.
+pub const VISIT: u32 = u32::MAX;
 
 /// Où sont le fond, les images, la police et les sons d'un accueil ; celui d'origine garde le dossier de Decompii.
 pub fn home_dir(dir: &Path, id: u32) -> PathBuf {
-    if id == 0 { dir.to_path_buf() } else { dir.join("accueils").join(id.to_string()) }
+    if id == 0 { dir.to_path_buf() } else if id == VISIT { dir.join("visite") } else { dir.join("accueils").join(id.to_string()) }
 }
 
 fn kept_file(dir: &Path, id: u32) -> PathBuf {
@@ -278,6 +281,9 @@ pub const SONG: &str = "musique";
 
 /// Les sons de l'interface que le joueur peut fournir : nom du fichier.
 pub const CUES: [&str; 5] = ["curseur", "appui", "retour", "onglet", "message"];
+
+/// Dans l'archive d'une visite, la liste des jeux.
+const GAMES: &str = "jeux.json";
 
 const MAX_FILE: u64 = 16 << 20;
 const MAX_ALL: u64 = 160 << 20;
@@ -299,10 +305,13 @@ fn files(home: &Path) -> Vec<(String, PathBuf)> {
 }
 
 /// Un accueil venu d'ailleurs : rien qui lance un programme, ni les thèmes de son auteur.
-fn tame(style: &mut Style) {
+pub fn tame(style: &mut Style) {
     style.pieces.retain(|p| p.what != What::Program);
     style.themes.clear();
-    style.scene = style::given(style.scene);
+    // Bien plus que n'en pose un joueur ; un fichier fait exprès pour bloquer l'écran s'arrête là.
+    style.pieces.truncate(400);
+    style.sections.truncate(200);
+    style.grid.truncate(5000);
     style.pieces.iter_mut().for_each(|p| p.path = PathBuf::new());
     // Les fichiers d'un pack ne sont pas au joueur : son accueil part sans eux.
     if style.pack != 0 {
@@ -324,19 +333,30 @@ fn used(style: &Style, name: &str) -> bool {
     }
 }
 
+/// L'archive d'un accueil ; avec `games` pour une visite. Une image pour laquelle il ne reste pas de place (`room`) n'y est pas.
+pub fn pack_home<W: Write + std::io::Seek>(out: W, home: &Path, kept: &Kept, games: Option<&[u8]>, mut room: u64) -> std::io::Result<W> {
+    let mut zip = zip::ZipWriter::new(out);
+    let plain = zip::write::SimpleFileOptions::default();
+    zip.start_file("accueil.json", plain).map_err(std::io::Error::other)?;
+    zip.write_all(&serde_json::to_vec_pretty(kept)?)?;
+    if let Some(games) = games {
+        zip.start_file(GAMES, plain).map_err(std::io::Error::other)?;
+        zip.write_all(games)?;
+    }
+    for (name, path) in files(home).into_iter().filter(|(n, _)| used(&kept.style, n)) {
+        let Some(left) = room.checked_sub(fs::metadata(&path)?.len()) else { continue };
+        room = left;
+        let bytes = fs::read(path)?;
+        zip.start_file(name.as_str(), plain).map_err(std::io::Error::other)?;
+        zip.write_all(&bytes)?;
+    }
+    zip.finish().map_err(std::io::Error::other)
+}
+
 fn write_home(home: &Path, kept: &Kept, to: &Path) -> Result<(), String> {
     let part = to.with_extension("part");
     let work = || -> std::io::Result<()> {
-        let mut zip = zip::ZipWriter::new(fs::File::create(&part)?);
-        let plain = zip::write::SimpleFileOptions::default();
-        zip.start_file("accueil.json", plain).map_err(std::io::Error::other)?;
-        zip.write_all(&serde_json::to_vec_pretty(kept)?)?;
-        for (name, path) in files(home).into_iter().filter(|(n, _)| used(&kept.style, n)) {
-            let bytes = fs::read(path)?;
-            zip.start_file(name.as_str(), plain).map_err(std::io::Error::other)?;
-            zip.write_all(&bytes)?;
-        }
-        zip.finish().map_err(std::io::Error::other)?.sync_all()?;
+        pack_home(fs::File::create(&part)?, home, kept, None, u64::MAX)?.sync_all()?;
         fs::rename(&part, to)
     };
     work().map_err(|e| {
@@ -347,14 +367,20 @@ fn write_home(home: &Path, kept: &Kept, to: &Path) -> Result<(), String> {
 
 /// Lit un accueil exporté dans `home`, un dossier neuf.
 fn read_home(from: &Path, home: &Path) -> Result<Kept, String> {
+    Ok(unpack_home(fs::File::open(from).map_err(|e| e.to_string())?, home)?.0)
+}
+
+/// L'accueil, et pour une visite la liste de ses jeux, encore à lire.
+pub fn unpack_home(from: impl Read + std::io::Seek, home: &Path) -> Result<(Kept, Vec<u8>), String> {
+    let mut games = vec![];
     let wrong = || tr!("ce fichier n'est pas un accueil de Decompii").to_string();
-    let mut zip = zip::ZipArchive::new(fs::File::open(from).map_err(|e| e.to_string())?).map_err(|_| wrong())?;
+    let mut zip = zip::ZipArchive::new(from).map_err(|_| wrong())?;
     let mut kept: Option<Kept> = None;
     let mut left = MAX_ALL;
     for i in 0..zip.len().min(2000) {
         let item = zip.by_index(i).map_err(|_| wrong())?;
         let name = item.name().map_err(|_| wrong())?.to_string();
-        if name != "accueil.json" && !belongs(&name) {
+        if name != "accueil.json" && name != GAMES && !belongs(&name) {
             continue;
         }
         let mut bytes = vec![];
@@ -368,6 +394,10 @@ fn read_home(from: &Path, home: &Path) -> Result<Kept, String> {
             kept = Some(serde_json::from_slice(&bytes).map_err(|_| wrong())?);
             continue;
         }
+        if name == GAMES {
+            games = bytes;
+            continue;
+        }
         let to = home.join(&name);
         fs::create_dir_all(to.parent().unwrap_or(home)).and_then(|()| write_atomic(&to, &bytes)).map_err(|e| e.to_string())?;
     }
@@ -375,7 +405,7 @@ fn read_home(from: &Path, home: &Path) -> Result<Kept, String> {
     tame(&mut kept.style);
     kept.songs.clear();
     kept.name = kept.name.chars().take(24).collect();
-    Ok(kept)
+    Ok((kept, games))
 }
 
 // ---- images ----
@@ -877,7 +907,7 @@ impl App {
 
     // ---- plusieurs accueils ----
 
-    fn kept(&self) -> Kept {
+    pub fn kept(&self) -> Kept {
         let name = self.cfg.homes.iter().find(|h| h.id == self.cfg.home).map(|h| h.name.clone()).unwrap_or_default();
         let mut style = self.cfg.style.clone();
         style.themes.clear();
@@ -897,6 +927,12 @@ impl App {
         if !kept.songs.is_empty() {
             self.cfg.menu_songs = kept.songs;
         }
+        self.settle_home();
+        self.save();
+    }
+
+    /// L'accueil porté a changé : tout ce qui en était lu est relu.
+    pub fn settle_home(&mut self) {
         (self.folder_open, self.grid_held, self.grid_focus, self.arranging) = (None, None, None, None);
         (self.grid_x, self.grid_goal) = (0.0, 0.0);
         self.undo.clear();
@@ -909,7 +945,6 @@ impl App {
         self.refresh_fonts();
         crate::sounds::read_mine(self.source("interface").join("interface"));
         self.restyle();
-        self.save();
     }
 
     /// Passe à un autre accueil ; celui d'avant est gardé tel quel.
@@ -925,7 +960,7 @@ impl App {
         }
     }
 
-    fn next_home(&self) -> u32 {
+    pub fn next_home(&self) -> u32 {
         (1..).find(|n| !self.cfg.homes.iter().any(|h| h.id == *n) && !home_dir(&self.dir, *n).exists() && !kept_file(&self.dir, *n).exists()).unwrap_or(1)
     }
 
@@ -978,6 +1013,7 @@ impl App {
         let to = to.unwrap_or_else(|| self.dir.join("accueil-decompii.zip"));
         let (mut kept, home) = (self.kept(), self.look_dir());
         tame(&mut kept.style);
+        kept.style.scene = style::given(kept.style.scene);
         kept.songs.clear();
         self.background(async move {
             let work = move || {
@@ -1004,8 +1040,21 @@ impl App {
         self.background(async move { tokio::task::spawn_blocking(move || Event::HomeRead(id, read_home(&from, &home).map(Box::new))).await.ok() });
     }
 
-    pub fn home_read(&mut self, id: u32, kept: Result<Box<Kept>, String>) {
+    /// Ce qui s'achète ou se gagne ne vient pas avec l'accueil d'un autre : ni un décor de la boutique, ni un badge.
+    fn own(&self, style: &mut Style) {
+        let (scene, pass) = (style.scene, &self.cfg.pass);
+        let had = |t: &style::Theme| t.form.as_ref().is_some_and(|f| f.scene == scene) && (crate::boutique::free(t) || pass.bought(&t.name));
+        if style::given(scene) != scene && !style::shop_themes().iter().any(had) {
+            style.scene = 0;
+        }
+        style.pieces.retain(|p| p.what != What::Badge || p.text.parse().is_ok_and(|n: usize| pass.badges.contains_key(&n)));
+    }
+
+    pub fn home_read(&mut self, id: u32, mut kept: Result<Box<Kept>, String>) {
         self.name_home();
+        if let Ok(kept) = &mut kept {
+            self.own(&mut kept.style);
+        }
         match kept.and_then(|kept| self.keep_home().map(|()| kept)) {
             Ok(kept) => {
                 let name = if kept.name.trim().is_empty() { tr!("Accueil {0}", self.cfg.homes.len() + 1) } else { kept.name.clone() };

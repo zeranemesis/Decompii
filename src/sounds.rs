@@ -81,6 +81,8 @@ pub enum Cue {
     Machine(u8),
     /// Un badge se pose sur l'accueil : il fend l'air, cogne, rebondit, et tinte d'autant plus qu'il est rare (0 à 3).
     Pin(u8),
+    /// Trois coups à la porte d'un ami ; ou elle s'ouvre.
+    Door(bool),
     /// Un bruitage lu dans la copie d'un jeu, par-dessus le reste.
     Clip(std::sync::Arc<Sound>),
     /// Le boîtier s'ouvre, puis la carte s'enclenche (`card`) ou le disque descend et se met à tourner.
@@ -416,6 +418,19 @@ fn render(cue: Cue) -> Vec<f32> {
             let song = [1047.0, 1319.0, 1568.0, 2093.0, 2637.0, 3136.0];
             song.iter().take(2 + rare.min(3) as usize + (rare > 2) as usize).enumerate().for_each(|(i, f)| note(&mut out, crate::gacha::LANDS + 0.1 + i as f32 * 0.07, *f, 0.12 + i as f32 * 0.03, 0.08));
         }
+        Cue::Door(false) => {
+            for from in [0.30, 0.52, 0.74] {
+                clack(&mut out, from, 0.42, 0.42);
+                mix(&mut out, from, 0.2, |t| 0.2 * (t * 128.0 * TAU).sin() * (-t / 0.035).exp());
+            }
+        }
+        Cue::Door(true) => {
+            // La poignée, le battant qui balaie l'air, et la chaleur de la maison.
+            clack(&mut out, 0.0, 1.5, 0.26);
+            clack(&mut out, 0.09, 0.9, 0.22);
+            slide(&mut out, 0.12, 0.9, 0.08, 0.2);
+            [523.0, 659.0, 784.0, 1047.0].iter().enumerate().for_each(|(i, f)| note(&mut out, 0.3 + i as f32 * 0.1, *f, 0.16 + i as f32 * 0.05, 0.08));
+        }
         Cue::Trophy => [(0.0, 659.0, 0.09), (0.09, 784.0, 0.09), (0.18, 1047.0, 0.1), (0.32, 1319.0, 0.24), (0.32, 1047.0, 0.24), (0.32, 1568.0, 0.24)].iter().for_each(|&(t, f, fade)| note(&mut out, t, f, fade, 0.12)),
         Cue::Case { card } => {
             // Le fermoir cède, le volet tourne et se pose à plat.
@@ -452,7 +467,7 @@ mod tests {
 
     #[test]
     fn every_sound_is_heard_without_clipping() {
-        for cue in (0..9).map(Cue::Machine).chain((0..4).map(Cue::Pin)).chain([Cue::Move, Cue::Press, Cue::Back, Cue::Tab, Cue::Message, Cue::Arrive, Cue::Trophy, Cue::Voice(0), Cue::Voice(6), Cue::Pop, Cue::Step, Cue::Land, Cue::Case { card: true }, Cue::Case { card: false }]) {
+        for cue in (0..9).map(Cue::Machine).chain((0..4).map(Cue::Pin)).chain([Cue::Move, Cue::Press, Cue::Back, Cue::Tab, Cue::Message, Cue::Arrive, Cue::Trophy, Cue::Voice(0), Cue::Voice(6), Cue::Pop, Cue::Step, Cue::Land, Cue::Door(false), Cue::Door(true), Cue::Case { card: true }, Cue::Case { card: false }]) {
             let sound = render(cue.clone());
             let top = loudest(&sound);
             assert!(sound.iter().all(|v| v.is_finite()) && top > 0.04 && top < 0.9, "{cue:?} : {top}");

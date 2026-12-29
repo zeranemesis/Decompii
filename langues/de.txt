@@ -1038,7 +1038,6 @@ Jingles
 Lege hier deine Töne als .wav oder .mp3 ab: curseur, appui, retour, onglet und message. Zum Beispiel appui.wav. Wähle danach „Meine“.
 Einstellen
 18 komplette Designs und neue Startseiten (Kanäle, Seiten, Kreuz); jede Kachel hat ihre Größe, Form, Farbe, ihr Bild und ihre Bewegung
-Freie Farben, Schrift, Töne und ein eigenes Cover je Spiel; behalte mehrere Startbildschirme und teile sie als Datei
 Eine Musik (.mp3 oder .wav)
 Drehung
 Spiegeln
@@ -1199,3 +1198,20 @@ Sie sind alle auf dem Startbildschirm.
 Vom Start entfernen
 Auf den Start setzen
 Schmuckfach
+{0} möchte dein Zuhause besuchen
+{0} besucht dein Zuhause
+Deine Tür ist offen: Deine Freunde sehen dein Zuhause, seine Bilder und die Titel deiner Spiele
+Deine Tür ist zu
+Die Tür von {0} ist zu: Dein Besuch ist angekündigt
+Bei {0}
+Dieses Zuhause übernehmen
+Gehen
+Sieh dich um: Hier und bei dir ändert sich nichts
+Gleich macht jemand auf
+Meine Tür ist offen, komm rein!
+Besuchen
+Klopfen
+Tür schließen
+Tür öffnen
+Bestätigte Freunde können dein Zuhause besuchen: Design, Felder, Bilder und die Titel deiner Spiele.
+Farben, Schrift, Töne und Cover jedes Spiels frei wählbar; behalte mehrere Startseiten, und besuche die deiner Freunde, wenn sie ihre Tür öffnen

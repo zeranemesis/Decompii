@@ -70,6 +70,7 @@ mod tray;
 mod ui;
 mod surprises;
 mod updating;
+mod visite;
 mod widgets;
 mod grille;
 mod guide;
@@ -287,6 +288,9 @@ enum Event {
     CaseImage(String, Result<u32, String>),
     /// La jaquette choisie pour ce jeu est copiée ; un accueil reçu est lu, sous ce numéro.
     Box(String, Result<PathBuf, String>),
+    /// L'accueil d'un ami est là, ou pas (voir `visite.rs`) ; et sa porte à soi, ouverte depuis une annonce.
+    Visited(EndpointId, Result<Box<visite::Arrival>, Option<String>>),
+    OpenDoor(EndpointId),
     HomeRead(u32, Result<Box<perso::Kept>, String>),
     Pack(Result<Box<style::Theme>, String>),
     /// L'accueil est exporté, ou pas.
@@ -324,6 +328,7 @@ enum Quick {
     Write,
     Say(String),
     Judge(bool),
+    Door,
 }
 
 /// Le jeu lancé : d'abord préparé par son moteur, puis joué.
@@ -490,6 +495,7 @@ struct App {
     unveil: Option<(Instant, String, [Color32; 2])>,
     /// Un thème de la boutique porté pour voir, et celui qui vient d'être payé (voir `essai.rs`).
     trial: Option<essai::Trial>,
+    door: Option<visite::Threshold>,
     spending: Option<essai::Spending>,
     /// Le badge qui vient d'être posé sur l'accueil, et quand (voir `gacha.rs`).
     landed: Option<(String, Instant)>,
@@ -728,6 +734,7 @@ impl App {
             party: Default::default(),
             unveil: None,
             trial: None,
+            door: None,
             spending: None,
             landed: None,
             pull: None,
@@ -869,6 +876,7 @@ impl App {
         } else if !app.cfg.install_asked {
             app.setup = Some(install::Setup::default());
         }
+        app.hang_door();
         app.tell_friends();
         #[cfg(target_os = "android")]
         {
@@ -1001,10 +1009,18 @@ impl App {
     }
 
     fn save(&mut self) {
-        // Un thème à l'essai n'est jamais enregistré.
+        // Un thème à l'essai, ou l'accueil d'un ami, n'est jamais enregistré.
+        let inside = self.inside();
+        if inside {
+            self.swap_host();
+        }
         self.swap_trial();
         let saved = self.cfg.save(&self.dir);
+        self.hang_door();
         self.swap_trial();
+        if inside {
+            self.swap_host();
+        }
         if let Err(e) = saved {
             self.toast(tr!("Réglages non enregistrés : {0}", e));
         }
@@ -1190,7 +1206,7 @@ impl App {
     }
 
     fn tell_friends(&self) {
-        let mut status = Status { mii: self.mii.as_ref().map(mii::Mii::look), frame: self.cfg.pass.frame, title: self.cfg.pass.title, hat: self.cfg.pass.hat, badge: self.cfg.pass.badge, color: self.cfg.pass.color, effect: self.cfg.pass.effect, ..Status::default() };
+        let mut status = Status { mii: self.mii.as_ref().map(mii::Mii::look), frame: self.cfg.pass.frame, title: self.cfg.pass.title, hat: self.cfg.pass.hat, badge: self.cfg.pass.badge, color: self.cfg.pass.color, effect: self.cfg.pass.effect, door: 1 + self.cfg.door as u8, ..Status::default() };
         if self.cfg.share {
             status.playing = self.running.as_ref().filter(|r| r.progress.playing).map(|r| r.title.clone());
             let mut played: Vec<_> = self.games.iter().filter_map(|g| Some((g, self.cfg.stats.get(&g.key).filter(|s| s.last > 0)?))).collect();
@@ -1784,6 +1800,9 @@ impl App {
                         said.into_iter().for_each(|s| self.toast(s));
                     }
                     self.refresh_music(&before);
+                    self.swap_trial();
+                    self.hang_door();
+                    self.swap_trial();
                     self.tell_friends();
                     self.refresh_trophies(None);
                     self.measure();
@@ -1947,6 +1966,8 @@ impl App {
                 Event::PartArt(part, image) => self.part_art_ready(part, image),
                 Event::Art(home, n, frames) => self.art_ready(home, n, frames),
                 Event::Box(key, file) => self.box_ready(&key, file),
+                Event::Visited(id, got) => self.visited(id, got),
+                Event::OpenDoor(id) => self.open_door(id),
                 Event::HomeRead(id, kept) => self.home_read(id, kept),
                 Event::Pack(got) => self.pack_read(got),
                 Event::CaseImage(key, image) => self.case_image_ready(&key, image),
@@ -2021,6 +2042,10 @@ impl App {
     }
 
     fn switch(&mut self, tab: Tab) {
+        // Une annonce mène ailleurs pendant une visite : on rentre d'abord chez soi.
+        if tab != Tab::Home && self.visiting() {
+            self.drop_trial();
+        }
         if self.arranging.take().is_some() {
             self.save();
         }
@@ -2447,6 +2472,9 @@ impl App {
         }
         if self.leaving {
             self.leaving = !esc;
+        } else if self.door.is_some() {
+            // Pas encore entré : on peut renoncer.
+            self.door = self.door.take().filter(|d| !esc || d.open());
         } else if self.setup_open() {
         } else if self.tour.is_some() {
             if esc || prev != next {
@@ -2457,6 +2485,10 @@ impl App {
                 self.leave_atelier();
             } else if prev != next {
                 self.turn_atelier(next);
+            }
+        } else if self.visiting() && self.tab == Tab::Home {
+            if esc && !self.close_folder() {
+                self.leave_trial();
             }
         } else if esc && self.trial.is_some() {
             self.leave_trial();
@@ -2833,6 +2865,7 @@ impl App {
                 vec![(enter, tr!("Prendre")), (like, tr!("Retirer")), (size, if self.plan() == Plan::Sections { tr!("Taille") } else { tr!("Régler") }), (esc, tr!("Terminer"))]
             }
             Some(false) => vec![(enter, tr!("Prendre")), (esc, tr!("Terminer"))],
+            None if self.visiting() => vec![(esc, tr!("Repartir"))],
             None if self.can_arrange() && self.tab == Tab::Home => vec![(enter, tr!("Ouvrir")), (tidy, tr!("Modifier")), (like, tr!("Favori"))],
             None if self.can_arrange() => vec![(enter, tr!("Ouvrir")), (esc, tr!("Retour")), (tidy, tr!("Ranger"))],
             None => vec![(enter, tr!("Ouvrir")), (esc, tr!("Retour")), (like, tr!("Favori"))],
@@ -2932,7 +2965,8 @@ impl App {
             self.base = self.tab;
         }
         let menu = self.atelier.is_some() || !main(self.tab);
-        self.ux.fenced = menu || self.sheet.is_some() || self.leaving || self.tour.is_some() || self.trial.is_some() || self.asking();
+        self.ux.fenced = menu || self.sheet.is_some() || self.leaving || self.tour.is_some() || self.trial.is_some() || self.door.is_some() || self.asking();
+        self.ux.inert = self.visiting();
         let (whole, screen) = (screen, self.trial_room(screen));
         let (real, had) = (std::mem::replace(&mut self.tab, self.base), self.sheet.is_some());
         self.screen(ui, Rect::from_min_max(screen.min + vec2(24.0, 18.0), screen.max - vec2(24.0, 100.0)));
@@ -2941,7 +2975,7 @@ impl App {
             self.tab = real;
         }
         self.dock(ui, screen);
-        self.ux.fenced = false;
+        (self.ux.fenced, self.ux.inert) = (false, false);
         self.trial_band(ui, whole);
         if self.tour.is_some() {
             self.tour_overlay(ui, screen);
@@ -2979,6 +3013,7 @@ impl App {
         self.overlays(&ctx);
         self.draw_opening(top);
         self.draw_surprise(&ctx, top);
+        self.draw_door(&ctx, top);
         self.draw_toasts(top);
         self.announce(&ctx);
         self.ux.end(&ctx);
@@ -3156,6 +3191,7 @@ impl App {
                     friends::Why::Message => vec![(tr!("Répondre"), Quick::Write), (tr!("Coucou"), Quick::Say(t(chat::WAVE).into()))],
                     friends::Why::Invite => vec![(t(chat::COMING), Quick::Say(t(chat::COMING).into())), (t(chat::LATER), Quick::Say(t(chat::LATER).into())), (tr!("Répondre"), Quick::Write)],
                     friends::Why::Trophy => vec![(t(chat::BRAVO), Quick::Say(t(chat::BRAVO).into())), (tr!("Répondre"), Quick::Write)],
+                    friends::Why::Knock => vec![(tr!("Ouvrir ma porte"), Quick::Door)],
                     friends::Why::Request => vec![(tr!("Accepter"), Quick::Judge(true)), (tr!("Refuser"), Quick::Judge(false))],
                 };
                 for (n, (label, quick)) in choices.into_iter().enumerate() {
@@ -3174,6 +3210,7 @@ impl App {
             Some(Quick::Write) => (self.quick, self.ux.refocus) = (Some((id, String::new())), Some(Id::unique("réponse"))),
             Some(Quick::Say(words)) => self.reply(id, &words),
             Some(Quick::Judge(yes)) => self.judge(id, yes),
+            Some(Quick::Door) => self.open_door(id),
             None => {}
         }
     }
@@ -3347,7 +3384,8 @@ impl eframe::App for App {
             return;
         }
         // Pendant la visite, l'interface se montre sans réagir : seul Deco a la main.
-        self.ux.fenced = self.tour.is_some() || self.trial.is_some();
+        self.ux.fenced = self.tour.is_some() || self.trial.is_some() || self.door.is_some();
+        self.ux.inert = self.visiting();
         let (whole, screen) = (screen, self.trial_room(screen));
         // Le curseur arrive sur l'écran, pas sur la barre du haut dessinée avant lui.
         self.top_bar(ui, screen);
@@ -3356,7 +3394,7 @@ impl eframe::App for App {
         self.screen(ui, area);
         self.dock(ui, screen);
         self.title_pill(ui, screen);
-        self.ux.fenced = false;
+        (self.ux.fenced, self.ux.inert) = (false, false);
         self.trial_band(ui, whole);
         self.tour_overlay(ui, screen);
         self.show_sheet(&ctx);
@@ -3371,6 +3409,7 @@ impl eframe::App for App {
         self.overlays(&ctx);
         self.draw_opening(screen);
         self.draw_surprise(&ctx, screen);
+        self.draw_door(&ctx, whole);
         self.draw_toasts(screen);
         self.announce(&ctx);
         #[cfg(not(target_os = "android"))]

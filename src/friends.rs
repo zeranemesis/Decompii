@@ -3,7 +3,7 @@
 //! Se trouver : DHT Mainline (celle de BitTorrent) sur Internet, mDNS sur le réseau local.
 //! S'authentifier : la poignée de main TLS prouve que l'autre détient la clé de son code ami.
 //! Un inconnu ne peut déposer qu'une demande ; tout autre message reste sans réponse.
-use crate::{library::{read_saved, write_atomic}, profile::{self, Trophy}};
+use crate::{library::{read_saved, write_atomic}, profile::{self, Trophy}, visite::Door};
 pub use iroh::EndpointId;
 use iroh::{
     Endpoint, RelayMode, SecretKey,
@@ -24,6 +24,10 @@ const ALPN: &[u8] = b"decompii/amis/1";
 const MAX_MSG: usize = 4096;
 /// Une réponse à notre question peut être plus longue : la liste des succès.
 const MAX_REPLY: usize = 64 * 1024;
+/// Un accueil visité, avec ses images ; `visite::ROOM` en laisse un peu pour le reste.
+const MAX_HOME: usize = 32 << 20;
+/// Le temps de le recevoir, même par une petite connexion.
+const VISIT: Duration = Duration::from_secs(90);
 /// Longueur d'un message, en caractères : tient toujours dans `MAX_MSG`.
 pub const MAX_TEXT: usize = 500;
 /// shortcut: on garde les derniers messages de chaque ami ; passer à un fichier par ami pour tout garder.
@@ -59,6 +63,9 @@ pub struct Status {
     /// Change avec ses succès : l'ami les redemande alors, au lieu de les recevoir à chaque cycle. 0 : aucun.
     #[serde(default)]
     pub book: u32,
+    /// Sa porte (voir `visite.rs`) : 1 fermée, 2 ouverte ; 0 chez une version qui ne connaît pas les visites.
+    #[serde(default)]
+    pub door: u8,
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug)]
@@ -93,6 +100,8 @@ enum Msg {
     Theme { theme: crate::style::Theme },
     /// Vide, une question ; pleine, sa réponse. Posée seulement à qui annonce un `Status::book`.
     Trophies { list: Vec<Trophy> },
+    /// Il voudrait voir l'accueil. La réponse est l'accueil lui-même, tel quel ; vide, la porte est fermée.
+    Visit,
 }
 
 /// Ce qu'un contact attend du joueur.
@@ -103,6 +112,8 @@ pub enum Why {
     Request,
     /// Il vient de gagner un succès : de quoi le féliciter.
     Trophy,
+    /// Il a frappé à la porte, et elle est fermée.
+    Knock,
 }
 
 pub type Caller = (EndpointId, Why);
@@ -164,12 +175,14 @@ pub struct Friend {
     words: Gate,
     #[serde(skip)]
     looks: Gate,
+    #[serde(skip)]
+    knocks: Gate,
 }
 
 impl Friend {
     fn new(name: String, state: State) -> Self {
         let asked = chrono::Utc::now().timestamp_millis();
-        Friend { name, state, mii: None, trophies: Default::default(), book: 0, asked, seen: None, status: Status::default(), words: Gate::default(), looks: Gate::default() }
+        Friend { name, state, mii: None, trophies: Default::default(), book: 0, asked, seen: None, status: Status::default(), words: Gate::default(), looks: Gate::default(), knocks: Gate::default() }
     }
     pub fn online(&self) -> bool {
         self.state == State::Friend && self.seen.is_some_and(|t| t.elapsed() < STALE)
@@ -241,6 +254,8 @@ struct Shared {
     wake: Notify,
     /// Les thèmes reçus, que l'interface range parmi « Les miens ».
     themes: Mutex<Vec<crate::style::Theme>>,
+    /// L'accueil que les amis peuvent visiter ; `None` : porte fermée.
+    door: Mutex<Option<Arc<Door>>>,
 }
 
 pub struct Social {
@@ -313,6 +328,7 @@ impl Social {
             notify: Box::new(notify),
             wake: Notify::new(),
             themes: Mutex::default(),
+            door: Mutex::default(),
         };
         Ok(Social { key: load_key(&dir.join("identite.key"))?, shared: Arc::new(shared), stop: None })
     }
@@ -341,6 +357,29 @@ impl Social {
             };
             (sh.notify)(if sent { tr!("Thème envoyé à {0}", name) } else { tr!("{0} n'est pas joignable", name) }, None);
         });
+    }
+    pub fn hang(&self, door: Option<Door>) {
+        *lock(&self.shared.door) = door.map(Arc::new);
+    }
+    /// L'accueil d'un ami ; vide si sa porte est fermée, `None` s'il n'est pas joignable.
+    pub fn visit(&self, id: EndpointId) -> impl Future<Output = Option<Vec<u8>>> + Send + 'static {
+        let conn = lock(&self.shared.conns).get(&id).cloned();
+        async move {
+            let conn = conn?;
+            let exchange = async {
+                let (mut tx, mut rx) = conn.open_bi().await.ok()?;
+                tx.write_all(&serde_json::to_vec(&Msg::Visit).ok()?).await.ok()?;
+                tx.finish().ok()?;
+                // S'il vient de partir, on n'attend pas devant sa porte le temps d'un envoi entier.
+                let mut home = vec![0];
+                if timeout(Duration::from_secs(15), rx.read(&mut home)).await.ok()?.ok()?.is_none() {
+                    return Some(vec![]);
+                }
+                home.append(&mut rx.read_to_end(MAX_HOME).await.ok()?);
+                Some(home)
+            };
+            timeout(VISIT, exchange).await.ok()?
+        }
     }
     pub fn net(&self) -> Net {
         lock(&self.shared.net).clone()
@@ -531,7 +570,18 @@ async fn serve(sh: Arc<Shared>, incoming: Incoming) -> Option<()> {
     loop {
         let (mut tx, mut rx) = timeout(idle, conn.accept_bi()).await.ok()?.ok()?;
         let buf = timeout(WAIT, rx.read_to_end(MAX_MSG)).await.ok()?.ok()?;
-        let reply = sh.handle(id, serde_json::from_slice(&buf).ok()?)?;
+        let msg = serde_json::from_slice(&buf).ok()?;
+        if matches!(msg, Msg::Visit) {
+            // À part : un accueil met parfois du temps à partir, et les nouvelles n'attendent pas.
+            let sh = sh.clone();
+            tokio::spawn(async move {
+                let home = sh.host(id).await?;
+                timeout(VISIT, tx.write_all(&home)).await.ok()?.ok()?;
+                tx.finish().ok()
+            });
+            continue;
+        }
+        let reply = sh.handle(id, msg)?;
         tx.write_all(&serde_json::to_vec(&reply).ok()?).await.ok()?;
         tx.finish().ok()?;
         // Seul un ami peut garder la connexion ouverte entre deux cycles.
@@ -578,6 +628,25 @@ impl Shared {
         let mut friends = lock(&self.friends);
         let f = friends.get_mut(&id).filter(|f| f.state == State::Friend)?;
         f.words.pass(30, Duration::from_secs(2)).then(|| f.name.clone())
+    }
+
+    /// Quelqu'un frappe : l'accueil à lui envoyer, vide si la porte est fermée. `None` : ce n'est pas un ami.
+    async fn host(&self, id: EndpointId) -> Option<Vec<u8>> {
+        let (name, calm) = {
+            let mut friends = lock(&self.friends);
+            let f = friends.get_mut(&id).filter(|f| f.state == State::Friend)?;
+            (f.name.clone(), f.knocks.pass(4, Duration::from_secs(30)))
+        };
+        if !calm {
+            return Some(vec![]);
+        }
+        let Some(door) = lock(&self.door).clone() else {
+            (self.notify)(tr!("{0} aimerait visiter ton accueil", name), Some((id, Why::Knock)));
+            return Some(vec![]);
+        };
+        let home = tokio::task::spawn_blocking(move || door.pack()).await.ok()?;
+        (self.notify)(tr!("{0} visite ton accueil", name), None);
+        Some(home)
     }
 
     /// Range un message reçu ; faux s'il était déjà là. Les invitations ont un numéro négatif, à nous.
@@ -777,7 +846,7 @@ impl Shared {
                 Some(Msg::Received)
             }
             Msg::Trophies { .. } => self.heard(id).map(|_| Msg::Trophies { list: lock(&self.trophies).clone() }),
-            Msg::Received => None,
+            Msg::Received | Msg::Visit => None,
         }
     }
 }
@@ -858,7 +927,7 @@ mod tests {
         let look = crate::mii::Mii::generic().look();
         // Le pire cas : trente succès aux textes les plus longs, bien au-delà d'un message ordinaire.
         let trophies = vec![Trophy { title: "あ".repeat(60), about: "い".repeat(140), game: "う".repeat(60), badge: "108302".into(), points: 5, at: 1 }; 40];
-        tom.social.set_me("Tom", Status { mii: Some(look.clone()), playing: Some("Star Fox 64".into()), games: vec![played; 9], frame: 3, title: 200, hat: 2, badge: 3, color: 9, effect: 2, book: 0 }, &trophies);
+        tom.social.set_me("Tom", Status { mii: Some(look.clone()), playing: Some("Star Fox 64".into()), games: vec![played; 9], frame: 3, title: 200, hat: 2, badge: 3, color: 9, effect: 2, book: 0, door: 1 }, &trophies);
         until("succès reçus", &[&lea], || lea.see(&tom).unwrap().trophies.len() == profile::MOST).await;
         assert_eq!(lea.see(&tom).unwrap().trophies[0], trophies[0]);
         let seen = || lea.see(&tom).unwrap().status().cloned().unwrap_or_default();
@@ -894,8 +963,18 @@ mod tests {
         until("messages en attente remis", &[&lea], || texts(&tom, &lea) == ["Salut Tom", "un", "deux"]).await;
         assert!(tom.social.unread().is_empty() && !tom.got("Lea : un"));
 
+        // Porte fermée, la visite s'annonce ; ouverte, l'accueil arrive avec ses jeux, mais ni leur chemin ni les cachés.
+        assert_eq!((lea.social.visit(tom.social.id()).await, seen().door), (Some(vec![]), 1));
+        assert!(tom.got("Lea aimerait visiter"));
+        tom.social.hang(Some(crate::visite::sample(&tom.dir)));
+        let home = lea.dir.join("visite");
+        let there = crate::visite::unpack(lea.social.visit(tom.social.id()).await.unwrap(), &home).unwrap();
+        assert_eq!(there.games.iter().map(|g| (g.title.as_str(), g.rom.as_os_str().is_empty())).collect::<Vec<_>>(), [("Zelda", true)]);
+        assert!(home.join("fonds/img-1").is_file() && tom.got("Lea visite ton accueil"));
+        assert!(eve.social.visit(tom.social.id()).await.is_none());
+
         // Une inconnue qui connaît le code ne reçoit ni présence, ni droit d'inviter ou d'écrire.
-        for msg in [eve.social.shared.presence(), Msg::Invite { game: "x".into() }, Msg::Chat { number: 1, text: "x".into() }, Msg::Theme { theme: Default::default() }, Msg::Trophies { list: vec![] }] {
+        for msg in [eve.social.shared.presence(), Msg::Invite { game: "x".into() }, Msg::Chat { number: 1, text: "x".into() }, Msg::Theme { theme: Default::default() }, Msg::Trophies { list: vec![] }, Msg::Visit] {
             let conn = eve.ep.connect(tom.social.id(), ALPN).await.unwrap();
             assert!(ask(&conn, &msg).await.is_none());
         }

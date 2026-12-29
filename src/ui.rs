@@ -126,6 +126,8 @@ pub struct Ux {
     pub aside: bool,
     /// Ce qu'on dessine se touche, mais la manette est occupée sur l'autre écran.
     pub fenced: bool,
+    /// Chez un ami : le curseur se promène, mais rien ne s'ouvre.
+    pub inert: bool,
     /// La manette mène : un champ ouvre le clavier à l'écran.
     pub pad: bool,
     pub typing: Option<Typing>,
@@ -145,7 +147,7 @@ pub struct Ux {
 
 impl Ux {
     pub fn new(pal: Pal) -> Ux {
-        Ux { pal, skin: crate::habillage::Skin::Standard, cursor: 0, whole: None, label: String::new(), first: None, last: None, refocus: None, owed: None, editing: false, escaped: false, pressed: false, spoken: String::new(), aside: false, fenced: false, pad: false, typing: None, written: None, was_editing: false, moved: false, ring: None, joined: None, chase: None, speed: 0.0 }
+        Ux { pal, skin: crate::habillage::Skin::Standard, cursor: 0, whole: None, label: String::new(), first: None, last: None, refocus: None, owed: None, editing: false, escaped: false, pressed: false, spoken: String::new(), aside: false, fenced: false, inert: false, pad: false, typing: None, written: None, was_editing: false, moved: false, ring: None, joined: None, chase: None, speed: 0.0 }
     }
 
     pub fn begin(&mut self, ctx: &Context) {
@@ -181,13 +183,13 @@ impl Ux {
 
     pub fn hit(&mut self, ui: &Ui, rect: Rect, id: Id, label: &str) -> Response {
         if self.fenced {
-            let resp = ui.interact(rect, id, Sense::CLICK);
+            let resp = ui.interact(rect, id, if self.inert { Sense::hover() } else { Sense::CLICK });
             // Une autre fenêtre a la main : gardé ici, le curseur y serait invisible et sourd aux touches.
             ui.memory_mut(|m| m.surrender_focus(id));
             self.pressed |= resp.clicked();
             return resp;
         }
-        let resp = ui.interact(rect, id, Sense::click());
+        let resp = ui.interact(rect, id, if self.inert { Sense::focusable_noninteractive() } else { Sense::click() });
         resp.widget_info(|| WidgetInfo::labeled(Role::Button, true, label));
         self.first.get_or_insert(id);
         self.pressed |= resp.clicked();
