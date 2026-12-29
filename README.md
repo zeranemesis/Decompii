@@ -59,6 +59,7 @@ Un jeu copié dans un de tes dossiers, ou retiré, change la liste en quelques s
 | Mods | Ceux de GameBanana pour tes jeux : images, description complète, taille avant de télécharger, installation, activation, suppression ; place prise et libre, nettoyage, autre disque |
 | Juke-box | Les musiques enregistrées dans tes jeux, à la suite ou au hasard, avec leur volume |
 | Pass | Pass de combat gratuit : XP en jouant et avec les succès, défis du jour et de la semaine, 36 récompenses (couleurs, cadres, titres, fonds animés, chapeaux de Mii) sans date limite ; des points pour une boutique de thèmes et 40 pin's à collectionner |
+| Album de captures (PC) | Tes captures, rangées par jeu, avec celles que prennent les moteurs et Steam ; dessine dessus et envoie-les à un ami, mets-en une en fond d'écran ou sur ton accueil |
 | Amis | Ajout par code, messages, dessins et coucou, réponse depuis la notification, Mii sur la jaquette du jeu en cours ; profil de chacun : carte décorée avec le pass (cadre, titre, couleurs, fond animé), derniers jeux et derniers succès ; visite de son accueil quand sa porte est ouverte |
 | Réglages | En sept rubriques : affichage et son, jeux et manette, moteurs (installation et mises à jour depuis GitHub), stockage (place restante, place prise par jeu, libération de ce qui se refabrique), sauvegardes, en ligne, système |
 
@@ -242,6 +243,7 @@ Et Deco, qui fait la visite du premier lancement, cache quelques surprises.
 | Répondre à une annonce | T | Start |
 | Changer d'onglet | Page préc. / suiv. | LB / RB |
 | Menu rapide, même en jeu | | Select + Start, tenus |
+| Capture d'une partie | F12 (Windows) | Select + R1, ou le bouton de capture d'une manette Switch Pro |
 
 **Écrire à la manette** : valider un champ ouvre un clavier à l'écran, dans l'ordre des lettres de ta langue, avec les accents et
 les signes ; sous chaque commande est écrit son bouton (majuscule, autre page, effacer, espace, valider). Il n'écrit ni le
@@ -270,8 +272,9 @@ Ton code ami est une clé publique, créée sur ton PC. Les échanges vont direc
 - En ligne, ton adresse est publiée sous ta clé dans l'annuaire distribué de BitTorrent (Mainline DHT) pour que tes amis
   te trouvent. Un réseau d'entreprise peut signaler ce trafic.
 - Les relais de secours aident quand la box bloque le direct. Ils ne voient que du chiffré, et se coupent dans Réglages.
-- Un dessin est une feuille de 160 × 90 en 32 couleurs, écrite en texte dans le message et vérifiée à l'arrivée : aucune
-  image venue d'ailleurs n'est décodée.
+- Un dessin est une feuille de 160 × 90 en 32 couleurs, écrite en texte dans le message et vérifiée à l'arrivée. La capture
+  qu'il peut porter part en JPEG de 640 × 360 au plus. Seul un ami peut t'en envoyer ; son poids et sa taille sont vérifiés avant
+  de la lire. Elle est gardée dans `photos` tant que son message existe.
 - Un message écrit à un ami absent attend sur ton PC et part quand vous êtes tous les deux en ligne. Les 200 derniers de chaque
   ami sont gardés, en clair, dans `messages.json`.
 - Une demande refusée ne revient pas. Pour changer d'avis, ajoute toi-même le code de cette personne.

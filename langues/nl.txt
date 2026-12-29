@@ -1240,4 +1240,33 @@ Ik heb je een tekening gestuurd: werk Decompii bij om hem te zien
 {0} heeft je een tekening gestuurd
 Tekening van {0}. Open hem om erop verder te gaan
 Teken: stuur blaadjes naar je vrienden en ga verder op die van hen, of maak het plaatje van een vak, pixel voor pixel
-Alles kan met de controller, ook typen en bestanden kiezen; bij het afsluiten kun je de pc ook in slaapstand zetten of uitschakelen
+Schermafbeelding niet opgeslagen: {0}
+Het spelvenster laat zich niet vastleggen
+Schermafbeelding toegevoegd aan je album
+In het spel: {0} of F12
+In het spel: {0}
+Kies een schermafbeelding
+Album met schermafbeeldingen
+Nog geen schermafbeeldingen
+Maak tijdens het spelen een schermafbeelding: die komt hier. Je kunt erop tekenen en hem naar vrienden sturen, als achtergrond gebruiken of op je startscherm zetten.
+Vorige schermafbeelding
+Volgende schermafbeelding
+Tekenen en sturen
+Achtergrond
+Deze schermafbeelding is je nieuwe achtergrond
+Schermafbeelding niet verwijderd: {0}
+Voeg een vriend toe in het tabblad Vrienden om je schermafbeeldingen te sturen.
+Voor wie teken je?
+Mijn album
+Verstuurd naar {0}
+Verstuurd naar al je vrienden
+Erop tekenen
+Een kopie gaat naar je album: het origineel blijft onaangeroerd.
+Schermafbeelding sturen
+Schermafbeelding weghalen
+Op een schermafbeelding…
+Bewaren
+{0} heeft je een schermafbeelding gestuurd
+Schermafbeelding
+Schermafbeeldingen
+Schermafbeeldingen uit je spel komen in een album: teken erop en stuur ze naar vrienden. Alles gaat met de controller, ook typen, een bestand kiezen en de pc uitzetten

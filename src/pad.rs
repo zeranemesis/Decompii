@@ -401,16 +401,29 @@ impl Pad {
 /// Select et Start tenus ensemble ce temps-là : Decompii revient.
 #[cfg_attr(not(windows), allow(dead_code))]
 const CHORD: Duration = Duration::from_millis(700);
+/// Select et R1, bien plus court : ce qu'on veut photographier ne dure pas. Juste assez pour écarter un frôlement.
+#[cfg_attr(target_os = "android", allow(dead_code))]
+const SNAP: Duration = Duration::from_millis(100);
+
+/// Ce qui se demande en pleine partie.
+#[cfg(not(target_os = "android"))]
+pub enum Call {
+    Menu,
+    Capture,
+    /// F12 : certains moteurs l'ont déjà pour eux.
+    #[cfg(windows)]
+    CaptureKey,
+}
 
 /// Vrai une seule fois par appui tenu assez longtemps : relâcher réarme.
 #[cfg_attr(not(windows), allow(dead_code))]
-fn chord(both: bool, since: &mut Option<Instant>, fired: &mut bool, now: Instant) -> bool {
+fn chord(both: bool, long: Duration, since: &mut Option<Instant>, fired: &mut bool, now: Instant) -> bool {
     if !both {
         (*since, *fired) = (None, false);
         return false;
     }
     let start = *since.get_or_insert(now);
-    let now_fired = !*fired && now - start >= CHORD;
+    let now_fired = !*fired && now - start >= long;
     *fired |= now_fired;
     now_fired
 }
@@ -422,19 +435,23 @@ pub static PADS_NEAR: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicB
 /// boucle de l'interface ne tourne presque plus quand un jeu est devant : XInput pour les manettes Xbox, HID pour
 /// PlayStation et Switch (voir `hidpads`). Sur GameCube, c'est Start + Z, dans Decompii seulement (voir `gcpad`). Pas de gilrs ici : chaque copie interroge Windows toutes les 8 ms.
 #[cfg(windows)]
-pub fn watch_chord(wake: impl Fn() + Send + 'static) {
-    use windows_sys::Win32::UI::Input::XboxController::{XINPUT_GAMEPAD_BACK, XINPUT_GAMEPAD_START, XINPUT_STATE, XInputGetState};
+pub fn watch_chord(wake: impl Fn(Call) + Send + 'static) {
+    use windows_sys::Win32::UI::Input::{
+        KeyboardAndMouse::{GetAsyncKeyState, VK_F12},
+        XboxController::{XINPUT_GAMEPAD_BACK, XINPUT_GAMEPAD_RIGHT_SHOULDER, XINPUT_GAMEPAD_START, XINPUT_STATE, XInputGetState},
+    };
     crate::hidpads::watch();
     crate::gcpad::watch();
     std::thread::spawn(move || {
         let (mut since, mut fired) = (None, false);
+        let (mut snap, mut snapped, mut key) = (None, false, false);
         let mut plugged = [false; 4];
         let mut tick = 0u32;
         loop {
             // Demander une place vide coûte cher à XInput : seulement toutes les deux secondes.
             let probe = tick.is_multiple_of(20);
             tick = tick.wrapping_add(1);
-            let mut both = false;
+            let [mut both, mut shot] = [false; 2];
             for (slot, plugged) in plugged.iter_mut().enumerate() {
                 if !*plugged && !probe {
                     continue;
@@ -442,14 +459,25 @@ pub fn watch_chord(wake: impl Fn() + Send + 'static) {
                 let mut state = XINPUT_STATE::default();
                 // SAFETY: `state` est une structure à remplir, de la taille attendue.
                 *plugged = unsafe { XInputGetState(slot as u32, &mut state) } == 0;
-                both |= *plugged && state.Gamepad.wButtons & (XINPUT_GAMEPAD_BACK | XINPUT_GAMEPAD_START) == (XINPUT_GAMEPAD_BACK | XINPUT_GAMEPAD_START);
+                let holds = |mask: u16| state.Gamepad.wButtons & mask == mask;
+                both |= *plugged && holds(XINPUT_GAMEPAD_BACK | XINPUT_GAMEPAD_START);
+                shot |= *plugged && holds(XINPUT_GAMEPAD_BACK | XINPUT_GAMEPAD_RIGHT_SHOULDER);
             }
-            let (hid, hid_both) = crate::hidpads::state();
+            let (hid, [hid_both, hid_shot]) = crate::hidpads::state();
             let any = hid || plugged.contains(&true);
             PADS_NEAR.store(any, std::sync::atomic::Ordering::Relaxed);
-            if chord(both || hid_both || crate::gcpad::both(), &mut since, &mut fired, Instant::now()) {
-                wake();
+            if chord(both || hid_both || crate::gcpad::both(), CHORD, &mut since, &mut fired, Instant::now()) {
+                wake(Call::Menu);
             }
+            if chord(shot || hid_shot, SNAP, &mut snap, &mut snapped, Instant::now()) {
+                wake(Call::Capture);
+            }
+            // SAFETY: une simple question sur une touche ; le bit de poids faible retient un appui plus bref que ce tour.
+            let down = unsafe { GetAsyncKeyState(VK_F12 as i32) } != 0;
+            if down && !std::mem::replace(&mut key, down) {
+                wake(Call::CaptureKey);
+            }
+            key = down;
             std::thread::sleep(Duration::from_millis(100));
         }
     });
@@ -457,18 +485,23 @@ pub fn watch_chord(wake: impl Fn() + Send + 'static) {
 
 /// Linux donne les boutons même derrière un jeu : un second gilrs suffit, qui dort entre deux évènements.
 #[cfg(target_os = "linux")]
-pub fn watch_chord(wake: impl Fn() + Send + 'static) {
+pub fn watch_chord(wake: impl Fn(Call) + Send + 'static) {
     crate::gcpad::watch();
     std::thread::spawn(move || {
         let Ok(mut gilrs) = Gilrs::new() else { return };
         let (mut since, mut fired) = (None, false);
+        let (mut snap, mut snapped) = (None, false);
         loop {
             gilrs.next_event_blocking(Some(Duration::from_millis(100)));
             while gilrs.next_event().is_some() {}
-            let both = gilrs.gamepads().any(|(_, g)| g.is_pressed(gilrs::Button::Select) && g.is_pressed(gilrs::Button::Start));
+            let with = |other| gilrs.gamepads().any(|(_, g)| g.is_pressed(gilrs::Button::Select) && g.is_pressed(other));
+            let (both, shot) = (with(gilrs::Button::Start), with(gilrs::Button::RightTrigger));
             PADS_NEAR.store(gilrs.gamepads().next().is_some(), std::sync::atomic::Ordering::Relaxed);
-            if chord(both || crate::gcpad::both(), &mut since, &mut fired, Instant::now()) {
-                wake();
+            if chord(both || crate::gcpad::both(), CHORD, &mut since, &mut fired, Instant::now()) {
+                wake(Call::Menu);
+            }
+            if chord(shot, SNAP, &mut snap, &mut snapped, Instant::now()) {
+                wake(Call::Capture);
             }
         }
     });
@@ -480,7 +513,7 @@ mod tests {
     fn the_chord_fires_once_when_held() {
         let (t, mut since, mut fired) = (std::time::Instant::now(), None, false);
         let ms = |n| t + std::time::Duration::from_millis(n);
-        let mut at = |both, n| super::chord(both, &mut since, &mut fired, ms(n));
+        let mut at = |both, n| super::chord(both, super::CHORD, &mut since, &mut fired, ms(n));
         assert_eq!([at(true, 0), at(true, 600), at(true, 700), at(true, 900)], [false, false, true, false]);
         assert_eq!([at(false, 1000), at(true, 1100), at(true, 1850)], [false, false, true]);
     }

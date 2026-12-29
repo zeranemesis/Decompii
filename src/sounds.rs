@@ -83,6 +83,8 @@ pub enum Cue {
     Pin(u8),
     /// Trois coups à la porte d'un ami ; ou elle s'ouvre.
     Door(bool),
+    /// L'obturateur : une capture est prise.
+    Shutter,
     /// Un bruitage lu dans la copie d'un jeu, par-dessus le reste.
     Clip(std::sync::Arc<Sound>),
     /// Le boîtier s'ouvre, puis la carte s'enclenche (`card`) ou le disque descend et se met à tourner.
@@ -394,6 +396,11 @@ fn render(cue: Cue) -> Vec<f32> {
             });
         }
         Cue::Step => clack(&mut out, 0.0, 0.42, 0.07),
+        // Le rideau s'ouvre, puis se referme, plus sec.
+        Cue::Shutter => {
+            clack(&mut out, 0.0, 1.5, 0.2);
+            clack(&mut out, 0.075, 1.05, 0.28);
+        }
         Cue::Land => {
             mix(&mut out, 0.0, 0.14, |t| 0.3 * (t * 110.0 * TAU).sin() * (-t / 0.04).exp());
             clack(&mut out, 0.0, 0.6, 0.12);
@@ -467,7 +474,7 @@ mod tests {
 
     #[test]
     fn every_sound_is_heard_without_clipping() {
-        for cue in (0..9).map(Cue::Machine).chain((0..4).map(Cue::Pin)).chain([Cue::Move, Cue::Press, Cue::Back, Cue::Tab, Cue::Message, Cue::Arrive, Cue::Trophy, Cue::Voice(0), Cue::Voice(6), Cue::Pop, Cue::Step, Cue::Land, Cue::Door(false), Cue::Door(true), Cue::Case { card: true }, Cue::Case { card: false }]) {
+        for cue in (0..9).map(Cue::Machine).chain((0..4).map(Cue::Pin)).chain([Cue::Move, Cue::Press, Cue::Back, Cue::Tab, Cue::Message, Cue::Arrive, Cue::Trophy, Cue::Voice(0), Cue::Voice(6), Cue::Pop, Cue::Step, Cue::Land, Cue::Shutter, Cue::Door(false), Cue::Door(true), Cue::Case { card: true }, Cue::Case { card: false }]) {
             let sound = render(cue.clone());
             let top = loudest(&sound);
             assert!(sound.iter().all(|v| v.is_finite()) && top > 0.04 && top < 0.9, "{cue:?} : {top}");

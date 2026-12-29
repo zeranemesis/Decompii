@@ -18,18 +18,21 @@ use windows_sys::Win32::{
     Storage::FileSystem::{CreateFileW, FILE_SHARE_READ, FILE_SHARE_WRITE, OPEN_EXISTING, ReadFile},
 };
 
-/// Chaque manette ouverte, par son chemin : Select et Start tenus ensemble ou non.
-static OPEN: Mutex<Option<HashMap<String, bool>>> = Mutex::new(None);
+/// Ce qu'une manette tient : Select et Start ensemble ; Select et R1 ensemble, ou le bouton de capture.
+pub type Held = [bool; 2];
 
-fn open() -> std::sync::MutexGuard<'static, Option<HashMap<String, bool>>> {
+/// Chaque manette ouverte, par son chemin.
+static OPEN: Mutex<Option<HashMap<String, Held>>> = Mutex::new(None);
+
+fn open() -> std::sync::MutexGuard<'static, Option<HashMap<String, Held>>> {
     OPEN.lock().unwrap_or_else(std::sync::PoisonError::into_inner)
 }
 
-/// (au moins une manette lue, l'une d'elles tient Select + Start)
-pub fn state() -> (bool, bool) {
+/// (au moins une manette lue, ce qu'elles tiennent)
+pub fn state() -> (bool, Held) {
     let open = open();
     let map = open.as_ref();
-    (map.is_some_and(|m| !m.is_empty()), map.is_some_and(|m| m.values().any(|b| *b)))
+    (map.is_some_and(|m| !m.is_empty()), [0, 1].map(|i| map.is_some_and(|m| m.values().any(|h| h[i]))))
 }
 
 #[derive(Clone, Copy, PartialEq, Debug)]
@@ -49,24 +52,29 @@ fn family(vendor: u16, product: u16) -> Option<Family> {
     }
 }
 
-/// Select (Share, Create, −) et Start (Options, +) tenus ensemble, d'après un rapport de la manette.
+/// Select (Share, Create, −), Start (Options, +), R1 et le bouton de capture, d'après un rapport de la manette.
 /// `None` : un rapport qui ne dit rien des boutons.
-fn both(family: Family, report: &[u8]) -> Option<bool> {
+fn held(family: Family, report: &[u8]) -> Option<Held> {
     let byte = |i: usize| report.get(i).copied();
-    let (at, mask) = match (family, *report.first()?) {
+    // Sony range Select, Start et R1 dans le même octet ; Nintendo met R dans celui d'avant.
+    let (at, r) = match (family, *report.first()?) {
         // DualShock 4 : USB et Bluetooth simple (0x01), Bluetooth complet (0x11, deux octets de plus).
-        (Family::Ds4, 0x01) => (6, 0x30),
-        (Family::Ds4, 0x11) => (8, 0x30),
+        (Family::Ds4, 0x01) => (6, None),
+        (Family::Ds4, 0x11) => (8, None),
         // DualSense : USB (0x01, long), Bluetooth simple (0x01, court, comme la DualShock 4), Bluetooth complet (0x31).
-        (Family::DualSense, 0x01) if report.len() >= 32 => (9, 0x30),
-        (Family::DualSense, 0x01) => (6, 0x30),
-        (Family::DualSense, 0x31) => (10, 0x30),
+        (Family::DualSense, 0x01) if report.len() >= 32 => (9, None),
+        (Family::DualSense, 0x01) => (6, None),
+        (Family::DualSense, 0x31) => (10, None),
         // Switch : rapport complet (0x30, 0x21) ou simple (0x3F) ; − et + sont les deux premiers bits.
-        (Family::SwitchPro, 0x30 | 0x21) => (4, 0x03),
-        (Family::SwitchPro, 0x3F) => (2, 0x03),
+        (Family::SwitchPro, 0x30 | 0x21) => (4, Some(0x40)),
+        (Family::SwitchPro, 0x3F) => (2, Some(0x20)),
         _ => return None,
     };
-    Some(byte(at)? & mask == mask)
+    let now = byte(at)?;
+    Some(match r {
+        None => [now & 0x30 == 0x30, now & 0x12 == 0x12],
+        Some(r) => [now & 0x03 == 0x03, now & 0x20 != 0 || now & 0x01 != 0 && byte(at - 1)? & r != 0],
+    })
 }
 
 pub fn wide(s: &str) -> Vec<u16> {
@@ -116,7 +124,7 @@ fn follow(path: String, family: Family, handle: windows_sys::Win32::Foundation::
         if unsafe { ReadFile(handle, report.as_mut_ptr(), report.len() as u32, &mut read, std::ptr::null_mut()) } == 0 {
             break;
         }
-        if let Some(held) = both(family, &report[..read as usize])
+        if let Some(held) = held(family, &report[..read as usize])
             && let Some(map) = open().as_mut()
         {
             map.insert(path.clone(), held);
@@ -161,7 +169,7 @@ pub fn watch() {
                     };
                     HidD_SetNumInputBuffers(handle, 2);
                     if let Some(map) = open().as_mut() {
-                        map.insert(path.clone(), false);
+                        map.insert(path.clone(), [false; 2]);
                     }
                     let (path, handle) = (path.clone(), handle as usize);
                     std::thread::spawn(move || follow(path, family, handle as _));
@@ -181,19 +189,21 @@ mod tests {
         let mut ds4 = [0u8; 64];
         ds4[0] = 0x01;
         ds4[6] = 0x30 | 0x01;
-        assert_eq!(both(Family::Ds4, &ds4), Some(true));
-        ds4[6] = 0x10;
-        assert_eq!(both(Family::Ds4, &ds4), Some(false));
+        assert_eq!(held(Family::Ds4, &ds4), Some([true, false]));
+        ds4[6] = 0x12;
+        assert_eq!(held(Family::Ds4, &ds4), Some([false, true]));
         let mut usb5 = [0u8; 64];
         (usb5[0], usb5[9]) = (0x01, 0x30);
-        assert_eq!(both(Family::DualSense, &usb5), Some(true));
+        assert_eq!(held(Family::DualSense, &usb5), Some([true, false]));
         let mut bt5 = [0u8; 78];
         (bt5[0], bt5[10]) = (0x31, 0x20);
-        assert_eq!(both(Family::DualSense, &bt5), Some(false));
+        assert_eq!(held(Family::DualSense, &bt5), Some([false; 2]));
         let pro = [0x30, 0, 0, 0, 0x03, 0];
-        assert_eq!(both(Family::SwitchPro, &pro), Some(true));
-        assert_eq!(both(Family::SwitchPro, &[0x3F, 0, 0x02]), Some(false));
-        assert_eq!(both(Family::SwitchPro, &[0x81, 1, 2, 3]), None);
+        assert_eq!(held(Family::SwitchPro, &pro), Some([true, false]));
+        assert_eq!(held(Family::SwitchPro, &[0x30, 0, 0, 0x40, 0x01, 0]), Some([false, true]), "− et R");
+        assert_eq!(held(Family::SwitchPro, &[0x30, 0, 0, 0, 0x20, 0]), Some([false, true]), "capture");
+        assert_eq!(held(Family::SwitchPro, &[0x3F, 0, 0x02]), Some([false; 2]));
+        assert_eq!(held(Family::SwitchPro, &[0x81, 1, 2, 3]), None);
         assert_eq!(family(0x057e, 0x2009), Some(Family::SwitchPro));
         assert_eq!(family(0x046d, 0xc52b), None);
     }

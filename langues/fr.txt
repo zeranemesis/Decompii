@@ -1240,4 +1240,33 @@ Je t'ai envoyé un dessin : mets Decompii à jour pour le voir
 {0} t'a envoyé un dessin
 Dessin de {0}. Ouvre-le pour continuer dessus
 Dessine : envoie des feuilles à tes amis et continue les leurs, ou crée l'image d'une case, pixel par pixel
-Tout se fait à la manette, écrire et choisir un fichier compris ; en quittant, tu peux aussi mettre le PC en veille ou l'éteindre
+Capture non enregistrée : {0}
+La fenêtre du jeu ne se laisse pas capturer
+Capture ajoutée à ton album
+En jeu : {0} ou F12
+En jeu : {0}
+Choisis une capture
+Album de captures
+Pas encore de capture
+Pendant une partie, prends une capture : elle arrive ici. Tu peux dessiner dessus et l'envoyer à tes amis, en faire ton fond d'écran, ou la poser sur ton accueil.
+Capture précédente
+Capture suivante
+Dessiner et envoyer
+Fond d'écran
+Cette capture est ton nouveau fond d'écran
+Capture non supprimée : {0}
+Ajoute un ami dans l'onglet Amis pour lui envoyer tes captures.
+Dessiner pour qui ?
+Mon album
+Envoyé à {0}
+Envoyé à tous tes amis
+Dessiner dessus
+Une copie ira dans ton album : la capture d'origine reste intacte.
+Envoyer une capture
+Retirer la capture
+Sur une capture…
+Garder
+{0} t'a envoyé une capture
+Capture
+Captures
+Les captures prises en jeu vont dans un album : dessine dessus et envoie-les à tes amis. Tout se fait à la manette, même écrire, choisir un fichier et éteindre le PC

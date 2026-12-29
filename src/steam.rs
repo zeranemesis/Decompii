@@ -145,8 +145,21 @@ fn root() -> Option<PathBuf> {
 
 #[cfg(windows)]
 fn root() -> Option<PathBuf> {
+    // `DECOMPII_STEAM` : un essai regarde ailleurs, et ne lance aucun vrai jeu.
+    if let Some(other) = std::env::var_os("DECOMPII_STEAM") {
+        return Some(other.into());
+    }
     let text: Vec<u16> = registry("", "SteamPath")?.chunks_exact(2).map(|c| u16::from_le_bytes([c[0], c[1]])).take_while(|&c| c != 0).collect();
     Some(String::from_utf16_lossy(&text).into()).filter(|p: &PathBuf| p.is_dir())
+}
+
+/// Les captures faites avec la touche de Steam : le numéro du jeu, et son dossier.
+#[cfg(not(target_os = "android"))]
+pub fn shots() -> Vec<(String, PathBuf)> {
+    let inside = |d: PathBuf| fs::read_dir(d).into_iter().flatten().flatten();
+    let Some(root) = root() else { return vec![] };
+    let apps = inside(root.join("userdata")).flat_map(|user| inside(user.path().join("760/remote")));
+    apps.filter_map(|a| Some((a.file_name().into_string().ok()?, a.path().join("screenshots")))).collect()
 }
 
 /// La grande image large du jeu et son logo détouré, que Steam a déjà téléchargés : sa « bannière » dans le bandeau.

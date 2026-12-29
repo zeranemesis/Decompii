@@ -1240,4 +1240,33 @@ Ti ho inviato un disegno: aggiorna Decompii per vederlo
 {0} ti ha inviato un disegno
 Disegno di {0}. Aprilo per continuarlo
 Disegna: invia fogli ai tuoi amici e continua i loro, o crea l'immagine di una casella, pixel per pixel
-Si fa tutto con il controller, anche scrivere e scegliere i file; uscendo, puoi anche sospendere o spegnere il PC
+Schermata non salvata: {0}
+La finestra del gioco non si lascia catturare
+Schermata aggiunta al tuo album
+In gioco: {0} o F12
+In gioco: {0}
+Scegli una schermata
+Album delle schermate
+Ancora nessuna schermata
+Mentre giochi, cattura una schermata: arriva qui. Puoi disegnarci sopra e mandarla agli amici, farne il tuo sfondo o metterla nella tua home.
+Schermata precedente
+Schermata successiva
+Disegna e invia
+Sfondo
+Questa schermata è il tuo nuovo sfondo
+Schermata non eliminata: {0}
+Aggiungi un amico nella scheda Amici per mandargli le tue schermate.
+Per chi disegni?
+Il mio album
+Inviato a {0}
+Inviato a tutti i tuoi amici
+Disegnaci sopra
+Una copia andrà nel tuo album: la schermata originale resta intatta.
+Invia una schermata
+Togli la schermata
+Su una schermata…
+Conserva
+{0} ti ha mandato una schermata
+Schermata
+Schermate
+Le schermate catturate in gioco vanno in un album: disegnaci sopra e mandale agli amici. Si fa tutto col controller, anche scrivere, scegliere un file e spegnere il PC

@@ -12,7 +12,7 @@ pub const NOTES: &[(&str, &[&str])] = &[
             later!("16 thèmes de jeux cultes, gratuits : cadres, icônes, curseur et musique changent ; et un Pass, des points en jouant pour 16 autres thèmes et 40 pin's"),
             later!("Super Nintendo et NES rejoignent la bibliothèque ; Decompii existe aussi pour Linux, avec les mêmes écrans et réglages"),
             later!("Dessine : envoie des feuilles à tes amis et continue les leurs, ou crée l'image d'une case, pixel par pixel"),
-            later!("Tout se fait à la manette, écrire et choisir un fichier compris ; en quittant, tu peux aussi mettre le PC en veille ou l'éteindre"),
+            later!("Les captures prises en jeu vont dans un album : dessine dessus et envoie-les à tes amis. Tout se fait à la manette, même écrire, choisir un fichier et éteindre le PC"),
             later!("Bien moins de processeur et de mémoire ; déplacer une icône de l'accueil ne ferme plus Decompii"),
             later!("Console portable : boutons au choix avec leur test, mode léger et réglage de l'archivage"),
         ],

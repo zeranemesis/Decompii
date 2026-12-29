@@ -1240,4 +1240,33 @@ Enviei um desenho para você: atualize o Decompii para vê-lo
 {0} enviou um desenho para você
 Desenho de {0}. Abra para continuar a partir dele
 Desenhe: envie folhas aos seus amigos e continue as deles, ou crie a imagem de um bloco, pixel a pixel
-Tudo funciona com o controle, até digitar e escolher arquivos; ao sair, você também pode suspender ou desligar o PC
+Captura não salva: {0}
+A janela do jogo não pode ser capturada
+Captura adicionada ao teu álbum
+No jogo: {0} ou F12
+No jogo: {0}
+Escolhe uma captura
+Álbum de capturas
+Ainda não há capturas
+Faz uma captura enquanto jogas: ela chega aqui. Podes desenhar por cima e enviá-la aos amigos, usá-la como fundo ou pô-la no teu início.
+Captura anterior
+Captura seguinte
+Desenhar e enviar
+Fundo de ecrã
+Esta captura é o teu novo fundo
+Captura não apagada: {0}
+Adiciona um amigo no separador Amigos para lhe enviares as tuas capturas.
+Desenhar para quem?
+O meu álbum
+Enviado a {0}
+Enviado a todos os teus amigos
+Desenhar por cima
+Uma cópia irá para o teu álbum: a captura original fica intacta.
+Enviar uma captura
+Retirar a captura
+Sobre uma captura…
+Guardar
+{0} enviou-te uma captura
+Captura
+Capturas
+As capturas feitas no jogo vão para um álbum: desenha por cima e envia-as aos amigos. Tudo se faz com o comando, até escrever, escolher um ficheiro e desligar o PC

@@ -3,11 +3,14 @@ use super::{Power, family};
 use std::{mem::size_of, time::Duration};
 use windows_sys::Win32::{
     Foundation::{CloseHandle, FILETIME, HWND, INVALID_HANDLE_VALUE, LPARAM, RECT},
-    Graphics::Gdi::{GetMonitorInfoW, MONITOR_DEFAULTTONEAREST, MONITORINFO, MonitorFromWindow},
+    Graphics::Gdi::{
+        BITMAPINFO, BITMAPINFOHEADER, CreateCompatibleDC, CreateDIBSection, DIB_RGB_COLORS, DeleteDC, DeleteObject, GdiFlush, GetMonitorInfoW, MONITOR_DEFAULTTONEAREST, MONITORINFO, MonitorFromWindow, SelectObject,
+    },
+    Storage::Xps::{PW_CLIENTONLY, PrintWindow},
     System::Diagnostics::ToolHelp::{CreateToolhelp32Snapshot, PROCESSENTRY32W, Process32FirstW, Process32NextW, TH32CS_SNAPPROCESS},
     System::Threading::{GetProcessTimes, OpenProcess, PROCESS_QUERY_LIMITED_INFORMATION, PROCESS_TERMINATE, TerminateProcess},
     UI::WindowsAndMessaging::{
-        EnumWindows, GW_OWNER, GetForegroundWindow, GetWindow, GetWindowRect, GetWindowThreadProcessId, IsIconic, IsWindowVisible, PostMessageW, SW_RESTORE, SetForegroundWindow, ShowWindow, WM_KEYDOWN, WM_KEYUP,
+        EnumWindows, GW_OWNER, GetClientRect, GetForegroundWindow, GetWindow, GetWindowRect, GetWindowThreadProcessId, IsIconic, IsWindowVisible, PostMessageW, SW_RESTORE, SetForegroundWindow, ShowWindow, WM_KEYDOWN, WM_KEYUP,
     },
 };
 
@@ -29,6 +32,37 @@ pub fn bring_front(root: u32) -> bool {
             ShowWindow(window, SW_RESTORE);
         }
         SetForegroundWindow(window) != 0
+    }
+}
+
+/// L'image du jeu lancé par ce processus, sans le bord de sa fenêtre, même derrière une autre. `None` : réduite, ou elle ne se laisse pas lire.
+pub fn shot(root: u32) -> Option<image::RgbImage> {
+    /// `PW_RENDERFULLCONTENT` : ce que la carte graphique dessine compte aussi.
+    const FULL: u32 = 2;
+    let window = window_of(&family(root, &processes()))?;
+    let mut at = RECT::default();
+    // SAFETY: le dessin en mémoire est créé, lu puis détruit ici ; `bits` vit autant que `picture`, et fait w × h × 4 octets.
+    unsafe {
+        if IsIconic(window) != 0 || GetClientRect(window, &mut at) == 0 || at.right <= 0 || at.bottom <= 0 {
+            return None;
+        }
+        let (w, h) = (at.right, at.bottom);
+        let header = BITMAPINFOHEADER { biSize: size_of::<BITMAPINFOHEADER>() as u32, biWidth: w, biHeight: -h, biPlanes: 1, biBitCount: 32, ..Default::default() };
+        let (info, mut bits) = (BITMAPINFO { bmiHeader: header, ..Default::default() }, std::ptr::null_mut());
+        let dc = CreateCompatibleDC(std::ptr::null_mut());
+        let picture = CreateDIBSection(dc, &info, DIB_RGB_COLORS, &mut bits, std::ptr::null_mut(), 0);
+        let mut shot = None;
+        if !picture.is_null() {
+            let before = SelectObject(dc, picture);
+            if PrintWindow(window, dc, PW_CLIENTONLY | FULL) != 0 {
+                GdiFlush();
+                shot = super::picture(w as u32, h as u32, std::slice::from_raw_parts(bits.cast::<u8>(), w as usize * h as usize * 4));
+            }
+            SelectObject(dc, before);
+            DeleteObject(picture);
+        }
+        DeleteDC(dc);
+        shot
     }
 }
 

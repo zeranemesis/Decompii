@@ -125,7 +125,7 @@ impl App {
                         continue;
                     }
                     let (time, color) = if note.sent { (when(note.at), pal.muted) } else { (tr!("{0}  ·  en attente", when(note.at)), if self.cfg.dark { AMBER } else { pal.text }) };
-                    if let Some(drawing) = &note.drawing {
+                    if note.drawing.is_some() {
                         let size = crate::dessin::fit(ui, (list.width() * 0.66).min(420.0), crate::dessin::SHEET);
                         let x = if note.mine { list.right() - size.x - 20.0 } else { start.x + 12.0 };
                         let r = Rect::from_min_size(pos2(x, y + 5.0), size);
@@ -133,7 +133,7 @@ impl App {
                         let (who, name) = if note.mine { (self.social.id(), self.cfg.name.clone()) } else { (id, friend.name.clone()) };
                         let resp = self.ux.hit(ui, r, Id::unique(("note", &id, i)), &tr!("Dessin de {0}. Ouvre-le pour continuer dessus", name));
                         // Hors de l'écran, il ne se prépare même pas.
-                        if ui.is_rect_visible(r) && let Some(tex) = self.letter_tex((note.mine, note.number), drawing) {
+                        if ui.is_rect_visible(r) && let Some(tex) = self.letter_tex(note) {
                             crate::dessin::sheet(ui.painter(), r, &tex, &who, &name);
                         }
                         let (at, side) = if note.mine { (r.right_bottom() + vec2(-2.0, 8.0), Align2::RIGHT_TOP) } else { (r.left_bottom() + vec2(2.0, 8.0), Align2::LEFT_TOP) };
@@ -142,7 +142,7 @@ impl App {
                             self.ux.ring(ui, r.expand(5.0), 10.0);
                         }
                         if resp.clicked() {
-                            again = Some(drawing.clone());
+                            again = Some(note.clone());
                         }
                         continue;
                     }
@@ -168,7 +168,7 @@ impl App {
         });
         // Reprendre un dessin de la conversation, comme sur PictoChat.
         if let Some(drawing) = again {
-            self.open_letter(id, Some(&*drawing));
+            self.open_letter(id, Some(&drawing));
         }
     }
 }

@@ -29,6 +29,9 @@ pub enum Cell {
     Resume(usize),
     Welcome,
     AddFolder,
+    /// Les captures prises pendant les parties.
+    #[cfg_attr(target_os = "android", allow(dead_code))]
+    Album,
     BigPicture,
     /// Ouvre « Personnaliser l'accueil ».
     Customize,
@@ -54,6 +57,11 @@ pub enum Cell {
     /// Titre de la liste, tri et recherche ; puis le premier jeu trouvé.
     Tools(String, Option<Id>),
 }
+
+#[cfg(not(target_os = "android"))]
+const ALBUM: [Cell; 1] = [Cell::Album];
+#[cfg(target_os = "android")]
+const ALBUM: [Cell; 0] = [];
 
 impl Cell {
     fn span(&self) -> usize {
@@ -185,7 +193,7 @@ impl App {
             Tab::Games => {
                 let console = self.console;
                 let shown = (0..games.len()).filter(|&i| console.is_none_or(|c| c.id == games[i].engine.id));
-                let mut cells: Vec<Cell> = if console.is_none() && !(self.dual && !games.is_empty()) { self.tidy(consoles(&games).chain([Cell::AddFolder]).collect(), &games) } else { vec![] };
+                let mut cells: Vec<Cell> = if console.is_none() && !(self.dual && !games.is_empty()) { self.tidy(consoles(&games).chain([Cell::AddFolder]).chain(ALBUM).collect(), &games) } else { vec![] };
                 let mut shown: Vec<usize> = shown.filter(|&i| games[i].matches(&self.search)).collect();
                 let stat = |i: usize| self.cfg.stats.get(&games[i].key).copied().unwrap_or_default();
                 let weight = |i: usize| self.usage.as_ref().and_then(|u| u.get(&games[i].key)).map_or(0, Usage::total);
@@ -616,6 +624,12 @@ impl App {
                 #[cfg(not(target_os = "android"))]
                 if self.action_tile(ui, rect, tr!("Ajouter un dossier de jeux"), TEAL, "+") {
                     self.pick(Pick::Games(""));
+                }
+            }
+            Cell::Album => {
+                #[cfg(not(target_os = "android"))]
+                if self.action_tile(ui, rect, tr!("Album de captures"), CORAL, "photo") {
+                    self.open_captures(None);
                 }
             }
             Cell::BigPicture => {

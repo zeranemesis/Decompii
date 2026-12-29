@@ -23,6 +23,9 @@ mod croix;
 mod decors;
 mod dessin;
 #[cfg(not(target_os = "android"))]
+mod captures;
+mod photo;
+#[cfg(not(target_os = "android"))]
 mod dossiers;
 mod cseq;
 mod engines;
@@ -221,6 +224,18 @@ enum Event {
     /// Select + Start tenus sur une manette : Decompii revient, avec son menu rapide.
     #[cfg(not(target_os = "android"))]
     Chord,
+    /// Une capture demandée ; prise, ou manquée ; l'album lu ; une de ses images, en petit ou en grand.
+    #[cfg(not(target_os = "android"))]
+    Capture(bool),
+    #[cfg(not(target_os = "android"))]
+    Shot(Result<PathBuf, String>),
+    #[cfg(not(target_os = "android"))]
+    Album(Vec<captures::Shot>),
+    #[cfg(not(target_os = "android"))]
+    Glance(PathBuf, bool, Option<egui::ColorImage>),
+    /// La capture choisie, prête à être dessinée.
+    #[cfg(not(target_os = "android"))]
+    Under(PathBuf, Option<EndpointId>, Option<Vec<u8>>),
     /// La langue du téléphone a changé.
     #[cfg(target_os = "android")]
     Language,
@@ -566,8 +581,14 @@ struct App {
     mii: Option<mii::Mii>,
     atelier: Option<atelier::Atelier>,
     drawing: Option<dessin::Drawing>,
+    /// L'album des captures, ouvert.
+    #[cfg(not(target_os = "android"))]
+    captures: Option<captures::Album>,
+    /// Une capture est en train d'être prise.
+    #[cfg(not(target_os = "android"))]
+    shooting: bool,
     /// Les dessins de la conversation ouverte, par numéro de message.
-    letters: HashMap<(bool, i64), TextureHandle>,
+    letters: HashMap<(bool, i64), dessin::Leaf>,
     /// Sans icône près de l'horloge, fermer la fenêtre quitte pour de bon.
     tray: Option<tray::Tray>,
     /// L'ami annoncé par la dernière notification Windows.
@@ -783,6 +804,10 @@ impl App {
             mii: mii::load(),
             atelier: None,
             drawing: None,
+            #[cfg(not(target_os = "android"))]
+            captures: None,
+            #[cfg(not(target_os = "android"))]
+            shooting: false,
             letters: HashMap::new(),
             tray: None,
             caller: None,
@@ -865,6 +890,8 @@ impl App {
             Ok("edition") => app.arranging = Some(Default::default()),
             Ok("atelier") => app.open_atelier(false),
             Ok(at) if at.starts_with("dessin:") => app.open_drawing(&at[7..]),
+            #[cfg(not(target_os = "android"))]
+            Ok("album") => app.open_captures(None),
             Ok("deco") => app.surprise(surprises::Surprise::Code),
             Ok(at) if at.starts_with("boite:") => app.opening = app.games.iter().find(|g| g.engine.short == &at[6..]).map(|g| (g.clone(), Instant::now() + Duration::from_secs(5))),
             Ok("pass") => app.tab = Tab::Pass,
@@ -877,6 +904,15 @@ impl App {
             Ok(at) if at.starts_with("partie:") || at.starts_with("allure:") => app.open_part(at),
             #[cfg(not(target_os = "android"))]
             Ok("menu") => app.quick_menu = true,
+            // Pendant la partie d'un essai, au bout de tant de secondes.
+            #[cfg(not(target_os = "android"))]
+            Ok(at) if at.starts_with("menu:") => {
+                let (wake, wait) = (app.remote(), at[5..].parse().unwrap_or(5));
+                std::thread::spawn(move || {
+                    std::thread::sleep(Duration::from_secs(wait));
+                    wake(Event::Chord);
+                });
+            }
             _ => {}
         }
         #[cfg(not(target_os = "android"))]
@@ -1759,6 +1795,16 @@ impl App {
                 }
                 Event::Open => self.reveal(),
                 #[cfg(not(target_os = "android"))]
+                Event::Capture(key) => self.shoot(key),
+                #[cfg(not(target_os = "android"))]
+                Event::Shot(done) => self.shot(done),
+                #[cfg(not(target_os = "android"))]
+                Event::Album(shots) => self.album_read(shots),
+                #[cfg(not(target_os = "android"))]
+                Event::Glance(path, whole, image) => self.glanced(path, whole, image),
+                #[cfg(not(target_os = "android"))]
+                Event::Under(path, to, bytes) => self.put_under(path, to, bytes),
+                #[cfg(not(target_os = "android"))]
                 // Pendant le test des boutons, Select + Start le terminent seulement.
                 Event::Chord if self.pad.testing => {}
                 #[cfg(not(target_os = "android"))]
@@ -2119,6 +2165,9 @@ impl App {
         false
     }
 
+    #[cfg(target_os = "android")]
+    fn album_keys(&mut self, _back: bool, _turn: i32) {}
+
     /// Un jeu reste sélectionné un instant : ses fichiers sont lus d'avance, et le disque n'aura plus à les chercher au lancement.
     fn warm_focused(&mut self) {
         let focus = self.ux.last;
@@ -2154,7 +2203,7 @@ impl App {
             } else {
                 self.ux.refocus = Some(if self.tab == Tab::Settings { Id::unique(("place", "mods", &page.game.key)) } else { Id::unique(("jeu", &page.game.key)) });
             }
-        } else if self.close_home_edit() || self.close_folder() || self.close_quick() || std::mem::take(&mut self.pad.testing) || self.close_album() || self.close_chat() || self.close_profile() || self.close_style() || self.close_places() || self.close_news() || self.close_notes() {
+        } else if self.close_home_edit() || self.close_folder() || std::mem::take(&mut self.pad.testing) || self.close_album() || self.close_chat() || self.close_profile() || self.close_style() || self.close_places() || self.close_news() || self.close_notes() {
         } else if self.tab == Tab::Games && !self.search.is_empty() {
             self.search.clear();
         } else if let Some(console) = self.console.take() {
@@ -2174,6 +2223,21 @@ impl App {
     /// Decompii peut rester près de l'horloge, fenêtre fermée.
     fn stays(&self) -> bool {
         self.tray.as_ref().is_some_and(tray::Tray::stays)
+    }
+
+    fn album_open(&self) -> bool {
+        #[cfg(not(target_os = "android"))]
+        return self.captures.is_some();
+        #[cfg(target_os = "android")]
+        false
+    }
+
+    /// L'album est affiché, et non une feuille dessinée depuis lui.
+    fn album_on_top(&self) -> bool {
+        #[cfg(not(target_os = "android"))]
+        return self.captures.as_ref().is_some_and(|a| a.pick || self.drawing.is_none());
+        #[cfg(target_os = "android")]
+        false
     }
 
     /// L'écran d'installation est-il ouvert ?
@@ -2320,7 +2384,7 @@ impl App {
         let wanted = self.cfg.auto_archive.is_none() && self.cfg.welcomed && self.running.is_none() && !self.quick_menu;
         #[cfg(target_os = "android")]
         let wanted = !self.cfg.menu_asked || self.cfg.auto_archive.is_none() && self.running.is_none();
-        wanted && !self.ask_later && !self.setup_open() && self.tour.is_none() && self.atelier.is_none() && self.drawing.is_none() && self.sheet.is_none() && !self.notes_open && self.pull.is_none() && self.shown_badge.is_none() && !self.leaving
+        wanted && !self.ask_later && !self.setup_open() && self.tour.is_none() && self.atelier.is_none() && self.drawing.is_none() && !self.album_open() && self.sheet.is_none() && !self.notes_open && self.pull.is_none() && self.shown_badge.is_none() && !self.leaving
     }
 
     /// `careful` : le curseur attend sur « Non », pour qu'un appui de trop n'accepte rien.
@@ -2441,7 +2505,7 @@ impl App {
             }
             return;
         }
-        if !self.ux.was_editing() && self.tour.is_none() && self.atelier.is_none() && self.drawing.is_none() && !self.leaving {
+        if !self.ux.was_editing() && self.tour.is_none() && self.atelier.is_none() && self.drawing.is_none() && !self.album_open() && !self.leaving {
             self.follow_code();
         }
         let pressed = |k| self.ctx.input(|i| i.key_pressed(k));
@@ -2481,7 +2545,9 @@ impl App {
             self.ask_later = esc;
             return;
         }
-        if self.leaving {
+        // Le menu rapide vient par-dessus tout : retour le ferme d'abord, sans toucher à ce qu'il couvre.
+        if esc && self.close_quick() {
+        } else if self.leaving {
             self.leaving = !esc;
         } else if self.door.is_some() {
             // Pas encore entré : on peut renoncer.
@@ -2491,6 +2557,8 @@ impl App {
             if esc || prev != next {
                 self.turn_tour(next && !esc);
             }
+        } else if self.album_on_top() {
+            self.album_keys(esc, i32::from(next) - i32::from(prev));
         } else if self.drawing.is_some() {
             if esc {
                 self.leave_drawing(false);
@@ -3194,8 +3262,8 @@ impl App {
             }
             // Le dessin lui-même : on ne répond pas à ce qu'on n'a pas vu.
             if why == friends::Why::Drawing
-                && let Some((number, drawing)) = self.social.notes(&id).into_iter().rev().filter(|n| !n.mine).find_map(|n| Some((n.number, n.drawing?)))
-                && let Some(tex) = self.letter_tex((false, number), &drawing)
+                && let Some(note) = self.social.notes(&id).into_iter().rfind(|n| !n.mine && n.drawing.is_some())
+                && let Some(tex) = self.letter_tex(&note)
             {
                 let r = Rect::from_center_size(pill.right_center() - vec2(101.0, 0.0), vec2(160.0, 90.0));
                 dessin::sheet(&p, r, &tex, &id, friend.map_or("", |f| &f.name));
@@ -3404,10 +3472,12 @@ impl eframe::App for App {
             self.two_screens(ui, screen);
             return;
         }
-        if self.setup_open() || self.atelier.is_some() || self.drawing.is_some() {
+        if self.setup_open() || self.atelier.is_some() || self.drawing.is_some() || self.album_open() {
             #[cfg(not(target_os = "android"))]
             if self.setup.is_some() {
                 self.setup_screen(ui, screen);
+            } else if self.album_on_top() {
+                self.album_screen(ui, screen);
             } else if self.drawing.is_some() {
                 self.drawing_screen(ui, screen);
             } else {
@@ -3418,6 +3488,10 @@ impl eframe::App for App {
                 self.drawing_screen(ui, screen);
             } else {
                 self.atelier_screen(ui, screen);
+            }
+            #[cfg(not(target_os = "android"))]
+            if self.setup.is_none() {
+                self.show_quick(&ctx);
             }
             self.overlays(&ctx);
             self.draw_toasts(screen);
@@ -3684,7 +3758,14 @@ fn main() -> eframe::Result {
                 let wake = app.remote();
                 tray::wait_for_others(signal, move || wake(Event::Open));
                 let wake = app.remote();
-                pad::watch_chord(move || wake(Event::Chord));
+                pad::watch_chord(move |call| {
+                    wake(match call {
+                        pad::Call::Menu => Event::Chord,
+                        pad::Call::Capture => Event::Capture(false),
+                        #[cfg(windows)]
+                        pad::Call::CaptureKey => Event::Capture(true),
+                    })
+                });
             }
             Ok(Box::new(app))
         }),

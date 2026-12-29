@@ -1240,4 +1240,33 @@ Ich habe dir eine Zeichnung geschickt: Aktualisiere Decompii, um sie zu sehen
 {0} hat dir eine Zeichnung geschickt
 Zeichnung von {0}. Öffne sie, um daran weiterzuzeichnen
 Zeichne: Schick deinen Freunden Blätter und zeichne auf ihren weiter, oder mal das Bild einer Kachel, Pixel für Pixel
-Alles geht mit dem Controller, auch Tippen und Dateien wählen; beim Beenden kannst du den PC auch in den Ruhezustand versetzen oder ausschalten
+Aufnahme nicht gespeichert: {0}
+Das Spielfenster lässt sich nicht aufnehmen
+Aufnahme in dein Album gelegt
+Im Spiel: {0} oder F12
+Im Spiel: {0}
+Wähle eine Aufnahme
+Aufnahme-Album
+Noch keine Aufnahme
+Mach beim Spielen eine Aufnahme: Sie landet hier. Du kannst darauf zeichnen und sie Freunden schicken, sie als Hintergrund nehmen oder auf deine Startseite legen.
+Vorige Aufnahme
+Nächste Aufnahme
+Zeichnen und senden
+Hintergrundbild
+Diese Aufnahme ist dein neuer Hintergrund
+Aufnahme nicht gelöscht: {0}
+Füge im Tab Freunde einen Freund hinzu, um ihm deine Aufnahmen zu schicken.
+Für wen zeichnest du?
+Mein Album
+An {0} gesendet
+An alle deine Freunde gesendet
+Darauf zeichnen
+Eine Kopie kommt in dein Album: Die ursprüngliche Aufnahme bleibt unverändert.
+Aufnahme senden
+Aufnahme entfernen
+Auf eine Aufnahme…
+Behalten
+{0} hat dir eine Aufnahme geschickt
+Aufnahme
+Aufnahmen
+Aufnahmen aus dem Spiel sammeln sich in einem Album: Zeichne darauf und schick sie Freunden. Alles geht mit dem Controller, auch Tippen, Dateien wählen und den PC ausschalten

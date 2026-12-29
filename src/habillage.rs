@@ -806,6 +806,16 @@ impl Skin {
                 }
             }
         }
+        if sign == "photo" {
+            // Un appareil photo : le boîtier, son viseur, son objectif.
+            let s = size * 0.5;
+            let part = |x0: f32, y0: f32, x1: f32, y1: f32| Rect::from_min_max(c + vec2(x0, y0) * s, c + vec2(x1, y1) * s);
+            p.rect_filled(part(-0.4, -0.85, 0.4, -0.3), s * 0.15, INK);
+            p.rect_filled(part(-1.05, -0.6, 1.05, 0.8), s * 0.25, INK);
+            p.circle_filled(c + vec2(0.0, 0.1) * s, s * 0.46, color);
+            p.circle_filled(c + vec2(0.0, 0.1) * s, s * 0.24, INK);
+            return;
+        }
         let icon = match sign {
             "TV" => Some(Icon::Screen),
             "*" => Some(Icon::Sliders),

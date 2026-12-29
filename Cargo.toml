@@ -17,6 +17,7 @@ iroh-mdns-address-lookup = "0.6.1"
 reqwest = "0.13"
 rodio = { version = "0.23.0", default-features = false, features = ["playback", "symphonia-aac", "mp3", "wav"] }
 ruzstd = "0.9.1"
+base64 = "0.22.1"
 serde = { version = "1.0.230", features = ["derive", "rc"] }
 serde_json = "1.0.157"
 sha2 = "0.11.3"
@@ -58,13 +59,14 @@ libc = "0.2"
 [target.'cfg(target_os = "linux")'.dependencies]
 ksni = { version = "0.4", features = ["blocking"] }
 libc = "0.2"
+x11rb = { version = "0.13.2", default-features = false }
 zbus = { version = "6.9", default-features = false, features = ["proxy", "tokio"] }
 
 [target.'cfg(windows)'.dependencies]
 arboard = { version = "3", default-features = false }
 tray-icon = "0.28.0"
 windows = { version = "0.62", features = ["Data_Xml_Dom", "Foundation_Collections", "UI_Notifications"] }
-windows-sys = { version = "0.61", features = ["Win32_Devices_DeviceAndDriverInstallation", "Win32_Devices_HumanInterfaceDevice", "Win32_Devices_Usb", "Win32_Foundation", "Win32_Globalization", "Win32_Graphics_Gdi", "Win32_Security", "Win32_Security_Cryptography", "Win32_Storage_FileSystem", "Win32_System_Diagnostics_ToolHelp", "Win32_System_LibraryLoader", "Win32_System_Power", "Win32_System_ProcessStatus", "Win32_System_Registry", "Win32_System_SystemInformation", "Win32_System_Threading", "Win32_UI_Input_KeyboardAndMouse", "Win32_UI_Input_XboxController", "Win32_UI_Shell", "Win32_UI_WindowsAndMessaging"] }
+windows-sys = { version = "0.61", features = ["Win32_Devices_DeviceAndDriverInstallation", "Win32_Devices_HumanInterfaceDevice", "Win32_Devices_Usb", "Win32_Foundation", "Win32_Globalization", "Win32_Graphics_Gdi", "Win32_Security", "Win32_Security_Cryptography", "Win32_Storage_FileSystem", "Win32_Storage_Xps", "Win32_System_Diagnostics_ToolHelp", "Win32_System_LibraryLoader", "Win32_System_Power", "Win32_System_ProcessStatus", "Win32_System_Registry", "Win32_System_SystemInformation", "Win32_System_Threading", "Win32_UI_Input_KeyboardAndMouse", "Win32_UI_Input_XboxController", "Win32_UI_Shell", "Win32_UI_WindowsAndMessaging"] }
 
 # zbus 5 avec une correction de sécurité de zbus 6 (voir vendor/zbus/DECOMPII.md) ; accesskit n'accepte pas encore la 6.
 [patch.crates-io]

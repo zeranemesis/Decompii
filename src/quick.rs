@@ -12,6 +12,7 @@ impl App {
             return;
         }
         let game = self.running.as_ref().map(|r| (r.title.clone(), r.pid));
+        let shoots = self.running.as_ref().is_some_and(|r| r.progress.playing && r.pid != 0);
         (self.ux.first, self.ux.last) = (None, None);
         let mut close = false;
         let beside = ui::popup(ctx, "menu rapide", vec2(640.0, 342.0), 150, self.upper, |ui, rect| {
@@ -51,6 +52,9 @@ impl App {
                 if self.ux.button(ui, slot(2.0, i as f32), Id::unique(("rapide volume", i)), label, ui::Kind::Plain) {
                     window::volume(up);
                 }
+            }
+            if shoots && self.ux.button(ui, slot(2.0, 2.0), Id::unique("rapide capture"), tr!("Capture"), ui::Kind::Plain) {
+                self.shoot(false);
             }
             for (i, (what, label)) in [(window::Power::Sleep, tr!("Veille")), (window::Power::Off, tr!("Éteindre le PC")), (window::Power::Restart, tr!("Redémarrer"))].into_iter().enumerate() {
                 if self.ux.button(ui, slot(1.0, i as f32), Id::unique(("rapide pc", i)), label, ui::Kind::Plain) {

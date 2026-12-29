@@ -311,6 +311,12 @@ impl Engine {
         self.is_sega() || self.is_nes() || self.is_snes() || self.id == "gb-recomp"
     }
 
+    /// Son F12 prend déjà une capture, que l'album lit chez lui.
+    #[cfg(not(target_os = "android"))]
+    pub fn shoots(&self) -> bool {
+        self.by_name() && self.id != "gb-recomp"
+    }
+
     /// Un programme et non des scripts Python : rien à préparer avant de jouer.
     pub fn is_program(&self) -> bool {
         self.is_n64() || self.by_name()

@@ -9,8 +9,8 @@ use crate::{
     ui::{self, INK, Kind, paragraph, text},
 };
 use eframe::egui::{Align2, Color32, ColorImage, Event as Input, EventFilter, Id, Key, Mesh, Painter, PointerButton, Rect, Stroke, StrokeKind, TextureHandle, TextureOptions, Ui, pos2, vec2};
-use image::{ImageFormat, RgbaImage, imageops::FilterType};
-use std::{io::Cursor, path::{Path, PathBuf}};
+use image::{DynamicImage, ImageFormat, RgbImage, RgbaImage, imageops::FilterType};
+use std::{io::Cursor, path::{Path, PathBuf}, sync::Arc};
 
 /// Les côtés d'une toile, en pixels. Une image à soi plus petite que le dernier se montre à pixels nets.
 pub const SIDES: [usize; 3] = [16, 32, 64];
@@ -189,13 +189,48 @@ const TOOLS: [(Tool, &str, [&str; 9]); 4] = [
     (Tool::Pipette, later!("Pipette"), ["......##.", ".....####", "...#.####", "....####.", "...#.##..", "..#.#.#..", ".#.#.....", "#.#......", "##......."]),
 ];
 
-/// La feuille d'un message : le papier réglé, le dessin, et l'étiquette de son auteur, à sa couleur.
-pub fn sheet(p: &Painter, r: Rect, tex: &TextureHandle, who: &EndpointId, name: &str) {
+/// La capture sous une feuille : de quoi l'envoyer, et la peindre.
+#[derive(Clone)]
+pub struct Photo {
+    pub bytes: Arc<[u8]>,
+    /// L'originale, pour garder le résultat en grand ; absente quand elle vient d'un ami.
+    pub from: Option<PathBuf>,
+    pub tex: TextureHandle,
+}
+
+/// Un dessin prêt à peindre, et la photo dessous.
+pub type Leaf = (TextureHandle, Option<TextureHandle>);
+
+/// Une image entière dans cette place, à sa forme.
+pub fn within(r: Rect, size: eframe::egui::Vec2) -> Rect {
+    Rect::from_center_size(r.center(), size * (r.width() / size.x).min(r.height() / size.y))
+}
+
+/// La capture en grand, avec le dessin par-dessus.
+fn laid(photo: &DynamicImage, canvas: &Canvas) -> RgbImage {
+    let side = (photo.width().max((photo.height() * SHEET[0] as u32).div_ceil(SHEET[1] as u32))).div_ceil(SHEET[0] as u32).max(4);
+    let [w, h] = SHEET.map(|s| s as u32 * side);
+    let mut all = RgbImage::new(w, h);
+    image::imageops::replace(&mut all, &photo.to_rgb8(), ((w - photo.width().min(w)) / 2).into(), ((h - photo.height().min(h)) / 2).into());
+    for (x, y, dot) in all.enumerate_pixels_mut() {
+        let c = canvas.px[(y / side) as usize * SHEET[0] + (x / side) as usize];
+        if c.a() > 127 {
+            *dot = image::Rgb([c.r(), c.g(), c.b()]);
+        }
+    }
+    all
+}
+
+/// La feuille d'un message : le papier réglé ou la capture, le dessin, et l'étiquette de son auteur, à sa couleur.
+pub fn sheet(p: &Painter, r: Rect, (tex, photo): &Leaf, who: &EndpointId, name: &str) {
     let tint = ink(PALETTE[16 + who.as_bytes()[0] as usize % 8]);
     let white = tint.lerp_to_gamma(Color32::WHITE, 0.96);
     p.rect_filled(r.expand(5.0), 10.0, tint);
-    p.rect_filled(r, 6.0, white);
-    for n in 1..5 {
+    p.rect_filled(r, 6.0, if photo.is_some() { Color32::BLACK } else { white });
+    if let Some(photo) = photo {
+        ui::picture(p, within(r, photo.resolution_vec2()), 6.0, photo.id(), ui::FULL, Color32::WHITE);
+    }
+    for n in (1..5).filter(|_| photo.is_none()) {
         p.hline(r.x_range(), r.top() + r.height() * n as f32 / 5.0, Stroke::new(1.0, tint.lerp_to_gamma(Color32::WHITE, 0.7)));
     }
     let dark = if perso::luminance(tint) > 0.4 { INK } else { Color32::WHITE };
@@ -228,6 +263,7 @@ pub struct Drawing {
     /// L'ami à qui l'envoyer, et si tous le reçoivent.
     to: Option<EndpointId>,
     all: bool,
+    pub photo: Option<Photo>,
     canvas: Canvas,
     undo: Vec<Canvas>,
     redo: Vec<Canvas>,
@@ -246,6 +282,15 @@ pub struct Drawing {
 }
 
 impl Drawing {
+    /// Une feuille, à envoyer ou à garder dans l'album ; sinon, l'image d'une case.
+    fn letter(&self) -> bool {
+        self.canvas.size == SHEET
+    }
+
+    fn blank(&self) -> bool {
+        self.canvas.empty() && self.photo.is_none()
+    }
+
     /// Une seule action, qui se défait.
     fn change(&mut self, new: Canvas) {
         self.begin();
@@ -332,13 +377,32 @@ impl App {
     pub fn open_drawing(&mut self, key: &str) {
         let n = self.piece(key).map(|p| p.image).or(self.cfg.style.arts.get(key).filter(|a| a.mode == 4).map(|a| a.image)).unwrap_or(0);
         let canvas = (n > 0).then(|| Canvas::read(&self.art_path(n))).flatten().unwrap_or_else(|| Canvas::new([SIDES[1]; 2]));
-        self.start_drawing(key, None, canvas);
+        self.start_drawing(key, None, None, canvas);
     }
 
     /// Une feuille pour cet ami : blanche, ou un dessin de la conversation à continuer.
-    pub fn open_letter(&mut self, to: EndpointId, from: Option<&str>) {
-        let canvas = from.and_then(Canvas::from_letter).unwrap_or_else(|| Canvas::new(SHEET));
-        self.start_drawing("", Some(to), canvas);
+    pub fn open_letter(&mut self, to: EndpointId, from: Option<&crate::friends::Note>) {
+        let canvas = from.and_then(|n| Canvas::from_letter(n.drawing.as_ref()?)).unwrap_or_else(|| Canvas::new(SHEET));
+        let photo = from.and_then(|n| self.sent_photo(n.photo.as_ref()?));
+        self.start_drawing("", Some(to), photo, canvas);
+    }
+
+    /// La photo d'un message, à remettre sous un dessin.
+    fn sent_photo(&self, name: &str) -> Option<Photo> {
+        let bytes = self.social.photo(name)?;
+        Some(Photo { tex: self.photo_tex(&bytes)?, bytes: bytes.into(), from: None })
+    }
+
+    pub fn photo_tex(&self, bytes: &[u8]) -> Option<TextureHandle> {
+        let img = crate::photo::read(bytes)?.to_rgb8();
+        let image = ColorImage::from_rgb([img.width() as usize, img.height() as usize], &img);
+        Some(self.ctx.load_texture("photo", image, TextureOptions::LINEAR))
+    }
+
+    /// Dessiner sur une capture, pour un ami ou pour l'album.
+    #[cfg(not(target_os = "android"))]
+    pub fn draw_on(&mut self, photo: Photo, to: Option<EndpointId>) {
+        self.start_drawing("", to, Some(photo), Canvas::new(SHEET));
     }
 
     /// Répondre en dessin, depuis l'annonce.
@@ -353,20 +417,22 @@ impl App {
     }
 
     /// Le dessin d'un message, prêt à peindre.
-    pub fn letter_tex(&mut self, number: (bool, i64), letter: &str) -> Option<TextureHandle> {
+    pub fn letter_tex(&mut self, note: &crate::friends::Note) -> Option<Leaf> {
+        let number = (note.mine, note.number);
         if !self.letters.contains_key(&number) {
-            let image = Canvas::from_letter(letter)?.image();
-            self.letters.insert(number, self.ctx.load_texture("feuille", image, TextureOptions::NEAREST));
+            let image = Canvas::from_letter(note.drawing.as_ref()?)?.image();
+            let photo = note.photo.as_ref().and_then(|n| self.photo_tex(&self.social.photo(n)?));
+            self.letters.insert(number, (self.ctx.load_texture("feuille", image, TextureOptions::NEAREST), photo));
         }
         self.letters.get(&number).cloned()
     }
 
-    fn start_drawing(&mut self, key: &str, to: Option<EndpointId>, canvas: Canvas) {
+    fn start_drawing(&mut self, key: &str, to: Option<EndpointId>, photo: Option<Photo>, canvas: Canvas) {
         let tex = self.ctx.load_texture("dessin", canvas.image(), TextureOptions::NEAREST);
         let at = canvas.size.map(|s| s as i32 / 2);
-        // Un mot s'écrit en noir, d'un trait qui se voit ; une case commence en couleur.
-        let (color, brush) = if to.is_some() { (0, 2) } else { (16, 1) };
-        self.drawing = Some(Drawing { key: key.into(), to, all: false, canvas, undo: vec![], redo: vec![], tool: Tool::Pencil, color: ink(PALETTE[color]), brush, mirror: false, at, stroke: None, hand: false, tex, stale: false });
+        // Un mot s'écrit en noir, d'un trait qui se voit, ou en jaune sur une photo ; une case commence en couleur.
+        let (color, brush) = if photo.is_some() { (18, 2) } else if to.is_some() { (0, 2) } else { (16, 1) };
+        self.drawing = Some(Drawing { key: key.into(), to, all: false, photo, canvas, undo: vec![], redo: vec![], tool: Tool::Pencil, color: ink(PALETTE[color]), brush, mirror: false, at, stroke: None, hand: false, tex, stale: false });
         self.confirm = None;
         self.ux.refocus = Some(Id::unique(BOARD));
     }
@@ -389,19 +455,35 @@ impl App {
     fn close_drawing(&mut self) {
         let Some(d) = self.drawing.take() else { return };
         self.confirm = None;
+        #[cfg(not(target_os = "android"))]
+        if self.back_to_album() {
+            return;
+        }
         self.ux.refocus = Some(if d.to.is_some() { Id::unique("dessiner ami") } else if d.key.is_empty() { Id::unique(("poser", "dessin", tr!("Dessin"))) } else { Id::unique("dessiner") });
     }
 
     /// Le dessin devient l'image de sa case.
     fn keep_drawing(&mut self) {
-        if let Some((d, to)) = self.drawing.as_ref().and_then(|d| Some((d, d.to?))).filter(|(d, _)| !d.canvas.empty()) {
-            let (letter, all) = (d.canvas.letter(), d.all);
+        if let Some((d, to)) = self.drawing.as_ref().and_then(|d| Some((d, d.to?))).filter(|(d, _)| !d.blank()) {
+            let (letter, all, photo) = (d.canvas.letter(), d.all, d.photo.clone());
             self.close_drawing();
             let friends = self.social.friends().into_iter().filter(|(id, f)| *id == to || all && f.state == crate::friends::State::Friend);
-            for (id, _) in friends {
-                self.social.post(id, tr!("Je t'ai envoyé un dessin : mets Decompii à jour pour le voir"), Some(letter.clone()), self.rt.handle());
+            for (id, friend) in friends {
+                self.social.post(id, tr!("Je t'ai envoyé un dessin : mets Decompii à jour pour le voir"), Some(letter.clone()), photo.as_ref().map(|p| &*p.bytes), self.rt.handle());
+                // Depuis l'album, la conversation n'est pas là pour le montrer.
+                if self.chat.is_none() && !all {
+                    self.toast(tr!("Envoyé à {0}", friend.name));
+                }
+            }
+            if self.chat.is_none() && all {
+                self.toast(tr!("Envoyé à tous tes amis"));
             }
             return self.sound(Cue::Land);
+        }
+        #[cfg(not(target_os = "android"))]
+        if let Some((canvas, from)) = self.drawing.as_ref().and_then(|d| Some((d.canvas.clone(), d.photo.as_ref()?.from.clone()?))) {
+            self.close_drawing();
+            return self.keep_capture(from, move |img| laid(&img, &canvas).into());
         }
         let Some(png) = self.drawing.as_ref().filter(|d| !d.canvas.empty()).and_then(|d| d.canvas.png()) else {
             return self.toast(tr!("Ta toile est vide : dessine quelque chose"));
@@ -475,7 +557,7 @@ impl App {
         }
         let cell = r.width() / d.canvas.size[0] as f32;
         // La feuille est grande : la manette y avance de deux en deux, le trait reste plein.
-        let step = if d.to.is_some() { 2 } else { 1 };
+        let step = if d.letter() { 2 } else { 1 };
         let under = |at: eframe::egui::Pos2| ((at - r.min) / cell).floor();
         let (events, pointer, down, moved) = ui.input(|i| (i.events.clone(), i.pointer.interact_pos(), i.pointer.any_down(), i.pointer.delta() != vec2(0.0, 0.0)));
         let idle = d.stroke.is_none();
@@ -547,9 +629,9 @@ impl App {
             ui.ctx().request_repaint(); // la manette ne prévient pas quand le bouton se relève
         }
 
-        if d.to.is_some() {
+        if d.letter() {
             let name = self.cfg.name.clone();
-            sheet(&p, r, &d.tex, &self.social.id(), &name);
+            sheet(&p, r, &(d.tex.clone(), d.photo.as_ref().map(|p| p.tex.clone())), &self.social.id(), &name);
         } else {
             self.checkers(&p, r, d, cell);
         }
@@ -592,11 +674,16 @@ impl App {
     }
 
     /// À qui part la feuille : cet ami, ou tous.
-    fn letter_head(&mut self, ui: &Ui, space: Rect, d: &mut Drawing, to: EndpointId) {
+    fn letter_head(&mut self, ui: &Ui, space: Rect, d: &mut Drawing) {
         let pal = self.ux.pal;
+        let Some(to) = d.to else {
+            text(ui.painter(), space.min, Align2::LEFT_TOP, tr!("Dessiner dessus"), 24.0, true, pal.text, space.width());
+            paragraph(ui.painter(), space.min + vec2(0.0, 40.0), tr!("Une copie ira dans ton album : la capture d'origine reste intacte."), 14.0, false, pal.muted, space.width(), 3);
+            return;
+        };
         let friends = self.social.friends();
         let name = friends.iter().find(|(id, _)| *id == to).map_or("", |(_, f)| &f.name);
-        text(ui.painter(), space.min, Align2::LEFT_TOP, tr!("Envoyer un dessin"), 24.0, true, pal.text, space.width());
+        text(ui.painter(), space.min, Align2::LEFT_TOP, if d.photo.is_some() { tr!("Envoyer une capture") } else { tr!("Envoyer un dessin") }, 24.0, true, pal.text, space.width());
         let some = friends.iter().filter(|(_, f)| f.state == crate::friends::State::Friend).count() > 1;
         let w = (space.width() - 8.0) / 2.0;
         for (i, (label, all)) in [(name, false), (tr!("Tous mes amis"), true)].into_iter().enumerate().take(1 + some as usize) {
@@ -624,8 +711,8 @@ impl App {
                 Rect::from_min_size(pos2(space.left() + i as f32 * (w + gap), y), vec2(w, tall))
             };
 
-            if let Some(to) = d.to {
-                self.letter_head(ui, space, d, to);
+            if d.letter() {
+                self.letter_head(ui, space, d);
             } else {
                 // Le titre, la finesse, et ce que la case montrera.
                 let shown = Rect::from_min_size(pos2(space.right() - 84.0, y), vec2(84.0, 84.0));
@@ -703,7 +790,7 @@ impl App {
             y += 4.0 * 38.0 + 4.0;
 
             // Un message ne connaît que les couleurs de la palette : l'ami voit exactement ce qui part.
-            let letter = d.to.is_some();
+            let letter = d.letter();
             if !letter {
                 let now = cut(y, 38.0, 4, 0);
                 p.rect_filled(now, 12.0, d.color);
@@ -728,7 +815,15 @@ impl App {
             let games = self.games.clone();
             let cover = d.key.strip_prefix("jeu:").and_then(|k| games.iter().find(|g| g.key == k)).and_then(|g| self.cover_file(g));
             let whole = cut(y, 38.0, 1, 0);
-            if self.ux.button(ui, if cover.is_some() { cut(y, 38.0, 2, 0) } else { whole }, id("image", 0), tr!("Partir d'une image…"), Kind::Plain) {
+            #[cfg(not(target_os = "android"))]
+            if d.to.is_some() {
+                let label = if d.photo.is_some() { tr!("Retirer la capture") } else { tr!("Sur une capture…") };
+                if self.ux.button(ui, cut(y, 38.0, 2, 1), id("capture", 0), label, Kind::Plain) && d.photo.take().is_none() {
+                    self.pick_capture();
+                }
+            }
+            let half = cover.is_some() || d.to.is_some() && cfg!(not(target_os = "android"));
+            if self.ux.button(ui, if half { cut(y, 38.0, 2, 0) } else { whole }, id("image", 0), tr!("Partir d'une image…"), Kind::Plain) {
                 self.art_for = Some("dessin".into());
                 self.pick(Pick::PartArt);
             }
@@ -748,7 +843,7 @@ impl App {
         if self.ux.button(ui, button(0.0), id("fin", 0), tr!("Annuler"), Kind::Plain) {
             done = Some(false);
         }
-        if self.ux.button(ui, button(1.0), id("fin", 1), if d.to.is_some() { tr!("Envoyer") } else { tr!("Terminé") }, Kind::Primary) {
+        if self.ux.button(ui, button(1.0), id("fin", 1), if d.to.is_some() { tr!("Envoyer") } else if d.letter() { tr!("Garder") } else { tr!("Terminé") }, Kind::Primary) {
             done = Some(true);
         }
         let key = |k| self.pad.label(k);
@@ -781,6 +876,20 @@ mod tests {
     use super::*;
 
     const RED: Color32 = Color32::from_rgb(230, 46, 54);
+
+    #[test]
+    fn a_kept_drawing_covers_the_capture_and_nothing_else() {
+        let blue = image::Rgb([0, 0, 200]);
+        let mut c = Canvas::new(SHEET);
+        c.line([0, 0], [159, 0], 1, RED, false);
+        let img = laid(&RgbImage::from_pixel(1920, 1080, blue).into(), &c);
+        assert_eq!(img.dimensions(), (1920, 1080));
+        assert!(*img.get_pixel(1919, 11) == image::Rgb([230, 46, 54]) && *img.get_pixel(0, 12) == blue);
+        // Un écran 4:3 garde sa taille, entre deux bandes noires.
+        let img = laid(&RgbImage::from_pixel(640, 480, blue).into(), &Canvas::new(SHEET));
+        assert!(img.width() >= 854 && *img.get_pixel(img.width() / 2, img.height() / 2) == blue && img.get_pixel(0, 0).0 == [0; 3]);
+        assert_eq!(img.pixels().filter(|p| **p == blue).count(), 640 * 480);
+    }
 
     #[test]
     fn a_fast_line_has_no_hole_and_stays_on_the_canvas() {

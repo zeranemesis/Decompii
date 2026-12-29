@@ -44,6 +44,7 @@ impl Cell {
             Cell::Console(e, _) => (0, format!("console:{}", e.id)),
             Cell::Update(e, _) => (0, format!("maj:{}", e.id)),
             Cell::AddFolder => (0, "dossier".into()),
+            Cell::Album => (0, "album".into()),
             Cell::BigPicture => (0, "big".into()),
             Cell::Customize => (0, "perso".into()),
             Cell::Liked(i) => (1, format!("jeu:{}", games[*i].key)),

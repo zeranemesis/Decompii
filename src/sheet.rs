@@ -56,6 +56,11 @@ impl App {
 
     pub fn show_sheet(&mut self, ctx: &Context) {
         let Some(key) = self.sheet.clone() else { return };
+        // Deux fenêtres se disputeraient le curseur : la fiche revient quand le menu rapide se ferme.
+        #[cfg(not(target_os = "android"))]
+        if self.quick_menu {
+            return;
+        }
         let games = self.games.clone();
         let Some(game) = games.iter().find(|g| g.key == key) else {
             self.sheet = None;
@@ -221,6 +226,10 @@ impl App {
                     self.toast(tr!("Journal inaccessible : {0}", e));
                 }
             }
+        }
+        #[cfg(not(target_os = "android"))]
+        if stat.last > 0 && button(self, "captures", tr!("Captures"), Kind::Plain) {
+            return self.open_captures(Some(game));
         }
         // shortcut: trois amis au plus tiennent sur la fiche ; passer à une liste si cela gêne.
         for (id, friend) in self.social.friends().into_iter().filter(|(_, f)| f.online()).take(3) {

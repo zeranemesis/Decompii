@@ -26,6 +26,12 @@ fn family(root: u32, all: &[(u32, u32)]) -> Vec<u32> {
     family
 }
 
+/// Une image lue en bleu, vert, rouge, vide ; `None` si elle est d'une seule couleur : la fenêtre ne s'est pas laissé lire.
+fn picture(w: u32, h: u32, dots: &[u8]) -> Option<image::RgbImage> {
+    let rgb: Vec<u8> = dots.chunks_exact(4).flat_map(|c| [c[2], c[1], c[0]]).collect();
+    rgb.chunks_exact(3).any(|c| c != &rgb[..3]).then(|| image::RgbImage::from_raw(w, h, rgb)).flatten()
+}
+
 /// Jamais plus d'images que l'écran n'en montre, même si le pilote est réglé pour ne pas l'attendre.
 pub struct Beat(Instant);
 

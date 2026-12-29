@@ -15,6 +15,23 @@ pub fn in_front() -> bool {
     FRONT.load(Relaxed)
 }
 
+/// L'image du jeu lancé par ce processus. Les moteurs ouvrent leur fenêtre par X11, même sous Wayland ; une fenêtre
+/// purement Wayland ne se laisse pas lire, et rend `None`.
+pub fn shot(root: u32) -> Option<image::RgbImage> {
+    use x11rb::{connection::Connection, protocol::xproto::{AtomEnum, ConnectionExt, ImageFormat}};
+    let (x, screen) = x11rb::connect(None).ok()?;
+    let atom = |name: &str| Some(x.intern_atom(false, name.as_bytes()).ok()?.reply().ok()?.atom);
+    let list = |window: u32, name: &str, kind: AtomEnum| -> Option<Vec<u32>> { Some(x.get_property(false, window, atom(name)?, kind, 0, 1024).ok()?.reply().ok()?.value32()?.collect()) };
+    let family = family(root, &processes());
+    let desk = x.setup().roots.get(screen)?.root;
+    // Sans gestionnaire de fenêtres, comme sur une console de salon, elles sont posées à même l'écran.
+    let windows = list(desk, "_NET_CLIENT_LIST", AtomEnum::WINDOW).filter(|l| !l.is_empty()).or_else(|| Some(x.query_tree(desk).ok()?.reply().ok()?.children))?;
+    let window = windows.into_iter().find(|w| list(*w, "_NET_WM_PID", AtomEnum::CARDINAL).is_some_and(|p| p.first().is_some_and(|p| family.contains(p))))?;
+    let size = x.get_geometry(window).ok()?.reply().ok()?;
+    let seen = x.get_image(ImageFormat::Z_PIXMAP, window, 0, 0, size.width, size.height, !0).ok()?.reply().ok()?;
+    super::picture(size.width.into(), size.height.into(), &seen.data).filter(|_| seen.depth >= 24)
+}
+
 /// Monte ou baisse le son d'un cran : PipeWire d'abord, sinon PulseAudio.
 pub fn volume(up: bool) {
     let sign = if up { "+" } else { "-" };
@@ -78,6 +95,25 @@ pub fn end_family(root: u32, since: SystemTime) {
 
 #[cfg(test)]
 mod tests {
+    /// `xvfb-run cargo test a_window_is_pictured -- --ignored`
+    #[test]
+    #[ignore = "il faut un écran X11"]
+    fn a_window_is_pictured_in_its_own_colours() {
+        use x11rb::{COPY_DEPTH_FROM_PARENT, connection::Connection, protocol::xproto::*, wrapper::ConnectionExt as _};
+        let (x, screen) = x11rb::connect(None).unwrap();
+        let (desk, window, pen) = (x.setup().roots[screen].root, x.generate_id().unwrap(), x.generate_id().unwrap());
+        x.create_window(COPY_DEPTH_FROM_PARENT, window, desk, 0, 0, 64, 32, 0, WindowClass::INPUT_OUTPUT, 0, &CreateWindowAux::new().background_pixel(0xff8000)).unwrap();
+        let pid = x.intern_atom(false, b"_NET_WM_PID").unwrap().reply().unwrap().atom;
+        x.change_property32(PropMode::REPLACE, window, pid, AtomEnum::CARDINAL, &[std::process::id()]).unwrap();
+        x.map_window(window).unwrap();
+        x.create_gc(pen, window, &CreateGCAux::new().foreground(0x0040c0)).unwrap();
+        x.sync().unwrap();
+        x.poly_fill_rectangle(window, pen, &[Rectangle { x: 32, y: 0, width: 32, height: 32 }]).unwrap();
+        x.sync().unwrap();
+        let img = super::shot(std::process::id()).unwrap();
+        assert_eq!((img.dimensions(), img.get_pixel(5, 5).0, img.get_pixel(50, 20).0), ((64, 32), [0xff, 0x80, 0], [0, 0x40, 0xc0]));
+    }
+
     #[test]
     fn stopping_takes_the_children_too() {
         let since = std::time::SystemTime::now();

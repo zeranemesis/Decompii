@@ -22,8 +22,8 @@ use tokio::{sync::{Notify, oneshot}, task::JoinSet, time::timeout};
 
 const ALPN: &[u8] = b"decompii/amis/1";
 const MAX_MSG: usize = 4096;
-/// Une réponse à notre question peut être plus longue : la liste des succès. Un ami peut aussi envoyer un dessin.
-const MAX_REPLY: usize = 64 * 1024;
+/// Une réponse à notre question peut être plus longue : la liste des succès. Un ami peut aussi envoyer un dessin et sa photo.
+const MAX_REPLY: usize = 128 * 1024;
 /// Un accueil visité, avec ses images ; `visite::ROOM` en laisse un peu pour le reste.
 const MAX_HOME: usize = 32 << 20;
 /// Le temps de le recevoir, même par une petite connexion.
@@ -95,7 +95,7 @@ enum Msg {
     Invite { game: String },
     /// Le numéro, propre à l'expéditeur, écarte un message remis deux fois.
     /// Une version sans dessins n'en lit que le texte.
-    Chat { number: i64, text: String, #[serde(default, skip_serializing_if = "Option::is_none")] drawing: Option<Arc<str>> },
+    Chat { number: i64, text: String, #[serde(default, skip_serializing_if = "Option::is_none")] drawing: Option<Arc<str>>, #[serde(default, skip_serializing_if = "Option::is_none")] photo: Option<String> },
     Received,
     /// Un thème offert : couleurs, fond, vagues, sons ; ni image ni musiques, qui restent chez l'expéditeur.
     Theme { theme: crate::style::Theme },
@@ -219,6 +219,9 @@ pub struct Note {
     /// Une feuille dessinée (voir `dessin.rs`), montrée à la place du texte.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub drawing: Option<Arc<str>>,
+    /// La capture sous le dessin : son fichier, dans `photos` (voir `photo.rs`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub photo: Option<String>,
 }
 
 #[derive(Serialize, Deserialize, Default)]
@@ -472,6 +475,7 @@ impl Social {
         let mut chats = lock(&self.shared.chats);
         if chats.remove(&id).is_some() {
             self.shared.save_chats(&chats);
+            self.shared.sweep(&chats);
         }
         if let Some(c) = lock(&self.shared.conns).remove(&id) {
             c.close(0u32.into(), b"");
@@ -498,10 +502,16 @@ impl Social {
 
     /// Garde le message puis l'envoie ; si l'ami n'est pas joignable, il partira à son retour.
     pub fn say(&self, id: EndpointId, text: &str, rt: &tokio::runtime::Handle) {
-        self.post(id, text, None, rt);
+        self.post(id, text, None, None, rt);
     }
 
-    pub fn post(&self, id: EndpointId, text: &str, drawing: Option<String>, rt: &tokio::runtime::Handle) {
+    /// La photo d'un message, telle que reçue ou envoyée.
+    pub fn photo(&self, name: &str) -> Option<Vec<u8>> {
+        std::fs::read(self.shared.photos().join(name)).ok()
+    }
+
+    /// Un message, et la feuille dessinée qui le remplace, posée ou non sur une photo.
+    pub fn post(&self, id: EndpointId, text: &str, drawing: Option<String>, photo: Option<&[u8]>, rt: &tokio::runtime::Handle) {
         let text = plain(text, MAX_TEXT);
         if text.is_empty() {
             return;
@@ -511,8 +521,10 @@ impl Social {
         let now = chrono::Utc::now();
         // Toujours croissant, même si l'horloge recule.
         let number = chat.notes.iter().filter(|n| n.mine).map(|n| n.number + 1).max().unwrap_or(0).max(now.timestamp_micros());
-        chat.push(Note { number, at: now.timestamp(), mine: true, sent: false, text, trophy: None, drawing: drawing.map(Into::into) });
+        let photo = photo.and_then(|p| self.shared.keep_photo(p));
+        chat.push(Note { number, at: now.timestamp(), mine: true, sent: false, text, trophy: None, drawing: drawing.map(Into::into), photo });
         self.shared.save_chats(&chats);
+        self.shared.sweep(&chats);
         drop(chats);
         let sh = self.shared.clone();
         rt.spawn(async move { sh.deliver(id).await });
@@ -663,16 +675,18 @@ impl Shared {
     }
 
     /// Range un message reçu ; faux s'il était déjà là. Les invitations ont un numéro négatif, à nous.
-    fn receive(&self, id: EndpointId, number: i64, text: String, drawing: Option<Arc<str>>) -> bool {
+    fn receive(&self, id: EndpointId, number: i64, text: String, drawing: Option<Arc<str>>, photo: Option<&[u8]>) -> bool {
         let mut chats = lock(&self.chats);
         let chat = chats.entry(id).or_default();
         if chat.notes.iter().any(|n| !n.mine && n.number == number) {
             return false;
         }
         let read = *lock(&self.reading) == Some(id);
-        chat.push(Note { number, at: chrono::Utc::now().timestamp(), mine: false, sent: true, text, trophy: None, drawing });
+        let photo = photo.and_then(|p| self.keep_photo(p));
+        chat.push(Note { number, at: chrono::Utc::now().timestamp(), mine: false, sent: true, text, trophy: None, drawing, photo });
         chat.unread += u32::from(!read);
         self.save_chats(&chats);
+        self.sweep(&chats);
         !read
     }
 
@@ -680,6 +694,33 @@ impl Shared {
         let saved = serde_json::to_vec_pretty(friends).map_err(Into::into).and_then(|b| write_atomic(&self.path, &b));
         if let Err(e) = saved {
             (self.notify)(tr!("Liste d'amis non enregistrée : {0}", e), None);
+        }
+    }
+
+    fn photos(&self) -> PathBuf {
+        self.path.with_file_name("photos")
+    }
+
+    /// Range une photo ; son nom, à noter dans le message.
+    fn keep_photo(&self, bytes: &[u8]) -> Option<String> {
+        let name = crate::photo::name(bytes);
+        let file = self.photos().join(&name);
+        match std::fs::create_dir_all(self.photos()).and_then(|()| write_atomic(&file, bytes)) {
+            Ok(()) => Some(name),
+            Err(e) => {
+                (self.notify)(tr!("Messages non enregistrés : {0}", e), None);
+                None
+            }
+        }
+    }
+
+    /// Les photos dont le message est parti s'en vont aussi. À appeler sous le verrou des messages.
+    fn sweep(&self, chats: &Chats) {
+        let used: std::collections::HashSet<&str> = chats.values().flat_map(|c| &c.notes).filter_map(|n| n.photo.as_deref()).collect();
+        for file in std::fs::read_dir(self.photos()).into_iter().flatten().flatten() {
+            if !file.file_name().to_str().is_some_and(|n| used.contains(n)) {
+                let _ = std::fs::remove_file(file.path());
+            }
         }
     }
 
@@ -698,7 +739,8 @@ impl Shared {
             let (Some(note), Some(conn)) = (next, conn) else { return };
             // Une version plus ancienne n'annonce pas de porte, et refuserait un message aussi long.
             let draws = lock(&self.friends).get(&id).is_some_and(|f| f.status.door > 0);
-            if !matches!(ask(&conn, &Msg::Chat { number: note.number, text: note.text, drawing: note.drawing.filter(|_| draws) }).await, Some(Msg::Received)) {
+            let photo = note.photo.filter(|_| draws).and_then(|n| std::fs::read(self.photos().join(n)).ok()).map(|b| crate::photo::pack(&b));
+            if !matches!(ask(&conn, &Msg::Chat { number: note.number, text: note.text, drawing: note.drawing.filter(|_| draws), photo }).await, Some(Msg::Received)) {
                 return;
             }
             let mut chats = lock(&self.chats);
@@ -764,7 +806,7 @@ impl Shared {
             let chat = chats.entry(id).or_default();
             let now = chrono::Utc::now();
             for (k, t) in fresh.into_iter().take(5).rev().enumerate() {
-                chat.push(Note { number: -now.timestamp_micros() - k as i64, at: t.at, mine: false, sent: true, text: t.title.clone(), trophy: Some(t.clone()), drawing: None });
+                chat.push(Note { number: -now.timestamp_micros() - k as i64, at: t.at, mine: false, sent: true, text: t.title.clone(), trophy: Some(t.clone()), drawing: None, photo: None });
             }
             self.save_chats(&chats);
         }
@@ -836,17 +878,19 @@ impl Shared {
             Msg::Invite { game } => {
                 let (name, game) = (self.heard(id)?, clean(&game, 60));
                 // Dans la conversation aussi : la fenêtre est peut-être fermée.
-                self.receive(id, -chrono::Utc::now().timestamp_micros(), tr!("Viens jouer à {0} !", game), None);
+                self.receive(id, -chrono::Utc::now().timestamp_micros(), tr!("Viens jouer à {0} !", game), None, None);
                 (self.notify)(tr!("{0} t'invite à jouer à {1}", name, game), Some((id, Why::Invite)));
                 Some(Msg::Received)
             }
-            Msg::Chat { number, text, drawing } => {
+            Msg::Chat { number, text, drawing, photo } => {
                 let (name, text) = (self.heard(id)?, plain(&text, MAX_TEXT));
                 if let Some(drawing) = drawing.and_then(|d| crate::dessin::checked(&d)) {
-                    if self.receive(id, number, text, Some(drawing.into())) {
-                        (self.notify)(tr!("{0} t'a envoyé un dessin", name), Some((id, Why::Drawing)));
+                    let photo = photo.and_then(|p| crate::photo::unpack(&p));
+                    if self.receive(id, number, text, Some(drawing.into()), photo.as_deref()) {
+                        let what = if photo.is_some() { tr!("{0} t'a envoyé une capture", name) } else { tr!("{0} t'a envoyé un dessin", name) };
+                        (self.notify)(what, Some((id, Why::Drawing)));
                     }
-                } else if !text.is_empty() && self.receive(id, number, text.clone(), None) {
+                } else if !text.is_empty() && self.receive(id, number, text.clone(), None, None) {
                     (self.notify)(format!("{name} : {text}"), Some((id, Why::Message)));
                 }
                 Some(Msg::Received)
@@ -970,7 +1014,7 @@ mod tests {
         lea.social.say(tom.social.id(), "   ", &rt);
         until("message remis", &[], || texts(&tom, &lea) == ["Salut Tom"] && lea.social.notes(&tom.social.id())[0].sent).await;
         assert!(tom.got("Lea : Salut Tom") && tom.social.unread()[&lea.social.id()] == 1);
-        let again = Msg::Chat { number: lea.social.notes(&tom.social.id())[0].number, text: "Salut Tom".into(), drawing: None };
+        let again = Msg::Chat { number: lea.social.notes(&tom.social.id())[0].number, text: "Salut Tom".into(), drawing: None, photo: None };
         let conn = lea.ep.connect(tom.social.id(), ALPN).await.unwrap();
         assert!(matches!(ask(&conn, &again).await, Some(Msg::Received)));
         assert_eq!(texts(&tom, &lea).len(), 1);
@@ -984,16 +1028,25 @@ mod tests {
 
         // Un dessin : entier chez qui sait le lire, son texte seul sinon ; plus long qu'un message, et vérifié.
         let sheet = "ab".repeat(7200);
-        lea.social.post(tom.social.id(), "dessin", Some(sheet.clone()), &rt);
+        let photo = crate::photo::small(&crate::photo::tests::noisy(1920, 1080)).unwrap();
+        // La conversation fermée, sinon rien n'est annoncé.
+        tom.social.read(None);
+        lea.social.post(tom.social.id(), "dessin", Some(sheet.clone()), Some(&photo), &rt);
         until("dessin remis", &[], || tom.social.notes(&lea.social.id()).last().unwrap().drawing.as_deref() == Some(&sheet)).await;
-        tom.social.post(lea.social.id(), "mets à jour", Some(sheet), &rt);
+        let kept = tom.social.notes(&lea.social.id()).last().unwrap().photo.clone().unwrap();
+        assert!(tom.social.photo(&kept).as_deref() == Some(&photo[..]));
+        until("capture annoncée", &[], || tom.got("Lea t'a envoyé une capture")).await;
+        tom.social.read(Some(lea.social.id()));
+        tom.social.post(lea.social.id(), "mets à jour", Some(sheet), None, &rt);
         until("texte seul", &[], || lea.social.notes(&tom.social.id()).last().is_some_and(|n| n.text == "mets à jour" && n.drawing.is_none())).await;
-        assert!(matches!(ask(&conn, &Msg::Chat { number: 9, text: String::new(), drawing: Some("a99999".into()) }).await, Some(Msg::Received)));
+        assert!(matches!(ask(&conn, &Msg::Chat { number: 9, text: String::new(), drawing: Some("a99999".into()), photo: None }).await, Some(Msg::Received)));
         for (a, b) in [(&tom, &lea), (&lea, &tom)] {
             let mut chats = lock(&a.social.shared.chats);
             chats.get_mut(&b.social.id()).unwrap().notes.retain(|n| n.drawing.is_none() && n.text != "mets à jour");
             a.social.shared.save_chats(&chats);
+            a.social.shared.sweep(&chats);
         }
+        assert!(tom.social.photo(&kept).is_none(), "partie avec son message");
         assert_eq!(texts(&tom, &lea), ["Salut Tom", "un", "deux"]);
         lea.social.read(Some(tom.social.id()));
         lea.social.read(None);
@@ -1009,7 +1062,7 @@ mod tests {
         assert!(eve.social.visit(tom.social.id()).await.is_none());
 
         // Une inconnue qui connaît le code ne reçoit ni présence, ni droit d'inviter ou d'écrire.
-        for msg in [eve.social.shared.presence(), Msg::Invite { game: "x".into() }, Msg::Chat { number: 1, text: "x".into(), drawing: None }, Msg::Theme { theme: Default::default() }, Msg::Trophies { list: vec![] }, Msg::Visit] {
+        for msg in [eve.social.shared.presence(), Msg::Invite { game: "x".into() }, Msg::Chat { number: 1, text: "x".into(), drawing: None, photo: None }, Msg::Theme { theme: Default::default() }, Msg::Trophies { list: vec![] }, Msg::Visit] {
             let conn = eve.ep.connect(tom.social.id(), ALPN).await.unwrap();
             assert!(ask(&conn, &msg).await.is_none());
         }
@@ -1084,10 +1137,10 @@ mod tests {
 
         // Un ami bavard : il finit par attendre, et n'efface pas ce qui n'est pas encore parti.
         social.accept(real);
-        lock(&sh.chats).entry(real).or_default().push(Note { number: 1, at: 0, mine: true, sent: false, text: "à toi".into(), trophy: None, drawing: None });
-        let heard = (0..100).filter(|n| sh.handle(real, Msg::Chat { number: *n, text: "spam".into(), drawing: None }).is_some()).count();
+        lock(&sh.chats).entry(real).or_default().push(Note { number: 1, at: 0, mine: true, sent: false, text: "à toi".into(), trophy: None, drawing: None, photo: None });
+        let heard = (0..100).filter(|n| sh.handle(real, Msg::Chat { number: *n, text: "spam".into(), drawing: None, photo: None }).is_some()).count();
         assert!((30..40).contains(&heard), "{heard} : 30, et un de plus toutes les deux secondes si la machine est lente");
-        assert!((1000..1300).all(|n| sh.receive(real, n, "spam".into(), None)));
+        assert!((1000..1300).all(|n| sh.receive(real, n, "spam".into(), None, None)));
         let notes = social.notes(&real);
         assert!(notes.len() == MAX_NOTES && notes[0].text == "à toi");
         // Son nom change à chaque message : cinq écritures, pas cent.

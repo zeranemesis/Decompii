@@ -1240,4 +1240,33 @@ Te he enviado un dibujo: actualiza Decompii para verlo
 {0} te ha enviado un dibujo
 Dibujo de {0}. Ábrelo para continuarlo
 Dibuja: envía hojas a tus amigos y continúa las suyas, o crea la imagen de una casilla, píxel a píxel
-Todo se hace con el mando, incluso escribir y elegir archivos; al salir, también puedes suspender o apagar el PC
+Captura no guardada: {0}
+La ventana del juego no se deja capturar
+Captura añadida a tu álbum
+En el juego: {0} o F12
+En el juego: {0}
+Elige una captura
+Álbum de capturas
+Aún no hay capturas
+Haz una captura mientras juegas: llega aquí. Puedes dibujar encima y enviarla a tus amigos, usarla de fondo o ponerla en tu inicio.
+Captura anterior
+Captura siguiente
+Dibujar y enviar
+Fondo de pantalla
+Esta captura es tu nuevo fondo
+Captura no eliminada: {0}
+Añade un amigo en la pestaña Amigos para enviarle tus capturas.
+¿Para quién dibujas?
+Mi álbum
+Enviado a {0}
+Enviado a todos tus amigos
+Dibujar encima
+Una copia irá a tu álbum: la captura original queda intacta.
+Enviar una captura
+Quitar la captura
+Sobre una captura…
+Guardar
+{0} te ha enviado una captura
+Captura
+Capturas
+Las capturas hechas en el juego van a un álbum: dibuja encima y envíalas a tus amigos. Todo se hace con el mando, incluso escribir, elegir un archivo y apagar el PC
