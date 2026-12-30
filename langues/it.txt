@@ -1377,3 +1377,7 @@ Icone e copertine fatte dai giocatori: la banca immagini di iiSU (iiDB), facolta
 Grandi raccolte: la home è molto più leggera e le copertine usano meno memoria
 copia incompleta, file illeggibili: {0}
 {0} non è in NTFS, Windows non può comprimervi nulla
+Corretto, PC: disinstallare Decompii cancellando le impostazioni eliminava anche i giochi nella sua cartella predefinita; giochi, catture e copie dei salvataggi ora restano
+Salvataggi: una copia incompleta viene segnalata, e un'importazione non riuscita non cambia più nulla
+Corretto, PC: se un aggiornamento o un'installazione non riesce, torna il programma precedente
+PC: «Risparmia spazio» segnala quando il disco non è in NTFS

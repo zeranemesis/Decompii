@@ -47,7 +47,7 @@ impl Place {
 }
 
 const PC: bool = !cfg!(target_os = "android");
-/// La version dont `news` raconte les nouveautés : pour une autre, la fenêtre des notes s'ouvre à sa place.
+/// La dernière version dont `pages` raconte les nouveautés : à qui l'a déjà vue, la fenêtre des notes s'ouvre à la place.
 const TOLD: &str = "0.6.6";
 /// La grande version juste avant : qui l'a manquée en entend aussi les nouveautés.
 const BEFORE: &str = "0.6.5";
@@ -67,9 +67,9 @@ impl Told {
     }
 }
 
-/// Deco a-t-il quelque chose à dire de cette version ?
-pub fn has_news() -> bool {
-    crate::updating::VERSION == TOLD
+/// Deco a-t-il quelque chose à dire à qui a lancé `seen` en dernier ? Une version de corrections n'ouvre que ses notes.
+pub fn has_news(seen: &str) -> bool {
+    seen.is_empty() || crate::updating::newer(TOLD, seen)
 }
 
 type Page = (Place, &'static str);
@@ -737,6 +737,7 @@ mod tests {
 
     #[test]
     fn newcomers_hear_more_than_players_who_update() {
+        assert!(has_news("") && has_news("0.6.4") && has_news(BEFORE) && !has_news(TOLD) && !has_news("0.6.7"));
         assert_eq!([Told::since(BEFORE), Told::since("0.6.4"), Told::since("")], [Told::Latest, Told::Both, Told::Both]);
         assert!(pages(Told::Visit).len() > pages(Told::Both).len() && pages(Told::Both).len() > pages(Told::Latest).len());
         // Le panneau des pages, en haut à droite, tient dix-sept points.

@@ -38,7 +38,7 @@ pub enum State {
 }
 
 /// Jamais en arrière : une version retirée de GitHub ne fait pas revenir à la précédente.
-fn newer(tag: &str, than: &str) -> bool {
+pub fn newer(tag: &str, than: &str) -> bool {
     let parts = |v: &str| v.trim_start_matches('v').split('.').map(|n| n.parse().ok()).collect::<Option<Vec<u32>>>();
     parts(tag).zip(parts(than)).is_some_and(|(a, b)| a > b)
 }

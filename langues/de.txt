@@ -1377,3 +1377,7 @@ Symbole und Cover von Spielern: die Bilddatenbank von iiSU (iiDB), auf Wunsch un
 Große Sammlungen: Der Startbildschirm ist viel leichter, und Cover brauchen weniger Speicher
 Kopie unvollständig, nicht lesbare Dateien: {0}
 {0} ist nicht in NTFS formatiert, Windows kann dort nichts komprimieren
+Behoben, PC: Wer beim Deinstallieren auch die Einstellungen löschte, verlor die Spiele im Standardordner von Decompii; Spiele, Aufnahmen und Spielstandkopien bleiben jetzt
+Spielstände: Eine unvollständige Kopie wird gemeldet, und ein fehlgeschlagener Import ändert nichts mehr
+Behoben, PC: Schlägt ein Update oder eine Installation fehl, kommt das alte Programm zurück
+PC: „Platz sparen“ meldet jetzt, wenn das Laufwerk nicht in NTFS formatiert ist

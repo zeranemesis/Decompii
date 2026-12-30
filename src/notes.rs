@@ -5,6 +5,15 @@ use eframe::egui::{Align2, Context, Id, OpenUrl, Rect, pos2, vec2};
 
 pub const NOTES: &[(&str, &[&str])] = &[
     (
+        "0.6.7",
+        &[
+            later!("Corrigé, PC : désinstaller Decompii en effaçant ses réglages supprimait aussi les jeux de son dossier par défaut ; jeux, captures et copies de sauvegardes restent"),
+            later!("Sauvegardes : une copie incomplète est signalée, et un import qui échoue ne change plus rien"),
+            later!("Corrigé, PC : si une mise à jour ou une installation échoue, l'ancien programme est remis en place"),
+            later!("PC : « Gagner de la place » dit quand le disque n'est pas en NTFS"),
+        ],
+    ),
+    (
         "0.6.6",
         &[
             later!("Connexions : le Wi-Fi, le Bluetooth, le son et la luminosité depuis Decompii, à la manette ; ouvre-les par le bouton aux trois ondes"),
@@ -127,7 +136,7 @@ impl App {
     /// À la toute première installation, sa visite complète passe à la place.
     pub fn greet_version(&mut self) {
         if self.cfg.seen_version != updating::VERSION {
-            if self.cfg.welcomed && crate::guide::has_news() {
+            if self.cfg.welcomed && crate::guide::has_news(&self.cfg.seen_version) {
                 self.tour = Some(crate::guide::Tour::new(crate::guide::Told::since(&self.cfg.seen_version)));
             } else {
                 self.notes_open = self.cfg.welcomed && !current().is_empty();

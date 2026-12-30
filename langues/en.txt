@@ -1377,3 +1377,7 @@ Icons and covers made by players: the iiSU image bank (iiDB), optional, with you
 Large collections: the home screen is much lighter, and covers use less memory
 incomplete copy, unreadable files: {0}
 {0} is not NTFS, so Windows cannot compress anything there
+Fixed, PC: uninstalling Decompii and erasing its settings also deleted the games in its default folder; games, captures and save copies now stay
+Saves: an incomplete copy is reported, and an import that fails no longer changes anything
+Fixed, PC: if an update or an installation fails, the previous program is put back
+PC: “Save space” now says when the drive is not NTFS

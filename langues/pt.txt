@@ -1377,3 +1377,7 @@ As páginas, as janelas, as listas e os interruptores agora são animados
 Grandes coleções: o início está muito mais leve e as capas ocupam menos memória
 cópia incompleta, ficheiros ilegíveis: {0}
 {0} não está em NTFS, o Windows não pode comprimir nada aí
+Corrigido, PC: desinstalar o Decompii apagando as definições eliminava também os jogos da pasta predefinida; os jogos, as capturas e as cópias dos dados guardados ficam
+Dados guardados: uma cópia incompleta é assinalada, e uma importação falhada já não altera nada
+Corrigido, PC: se uma atualização ou instalação falhar, o programa anterior é reposto
+PC: «Poupar espaço» avisa quando o disco não está em NTFS

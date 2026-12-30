@@ -1377,3 +1377,7 @@ Pictogrammen en hoezen van spelers: de afbeeldingenbank van iiSU (iiDB), optione
 Grote verzamelingen: het startscherm is veel lichter en hoezen gebruiken minder geheugen
 kopie onvolledig, onleesbare bestanden: {0}
 {0} is geen NTFS, Windows kan daar niets comprimeren
+Opgelost, pc: Decompii verwijderen mét de instellingen wiste ook de spellen in de standaardmap; spellen, opnamen en kopieën van opslagbestanden blijven nu staan
+Opslagbestanden: een onvolledige kopie wordt gemeld, en een mislukte import verandert niets meer
+Opgelost, pc: mislukt een update of installatie, dan komt het vorige programma terug
+Pc: ‘Ruimte besparen’ meldt nu wanneer de schijf geen NTFS is

@@ -1377,3 +1377,7 @@ Iconos y carátulas hechos por jugadores: el banco de imágenes de iiSU (iiDB), 
 Colecciones grandes: el inicio es mucho más ligero y las carátulas ocupan menos memoria
 copia incompleta, archivos ilegibles: {0}
 {0} no está en NTFS, Windows no puede comprimir nada ahí
+Corregido, PC: desinstalar Decompii borrando sus ajustes eliminaba también los juegos de su carpeta predeterminada; los juegos, las capturas y las copias de partidas se conservan
+Partidas guardadas: se avisa si una copia está incompleta, y una importación fallida ya no cambia nada
+Corregido, PC: si una actualización o una instalación falla, vuelve el programa anterior
+PC: «Ahorrar espacio» avisa cuando el disco no está en NTFS

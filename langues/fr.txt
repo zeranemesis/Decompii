@@ -1377,3 +1377,7 @@ Icônes et jaquettes faites par des joueurs : la banque d'images d'iiSU (iiDB), 
 Grandes collections : l'accueil est bien plus léger, et les jaquettes prennent moins de mémoire
 copie incomplète, fichiers illisibles : {0}
 {0} n'est pas en NTFS, Windows ne peut rien y compresser
+Corrigé, PC : désinstaller Decompii en effaçant ses réglages supprimait aussi les jeux de son dossier par défaut ; jeux, captures et copies de sauvegardes restent
+Sauvegardes : une copie incomplète est signalée, et un import qui échoue ne change plus rien
+Corrigé, PC : si une mise à jour ou une installation échoue, l'ancien programme est remis en place
+PC : « Gagner de la place » dit quand le disque n'est pas en NTFS
