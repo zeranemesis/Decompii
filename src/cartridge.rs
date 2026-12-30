@@ -470,8 +470,9 @@ fn site() -> String {
 }
 
 async fn ask(http: &reqwest::Client, path: &str) -> Result<Value, String> {
-    let gone = |_| tr!("GameBanana ne répond pas").to_string();
-    let body = http.get(format!("{}/apiv11/{path}", site())).send().await.and_then(|r| r.error_for_status()).map_err(gone)?.bytes().await.map_err(gone)?;
+    let gone = || tr!("GameBanana ne répond pas").to_string();
+    let resp = http.get(format!("{}/apiv11/{path}", site())).send().await.and_then(|r| r.error_for_status()).map_err(|_| gone())?;
+    let body = crate::engines::body(resp, crate::engines::ANSWER).await.ok_or_else(gone)?;
     serde_json::from_slice(&body).map_err(|e| e.to_string())
 }
 
@@ -558,7 +559,8 @@ pub async fn install(http: &reqwest::Client, game: &Game, id: &str) -> Result<()
             // Le site dit ce que contient une archive : inutile de télécharger ce qui ne servira pas.
             let useful = |l: &str| wanted(game.engine, Path::new(l.trim())) || texture(game.engine, Path::new(l.trim()));
             let inside = http.get(format!("{}/apiv11/File/{number}/RawFileList", site())).send().await.ok();
-            let inside = match inside { Some(r) => r.text().await.unwrap_or_default(), None => String::new() };
+            let inside = match inside { Some(r) => crate::engines::body(r, crate::engines::ANSWER).await.unwrap_or_default(), None => vec![] };
+            let inside = String::from_utf8_lossy(&inside);
             if !inside.lines().any(useful) {
                 continue;
             }

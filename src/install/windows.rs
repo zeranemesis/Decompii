@@ -139,8 +139,24 @@ pub fn say(text: &str) {
     rfd::MessageDialog::new().set_title("Decompii").set_description(text).show();
 }
 
+/// Efface ce que nomme DECOMPII_EFFACER, un chemin par ligne ; les deux derniers dossiers ne partent que vides.
+/// `Directory.Delete` ne suit pas les liens, contrairement à `Remove-Item -Recurse`.
+const ERASE: &str = "$all = @($env:DECOMPII_EFFACER -split \"`n\" | Where-Object { $_ })
+        for ($i = 0; $i -lt $all.Count; $i++) { try {
+          if ([IO.Directory]::Exists($all[$i])) { [IO.Directory]::Delete($all[$i], $i -lt $all.Count - 2) } else { [IO.File]::Delete($all[$i]) }
+        } catch {} }";
+
+fn listed(wipe: &[PathBuf]) -> std::ffi::OsString {
+    wipe.iter().map(|p| p.as_os_str()).collect::<Vec<_>>().join(std::ffi::OsStr::new("\n"))
+}
+
+#[cfg(test)]
+pub fn erase(wipe: &[PathBuf]) {
+    crate::engines::quiet("powershell").args(["-NoProfile", "-NonInteractive", "-Command", ERASE]).env("DECOMPII_EFFACER", listed(wipe)).status().unwrap();
+}
+
 /// Retire l'inscription, puis efface les dossiers une fois Decompii fermé.
-pub fn remove(wipe: Option<&Path>) {
+pub fn remove(wipe: &[PathBuf]) {
     let key = wide(ENTRY);
     // SAFETY: texte terminé par zéro.
     unsafe { RegDeleteTreeW(HKEY_CURRENT_USER, key.as_ptr()) };
@@ -150,13 +166,12 @@ pub fn remove(wipe: Option<&Path>) {
         Get-Process decompii -ErrorAction SilentlyContinue | Where-Object { $_.Path -like \"$env:DECOMPII_HOME\\*\" } | Stop-Process -Force
         Start-Sleep -Milliseconds 500
         Remove-Item -LiteralPath $env:DECOMPII_HOME -Recurse -Force -ErrorAction SilentlyContinue
-        if ($env:DECOMPII_EFFACER -eq '1') { Remove-Item -LiteralPath $env:DECOMPII_DONNEES -Recurse -Force -ErrorAction SilentlyContinue }";
+        ";
     let _ = crate::engines::quiet("powershell")
-        .args(["-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-Command", script])
+        .args(["-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-Command", &format!("{script}{ERASE}")])
         .env("DECOMPII_PID", std::process::id().to_string())
         .env("DECOMPII_HOME", home())
-        .env("DECOMPII_DONNEES", wipe.unwrap_or(Path::new("")))
-        .env("DECOMPII_EFFACER", if wipe.is_some() { "1" } else { "0" })
+        .env("DECOMPII_EFFACER", listed(wipe))
         .current_dir(std::env::temp_dir())
         .creation_flags(NO_WINDOW)
         .spawn();

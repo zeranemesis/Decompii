@@ -210,7 +210,7 @@ async fn ask(http: &reqwest::Client, what: &str, user: &str, more: &[(&str, &str
     if resp.status().as_u16() == 401 {
         return Err(Refusal::Account);
     }
-    let body = resp.error_for_status().map_err(|_| Refusal::Silent)?.bytes().await.map_err(|_| Refusal::Silent)?;
+    let body = crate::engines::body(resp.error_for_status().map_err(|_| Refusal::Silent)?, crate::engines::ANSWER).await.ok_or(Refusal::Silent)?;
     serde_json::from_slice::<Value>(&body).ok().filter(|v| v["Success"] == true).ok_or(Refusal::Silent)
 }
 

@@ -1529,7 +1529,7 @@ impl App {
         self.background(async move {
             // Une nouvelle version du moteur pourrait mal relire les sauvegardes : une copie d'abord.
             let why = format!("avant-{}-{}", engine.id, release.tag);
-            if let Ok(Err(e)) = tokio::task::spawn_blocking(move || saves::backup(&dir, &why)).await {
+            if let Ok(Err(e)) = tokio::task::spawn_blocking(move || saves::backup_all(&dir, &why)).await {
                 return Some(Event::Installed(engine.id, Err(tr!("sauvegardes non copiées, mise à jour annulée : {0}", e))));
             }
             let progress = move |p| {
@@ -1547,15 +1547,16 @@ impl App {
         let dir = self.dir.clone();
         self.background(async move {
             let work = move || -> Result<String, String> {
-                let archive = saves::backup(&dir, "export").map_err(|e| e.to_string())?.ok_or_else(|| tr!("aucune sauvegarde à copier").to_string())?;
+                let copied = saves::backup(&dir, "export").map_err(|e| e.to_string())?.ok_or_else(|| tr!("aucune sauvegarde à copier").to_string())?;
+                let (archive, gap) = (&copied.archive, copied.gap().map(|g| format!(" ({g})")).unwrap_or_default());
                 #[cfg(target_os = "android")]
                 {
                     let _ = to;
                     android::call("exporter", &[&archive.to_string_lossy()]);
-                    Ok(tr!("Choisis où ranger la copie").into())
+                    Ok(tr!("Choisis où ranger la copie").to_string() + &gap)
                 }
                 #[cfg(not(target_os = "android"))]
-                std::fs::copy(&archive, &to).map(|_| tr!("Sauvegardes copiées dans {0}", to.display())).map_err(|e| e.to_string())
+                std::fs::copy(archive, &to).map(|_| tr!("Sauvegardes copiées dans {0}", to.display()) + &gap).map_err(|e| e.to_string())
             };
             Some(Event::Saves(tokio::task::spawn_blocking(work).await.unwrap_or_else(|e| Err(e.to_string()))))
         });

@@ -149,11 +149,29 @@ pub fn squeeze(game: &Game) -> io::Result<u64> {
     // Ces formats sont déjà compressés.
     let packed = |p: &Path| p.extension().is_some_and(|e| ["zip", "7z", "rvz", "wia", "gcz"].iter().any(|x| e.eq_ignore_ascii_case(x)));
     let all = builds(game, &home).into_iter().chain(discs(game, &home)).chain([game.rom.clone()]).filter(|p| !packed(p) && p.exists());
-    Ok(all.map(|p| {
+    let won = all.map(|p| {
         let before = held(&p);
         compact(&p);
         before.saturating_sub(held(&p))
-    }).sum())
+    }).sum();
+    // `compact` rend 0 même quand il n'a rien pu faire : c'est le disque qu'il faut regarder.
+    if won == 0 && let Some(disk) = not_ntfs(&game.rom) {
+        return Err(io::Error::other(tr!("{0} n'est pas en NTFS, Windows ne peut rien y compresser", disk)));
+    }
+    Ok(won)
+}
+
+/// Le disque de ce fichier, s'il n'est pas en NTFS.
+#[cfg(windows)]
+fn not_ntfs(path: &Path) -> Option<String> {
+    use std::ptr::null_mut as null;
+    use windows_sys::Win32::Storage::FileSystem::{GetVolumeInformationW, GetVolumePathNameW};
+    let path: Vec<u16> = path.to_string_lossy().encode_utf16().chain([0]).collect();
+    let (mut root, mut kind) = ([0u16; 261], [0u16; 32]);
+    // SAFETY: textes terminés par zéro, tampons à nous avec leur vraie taille.
+    let ok = unsafe { GetVolumePathNameW(path.as_ptr(), root.as_mut_ptr(), 261) != 0 && GetVolumeInformationW(root.as_ptr(), null(), 0, null(), null(), null(), kind.as_mut_ptr(), 32) != 0 };
+    let read = |b: &[u16]| String::from_utf16_lossy(b.split(|c| *c == 0).next().unwrap_or_default());
+    (ok && read(&kind) != "NTFS").then(|| read(&root))
 }
 
 /// `compact` est dans tous les Windows depuis la version 10. Un disque qui n'est pas en NTFS refuse, et rien ne change.

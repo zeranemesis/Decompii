@@ -4,7 +4,11 @@
 mod os;
 
 pub use os::{exe, home, register, start_with_session, starts_with_session};
-use std::{io, path::Path, process::Command};
+use std::{
+    io,
+    path::{Path, PathBuf},
+    process::Command,
+};
 
 /// Lancé à l'ouverture de session : la fenêtre reste cachée.
 pub const STARTUP: &str = "--demarrage";
@@ -29,12 +33,10 @@ pub fn install(startup: bool, desktop: bool) -> Result<(), String> {
     std::fs::create_dir_all(home()).map_err(|e| format!("{e} ({})", home().display()))?;
     if !same(&me, &exe()) {
         // Une copie installée qui tourne encore ne s'écrase pas ; elle se laisse renommer.
-        let old = exe().with_extension("ancien");
-        if exe().exists() {
-            let _ = std::fs::remove_file(&old);
-            std::fs::rename(exe(), &old).map_err(|e| e.to_string())?;
-        }
-        std::fs::copy(&me, exe()).map_err(|e| format!("{e} ({})", exe().display()))?;
+        let (exe, fresh) = (exe(), exe().with_extension("neuf"));
+        let copied = std::fs::copy(&me, &fresh).and_then(|_| std::fs::File::options().write(true).open(&fresh)?.sync_all());
+        let placed = copied.and_then(|()| if exe.exists() { crate::updating::swap(&fresh, &exe, &exe.with_extension("ancien")) } else { std::fs::rename(&fresh, &exe) });
+        placed.inspect_err(|_| drop(std::fs::remove_file(&fresh))).map_err(|e| format!("{e} ({})", exe.display()))?;
     }
     os::icon(&home().join(os::ICON)).map_err(|e| e.to_string())?;
     os::shortcuts(true, desktop)?;
@@ -56,8 +58,20 @@ pub fn uninstall() {
     let wipe = os::ask(&tr!("Effacer aussi tes réglages, ton Mii et ta liste d'amis ({0}) ? Tes jeux ne sont jamais effacés.", data.display()), false);
     let _ = start_with_session(false);
     let _ = os::shortcuts(false, false);
-    os::remove(wipe.then_some(data.as_path()));
+    os::remove(&if wipe { ours(&data) } else { vec![] });
     os::say(tr!("Decompii est désinstallé."));
+}
+
+/// Ce que Decompii a écrit dans son dossier, et lui seul : le dossier de jeux par défaut, les captures, les copies de
+/// sauvegardes et ce que le joueur y a mis restent. Un dossier vide à la fin s'efface aussi, voir `os::remove`.
+fn ours(data: &Path) -> Vec<PathBuf> {
+    const FILES: [&str; 10] = ["config.json", "config.illisible.json", "amis.json", "messages.json", "identite.key", "liste.json", "icone.png", "fond.jpg", "police.ttf", "decompii.part"];
+    const DIRS: [&str; 11] = ["images", "musiques", "journaux", "succes", "icones", "jaquettes", "fonds", "packs", "accueils", "visite", "cartouches"];
+    let engines = std::fs::read_dir(data.join("moteurs")).into_iter().flatten().flatten().map(|e| e.path());
+    // Un moteur garde parfois des jeux ou des amiibo du joueur à côté de son programme.
+    let engines = engines.filter(|e| !crate::engines::KEPT.iter().any(|k| e.join(k).exists()));
+    let all = FILES.iter().chain(&DIRS).map(|n| data.join(n)).chain([data.join(crate::perso::SONG)]).chain(engines);
+    all.filter(|p| p.symlink_metadata().is_ok()).chain([data.join("moteurs"), data.into()]).collect()
 }
 
 /// Les choix de l'écran d'installation.
@@ -151,5 +165,32 @@ impl crate::App {
                 self.ux.refocus = Some(Id::unique("installer"));
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::fs;
+
+    #[test]
+    fn uninstalling_never_touches_the_games() {
+        let dir = std::env::temp_dir().join(format!("decompii-effacer-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&dir);
+        let kept = ["jeux/zelda.iso", "captures/Zelda/1.jpg", "sauvegardes/avant.zip", "moteurs/a/jeux/x.3ds", "autre.txt"];
+        let gone = ["config.json", "images/1.png", "moteurs/b/b.exe"];
+        for file in kept.iter().chain(&gone) {
+            fs::create_dir_all(dir.join(file).parent().unwrap()).unwrap();
+            fs::write(dir.join(file), "x").unwrap();
+        }
+        os::erase(&ours(&dir));
+        assert!(kept.iter().all(|f| dir.join(f).exists()) && !gone.iter().any(|f| dir.join(f).exists()));
+        // Rien au joueur : le dossier part en entier.
+        let alone = dir.join("seul");
+        fs::create_dir_all(alone.join("moteurs/b")).unwrap();
+        fs::write(alone.join("config.json"), "x").unwrap();
+        os::erase(&ours(&alone));
+        assert!(!alone.exists());
+        fs::remove_dir_all(dir).unwrap();
     }
 }

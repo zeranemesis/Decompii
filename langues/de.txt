@@ -1375,3 +1375,5 @@ Seiten, Fenster, Listen und Schalter sind jetzt animiert
 „Ansicht“ oben auf dem Startbildschirm ändert Layout und Größe mit einem Druck; langes Drücken auf ein Symbol verschiebt es
 Symbole und Cover von Spielern: die Bilddatenbank von iiSU (iiDB), auf Wunsch und mit deinem eigenen Schlüssel
 Große Sammlungen: Der Startbildschirm ist viel leichter, und Cover brauchen weniger Speicher
+Kopie unvollständig, nicht lesbare Dateien: {0}
+{0} ist nicht in NTFS formatiert, Windows kann dort nichts komprimieren

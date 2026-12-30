@@ -1375,3 +1375,5 @@ As páginas, as janelas, as listas e os interruptores agora são animados
 «Vista», no topo do início, muda a disposição e o tamanho com um toque; manter um ícone premido move-o
 Ícones e capas feitos por jogadores: o banco de imagens do iiSU (iiDB), opcional, com a tua própria chave
 Grandes coleções: o início está muito mais leve e as capas ocupam menos memória
+cópia incompleta, ficheiros ilegíveis: {0}
+{0} não está em NTFS, o Windows não pode comprimir nada aí

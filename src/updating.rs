@@ -65,7 +65,7 @@ async fn signed(http: &reqwest::Client, rel: &Release) -> Result<(), String> {
     if resp.content_length().is_some_and(|n| n != 64) {
         return Err(refusal());
     }
-    let seal = resp.bytes().await.map_err(text)?;
+    let seal = crate::engines::body(resp, 64).await.ok_or_else(refusal)?;
     vouched(KEY, &rel.tag, &rel.package.1, &seal).then_some(()).ok_or_else(refusal)
 }
 
@@ -140,13 +140,19 @@ fn replace(package: &Path, exe: &Path) -> Result<(), String> {
     // Un fichier sorti d'un zip n'a pas le droit de s'exécuter.
     #[cfg(unix)]
     let written = written.and_then(|()| fs::set_permissions(&fresh, std::os::unix::fs::PermissionsExt::from_mode(0o755)));
-    let swapped = written.and_then(|()| fs::rename(exe, &old)).and_then(|()| fs::rename(&fresh, exe).inspect_err(|_| drop(fs::rename(&old, exe))));
+    // La marque d'abord : sans elle, une version qui plante ne rendrait pas sa place.
+    let trial = exe.with_extension("essai");
+    let swapped = written.and_then(|()| fs::write(&trial, "")).and_then(|()| swap(&fresh, exe, &old));
     if swapped.is_err() {
-        let _ = fs::remove_file(fresh);
-    } else {
-        let _ = fs::write(exe.with_extension("essai"), "");
+        let _ = (fs::remove_file(trial), fs::remove_file(fresh));
     }
     swapped.map_err(text)
+}
+
+/// Met `fresh` à la place du programme `exe`, gardé sous le nom `old`. En cas d'échec, `exe` revient : renommé, sinon recopié.
+pub fn swap(fresh: &Path, exe: &Path, old: &Path) -> std::io::Result<()> {
+    fs::rename(exe, old)?;
+    fs::rename(fresh, exe).inspect_err(|_| drop(fs::rename(old, exe).or_else(|_| fs::copy(old, exe).map(drop))))
 }
 
 /// Une version qui a planté au démarrage n'est plus jamais réinstallée ; la suivante, si.
@@ -168,9 +174,12 @@ pub fn roll_back(exe: &Path, version: &str) -> bool {
         Ok(_) => {
             let _ = fs::remove_file(&broken);
             // Windows laisse renommer un programme ouvert, pas l'effacer : `clean` le fera depuis l'ancien.
-            let back = fs::rename(exe, &broken).and_then(|()| fs::rename(&old, exe).inspect_err(|_| drop(fs::rename(&broken, exe))));
+            let back = swap(&old, exe, &broken).is_ok();
             let _ = fs::remove_file(&trial);
-            back.is_ok() && fs::write(exe.with_extension("refusee"), version).is_ok()
+            if back {
+                let _ = fs::write(exe.with_extension("refusee"), version);
+            }
+            back
         }
     }
 }
@@ -243,6 +252,10 @@ mod tests {
         pack(PROGRAM);
         replace(&package, &exe).unwrap();
         assert_eq!((fs::read(&exe).unwrap(), fs::read(dir.join("decompii.ancien")).unwrap()), (b"neuf".to_vec(), b"vieux".to_vec()));
+        assert!(dir.join("decompii.essai").exists());
+        // Le nouveau programme manque : l'ancien reste en place.
+        assert!(swap(&dir.join("absent"), &exe, &dir.join("decompii.ancien")).is_err());
+        assert_eq!(fs::read(&exe).unwrap(), b"neuf");
         fs::remove_dir_all(dir).unwrap();
     }
 

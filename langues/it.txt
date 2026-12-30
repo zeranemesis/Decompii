@@ -1375,3 +1375,5 @@ Pagine, finestre, elenchi e interruttori ora sono animati
 «Vista», in alto nella home, cambia disposizione e dimensione con un tocco; una pressione lunga su un'icona la sposta
 Icone e copertine fatte dai giocatori: la banca immagini di iiSU (iiDB), facoltativa, con la tua chiave
 Grandi raccolte: la home è molto più leggera e le copertine usano meno memoria
+copia incompleta, file illeggibili: {0}
+{0} non è in NTFS, Windows non può comprimervi nulla

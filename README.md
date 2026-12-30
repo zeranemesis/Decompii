@@ -18,6 +18,9 @@ si tu veux, et désinstallation depuis **Paramètres → Applications** de Windo
 Windows**, caché près de l'horloge ; elle se change ensuite dans **Réglages → Lancer au démarrage de Windows**. Tu peux aussi
 continuer sans installer : `Decompii-windows-x64.zip` contient le même programme, à poser où tu veux.
 
+La désinstallation demande si elle efface aussi tes réglages, ton Mii et tes amis. Dans tous les cas, tes jeux, tes captures et les copies de
+tes sauvegardes restent.
+
 Ensuite il se met à jour tout seul : la nouvelle version, vérifiée par son empreinte et signée par son auteur (les moteurs aussi : `moteurs.txt`), s'ouvre au démarrage suivant ou tout de
 suite avec le bouton en haut de l'écran, et ses nouveautés s'affichent une fois. Sans installation, garde-le dans un dossier à toi,
 pas dans `Program Files`, où il n'a pas le droit d'écrire.
@@ -73,7 +76,7 @@ fin des cartouches 3DS.
 **Archiver un jeu** : sur PC et sur Android, un bouton par jeu dans **Réglages → Stockage** remplace ta copie, quelle que soit la
 console, par une archive `.gcnc`, faite avec [gcnc](https://github.com/zeranemesis/gcnc), compris dans Decompii. Mesuré sur un jeu
 de chaque : 1 460 → 827 Mo (GameCube), 537 → 341 Mo (3DS), 12,6 → 6,2 Mo (Nintendo 64), 1 → 0,4 Mo (Game Boy Color). Un jeu dans un `.zip`
-en est sorti puis archivé, et le `.zip` supprimé ; il revient décompressé, avec ses sauvegardes. Un `.zip` qui contient autre chose qu'un
+en est sorti puis archivé, et le `.zip` supprimé ; il revient décompressé, avec ses sauvegardes. Les petites notices qu'il contenait (`.txt`, `.nfo`…) partent avec lui. Un `.zip` qui contient autre chose qu'un
 seul jeu reste tel quel. Les copies `.rvz`, `.wia`, `.gcz`, `.7z` et les jeux Steam n'ont pas ce bouton. La copie n'est supprimée qu'après relecture complète de l'archive ; le jeu
 reste dans la bibliothèque, et le lancer restaure d'abord sa copie, identique à l'octet près. Decompii demande une seule fois, à la première ouverture ou après la mise à jour, s'il peut archiver tout
 seul les jeux pas lancés depuis un mois ; sans un oui, il ne le fait jamais. Le disque converti d'un jeu GameCube délaissé part aussi : dolnative le

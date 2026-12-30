@@ -1375,3 +1375,5 @@ Les pages, les fenêtres, les listes et les interrupteurs s'animent
 « Affichage », en haut de l'accueil, change la disposition et la taille en un appui ; un appui long sur une icône la déplace
 Icônes et jaquettes faites par des joueurs : la banque d'images d'iiSU (iiDB), en option, avec ta propre clé
 Grandes collections : l'accueil est bien plus léger, et les jaquettes prennent moins de mémoire
+copie incomplète, fichiers illisibles : {0}
+{0} n'est pas en NTFS, Windows ne peut rien y compresser

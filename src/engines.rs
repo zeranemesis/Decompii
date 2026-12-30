@@ -741,7 +741,8 @@ const APPROVED: &str = "https://raw.githubusercontent.com/zeranemesis/Decompii/m
 pub async fn latest_engine(http: &reqwest::Client, repo: &str) -> Result<Release, String> {
     let list = async {
         let resp = http.get(APPROVED).send().await.and_then(|r| r.error_for_status()).map_err(|_| tr!("GitHub est injoignable"))?;
-        resp.text().await.map_err(|_| tr!("GitHub est injoignable").to_string())
+        let list = body(resp, 1 << 20).await.ok_or(tr!("GitHub est injoignable"))?;
+        String::from_utf8(list).map_err(|e| e.to_string())
     };
     let (list, mut found) = tokio::try_join!(list, releases(http, repo))?;
     keep_approved(&mut found, repo, crate::updating::approved(&list).ok_or(tr!("signature absente ou fausse, installation refusée"))?);
@@ -756,13 +757,28 @@ fn keep_approved(releases: &mut [GithubRelease], repo: &str, list: &str) {
     }
 }
 
+/// Ce que peut peser la réponse d'un site, hors fichiers à télécharger.
+pub const ANSWER: usize = 32 << 20;
+
+/// Une réponse entière ; rien si elle est coupée, ou plus grosse que `max` : elle ne remplit pas la mémoire.
+pub async fn body(mut resp: reqwest::Response, max: usize) -> Option<Vec<u8>> {
+    let mut bytes = vec![];
+    while let Some(chunk) = resp.chunk().await.ok()? {
+        if bytes.len() + chunk.len() > max {
+            return None;
+        }
+        bytes.extend_from_slice(&chunk);
+    }
+    Some(bytes)
+}
+
 async fn releases(http: &reqwest::Client, repo: &str) -> Result<Vec<GithubRelease>, String> {
     let url = format!("https://api.github.com/repos/{}/releases?per_page=10", repo);
     let resp = http.get(url).send().await.map_err(|_| tr!("GitHub est injoignable"))?;
     if resp.status() == 403 || resp.status() == 429 {
         return Err(tr!("Limite de requêtes GitHub atteinte, réessaie dans une heure").into());
     }
-    let body = resp.error_for_status().map_err(|e| e.to_string())?.bytes().await.map_err(|e| e.to_string())?;
+    let body = body(resp.error_for_status().map_err(|e| e.to_string())?, ANSWER).await.ok_or(tr!("GitHub est injoignable"))?;
     serde_json::from_slice(&body).map_err(|e| e.to_string())
 }
 
@@ -829,7 +845,7 @@ fn find_root(engine: &Engine, dir: &Path) -> Option<PathBuf> {
 }
 
 /// Ce que le joueur peut avoir posé dans le dossier d'un moteur, et qui doit survivre à une mise à jour.
-const KEPT: [&str; 2] = ["jeux", "amiibo"];
+pub const KEPT: [&str; 2] = ["jeux", "amiibo"];
 
 /// Renommer un dossier échoue tant qu'un de ses fichiers sert : l'échange a lieu en entier, ou pas du tout.
 fn swap(new: &Path, dir: &Path) -> Result<(), String> {

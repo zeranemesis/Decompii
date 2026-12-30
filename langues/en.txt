@@ -1375,3 +1375,5 @@ Pages, windows, lists and switches are now animated
 “View”, at the top of the home screen, changes layout and size in one press; a long press on an icon moves it
 Icons and covers made by players: the iiSU image bank (iiDB), optional, with your own key
 Large collections: the home screen is much lighter, and covers use less memory
+incomplete copy, unreadable files: {0}
+{0} is not NTFS, so Windows cannot compress anything there

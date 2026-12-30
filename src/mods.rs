@@ -232,7 +232,7 @@ pub async fn about(http: &reqwest::Client, id: &str, cache: &Path, queue: &tokio
         None => {
             // Seul le réseau attend son tour.
             let _turn = queue.acquire().await.ok()?;
-            let body = http.get(url).send().await.ok()?.error_for_status().ok()?.bytes().await.ok()?;
+            let body = crate::engines::body(http.get(url).send().await.ok()?.error_for_status().ok()?, crate::engines::ANSWER).await?;
             let info = serde_json::from_slice(&body).ok()?;
             covers::save(cache, &file, &body);
             info

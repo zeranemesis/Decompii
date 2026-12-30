@@ -1375,3 +1375,5 @@ Pagina's, vensters, lijsten en schakelaars bewegen nu
 ‘Weergave’, bovenaan het startscherm, verandert indeling en grootte met één druk; lang drukken op een pictogram verplaatst het
 Pictogrammen en hoezen van spelers: de afbeeldingenbank van iiSU (iiDB), optioneel, met je eigen sleutel
 Grote verzamelingen: het startscherm is veel lichter en hoezen gebruiken minder geheugen
+kopie onvolledig, onleesbare bestanden: {0}
+{0} is geen NTFS, Windows kan daar niets comprimeren

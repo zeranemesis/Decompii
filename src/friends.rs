@@ -603,7 +603,7 @@ async fn serve(sh: Arc<Shared>, incoming: Incoming) -> Option<()> {
             continue;
         }
         let reply = sh.handle(id, msg)?;
-        tx.write_all(&serde_json::to_vec(&reply).ok()?).await.ok()?;
+        timeout(WAIT, tx.write_all(&serde_json::to_vec(&reply).ok()?)).await.ok()?.ok()?;
         tx.finish().ok()?;
         // Seul un ami peut garder la connexion ouverte entre deux cycles.
         idle = if matches!(reply, Msg::Presence { .. } | Msg::Trophies { .. }) { STALE } else { WAIT };

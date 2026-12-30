@@ -114,16 +114,10 @@ async fn ask(http: &reqwest::Client, key: &str, path: &str, query: &[(&str, &str
             Some(b) => http.post(url.clone()).header("Content-Type", "application/json").body(b.to_string()),
             None => http.get(url.clone()),
         };
-        let mut resp = ask.header("X-API-Key", secret.clone()).header("Accept", "application/json").send().await.map_err(|_| Refusal::Silent)?;
+        let resp = ask.header("X-API-Key", secret.clone()).header("Accept", "application/json").send().await.map_err(|_| Refusal::Silent)?;
         match resp.status().as_u16() {
             200 => {
-                let mut bytes = vec![];
-                while let Some(chunk) = resp.chunk().await.map_err(|_| Refusal::Silent)? {
-                    bytes.extend_from_slice(&chunk);
-                    if bytes.len() > 4 << 20 {
-                        return Err(Refusal::Silent);
-                    }
-                }
+                let bytes = crate::engines::body(resp, 4 << 20).await.ok_or(Refusal::Silent)?;
                 return serde_json::from_slice(&bytes).map_err(|_| Refusal::Silent);
             }
             401 | 403 => return Err(Refusal::Key),

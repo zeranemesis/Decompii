@@ -1375,3 +1375,5 @@ Las páginas, las ventanas, las listas y los interruptores ahora se animan
 «Vista», arriba en el inicio, cambia la disposición y el tamaño con una pulsación; mantener pulsado un icono lo mueve
 Iconos y carátulas hechos por jugadores: el banco de imágenes de iiSU (iiDB), opcional y con tu propia clave
 Colecciones grandes: el inicio es mucho más ligero y las carátulas ocupan menos memoria
+copia incompleta, archivos ilegibles: {0}
+{0} no está en NTFS, Windows no puede comprimir nada ahí

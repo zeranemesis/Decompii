@@ -122,7 +122,7 @@ pub fn say(text: &str) {
 }
 
 /// Ferme les autres copies installées encore ouvertes, puis efface : Linux laisse effacer un programme qui tourne.
-pub fn remove(wipe: Option<&Path>) {
+pub fn remove(wipe: &[PathBuf]) {
     let me = std::process::id();
     let ours = |id: &u32| *id != me && fs::read_link(format!("/proc/{id}/exe")).is_ok_and(|p| p.starts_with(home()));
     for (id, _) in crate::window::processes().into_iter().filter(|(id, _)| ours(id)) {
@@ -130,9 +130,16 @@ pub fn remove(wipe: Option<&Path>) {
         unsafe { libc::kill(id as i32, libc::SIGTERM) };
     }
     let _ = fs::remove_dir_all(home());
-    if let Some(data) = wipe {
-        let _ = fs::remove_dir_all(data);
+    erase(wipe);
+}
+
+/// Les deux derniers dossiers ne partent que vides.
+pub fn erase(wipe: &[PathBuf]) {
+    let (all, last) = wipe.split_at(wipe.len().saturating_sub(2));
+    for path in all {
+        let _ = if path.is_dir() { fs::remove_dir_all(path) } else { fs::remove_file(path) };
     }
+    last.iter().for_each(|dir| drop(fs::remove_dir(dir)));
 }
 
 #[cfg(test)]
